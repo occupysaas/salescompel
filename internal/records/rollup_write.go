@@ -191,6 +191,10 @@ func beginRollupUpdate(ctx context.Context, db database, p Principal, o Object, 
 	if err != nil {
 		return nil, err
 	}
+	return lockUpdateMasters(ctx, db, p, o, id, data, rules, keys)
+}
+
+func lockUpdateMasters(ctx context.Context, db database, p Principal, o Object, id string, data map[string]any, rules bool, keys []rollupKey) (*rollupWrite, error) {
 	summarized := len(keys) > 0
 	var fields masterFields
 	if rules {

@@ -72,10 +72,12 @@ func (s *deleteState) initializeDelete(ctx context.Context, o Object) error {
 	if err = checkApprovalLock(ctx, db, p, o, nid); err != nil {
 		return err
 	}
-	// checkDelete only reads. The roll-up lock step takes the first locks (the
-	// masters, then the root), then the delete hook, then the cascade set
-	// below, so the lock order holds (Plan 39, Plan 63). Lookups the hook
-	// clears itself are kept for undelete like SetNull ones.
+	// An answer locks the pending instance before writing the target.
+	if !metadata.IsSetupObject(o.Name) {
+		if _, err = db.Exec(ctx, `SELECT id FROM sc_setup.process_instance_rows WHERE tenant_id=$1 AND target_object_id=$2 AND status='Pending' ORDER BY id FOR UPDATE`, p.Tenant, nid); err != nil {
+			return dbError(err)
+		}
+	}
 	s.rd, err = beginRollupDelete(ctx, db, p, o, nid)
 	return err
 }

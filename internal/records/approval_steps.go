@@ -37,21 +37,12 @@ func (a *approvalRun) evaluator(ctx context.Context) (*approvalEval, error) {
 
 func (e *approvalEval) row() map[string]any { return e.s.workflowRow }
 
-// meets reports whether the record meets c, which the workflow engine judges
-// (D75-08). Criteria it can't build don't match; deploy stores a process
-// that has them inactive.
+// meets propagates evaluation faults in both formulas and criteria items.
 func (e *approvalEval) meets(ctx context.Context, c approval.Criteria, name string) (bool, error) {
 	if c.Empty() {
 		return true, nil
 	}
-	if c.Rule(name).Formula != "" {
-		return e.s.timedMatch(ctx, c.Rule(name))
-	}
-	m, err := e.s.matches(ctx, []workflow.Rule{c.Rule(name)}, e.s.workflowRow, e.s.before, false)
-	if err != nil {
-		return false, err
-	}
-	return m[0], nil
+	return e.s.timedMatch(ctx, c.Rule(name))
 }
 
 // allowedSubmitter reports whether user may submit the record to p. A
@@ -198,7 +189,10 @@ func (a *approvalRun) enter(ctx context.Context, i int, next []string) error {
 // those who approved it (D75-10).
 func (a *approvalRun) back(ctx context.Context, i int) error {
 	// Skipped steps have no approval history.
-	if err := a.db().QueryRow(ctx, `SELECT coalesce(max(step_index),-1) FROM sc_setup.process_instance_step_rows WHERE tenant_id=$1 AND process_instance_id=$2 AND step_index<=$3 AND step_status='Approved'`, a.caller.Tenant, a.inst, i).Scan(&i); err != nil {
+	if err := a.db().QueryRow(ctx, `SELECT step_index FROM sc_setup.process_instance_step_rows WHERE tenant_id=$1 AND process_instance_id=$2 AND step_index<=$3 AND step_status='Approved' ORDER BY created_date DESC,id DESC LIMIT 1`, a.caller.Tenant, a.inst, i).Scan(&i); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return a.finish(ctx, "Rejected")
+		}
 		return dbError(err)
 	}
 	rows, err := a.db().Query(ctx, `SELECT DISTINCT actor_id FROM sc_setup.process_instance_step_rows
@@ -331,11 +325,7 @@ func (a *approvalRun) actions(ctx context.Context, refs []workflow.ActionRef) er
 	s.workflowEnv = formula.Env{Now: a.now, Zone: zone, User: s.p.User}
 	s.before = s.workflowRow
 	r := workflow.Rule{ID: "approval:" + a.process.ID, Name: a.process.Name, Position: -1, Actions: refs}
-	actionCtx := ctx
-	if a.object.Name == "Account" && s.p.Catalog.PersonAccounts {
-		actionCtx = context.WithValue(ctx, approvalPersonTargetKey{}, a.target)
-	}
-	others, wrote, err := s.workflowRounds(actionCtx, set, []workflow.Rule{r})
+	others, wrote, err := s.workflowRounds(ctx, set, []workflow.Rule{r})
 	if err != nil {
 		return err
 	}

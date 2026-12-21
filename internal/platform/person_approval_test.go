@@ -71,15 +71,23 @@ func TestPersonApprovalLifecycle(t *testing.T) {
 			{rep, "Account/" + id, `{"PersonEmail":"bad@example.org"}`, "ENTITY_IS_LOCKED"},
 			{rep, "Account/" + id, `{"OwnerId":"` + f.user + `"}`, "ENTITY_IS_LOCKED"},
 			{rep, "Contact/" + cid, `{"Email":"bad@example.org"}`, "FIELD_INTEGRITY_EXCEPTION"},
-			{f.readFixture, "Account/" + id, `{"PersonEmail":"admin@example.org"}`, "ENTITY_IS_LOCKED"},
 		} {
 			code, v := edit.as.do("PATCH", "sobjects/"+edit.path, edit.body, false)
 			if code != 400 || !strings.Contains(fmt.Sprint(v), edit.want) {
 				t.Errorf("%s: %d %v", edit.body, code, v)
 			}
 		}
+		if code, v := f.do("PATCH", "sobjects/Account/"+id, `{"PersonEmail":"admin@example.org"}`, false); code != 204 || f.one("SELECT Email FROM Contact WHERE Id='"+cid+"'", "Email") != "admin@example.org" {
+			t.Error(code, v)
+		}
 		for _, user := range []string{rep.user, f.user} {
 			_, err := convertAs(t, f, user, records.ConvertRequest{ConvertedStatus: "Qualified", LeadID: f.created("Lead", `{"LastName":"Lead","OwnerId":"`+rep.user+`"}`), AccountID: id})
+			if user == f.user {
+				if err != nil {
+					t.Error(err)
+				}
+				continue
+			}
 			var api *records.APIError
 			if !errors.As(err, &api) || api.Code != "ENTITY_IS_LOCKED" {
 				t.Error(err)
@@ -95,7 +103,7 @@ func TestPersonApprovalLifecycle(t *testing.T) {
 		}
 		a := personRow(t, f, "SELECT Name,Tier__pc,PersonEmail FROM Account WHERE Id='"+id+"'")
 		c := personRow(t, f, "SELECT FirstName,LastName,Tier__c,Email FROM Contact WHERE Id='"+cid+"'")
-		if a["PersonEmail"] != "pending@example.org" || c["Email"] != a["PersonEmail"] || a["Tier__pc"] != c["Tier__c"] || answer == "Approve" && (a["Name"] != "Grace Jones" || c["FirstName"] != "Grace" || c["LastName"] != "Jones") || answer == "Reject" && c["Tier__c"] != "silver" || answer == "Removed" && c["LastName"] != "Recall" {
+		if a["PersonEmail"] != "admin@example.org" || c["Email"] != a["PersonEmail"] || a["Tier__pc"] != c["Tier__c"] || answer == "Approve" && (a["Name"] != "Grace Jones" || c["FirstName"] != "Grace" || c["LastName"] != "Jones") || answer == "Reject" && c["Tier__c"] != "silver" || answer == "Removed" && c["LastName"] != "Recall" {
 			t.Error(a, c)
 		}
 		if code, v := f.do("DELETE", "sobjects/Account/"+id, "", false); code != 204 {

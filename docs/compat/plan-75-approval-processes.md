@@ -40,7 +40,7 @@ No CLI, plugin or library source was read.
 | D75-08 | Entry criteria and step criteria use the workflow criteria engine. | assumed | The same criteria items |
 | D75-09 | A step whose criteria aren't met follows `ifCriteriaNotMet`: approve (skip to the next step), reject, or go to the next step. Past the last step the request is approved. | documented | S1 |
 | D75-10 | `Unanimous` waits for every approver; `FirstResponse` takes the first answer and closes the others as `NoResponse`. A rejection with `BackToPrevious` returns the request to the previous step's approvers. | documented | S1, S4 |
-| D75-11 | A record in approval is locked: updates and deletes (including through Composite, Collections, Bulk and delete cascades) fail with `400 ENTITY_IS_LOCKED`, except for admins, and for the current approver when `recordEditability` is `AdminOrCurrentApprover`. | documented; status and wording assumed | S1 |
+| D75-11 | A record in approval is locked: updates and deletes (including through Composite, Collections, Bulk and delete cascades) fail with `400 ENTITY_IS_LOCKED`, except for admins, users with Modify All on the object, and for the current approver when `recordEditability` is `AdminOrCurrentApprover`. | documented; status and wording assumed | S1 |
 | D75-12 | A work item is reassigned by updating its `ActorId`; an admin or the current approver may do it, and a `Reassigned` step is recorded. | documented; who may do it assumed | S4 |
 | D75-13 | Request objects are readable by API users who can read the target record; `ProcessDefinition` by every API user. | assumed | History follows its record |
 | D75-14 | Conversion applies the usual update lock to the Lead and explicitly supplied existing Account and Contact, even when conversion only links to them. | assumed | Keep conversion behavior consistent whether or not it overwrites Contact.LeadSource. |
@@ -49,9 +49,10 @@ No CLI, plugin or library source was read.
 | D75-17 | Destructive deploy refuses to remove a field update referenced by a stored process, including by deleting its whole workflow. | assumed | Preserve action references for active and inactive processes. |
 | D75-18 | Record deletion removes approval history and pending work items, including for cascaded records. Undelete does not restore this history. | assumed | Avoid pending requests for missing targets. |
 | D75-19 | Submit the Account ID. Submitting its person Contact returns FIELD_INTEGRITY_EXCEPTION. History follows Account sharing and D75-18. | assumed | The Account owns the pair (D78-06). |
-| D75-20 | Locked person accounts refuse edits, owner transfers and conversion into the pair even for admins and current approvers. Only the approval's own field updates may edit the locked pair. | assumed | Stricter than D75-11 to protect the mirror. |
+| D75-20 | Person account edits, transfers and lead conversion follow D75-11, including the admin, Modify All and current approver exemptions. | assumed | The lock applies to the Account (D75-19). |
 | D75-21 | RecordTypeId equality and inequality accept the stored ID or developer name. Person criteria and mirrored user lookups use the enabled catalog. An unavailable PersonEmail criterion leaves the process inactive with approval-criteria-unsupported until redeployed. | assumed | Enablement does not change deployed process state. |
-| D75-22 | Person field actions mirror and regenerate Name. Setting a populated person field on a business account fails with INVALID_FIELD_FOR_INSERT_UPDATE and rolls back the request. | assumed | Same write rules as D78-04. |
+| D75-22 | Permitted Account writes, including approval actions, mirror person fields to the Contact and regenerate Name. Setting a populated person field on a business account fails with INVALID_FIELD_FOR_INSERT_UPDATE and rolls back the request. | assumed | Same write rules as D78-04. |
+| D75-23 | Reject comments longer than 4,000 Unicode characters with STRING_TOO_LONG on `comments`. | documented limit, error and counting assumed | S4, ProcessInstanceStep.Comments (textarea(4000)). |
 
 ## Gaps
 
@@ -67,6 +68,6 @@ No CLI, plugin or library source was read.
 | G75-08 | Approval requests and history are not extracted or loaded; processes move as metadata. |
 | G75-09 | The submitter can't name themselves as the approver they choose (`nextApproverIds`). This is a deliberate safeguard, not observed behavior. |
 | G75-10 | Deleting an approval process that has requests is refused (assumed). |
-| G75-11 | OpportunityLineItem changes can affect Amount on a locked Opportunity. [Salesforce Help](https://help.salesforce.com/s/articleView?id=000335960&language=en_US&type=1) explains the calculation but I found no public rule on approval locks for these changes (2026-12-21). |
+| G75-11 | OpportunityLineItem changes can affect Amount on a locked Opportunity. [Salesforce Help](https://help.salesforce.com/s/articleView?id=000335960&language=en_US&type=1) explains the calculation but does not address approval locks for these changes (2026-12-21). |
 | G75-12 | The app's approver and reassign pickers list all active users, without search. The approver picker excludes the current user. |
 | G75-13 | Undelete restores a person account and its Contact without requests or history because deletion removes the approval rows (D75-18). |

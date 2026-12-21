@@ -9,6 +9,7 @@ import (
 
 const approvalWorkflowFile = `<Workflow xmlns="http://soap.sforce.com/2006/04/metadata">
 <fieldUpdates><fullName>P75_Set</fullName><field>Description</field><operation>Literal</operation><literalValue>Done</literalValue></fieldUpdates>
+<tasks><fullName>Call</fullName><assignedToType>owner</assignedToType><subject>Call</subject></tasks>
 <alerts><fullName>P75_Mail</fullName></alerts>
 </Workflow>`
 
@@ -66,7 +67,7 @@ func TestDeployApprovalProcess(t *testing.T) {
 	f := setup(t)
 	_, boss := f.leadUser("Standard User")
 	userStep := `<approver><name>` + boss + `</name><type>user</type></approver>`
-	file := approvalFile(true, userStep, "")
+	file := approvalFile(true, userStep, "<initialSubmissionActions><action><name>Call</name><type>Task</type></action></initialSubmissionActions>")
 	r := f.deployApproval(map[string]string{"workflows/Account.workflow": approvalWorkflowFile, "approvalProcesses/Account.Discount.approvalProcess": file})
 	if !r.Success || f.approvalState("Discount") != "Active/Admin" {
 		t.Fatalf("deploy: %s, %s", problemsOf(r), f.approvalState("Discount"))
@@ -115,10 +116,12 @@ func TestDeployApprovalProcess(t *testing.T) {
 			t.Errorf("%s: %s %s", mode, f.approvalState(mode), problemsOf(r))
 		}
 	}
-	drop := mdapi.Package{Types: []mdapi.PackageType{{Name: "WorkflowFieldUpdate", Members: []string{"Account.P75_Set"}}}}
-	r = f.deploy(archive(t, map[string]string{"destructiveChanges.xml": string(drop.Marshal()), "package.xml": manifestOf()}), rollbackOnError)
-	if r.Success || !strings.Contains(problemsOf(r), "approval process") {
-		t.Errorf("drop action: %v %s", r.Success, problemsOf(r))
+	for _, action := range []struct{ kind, name string }{{"WorkflowTask", "Account.Call"}, {"WorkflowFieldUpdate", "Account.P75_Set"}} {
+		drop := mdapi.Package{Types: []mdapi.PackageType{{Name: action.kind, Members: []string{action.name}}}}
+		r = f.deploy(archive(t, map[string]string{"destructiveChanges.xml": string(drop.Marshal()), "package.xml": manifestOf()}), rollbackOnError)
+		if r.Success || !strings.Contains(problemsOf(r), "approval process") {
+			t.Errorf("drop action: %v %s", r.Success, problemsOf(r))
+		}
 	}
 	// Destructive changes delete it; with a request it can't go.
 	p := mdapi.Package{Types: []mdapi.PackageType{{Name: "ApprovalProcess", Members: []string{"Account.Queued"}}}}

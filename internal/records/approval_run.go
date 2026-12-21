@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"maps"
-	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+
 	"salescompel/internal/approval"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
@@ -71,10 +71,7 @@ func (t *Tx) ProcessApproval(ctx context.Context, r ApprovalRequest, now time.Ti
 		if errors.As(err, &chunk) && len(chunk.Failures) > 0 {
 			err = chunk.Failures[0].Err
 		}
-		var pg *pgconn.PgError
-		if errors.As(err, &pg) && pg.Code == "23505" && strings.Contains(pg.ConstraintName, "pending") {
-			return ApprovalResult{}, errAlreadyInProcess()
-		}
+
 		return ApprovalResult{}, err
 	}
 	return out, nil
@@ -98,6 +95,9 @@ func (a *approvalRun) db() pgx.Tx { return a.t.db }
 
 func (a *approvalRun) do(ctx context.Context, r ApprovalRequest) (ApprovalResult, error) {
 	var err error
+	if utf8.RuneCountInString(r.Comments) > 4000 {
+		return ApprovalResult{}, fieldProblem("STRING_TOO_LONG", "Comments cannot exceed 4000 characters.", "comments")
+	}
 	switch r.ActionType {
 	case "Submit":
 		err = a.submit(ctx, r)
@@ -147,6 +147,15 @@ func (a *approvalRun) recordOf(ctx context.Context, id string) (Object, string, 
 func (a *approvalRun) submit(ctx context.Context, r ApprovalRequest) error {
 	var err error
 	if a.object, a.target, err = a.recordOf(ctx, r.ContextID); err != nil {
+		return err
+	}
+	// Approval actions can change any summarized field. Lock every roll-up
+	// master and the masters reachable through workflow before the detail.
+	keys, err := rollupKeys(a.object, a.caller.Catalog.RollupsOver(a.object.Name))
+	if err != nil {
+		return err
+	}
+	if _, err = lockUpdateMasters(ctx, a.db(), a.caller, a.object, a.target, nil, true, keys); err != nil {
 		return err
 	}
 	// Serialize with other submissions and with UPDATE before checking pending.

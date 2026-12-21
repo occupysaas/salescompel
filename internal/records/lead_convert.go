@@ -116,11 +116,6 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 			return result, dbError(err)
 		}
 	}
-	if req.AccountID != "" && personContact != "" {
-		if err = checkPersonLock(ctx, t.db, p.Tenant, result.AccountID); err != nil {
-			return result, err
-		}
-	}
 	if req.ContactID != "" {
 		result.ContactID, err = t.conversionTarget(ctx, "Contact", req.ContactID, true)
 		if err != nil {

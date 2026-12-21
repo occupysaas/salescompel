@@ -18,15 +18,15 @@ func destructiveWorkflow(ctx context.Context, s *Snapshot, c mdapi.Component) ([
 		obj = o.Name
 	}
 	kind := strings.TrimPrefix(c.Type, "Workflow")
-	if kind == "" || kind == "FieldUpdate" {
+	if kind == "" || kind == "FieldUpdate" || kind == "Task" {
 		processes, err := approval.Load(ctx, s.Tx, obj, false)
 		if err != nil {
 			return failure(c, err.Error())
 		}
 		for _, p := range processes {
 			for _, action := range p.Actions() {
-				if action.Ref.Type == "FieldUpdate" && (kind == "" || strings.EqualFold(action.Ref.Name, name)) {
-					return failure(c, "Field update "+action.Ref.Name+" is used by approval process "+p.Name)
+				if kind == "" || (action.Ref.Type == kind && strings.EqualFold(action.Ref.Name, name)) {
+					return failure(c, action.Ref.Type+" "+action.Ref.Name+" is used by approval process "+p.Name)
 				}
 			}
 		}

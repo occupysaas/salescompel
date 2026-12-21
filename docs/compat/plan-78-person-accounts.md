@@ -55,7 +55,7 @@ Review and full CI are pending.
 | D78-15 | assumed | Load Account first, bind source person Contact ID to generated PersonContactId, never insert a second Contact. Report a missing Account as a failed Contact row. Warn on differences, Account wins. Reconcile both objects to detect dropped references. |
 | D78-16 | assumed | S5 was unreadable. Keep the planned Contacts list behavior pending verification. Include person accounts and open the Account on selection, but exclude them from Contacts Recently Viewed. |
 | D78-16 | assumed | Show an indicator by default and route all person Contact links to Account for one editing surface. Offer record type selection and a localized person form with name parts, email, phones, birthdate and mailing address. |
-| D78-17 | assumed | Submit the Account for approval. Reject person Contact submissions. Locked pairs reject edits and lead conversion even for admins except for the approval’s own field updates. These mirror as usual, including custom fields. Business accounts reject populated person field actions. See D75-19 through D75-22. |
+| D78-17 | assumed | Submit the Account for approval. Reject person Contact submissions. Locked pairs follow D75-11 for edits and lead conversion. Permitted Account writes mirror to the Contact as usual, including custom fields. Business accounts reject populated person field actions. See D75-19 through D75-22. |
 
 ## Write errors
 

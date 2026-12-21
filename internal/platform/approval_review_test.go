@@ -20,7 +20,7 @@ func reviewProcess(steps string) string {
 	return "<ApprovalProcess><active>true</active><allowRecall>true</allowRecall>" + steps + "<finalApprovalRecordLock>false</finalApprovalRecordLock><finalRejectionRecordLock>true</finalRejectionRecordLock><label>Review</label><recordEditability>AdminOrCurrentApprover</recordEditability></ApprovalProcess>"
 }
 func TestApprovalReview(t *testing.T) {
-	for _, kind := range []string{"Lead", "Account", "Contact", "private", "advance", "formula", "entry", "back", "resubmit", "delete", "stale", "read", "serialize", "paths", "submitRace", "first"} {
+	for _, kind := range []string{"Lead", "Account", "Contact", "private", "advance", "formula", "entry", "back", "resubmit", "delete", "stale", "read", "serialize", "paths", "submitRace", "first", "itemFault", "ApproveRecord", "RejectRecord", "comments", "cycles", "bulkDelete"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newWriteFixture(t)
 			rep, boss := f.newUser("rev-rep", "Standard User"), f.newUser("rev-boss", "Standard User")
@@ -35,6 +35,14 @@ func TestApprovalReview(t *testing.T) {
 			steps := reviewStep("One", user, "")
 			fault := "<entryCriteria><formula>1 / 0 = 1</formula></entryCriteria>"
 			switch kind {
+			case "ApproveRecord", "RejectRecord":
+				steps = reviewStep("One", user, "<entryCriteria><formula>1 = 2</formula></entryCriteria><ifCriteriaNotMet>"+kind+"</ifCriteriaNotMet>")
+			case "itemFault":
+				f.formulaField("Account", map[string]any{"name": "Broken__c", "label": "Broken", "formula": "1 / (LEN(Name) - LEN(Name))", "returnType": "Number", "precision": 18, "scale": 2})
+				steps = reviewStep("One", user, "<entryCriteria><criteriaItems><field>Account.Broken__c</field><operation>equals</operation><value>1</value></criteriaItems></entryCriteria><ifCriteriaNotMet>ApproveRecord</ifCriteriaNotMet>")
+			case "cycles":
+				back := "<rejectBehavior><type>BackToPrevious</type></rejectBehavior>"
+				steps += reviewStep("Middle", usernameOf(f.readFixture, f.user), "<entryCriteria><criteriaItems><field>Account.Name</field><operation>equals</operation><value>Review</value></criteriaItems></entryCriteria><ifCriteriaNotMet>GotoNextStep</ifCriteriaNotMet>"+back) + reviewStep("Last", user, back)
 			case "advance":
 				steps = reviewStep("One", usernameOf(f.readFixture, f.user), "") + reviewStep("Two", user, "<rejectBehavior><type>RejectRequest</type></rejectBehavior>")
 			case "formula":
@@ -100,13 +108,28 @@ func TestApprovalReview(t *testing.T) {
 				}
 				return
 			}
+			if kind == "comments" {
+				for _, n := range []int{4001, 4000} {
+					got := approve(t, rep, fmt.Sprintf(`{"actionType":"Submit","contextId":"%s","comments":"%s"}`, id, strings.Repeat("界", n)))
+					if n == 4001 && approvalError(got) != "STRING_TOO_LONG" || n == 4000 && got["success"] != true {
+						t.Fatalf("%d: %v", n, got)
+					}
+				}
+				return
+			}
 			r := action(rep, "Submit", id)
+			if kind == "ApproveRecord" || kind == "RejectRecord" {
+				if r["instanceStatus"] != map[string]string{"ApproveRecord": "Approved", "RejectRecord": "Rejected"}[kind] {
+					t.Fatal(r)
+				}
+				return
+			}
 			edit := func(as readFixture) {
 				if c, b := as.do("PATCH", "sobjects/Account/"+acct, `{"Phone":"123"}`, false); c != 204 {
 					t.Fatal(c, b)
 				}
 			}
-			if kind == "private" || kind == "formula" || kind == "entry" {
+			if kind == "private" || kind == "itemFault" || kind == "formula" || kind == "entry" {
 				want := "FIELD_INTEGRITY_EXCEPTION"
 				if kind == "private" {
 					want = "INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY"
@@ -140,6 +163,19 @@ func TestApprovalReview(t *testing.T) {
 				r = action(boss, "Approve", item)
 				r = action(boss, "Reject", workitem(r, 0))
 				if r["instanceStatus"] != "Pending" || fmt.Sprint(r["actorIds"]) != "["+boss.user+"]" {
+					t.Fatal(r)
+				}
+			case "cycles":
+				r = action(boss, "Approve", item)
+				r = action(f.readFixture, "Approve", workitem(r, 0))
+				r = action(boss, "Reject", workitem(r, 0))
+				r = action(f.readFixture, "Reject", workitem(r, 0))
+				if c, b := f.do("PATCH", "sobjects/Account/"+id, `{"Name":"Skip middle"}`, false); c != 204 {
+					t.Fatal(c, b)
+				}
+				r = action(boss, "Approve", workitem(r, 0))
+				r = action(boss, "Reject", workitem(r, 0))
+				if fmt.Sprint(r["actorIds"]) != "["+boss.user+"]" {
 					t.Fatal(r)
 				}
 			case "resubmit":
@@ -189,8 +225,11 @@ func TestApprovalReview(t *testing.T) {
 				if r = action(rep, "Removed", item); approvalError(r) != "INVALID_CROSS_REFERENCE_KEY" {
 					t.Fatal(r)
 				}
-			case "delete":
-				if c, b := f.do("DELETE", "sobjects/Account/"+id, "", false); c != 204 {
+			case "delete", "bulkDelete":
+				if kind == "bulkDelete" {
+					p := bulkAs(t, f, f.user)
+					bulkRun(t, f, p, bulk.JobSpec{Object: "Account", Operation: "delete"}, "Id\n"+id+"\n")
+				} else if c, b := f.do("DELETE", "sobjects/Account/"+id, "", false); c != 204 {
 					t.Fatal(c, b)
 				}
 				var n int
