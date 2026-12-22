@@ -4,15 +4,16 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"slices"
 	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
-
 	"salescompel/internal/approval"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
 	"salescompel/internal/soql"
+	"salescompel/internal/workflow"
 )
 
 // ApprovalRequest is one request of POST process/approvals (Plan 75).
@@ -71,7 +72,6 @@ func (t *Tx) ProcessApproval(ctx context.Context, r ApprovalRequest, now time.Ti
 		if errors.As(err, &chunk) && len(chunk.Failures) > 0 {
 			err = chunk.Failures[0].Err
 		}
-
 		return ApprovalResult{}, err
 	}
 	return out, nil
@@ -144,18 +144,45 @@ func (a *approvalRun) recordOf(ctx context.Context, id string) (Object, string, 
 	return o, nid, nil
 }
 
+// lockMasters locks, before the record, every master an approval action of
+// processes can write to: those of every roll-up over the object, since the
+// actions can change any summarized field, those the active workflow rules
+// reach, and those the processes' own field updates target, with the masters
+// above them that the fields set there reach.
+func (a *approvalRun) lockMasters(ctx context.Context, processes []approval.Process) error {
+	keys, err := rollupKeys(a.object, a.caller.Catalog.RollupsOver(a.object.Name))
+	if err != nil {
+		return err
+	}
+	var refs []workflow.ActionRef
+	for _, p := range processes {
+		for _, placed := range p.Actions() {
+			refs = append(refs, placed.Ref)
+		}
+	}
+	fields := masterFields{}
+	if slices.ContainsFunc(refs, func(r workflow.ActionRef) bool { return r.Type == "FieldUpdate" }) {
+		set, _, err := workflowSet(ctx, a.db(), a.caller, a.object)
+		if err != nil {
+			return err
+		}
+		updates := workflowUpdates(set, workflow.Rule{Actions: refs})
+		keys = updateReach(a.caller, a.object, updates, keys, map[string]any{}, fields)
+	}
+	_, err = lockUpdateMasters(ctx, a.db(), a.caller, a.object, a.target, nil, true, keys, fields)
+	return err
+}
+
 func (a *approvalRun) submit(ctx context.Context, r ApprovalRequest) error {
 	var err error
 	if a.object, a.target, err = a.recordOf(ctx, r.ContextID); err != nil {
 		return err
 	}
-	// Approval actions can change any summarized field. Lock every roll-up
-	// master and the masters reachable through workflow before the detail.
-	keys, err := rollupKeys(a.object, a.caller.Catalog.RollupsOver(a.object.Name))
+	active, err := approval.Load(ctx, a.db(), a.object.Name, true)
 	if err != nil {
 		return err
 	}
-	if _, err = lockUpdateMasters(ctx, a.db(), a.caller, a.object, a.target, nil, true, keys); err != nil {
+	if err = a.lockMasters(ctx, active); err != nil {
 		return err
 	}
 	// Serialize with other submissions and with UPDATE before checking pending.
@@ -206,9 +233,7 @@ func (a *approvalRun) submit(ctx context.Context, r ApprovalRequest) error {
 		if r.SkipEntryCriteria {
 			return invalid("INVALID_OPERATION", "skipEntryCriteria needs processDefinitionNameOrId.")
 		}
-		if candidates, err = approval.Load(ctx, a.db(), a.object.Name, true); err != nil {
-			return err
-		}
+		candidates = active
 	}
 	found := false
 	for _, p := range candidates {
@@ -277,6 +302,10 @@ func (a *approvalRun) answer(ctx context.Context, r ApprovalRequest) error {
 		return err
 	}
 	if a.process, err = approval.ByID(ctx, a.db(), def); err != nil {
+		return err
+	}
+	// After the instance, as a submit does before the record.
+	if err = a.lockMasters(ctx, []approval.Process{a.process}); err != nil {
 		return err
 	}
 	admin := a.caller.Perms.System().ModifyAllData || a.caller.Perms.Bypass(a.object.Name, true)
