@@ -42,6 +42,13 @@ Likely to touch:
 
 - Which Data Loader release is pinned, and how it is fetched in CI.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Give Data Loader its own acceptance group. It needs Java and starts slowly, and the other client groups shouldn't wait for it.
+- Cache its pinned download, and cover each operation once per API. Test CSV details in Go with files it wrote.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

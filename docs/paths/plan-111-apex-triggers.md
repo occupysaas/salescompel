@@ -41,6 +41,14 @@ Likely to touch:
 
 - How many records a trigger sees per call on each entry point (the 200-record chunking).
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Every write path must be checked. Deploy one trigger that records its context, and run all the paths as a table on one tenant.
+- Context variables and `addError` rules run against the fake host from Plan 110.
+- Reuse Plan 65's order-of-execution fixture instead of building another.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

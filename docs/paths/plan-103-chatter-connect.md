@@ -43,6 +43,13 @@ Likely to touch:
 
 - Which feed item types are supported first.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Mention parsing and feed shapes need no database.
+- Feed visibility must be checked on every read path. Use one tenant with two users and a table of paths.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

@@ -41,6 +41,14 @@ Likely to touch:
 
 - Which GraphQL library, if any, and how queries translate to the SOQL engine.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Parse, validate and build the schema from an in-memory catalog, in parallel and without a database. Most cases fit there.
+- Run the execution cases as subtests on one seeded tenant.
+- A check that the schema stays fast is a timing test, so it runs only with `TIMING_TESTS=1`. Prove caching by counting builds instead.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

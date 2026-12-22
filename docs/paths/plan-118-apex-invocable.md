@@ -32,6 +32,13 @@ Likely to touch:
 - `internal/apex`, `internal/flow`, `internal/platform`
 - `docs/compat/plan-118-apex-invocable.md`
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Mapping between flow values and Apex types runs without a database.
+- One tenant and one deployed class serve the flow, process and REST callers as subtests.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

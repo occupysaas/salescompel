@@ -45,6 +45,13 @@ Likely to touch:
 - How secrets are stored and encrypted.
 - Which addresses callouts may reach by default.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Use local HTTP listeners. Inject the timeout and the address resolver, so no test waits for a real timeout or uses the network.
+- Address rules, header building and secret redaction need no database.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

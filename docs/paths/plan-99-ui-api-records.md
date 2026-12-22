@@ -42,6 +42,13 @@ Likely to touch:
 
 - Which `record-ui` and layout modes are served in the first cut.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Share one tenant for the response-shape checks and compare the shapes as subtests.
+- REST tests already prove field-level security and sharing. Check one denied field and one hidden record per endpoint here.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

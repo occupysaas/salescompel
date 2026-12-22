@@ -31,6 +31,13 @@ Likely to touch:
 - `internal/apex`, `internal/mail`
 - `docs/compat/plan-120-apex-email.md`
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Build messages in memory and compare them. Plan 79 and 80's tests cover templates and delivery.
+- One send and one inbound message with the database are enough.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

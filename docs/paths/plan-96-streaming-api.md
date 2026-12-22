@@ -40,6 +40,13 @@ Likely to touch:
 
 - Which PushTopic query features are supported.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Test the Bayeux handshake, channels and replay extension against an in-memory event source.
+- Make the long-poll timeout a setting that tests shorten, so an idle poll doesn't hold a test for its real length.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

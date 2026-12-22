@@ -9,6 +9,9 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 `path`. The design behind these rules is
 [2026-11-14-salescompel-parallel-paths-design.md](../superpowers/specs/2026-11-14-salescompel-parallel-paths-design.md).
 
+Open briefs have a "Keeping tests fast" section. It applies
+[AGENTS.md](../../AGENTS.md#keeping-tests-fast) to that plan's own risks.
+
 ## Free today
 
 Plans 106–123 (roadmap §5 item 6, Apex) were added on 2026-12-21 by maintainer decision, as track X, ahead of the first release, which they never hold up. Plan 106 (the parser and runtime architecture) needs nothing open; the core runs 106 → 108 → 109 → 110 → 111, and the other Apex plans fan out from it. Plan 19's experiment is the starting point. Voting closed for item 6. [Design](../superpowers/specs/2026-12-21-apex-paths-design.md).

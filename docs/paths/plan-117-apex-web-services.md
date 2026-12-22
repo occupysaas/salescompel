@@ -36,6 +36,13 @@ Likely to touch:
 
 - How Apex class access in profiles and permission sets is enforced.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Request and response mapping, routing and WSDL generation run without a database.
+- Check authentication and class access on one tenant, with one class for each kind of service.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

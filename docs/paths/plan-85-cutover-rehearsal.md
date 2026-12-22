@@ -42,6 +42,13 @@ Likely to touch:
 
 - Whether the rehearsal needs a second SalesCompel server or a second tenant on the same one.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Load one staging tenant once and run the report, difference and cleanup checks as subtests on it. The existing reconcile tests each load their own, at about 13 seconds a test.
+- Test the report's timings and freeze-window projection from made-up step times, without running the steps.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

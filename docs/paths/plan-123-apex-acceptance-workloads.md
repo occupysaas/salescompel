@@ -35,6 +35,13 @@ Likely to touch:
 
 - Which libraries and which pinned versions.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Give the workloads their own acceptance group, selected by changes to `internal/apex`. Other changes then never wait for them.
+- Cache the pinned sources. If one library takes more than about 15 minutes, give each library its own job.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).
