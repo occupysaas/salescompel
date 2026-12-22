@@ -46,7 +46,7 @@ Likely to touch:
 
 See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
 
-- Every language case runs in memory, in parallel. `internal/apex` must not import `internal/platform`, so a change to either doesn't slow the other's tests.
+- Every language case runs in memory, in parallel. `internal/apex` must not import `internal/platform`, so a change to the platform never reruns the Apex tests.
 - Tests set small step, CPU and heap budgets. No loop runs up to Salesforce's real limits.
 
 ## How to start

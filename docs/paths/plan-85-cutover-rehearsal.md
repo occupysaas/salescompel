@@ -46,7 +46,7 @@ Likely to touch:
 
 See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
 
-- Load one staging tenant once and run the report, difference and cleanup checks as subtests on it. The existing reconcile tests each load their own, at about 13 seconds a test.
+- Load one staging tenant once and run the report, difference and cleanup checks as subtests on it. Many of the existing reconcile tests load their own and take 10 to 17 seconds each.
 - Test the report's timings and freeze-window projection from made-up step times, without running the steps.
 
 ## How to start

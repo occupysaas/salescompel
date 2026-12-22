@@ -39,7 +39,7 @@ Likely to touch:
 
 See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
 
-- Give the workloads their own acceptance group, selected by changes to `internal/apex`. Other changes then never wait for them.
+- Give the workloads their own acceptance group, selected by changes to `internal/apex` and the packages it runs on, such as `internal/soql` and `internal/records`. Most other changes then don't wait for them.
 - Cache the pinned sources. If one library takes more than about 15 minutes, give each library its own job.
 
 ## How to start
