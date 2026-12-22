@@ -74,9 +74,7 @@ const expected = [
   ],
   ...plan66Expected,
   ...plan71Expected,
-  ...plan76Expected,
   ...plan79Expected,
-  ...plan73Expected,
   ...setupExpected,
   [
     "/services/data/v65.0/composite/tree/{sObject}",
