@@ -68,13 +68,20 @@ func TestDataLoadMigration(t *testing.T) {
 		t.Fatalf("document delete left %d children: %v", n, e)
 	}
 
-	// Only the operator (owner) touches the load tables: the records login
-	// that serves requests has no right on them, not even schema usage.
+	// Plan 84 allows the records login to read just the old-ID lookup columns.
+	var readable string
+	if e := p.QueryRow(ctx, `SELECT coalesce(string_agg(attname,',' ORDER BY attnum),'')
+		FROM pg_attribute WHERE attrelid='sc_load.id_map'::regclass AND attnum>0 AND NOT attisdropped
+		AND has_column_privilege('salescompel_records',attrelid,attnum,'SELECT')`).Scan(&readable); e != nil || readable != "tenant_id,source_id,target_id,loaded_at" {
+		t.Fatalf("records login reads id_map columns %q: %v", readable, e)
+	}
 	var loadRights bool
-	if e := p.QueryRow(ctx, `SELECT has_schema_privilege('salescompel_records','sc_load','USAGE') OR EXISTS(
+	if e := p.QueryRow(ctx, `SELECT has_schema_privilege('salescompel_records','sc_load','CREATE') OR EXISTS(
 		SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='sc_load' AND
-		(has_table_privilege('salescompel_records',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')))`).Scan(&loadRights); e != nil || loadRights {
-		t.Fatalf("records login has sc_load rights: %v %v", loadRights, e)
+		(has_table_privilege('salescompel_records',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+		OR has_any_column_privilege('salescompel_records',c.oid,'INSERT,UPDATE,REFERENCES')
+		OR (c.relname<>'id_map' AND has_any_column_privilege('salescompel_records',c.oid,'SELECT'))))`).Scan(&loadRights); e != nil || loadRights {
+		t.Fatalf("records login has extra sc_load rights: %v %v", loadRights, e)
 	}
 
 	// The records login sees only its own tenant, and every new table has
@@ -100,9 +107,12 @@ func TestDataLoadMigration(t *testing.T) {
 		if _, e := tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); e != nil {
 			t.Fatal(e)
 		}
-		var c int
-		if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_files.blobs").Scan(&c); e != nil {
+		var c, mappings int
+		if e := tx.QueryRow(ctx, "SELECT (SELECT count(*) FROM sc_files.blobs), (SELECT count(target_id) FROM sc_load.id_map)").Scan(&c, &mappings); e != nil {
 			t.Fatal(e)
+		}
+		if mappings != c {
+			t.Fatalf("tenant %s sees %d mappings and %d blobs", tenant, mappings, c)
 		}
 		return c
 	}

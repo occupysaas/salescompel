@@ -5,3 +5,7 @@ ALTER TABLE sc_load.id_map ADD COLUMN written_at timestamptz;
 UPDATE sc_load.id_map SET written_at = r.finished_at
 FROM sc_load.runs r
 WHERE r.id = id_map.run_id AND r.state = 'complete';
+
+-- A missed record GET can name its replacement under the tenant policy.
+GRANT USAGE ON SCHEMA sc_load TO salescompel_records;
+GRANT SELECT (tenant_id, source_id, target_id, loaded_at) ON sc_load.id_map TO salescompel_records;
