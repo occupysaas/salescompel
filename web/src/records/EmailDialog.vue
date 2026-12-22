@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, useId } from 'vue';
-import { t } from '../i18n';
+import { t, language, languages } from '../i18n';
+import { sessionDateFormat } from '../session.ts';
 import AppModal from '../app/AppModal.vue';
 import EmailTemplatePicker from './EmailTemplatePicker.vue';
 import EmailAttachments from './EmailAttachments.vue';
-import { ApiError } from '../api.ts';
+import { api, ApiError } from '../api.ts';
+import { bounceWarning, clearBounce, type Bounce } from './bounce-state.ts';
 import { errorKey, unknownCode } from '../error-messages.ts';
 import { errorCode } from './errors.ts';
 import { emailDefaults, sendEmail, type EmailForm } from './email-state.ts';
@@ -12,7 +14,7 @@ import { TemplateState, templatesOffered } from './email-template-state.ts';
 import { AttachmentsState, listRefusal } from './email-attachments-state.ts';
 import { formatSize } from './notes-state.ts';
 
-const props = defineProps<{ object: string; id: string; email?: string }>();
+const props = defineProps<{ object: string; id: string; email?: string; bounce?: Bounce | null }>();
 const emit = defineEmits<{ sent: [] }>();
 const modal = ref<InstanceType<typeof AppModal>>();
 const subjectInput = ref<HTMLInputElement>();
@@ -28,11 +30,31 @@ const dirty = computed(() => (['to', 'cc', 'bcc', 'subject', 'body'] as const).s
 // A template is merged for the record, whose Email the server always adds (D79-06), so it is shown as fixed.
 const fixedRecipient = computed(() => templates.chosen && form.value.recipientId ? props.email ?? '' : '');
 const ids = Object.fromEntries(['to', 'cc', 'bcc', 'subject', 'body'].map(f => [f, `${formId}-${f}`]));
+// A bounced address among the recipients stops Send until it is taken out or confirmed (D80-12). A confirmation
+// holds for this dialog's life: the record view loads it fresh, with the cleared fields.
+const confirmed = ref(false), confirming = ref(false), confirmError = ref('');
+const warning = computed(() => confirmed.value ? null : bounceWarning(props.bounce ?? null, form.value, fixedRecipient.value));
+function bouncedOn(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const locale = languages.find(l => l.code === language.value)?.bcp47;
+  return sessionDateFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+async function confirmAddress() {
+  if (confirming.value) return;
+  confirming.value = true; confirmError.value = '';
+  try {
+    await api(`sobjects/${encodeURIComponent(props.object)}/${encodeURIComponent(props.id)}`, 'PATCH', clearBounce);
+    confirmed.value = true;
+  } catch (e) {
+    confirmError.value = e instanceof ApiError && e.message && e.message !== e.code ? e.message : t(errorKey(errorCode(e)));
+  } finally { confirming.value = false; }
+}
 
 function open() {
   form.value = { ...blank(), ...emailDefaults(props.object, { Id: props.id, Email: props.email }) };
   start.value = { ...form.value };
-  error.value = ''; code.value = undefined;
+  error.value = ''; code.value = undefined; confirmError.value = '';
   void templates.open(offered.value);
   void attachments.open(props.id);
   modal.value?.open();
@@ -41,7 +63,7 @@ function set(field: 'to' | 'cc' | 'bcc' | 'subject' | 'body', event: Event) { fo
 function close() { if (!sending.value) modal.value?.close(); }
 async function templateRemoved() { await nextTick(); subjectInput.value?.focus(); }
 async function send() {
-  if (sending.value || attachments.uploading) return;
+  if (sending.value || attachments.uploading || warning.value) return;
   const refused = listRefusal(attachments.items);
   if (refused) { error.value = t(refused.key, { count: refused.count ?? 0, limit: formatSize(refused.bytes ?? null) }); code.value = undefined; return; }
   sending.value = true; error.value = ''; code.value = undefined;
@@ -63,6 +85,18 @@ defineExpose({ open });
 <template>
   <AppModal ref="modal" :title="t('email.title')" :busy="sending" :dirty="dirty" :error="error || undefined" :error-code="code" @close="close">
     <form :id="formId" class="email-form" @submit.prevent="send">
+      <div v-if="warning" class="email-bounce" role="alert" data-bounce>
+        <p><strong>{{ t('email.bounce.title') }}</strong>{{ ' ' }}{{ t('email.bounce.text') }}</p>
+        <dl>
+          <dt>{{ t('email.bounce.address') }}</dt><dd><bdi dir="ltr">{{ warning.address }}</bdi></dd>
+          <dt>{{ t('email.bounce.date') }}</dt><dd><bdi>{{ bouncedOn(warning.date) }}</bdi></dd>
+          <template v-if="warning.reason"><dt>{{ t('email.bounce.reason') }}</dt><dd><bdi>{{ warning.reason }}</bdi></dd></template>
+        </dl>
+        <p v-if="warning.byTemplate">{{ t('email.bounce.byTemplate') }}</p>
+        <p v-if="warning.canConfirm"><button type="button" :disabled="sending || confirming" @click="confirmAddress">{{ t('email.bounce.confirm') }}</button></p>
+        <p v-else>{{ t('email.bounce.noAccess') }}</p>
+        <p v-if="confirmError" class="p-error" role="alert"><bdi>{{ confirmError }}</bdi></p>
+      </div>
       <template v-for="field in addresses" :key="field">
         <label :for="ids[field]">{{ t('email.' + field) }}</label>
         <input :id="ids[field]" :value="form[field]" @input="set(field, $event)" type="text" inputmode="email" autocomplete="off" dir="ltr"
@@ -81,7 +115,7 @@ defineExpose({ open });
     </form>
     <template #footer>
       <button type="button" :disabled="sending" @click="close">{{ t('action.cancel') }}</button>
-      <button type="submit" :form="formId" :disabled="sending || !!attachments.uploading || (!form.to.trim() && !fixedRecipient)">{{ t(sending ? 'email.sending' : 'email.send') }}</button>
+      <button type="submit" :form="formId" :disabled="sending || !!attachments.uploading || !!warning || (!form.to.trim() && !fixedRecipient)">{{ t(sending ? 'email.sending' : 'email.send') }}</button>
     </template>
   </AppModal>
 </template>
@@ -90,5 +124,9 @@ defineExpose({ open });
 .email-form label { margin-block-start: .5rem; font-weight: 600; }
 .email-hint { margin: .25rem 0 0; font-size: .875rem; }
 .email-fixed { font-weight: 600; }
+.email-bounce { border: 2px solid currentColor; border-radius: .25rem; padding: .5rem .75rem; margin-block-end: .5rem; }
+.email-bounce p, .email-bounce dl { margin: .25rem 0; }
+.email-bounce dt { font-weight: 600; }
+.email-bounce dd { margin: 0 0 .25rem; overflow-wrap: anywhere; }
 textarea { resize: vertical; }
 </style>

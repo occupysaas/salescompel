@@ -30,6 +30,7 @@ import WorkflowRules from "./setup/WorkflowRules.vue";
 import AssignmentRules from "./setup/AssignmentRules.vue";
 import WorkflowRuleDetail from "./setup/WorkflowRuleDetail.vue";
 import AssignmentRuleDetail from "./setup/AssignmentRuleDetail.vue";
+import EmailDeliverability from "./setup/EmailDeliverability.vue";
 import ObjectList from "./records/ObjectList.vue";
 import RecordPage from "./records/RecordPage.vue";
 import RelatedListPage from "./records/RelatedListPage.vue";
@@ -46,7 +47,7 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     ...appRoutes({ flowRun: FlowRun, pausedFlows: PausedFlows, analytics: AnalyticsHome, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
-      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, recycleBin: RecycleBin, setupHome: SetupHome, validationRules: ValidationRules, validationRuleEditor: ValidationRuleEditor, formulaFields: FormulaFields, formulaFieldEditor: FormulaFieldEditor, flows: Flows, flowDetail: FlowDetail, flowFailures: FlowFailures, flowFailureDetail: FlowFailureDetail, workflowRules: WorkflowRules, workflowRuleDetail: WorkflowRuleDetail, assignmentRules: AssignmentRules, assignmentRuleDetail: AssignmentRuleDetail, notFound: AppNotFound, unavailable: Unavailable }),
+      leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, recycleBin: RecycleBin, setupHome: SetupHome, validationRules: ValidationRules, validationRuleEditor: ValidationRuleEditor, formulaFields: FormulaFields, formulaFieldEditor: FormulaFieldEditor, flows: Flows, flowDetail: FlowDetail, flowFailures: FlowFailures, flowFailureDetail: FlowFailureDetail, workflowRules: WorkflowRules, workflowRuleDetail: WorkflowRuleDetail, assignmentRules: AssignmentRules, assignmentRuleDetail: AssignmentRuleDetail, emailDeliverability: EmailDeliverability, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   // Opening or closing a modal keeps the page's scroll position.
   scrollBehavior: (to, from) => keepsScroll(to, from) ? false : { top: 0 },

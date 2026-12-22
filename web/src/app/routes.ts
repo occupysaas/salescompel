@@ -46,6 +46,7 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'setup/flow-failures/:id', component: components.flowFailureDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
       { path: 'setup/workflow-rules', component: components.workflowRules ?? {}, props: to => ({ object: typeof to.query.object === 'string' ? to.query.object : '' }) },
       { path: 'setup/assignment-rules', component: components.assignmentRules ?? {} },
+      { path: 'setup/email-deliverability', component: components.emailDeliverability ?? {} },
       { path: 'setup/workflow-rules/:id', component: components.workflowRuleDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
       { path: 'setup/assignment-rules/:id', component: components.assignmentRuleDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
       { path: 'recycle-bin', component: components.recycleBin ?? {} },
