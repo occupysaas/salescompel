@@ -20,7 +20,8 @@ salescompel import dry-run --tenant acme \
 
 ```text
 salescompel import dry-run --tenant <tenant> [--metadata <zip>] [--out <dir>]
-    [--force] [--namespace <ns>] [--max-entry-size <bytes>] <input>...
+    [--force] [--namespace <ns>] [--base <bundle>] [--max-entry-size <bytes>]
+    <input>...
 ```
 
 | Flag | Meaning |
@@ -30,6 +31,7 @@ salescompel import dry-run --tenant <tenant> [--metadata <zip>] [--out <dir>]
 | `--out` | Report folder. Default `./dry-run-report`. |
 | `--force` | Overwrite an existing `report.json` in `--out`. |
 | `--namespace` | The org's own package namespace. Components in other namespaces are reported as packages. |
+| `--base` | For a delta bundle: the bundle it continues, to compare it with. See below. |
 | `--max-entry-size` | Largest data entry in bytes. Default 10 GB. Raise it for a genuine very large file. |
 
 The inputs can be:
@@ -42,6 +44,18 @@ The inputs can be:
 
 The kind is detected. A bundle can't be mixed with other inputs or with
 `--metadata`. Parts of one object are merged when their headers match.
+
+A **delta bundle** (`salescompel extract --since`) holds only what changed.
+The dry run checks its rows and files like any bundle and adds what a delta
+is about: its time span (`delta-bundle`), per object the changed and deleted
+records (`delta-object`), and every object whose deletions the source could
+not list in full (`delta-deletions-incomplete`). Pass the earlier bundle as
+`--base` and the report also checks that it is the bundle the delta was
+extracted from (`delta-base-mismatch` if not), splits changed records from
+new ones, counts deleted records the base never held, and names fields that
+were added or removed since (`delta-columns-changed`). `--base` with an input
+that is not a delta is an error. The base is read in full, so the run takes
+about as long as a dry run of the base.
 
 A dry run has no time limit, because a large export takes as long as it takes.
 Press Ctrl-C to stop it; no report is written then. Nothing in the database is

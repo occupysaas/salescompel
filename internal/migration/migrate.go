@@ -309,12 +309,18 @@ func manifest() []change {
 	}
 	sum44 := sha256.Sum256(sql44)
 	m = append(m, change{Entry{44, "approval processes", hex.EncodeToString(sum44[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql44)); return err }})
-	sql45, err := sources.ReadFile("migrations/0045_email_deliverability.sql")
+	sql45, err := sources.ReadFile("migrations/0045_load_written_at.sql")
 	if err != nil {
 		panic(err)
 	}
 	sum45 := sha256.Sum256(sql45)
-	m = append(m, change{Entry{45, "email deliverability", hex.EncodeToString(sum45[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql45)); return err }})
+	m = append(m, change{Entry{45, "load written at", hex.EncodeToString(sum45[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql45)); return err }})
+	sql46, err := sources.ReadFile("migrations/0046_email_deliverability.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum46 := sha256.Sum256(sql46)
+	m = append(m, change{Entry{46, "email deliverability", hex.EncodeToString(sum46[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql46)); return err }})
 	return m
 
 }

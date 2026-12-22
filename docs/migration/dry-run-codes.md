@@ -104,11 +104,11 @@ A file under `metadata/`, `data/` or `files/` is not listed in the manifest.
 
 ## folder-unknown
 
-A bundle holds an entry outside `manifest.json`, `metadata/`, `data/` and `files/`.
+A bundle holds an entry outside `manifest.json`, `metadata/`, `data/`, `files/` and `deleted/`.
 
 **After a load:** The entry is ignored. This is a warning, not invalid.
 
-**To remove it:** Remove the entry, or move it into one of the four places.
+**To remove it:** Remove the entry, or move it into one of the five places.
 
 ## input-empty
 
@@ -520,6 +520,86 @@ A bundle's manifest lists something the extractor could not read, such as a fiel
 
 **To remove it:** Give the extracting user access and extract again.
 
+## delta-bundle
+
+The input is a delta bundle: `salescompel extract --since` wrote it, and it holds only the records changed, and the records deleted, in the time span the message gives. This is information.
+
+**After a load:** This build can't load a delta; `import load` refuses it. Load the full bundle it continues.
+
+**To remove it:** Nothing is needed.
+
+## delta-object
+
+One line per object the delta touches, with the number of changed or new records and of deleted records. With `--base`, the line splits changed from new, gives the size of the object in the base, and says how many deleted records the base never held. This is information.
+
+**After a load:** Nothing; see `delta-bundle`.
+
+**To remove it:** Nothing is needed.
+
+## delta-object-full
+
+The object has no `SystemModstamp` or `LastModifiedDate`, so the extractor can't tell which of its records changed and the delta holds all of them. This is information.
+
+**After a load:** Nothing; see `delta-bundle`.
+
+**To remove it:** Nothing is needed.
+
+## delta-deletions-incomplete
+
+The source could not list every deletion of this object for the delta's time span. Either the span began before the source's deletion list does (Salesforce keeps about 15 days, less after the Recycle Bin is emptied), and the message gives the time the list begins, or the source refused the request, and the message gives its error code. The changed records of the object are complete; only deletions may be missing. This is a warning.
+
+**After a load:** A record deleted in the source before the list begins is not named in the delta, so it would stay in SalesCompel.
+
+**To remove it:** Take a full extraction, or take deltas more often than every 15 days.
+
+## delta-deletions-unlisted
+
+The source never lists deletions for these objects (their describe says `replicateable` is false). The message names them. This is information: most such objects can't be deleted, or are setup data.
+
+**After a load:** A record of one of these objects that was deleted in the source is not named in the delta.
+
+**To remove it:** Take a full extraction if one of these objects matters to you.
+
+## delta-base-not-given
+
+The delta was read alone. Its rows and files were checked, but not compared with the bundle it continues. This is information.
+
+**After a load:** Nothing; see `delta-bundle`.
+
+**To remove it:** Pass `--base <bundle>` with the earlier bundle.
+
+## delta-base-mismatch
+
+The bundle given with `--base` can't be compared with this delta: it is not a valid bundle, it is not the bundle the delta was extracted from (the delta records its base's `manifest.json` hash), or the two come from different orgs. This is a blocker, and the report is invalid.
+
+**After a load:** Nothing is loaded.
+
+**To remove it:** Pass the bundle that was given to `extract --since`.
+
+## delta-base-is-delta
+
+The bundle given with `--base` is the one this delta continues, and it is a delta too (a chain: full bundle, delta, delta). It holds only a part of the org's records, so the report does not split changed records from new ones or count against it. This is information.
+
+**After a load:** Nothing; see `delta-bundle`.
+
+**To remove it:** Nothing is needed.
+
+## delta-base-gap
+
+The delta was extracted with a time, not a bundle, and that time is later than the time the base covers the source up to. Changes made in between are in neither bundle. This is a warning.
+
+**After a load:** Those changes are missing.
+
+**To remove it:** Extract the delta again with `--since <base bundle>`.
+
+## delta-columns-changed
+
+The object's CSV header in the delta differs from the base's: fields were added to or removed from the object, or became visible or hidden to the extracting user, since the base. The message names them. This is a warning.
+
+**After a load:** Nothing; see `delta-bundle`. The delta's metadata is a full copy and describes the new fields.
+
+**To remove it:** Nothing is needed if the change was intended.
+
 ## file-orphan
 
 A binary file in the input has no Attachment or ContentVersion row that points at it. It is reported with classification `inaccessible`, as a warning. The count is not reported when a file object could not be read in full, or when a file object lacks its key column (`Id`, or `SalesCompelFileSha256` in a bundle).
@@ -563,7 +643,7 @@ report the count per code is per object and pass.
 
 The row's source ID could not be kept, so the record got a new ID. The report gives a reason: `prefix-mismatch` (the ID's three-character prefix is not the object's), `id-taken` (another record already has that ID) or `id-malformed` (an 18-character ID whose checksum characters are wrong). An ID that cannot be keyed at all fails the row with `MALFORMED_ID` in `errors/<Object>.csv` instead of being remapped.
 
-**After a load:** The record exists under a new ID. The load remembers the source ID, so references to it resolve, and a rerun does not load the row again. Looking up a record by its old ID is not supported yet. This is a warning.
+**After a load:** The record exists under a new ID. The load remembers the source ID, so references to it resolve, and a rerun does not load the row again. A REST `GET` of the record by its old ID answers 404 with a message that names the new ID ([D84-10](../compat/plan-84-delta-load.md#decisions)). This is a warning.
 
 **To remove it:** Nothing is needed for the data. For `prefix-mismatch` on a custom object, load into a tenant where the object has no records, so it can take the source prefix.
 
@@ -701,3 +781,38 @@ The loader could not find a person account for this Contact's AccountId.
 
 **To remove it:** Include the matching Account row with IsPersonAccount set
 to true and resolve any Account load errors.
+
+## delta-conflict-kept
+
+SalesCompel kept a local edit. Review the listed fields before retrying with overwrite.
+
+## delta-conflict-overwritten
+
+The delta replaced a local edit under the overwrite policy.
+
+## delete-not-loaded
+
+No loaded record matched the deletion. Check the base load for failures.
+
+## delete-already-deleted
+
+The record was already absent or in the recycle bin.
+
+## delta-maybe-deleted
+
+The record was missing from a full object copy. Check the source before deleting it.
+
+## delta-deletions-incomplete
+
+The source could not list all deletions. Review the gap before cutover.
+
+## delta-user-not-updated
+
+A field in the delta differs from the mapped user. The loader leaves the user
+unchanged. Review the source row and apply any needed changes in Setup.
+
+## delta-delete-invalid-target
+
+The mapped ID belongs to a different object, the object has no table or
+the record cannot go to the recycle bin. The deletion failed. Check the
+object name in the deletion file and the ID mapping before retrying.

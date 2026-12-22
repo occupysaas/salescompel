@@ -15,7 +15,7 @@ import (
 	"salescompel/internal/reconcile"
 )
 
-const reconcileUsage = "usage: salescompel import reconcile --tenant <tenant> [--source-org <id>] [--metadata <zip>] [--run <id>] [--out <dir>] [--force] [--namespace <ns>] [--max-entry-size <bytes>] <input>..."
+const reconcileUsage = "usage: salescompel import reconcile --tenant <tenant> [--source-org <id>] [--metadata <zip>] [--run <id>] [--base <bundle>]... [--out <dir>] [--force] [--namespace <ns>] [--max-entry-size <bytes>] <input>..."
 
 func parseReconcile(args []string) (reconcile.Options, error) {
 	o := reconcile.Options{Limits: bundle.DefaultLimits, Chunk: 200}
@@ -25,6 +25,13 @@ func parseReconcile(args []string) (reconcile.Options, error) {
 	fs.StringVar(&o.SourceOrg, "source-org", "", "source org ID")
 	fs.StringVar(&o.Metadata, "metadata", "", "metadata ZIP")
 	fs.StringVar(&o.RunID, "run", "", "completed load run ID")
+	fs.Func("base", "base bundle, repeat oldest first", func(path string) error {
+		if path == "" {
+			return errors.New(reconcileUsage)
+		}
+		o.Bases = append(o.Bases, path)
+		return nil
+	})
 	fs.StringVar(&o.Out, "out", "./reconcile-report", "report directory")
 	fs.BoolVar(&o.Force, "force", false, "overwrite an existing report")
 	fs.StringVar(&o.Namespace, "namespace", "", "package namespace")

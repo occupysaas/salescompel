@@ -196,7 +196,7 @@ G80-11.
 Each is a SalesCompel choice (assumed) unless it names a source. The plan's
 task notes hold the details.
 
-- **Storage.** The migration is `0045_email_deliverability.sql` on the
+- **Storage.** The migration is `0046_email_deliverability.sql` on the
   branch; it takes its final number at merge (`CONTRIBUTING.md`, "Migration
   numbers"). In the `sc_bin` tables the opt-out column is nullable without a
   default, as every bin column; rows binned before the upgrade read false.

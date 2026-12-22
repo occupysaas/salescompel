@@ -209,7 +209,7 @@ become `inaccessible` with `MALFORMED_QUERY`).
 | G47-11 | Closed by [Plan 46](plan-46-reconciliation-export.md). Connected candidate extraction includes files, and the export round trip compares downloaded bytes. | Plan 46 |
 | G47-12 | REST only: Bulk API 2.0 for data is a follow-up once Plan 32 gives SalesCompel a Bulk API that CI can test | Plan 32, then a follow-up plan |
 | G47-13 | Field-level security and sharing are invisible: hidden fields and rows can't be named, so they are not in `inaccessible`. The guide recommends an administrator with View All Data, and the run summary states the visibility scope | none possible from the API; docs and the summary line |
-| G47-14 | No resume: a failed run starts again from the beginning | roadmap §5 (deltas) |
+| G47-14 | ~~No resume: a failed run starts again from the beginning~~ Closed by [Plan 83](plan-83-delta-extraction.md): `--resume` continues a failed run | closed |
 | G47-15 | The retrieve deadline (30 minutes) is one budget across all split retrieves, not per retrieve | a large org needing a split |
 | G47-16 | When the retrieve is split per type, Profile and PermissionSet files only hold access to components in the same retrieve, so they are thinner than a single retrieve's | a large org needing a split; a second pass for Profile and PermissionSet |
 | G47-17 | An org whose metadata unpacks to over 4 GiB cannot be extracted (D47-19) | a real org that large |

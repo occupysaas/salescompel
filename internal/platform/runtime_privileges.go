@@ -54,8 +54,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		bin := schema == "sc_bin" && (recordTables[table] || table == "opportunity_history" || custom)
 		// Bulk API, file-body and flow tables (Plans 32, 45, 71) take the record tables' rules too.
 		record := (schema == "public" && recordTables[table]) || (schema == "sc_records" && custom) || bin || schema == "sc_bulk" || schema == "sc_files" || schema == "sc_flow"
-		// Data-load state (Plan 45) is the operator's alone: tenant-scoped,
-		// and no runtime login has any right on it.
+		// The old-ID lookup below is the only runtime access to load state.
 		loadState := schema == "sc_load"
 		history := schema == "public" && table == "opportunity_history"
 		meta := schema == "sc_catalog" && catalog[table]
@@ -132,8 +131,12 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		if tenantID && strings.Join(readable, ",") != "id" {
 			return false, nil
 		}
+		idMap := group == "salescompel_records" && loadState && table == "id_map"
+		if idMap && strings.Join(readable, ",") != "tenant_id,source_id,target_id,loaded_at" {
+			return false, nil
+		}
 		for i, wantIndex := range []int{0, 1, 2, 5} {
-			if !want[wantIndex] && columns[i] && !(appLockColumn && wantIndex == 2) && !(identityUser && wantIndex == 0) && !(tenantID && wantIndex == 0) {
+			if !want[wantIndex] && columns[i] && !(appLockColumn && wantIndex == 2) && !((identityUser || tenantID || idMap) && wantIndex == 0) {
 				return false, nil
 			}
 		}
