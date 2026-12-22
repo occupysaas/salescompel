@@ -334,9 +334,12 @@ See the [record](compat/plan-43-reports-dashboards.md).
   [record](compat/plan-47-connected-extraction.md)).
 - A delta extraction lists deletions only as far back as the source does
   (about 15 days in Salesforce) and says which objects that leaves
-  incomplete; a resumed extraction reads the object it was cut off in
-  again; a delta can't be loaded yet (G83-03, G83-06, G83-08,
-  [record](compat/plan-83-delta-extraction.md)).
+  incomplete. A resumed extraction reads the interrupted object again
+  (G83-03, G83-06, [record](compat/plan-83-delta-extraction.md)).
+- A delta load keeps local edits unless you choose `--on-conflict overwrite`.
+  It cannot merge individual fields. It reports changes to mapped users
+  and possible deletions from full copies for manual review (G84-01 to
+  G84-04, [record](compat/plan-84-delta-load.md#gaps)).
 - An export leaves out the recycle bin and earlier load runs. Reconcile
   compares records and files, not permissions, sharing or reports (G46-02
   to G46-04, [record](compat/plan-46-reconciliation-export.md)).

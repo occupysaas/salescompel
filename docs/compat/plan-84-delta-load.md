@@ -1,8 +1,8 @@
 # Plan 84 — Delta load: observations, decisions and gaps
 
-Status: 2026-12-22. Observation (Task 1), decisions and gaps of
+Status: 2026-12-22. Observations, decisions and gaps for
 [Plan 84](../superpowers/specs/2026-12-21-plan-84-delta-load-design.md)
-(design). Issue [#146](https://github.com/occupysaas/salescompel/issues/146).
+in review. Issue [#146](https://github.com/occupysaas/salescompel/issues/146).
 Builds on [Plan 83](plan-83-delta-extraction.md) (delta bundles) and
 [Plan 45](plan-45-data-load.md) (the load).
 
@@ -39,17 +39,33 @@ the spec.
 
 | ID | Topic | Decision | Basis |
 | --- | --- | --- | --- |
-| D84-01 | Conflicts | A record changed in SalesCompel since the load wrote it is kept and reported (`delta-conflict-kept`, exit 4); `--on-conflict overwrite` applies the delta and reports `delta-conflict-overwritten`. | design |
-| D84-02 | Deletions | Deleted rows go to the recycle bin, in load mode. No hard delete is offered. Children listed in their own `deleted/` files after a cascade are `delete-already-deleted`. | design; observed (probe 1: children are listed) |
-| D84-03 | Order | A delta is refused unless its base hash equals the manifest hash of the tenant's last completed run for that source org (exit 3). `--base-run <id>` asserts the order for a time-based delta or an old run. A delta already loaded is refused with exit 0. | design |
-| D84-04 | Conflict detection | `sc_load.id_map.written_at`, backfilled from `runs.finished_at`. Any `SystemModstamp` later than it is a SalesCompel edit. Every load write moves it. | design |
+| D84-01 | Conflicts | Equal rows are `unchanged`. Otherwise the load keeps local edits (`delta-conflict-kept`, exit 4) unless given `--on-conflict overwrite` (`delta-conflict-overwritten`). A retry of the latest delta applies only kept rows. | design |
+| D84-02 | Deletions | After references and before files, the load moves records to the recycle bin in reverse plan order. It rechecks children after a parent cascade and marks those already in the bin `delete-already-deleted`. It keeps the parent if deleting it would delete a kept child. | design; observed (probe 1: children are listed) |
+| D84-03 | Order | A delta is refused unless its base hash equals the manifest hash of the tenant's last completed run for that source org (exit 3). `--base-run <id>` asserts the order for a time-based delta or an old run. It cannot override a known mismatch. A repeat exits 0 without changes except for D84-01 retries. | design |
+| D84-04 | Conflict detection | `sc_load.id_map.written_at`, backfilled from `runs.finished_at`. Load writes stamp the mapping in the same transaction. A later `SystemModstamp` counts as an edit. A null stamp disables the check. | design |
 | D84-05 | Empty cells | An empty cell on update sets the field to null; a delta row is the whole record. | design |
 | D84-06 | Audit fields | Load mode accepts `LastModifiedDate` and `LastModifiedById` from the source on update; `CreatedDate` and `CreatedById` are unchanged. | design |
 | D84-07 | Recycle bin rows | A mapped row whose target is in the recycle bin is undeleted, then updated (`restored`). Salesforce's own undelete shows up as a change (probe 3, assumed). | design; assumed |
-| D84-08 | Full-copied objects | Mapped records missing from a `delta.fullObjects` copy are listed as `delta-maybe-deleted`, never deleted. | design |
-| D84-09 | Users | New users are created or mapped as in Plan 45. Changes to mapped users are reported, not applied. | design |
-| D84-10 | Old-ID lookup (G45-05) | `GET sobjects/<Object>/<old id>` for a remapped ID answers 404 `NOT_FOUND` with the new ID in the message, never a redirect. | design |
-| D84-11 | Reconcile | A delta alone is compared row by row, with listed deletions checked and no reverse check. With `--base` (repeatable, oldest first) the combined view is compared in full. | design |
+| D84-08 | Full-copied objects | Only live mapped records missing from a `delta.fullObjects` copy count as `delta-maybe-deleted`. These and `delta-deletions-incomplete` are warnings (exit 4). Neither causes a delete. | design |
+| D84-09 | Users | New users are created or mapped as in Plan 45. Mapped users stay unchanged. Differences produce `delta-user-not-updated`. | design |
+| D84-10 | Old-ID lookup (G45-05) | On a missing record, `GET sobjects/<Object>/<old id>` adds the new ID to the 404 `NOT_FOUND` message only if the latest remap points to the requested object. No redirect. | design |
+| D84-11 | Reconcile | A delta alone is compared row by row, with listed deletions checked and no reverse check. With `--base` (repeatable, oldest first), reconcile checks manifest links and compares the combined view. It follows `baseRun` for an older run without a hash. The reverse check excludes records mapped only to other source orgs. | design |
+
+### Run and report details
+
+- The run records `manifestSha256` when it opens. Only completed runs
+  count for order. For equal finish times the highest run ID wins.
+- Inserts keep the outcome `loaded` and count as inserted. The references
+  pass also finds updated and restored rows in `sc_load.row_outcomes`.
+  A failed reference replaces the row outcome but leaves the first pass
+  count intact.
+- Data rows start at 1. Deletion row N uses `-N` in `row_outcomes`. Missing
+  IDs from full copies follow in source ID order at successively lower
+  numbers. They are stored as skips and counted as warnings.
+- Conflicts keep `target_id` and `edited_at` in `row_outcomes` so a later
+  edit cannot change a rebuilt report. The CSV lists IDs, edit time and field names. It omits field values.
+- For D84-10, `salescompel_records` can read only `tenant_id`, `source_id`,
+  `target_id` and `loaded_at` on `sc_load.id_map`. Tenant row security applies.
 
 ## Gaps
 
@@ -58,12 +74,44 @@ the spec.
 | G84-01 | No field-level merge of a record changed on both sides. | a merge design, if teams need it |
 | G84-02 | `delta-maybe-deleted` records of full-copied objects are not deleted automatically. | operator review; a flag if asked |
 | G84-03 | Changes to existing users in a delta are reported, not applied. | a user-update design |
-| G84-04 | Any SalesCompel write counts as a conflict, including a recomputed roll-up. | comparing columns instead of the stamp |
+| G84-04 | For a differing row, even a local roll-up recompute can count as a conflict. | comparing columns instead of the stamp |
 | G84-05 | Merge was not observed (probe 2): REST has none and Apex is off. What `Account/deleted` and the reparented Contacts' `SystemModstamp` show is assumed. A merge missed as a change would leave a Contact under the old Account in the tenant. | a merge through SOAP on an authorized org, or the public merge page |
 | G84-06 | Undelete was not observed (probe 3): REST has none. Whether `SystemModstamp` moves is assumed. If it does not, a restored record stays deleted in the tenant. | an undelete through SOAP or the UI on an authorized org |
 | G84-07 | `latestDateCovered` of the `deleted` resource lagged the request by about 15 hours on this org, so a delta's `coveredUntil` can be much earlier than its run start (D83-05). Deltas then overlap more; they stay correct. | none needed; seen once |
 | G84-08 | A stage change moves the `SystemModstamp` of the older history rows too (probe 4), so a delta holds more `OpportunityHistory` rows than the new ones. They are updates of mapped rows with equal values and count as `unchanged`; observed on one Opportunity. | more observations |
+| G84-09 | Chain reconcile keeps an index per object, estimated at 100–150 MB per million changed IDs. | spill large indexes to disk |
+| G84-10 | New bytes for an already mapped ContentVersion are ignored without warning. | send a new version ID or warn on a changed hash |
+| G84-11 | A mapped Attachment with a missing body file fails with `file-missing` even if its hash is unchanged. | supply the file or reuse the stored body after checking the hash |
+| G84-12 | Recomputing a Campaign, Quote or Opportunity can advance `written_at` even if the parent stayed unchanged. This can hide a local edit. | stamp only parents actually written |
+| G84-13 | If the catalog lookup fails for a full copy, the load silently skips the missing-record check. | report the lookup failure |
+| G84-14 | A mismatch between a mapped Contact and the person account's generated Contact can give `person-account-missing` even when the account exists. | a distinct error for the mismatch |
+| G84-15 | The references pass writes deferred fields on touched rows even when all are null. | skip writes when the values already match |
 
 ## Evidence
 
-Filled in by later tasks.
+These Go tests use synthetic data. The Salesforce observations are above.
+
+| Decision | Tests |
+| --- | --- |
+| D84-01 | `TestDeltaConflictKept`, `TestDeltaConflictOverwritten`, `TestDeltaConflictRerun`, `TestDeltaConflictsFile`, `TestDeltaReportDeletionConflict` |
+| D84-02 | `TestDeltaDeleteToBin`, `TestDeltaDeleteCascadeListed`, `TestDeltaDeleteKeptChild`, `TestDeltaDeleteRecomputesTotals` |
+| D84-03 | `TestDeltaChainInOrder`, `TestDeltaChainLegacyBase`, `TestDeltaChainOtherOrg`, `TestDeltaChainUnfinished`, `TestImportLoadDeltaOrder` |
+| D84-04 | `TestWrittenAtBackfill`, `TestWrittenAtFollowsLoadWrites`, `TestWrittenAtMapScope`, `TestDeltaRepeatedTenantEdit` |
+| D84-05 | `TestDeltaEmptyCellNulls`, `TestDeltaReferenceCleared`, `TestDeltaReferencePassTwoFailure` |
+| D84-06 | `TestLoadUpdateTakesLastModified`, `TestLoadUpdateRefusesCreatedDate` |
+| D84-07 | `TestDeltaRowRestored`, `TestDeltaRowPurged`, `TestDeltaReferenceRestored`, `TestDeltaAttachmentRestoreAndPurge` |
+| D84-08 | `TestDeltaMaybeDeleted`, `TestDeltaMaybeDeletedOnlyLiveRecords`, `TestDeltaReportCounts` |
+| D84-09 | `TestDeltaUserChangeReported` |
+| D84-10 | `TestGetRemappedIDNamesNewID`, `TestDataLoadMigration`, `TestRuntimeRejectsExtraSetupGrants` |
+| D84-11 | `TestReconcileDeltaAlone`, `TestReconcileDeltaDeletionOnly`, `TestReconcileChain`, `TestReconcileChainRestore`, `TestReconcileChainOutOfOrder`, `TestReconcileChainLegacyBase`, `TestReconcileChainOtherSourceOrg` |
+
+| Design acceptance item | Evidence |
+| --- | --- |
+| Base plus delta, including files and links, reconciles with exit 0 | `TestDeltaLoadEndToEnd`, `TestDeltaReparentedChildSurvivesDelete`, `TestDeltaNewContentVersion`, `TestDeltaNewLinkOldDocument` |
+| Keep and report local edits, exit 4, retry with overwrite | `TestDeltaConflictKept`, `TestDeltaReportExit`, `TestDeltaConflictRerun`, `TestDeltaFileConflictRetry` |
+| Equal overlap row stays unchanged | `TestDeltaRepeatedRowUnchanged`, `TestDeltaRepeatedTenantEdit` |
+| Wrong order, duplicate and time-based delta without a base run | `TestDeltaChainOutOfOrder`, `TestDeltaChainAlreadyLoaded`, `TestDeltaChainTimeBased` |
+| Deletion gaps and missing rows warn without deleting | `TestDeltaDeletionGapsReported`, `TestDeltaMaybeDeleted`, `TestDeltaMaybeDeletedOnlyLiveRecords` |
+| Load skips automation | `TestLoadUpdateDeleteRunNoAutomation` (workflow and flows), `TestAssignmentSkipsLoadConvertAndMasterSave` (assignment). The load guard in `internal/records/duplicate_rules.go` skips duplicate rules. |
+| Stop and resume | `TestDeltaResumeAtDeletionsBoundary`, `TestDeltaResumeAcrossDeletions`, `TestDeltaDeletePendingCascadeResume` |
+| Old ID returns 404 naming the new ID | `TestGetRemappedIDNamesNewID` |
