@@ -193,7 +193,7 @@ func (s *deleteStep) deleteRow(ctx context.Context, tx pgx.Tx, ops *records.Tx, 
 		return nil
 	}
 	if object != o.Name || o.Table == "" || !metadata.Recyclable(o) {
-		out.Kind, out.Code, out.Fields = kindFailed, "INVALID_CROSS_REFERENCE_KEY", []string{"Id"}
+		out.Kind, out.Code, out.Fields = kindFailed, codeDeleteInvalidTarget, []string{"Id"}
 		return nil
 	}
 	var st records.Stamps
@@ -210,6 +210,7 @@ func (s *deleteStep) deleteRow(ctx context.Context, tx pgx.Tx, ops *records.Tx, 
 		return err
 	}
 	if changedSince(st, written, known) {
+		out.TargetID, out.EditedAt = target, &st.System
 		out.Fields = []string{"IsDeleted"}
 		if l.opts.OnConflict != "overwrite" {
 			out.Code = codeConflictKept
@@ -245,6 +246,8 @@ func (s *deleteStep) deleteRow(ctx context.Context, tx pgx.Tx, ops *records.Tx, 
 		return err
 	}
 	if out.Code == codeConflictKept {
+		// The parent's own stamp is the one we read before the cascade.
+		out.TargetID, out.EditedAt = target, &st.System
 		// The rolled-back delete's DeferredTouches still reach the step counts;
 		// the derived phase may recompute a parent needlessly, which is idempotent.
 		return rollbackRow(ctx, tx)

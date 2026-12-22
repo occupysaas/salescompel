@@ -85,6 +85,7 @@ func (l *Loader) decideUpdate(ctx context.Context, b *rowBuilder, st records.Sta
 		return err
 	}
 	if changedSince(st, written, known) {
+		out.TargetID, out.EditedAt = st.ID, &st.System
 		out.Fields = conflictColumns(current, want)
 		if l.opts.OnConflict != "overwrite" {
 			out.Kind, out.Code = kindSkipped, codeConflictKept

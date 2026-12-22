@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/bundle"
@@ -37,6 +38,8 @@ const (
 	codeDeleteAlreadyDeleted = "delete-already-deleted"
 	codeMaybeDeleted         = "delta-maybe-deleted"
 	codeDeletionsIncomplete  = "delta-deletions-incomplete"
+	codeDeleteInvalidTarget  = "delta-delete-invalid-target"
+	codeUserNotUpdated       = "delta-user-not-updated"
 )
 
 // firstRowsKept is how many row numbers a warning lists.
@@ -48,6 +51,8 @@ type Outcome struct {
 	Row                  int64
 	SourceID, Kind, Code string
 	Fields               []string
+	TargetID             string
+	EditedAt             *time.Time
 }
 
 // StepCounts is a records step's tally, stored as sc_load.steps.counts and
@@ -262,9 +267,11 @@ func (l *Loader) saveStepAt(ctx context.Context, tx pgx.Tx, phase string, pass i
 		if id, ok := normalizeID(o.SourceID); ok {
 			source = id
 		}
-		if _, err = tx.Exec(ctx, `INSERT INTO sc_load.row_outcomes(run_id,tenant_id,object,row_no,source_id,outcome,code,fields) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
-			ON CONFLICT(run_id,object,row_no) DO UPDATE SET source_id=excluded.source_id,outcome=excluded.outcome,code=excluded.code,fields=excluded.fields`,
-			l.run.ID, l.run.Tenant, object, o.Row, source, o.Kind, o.Code, o.Fields); err != nil {
+		if _, err = tx.Exec(ctx, `INSERT INTO sc_load.row_outcomes(run_id,tenant_id,object,row_no,source_id,outcome,code,fields,target_id,edited_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,''),$10)
+			ON CONFLICT(run_id,object,row_no) DO UPDATE SET source_id=excluded.source_id,outcome=excluded.outcome,
+			code=excluded.code,fields=excluded.fields,target_id=excluded.target_id,edited_at=excluded.edited_at`,
+			l.run.ID, l.run.Tenant, object, o.Row, source, o.Kind, o.Code, o.Fields, o.TargetID, o.EditedAt); err != nil {
 			return err
 		}
 	}

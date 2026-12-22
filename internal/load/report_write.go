@@ -42,16 +42,16 @@ func RunOutcomes(ctx context.Context, db DB, run *Run) OutcomeSource {
 	}
 }
 
-// errorsHeader is the errors/<Object>.csv header.
 var errorsHeader = []string{"Row", "SourceId", "Code", "Message", "Fields"}
 
-// WriteReports writes load-report.json, load-report.md and one
-// errors/<Object>.csv per object with a failed or skipped row into dir,
+var conflictsHeader = []string{"SourceId", "TargetId", "EditedAt", "Fields"}
+
+// WriteReports writes the JSON and Markdown reports and per-object CSVs,
 // each through a temporary file and a rename, so a reader never sees half
-// a file. Error files of objects with no such rows any more, and temp
+// a file. CSV files of objects with no such rows any more, and temp
 // files a crashed write left, are removed.
 func WriteReports(dir string, r Report, outcomes OutcomeSource) error {
-	if err := os.MkdirAll(filepath.Join(dir, "errors"), 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	raw, err := json.MarshalIndent(r, "", "  ")
@@ -64,18 +64,43 @@ func WriteReports(dir string, r Report, outcomes OutcomeSource) error {
 	if err := writeAtomic(filepath.Join(dir, "load-report.md"), []byte(renderMarkdown(r))); err != nil {
 		return err
 	}
-	written, err := writeErrorFiles(filepath.Join(dir, "errors"), outcomes)
+	err = writeObjectFiles(filepath.Join(dir, "errors"), errorsHeader, func(write csvRow) error {
+		return outcomes(func(object string, o Outcome) error {
+			return write(object, []string{strconv.FormatInt(o.Row, 10), o.SourceID, o.Code, message(o.Code), strings.Join(o.Fields, ";")})
+		})
+	})
 	if err != nil {
 		return err
 	}
-	entries, err := os.ReadDir(filepath.Join(dir, "errors"))
+	conflicts := filepath.Join(dir, "conflicts")
+	if r.Delta == nil || r.Delta.ConflictsKept == 0 {
+		return removeStaleFiles(conflicts, nil)
+	}
+	return writeObjectFiles(conflicts, conflictsHeader, func(write csvRow) error {
+		for _, c := range r.Delta.Conflicts {
+			if c.Code != codeConflictKept {
+				continue
+			}
+			if err := write(c.Object, []string{c.SourceID, c.TargetID, c.EditedAt, strings.Join(c.Fields, ";")}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func removeStaleFiles(dir string, written map[string]bool) error {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
 	for _, e := range entries {
-		// Stale error files, and temp files a crashed write left.
+		// Stale CSV files, and temp files a crashed write left.
 		if name := e.Name(); strings.HasPrefix(name, ".tmp-") || strings.HasSuffix(name, ".csv") && !written[name] {
-			if err := os.Remove(filepath.Join(dir, "errors", name)); err != nil {
+			if err := os.Remove(filepath.Join(dir, name)); err != nil {
 				return err
 			}
 		}
@@ -83,14 +108,14 @@ func WriteReports(dir string, r Report, outcomes OutcomeSource) error {
 	return nil
 }
 
-// errorFile is one errors/<Object>.csv being written to its temp file.
-type errorFile struct {
+// objectFileWriter is one CSV being written to its temp file.
+type objectFileWriter struct {
 	f    *os.File
 	w    *csv.Writer
 	path string
 }
 
-func (e *errorFile) finish() error {
+func (e *objectFileWriter) finish() error {
 	e.w.Flush()
 	err := e.w.Error()
 	if err == nil {
@@ -104,11 +129,17 @@ func (e *errorFile) finish() error {
 	return os.Rename(e.f.Name(), e.path)
 }
 
-func writeErrorFiles(dir string, outcomes OutcomeSource) (map[string]bool, error) {
+type csvRow func(object string, cells []string) error
+
+// Rows arrive grouped by object, so only one temporary file is open.
+func writeObjectFiles(dir string, header []string, rows func(csvRow) error) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
 	written := map[string]bool{}
-	var cur *errorFile
+	var cur *objectFileWriter
 	var curObject string
-	err := outcomes(func(object string, o Outcome) error {
+	err := rows(func(object string, cells []string) error {
 		if cur == nil || object != curObject {
 			if cur != nil {
 				if err := cur.finish(); err != nil {
@@ -122,13 +153,13 @@ func writeErrorFiles(dir string, outcomes OutcomeSource) (map[string]bool, error
 				cur = nil
 				return err
 			}
-			cur, curObject = &errorFile{f: f, w: csv.NewWriter(f), path: filepath.Join(dir, name)}, object
+			cur, curObject = &objectFileWriter{f: f, w: csv.NewWriter(f), path: filepath.Join(dir, name)}, object
 			written[name] = true
-			if err := cur.w.Write(errorsHeader); err != nil {
+			if err := cur.w.Write(header); err != nil {
 				return err
 			}
 		}
-		return cur.w.Write([]string{strconv.FormatInt(o.Row, 10), o.SourceID, o.Code, message(o.Code), strings.Join(o.Fields, ";")})
+		return cur.w.Write(cells)
 	})
 	if cur != nil {
 		if err == nil {
@@ -138,7 +169,10 @@ func writeErrorFiles(dir string, outcomes OutcomeSource) (map[string]bool, error
 			os.Remove(cur.f.Name())
 		}
 	}
-	return written, err
+	if err != nil {
+		return err
+	}
+	return removeStaleFiles(dir, written)
 }
 
 // safeFileName keeps an object API name usable as a file name.

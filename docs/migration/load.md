@@ -14,10 +14,6 @@ load page in the app.
 These are what the load does not do, so you can decide before you start. Each
 has a number in the [compatibility record](../compat/plan-45-data-load.md).
 
-- **Old IDs for remapped rows.** When a source ID cannot be kept, the record
-  gets a new ID and the load reports `id-remapped`. There is no lookup from the
-  old ID to the new one yet (G45-05).
-- **No deltas.** A rerun skips rows already loaded and never updates them.
 - **LeadStatus prefix.** SalesCompel's LeadStatus uses the prefix `01g`;
   Salesforce uses `01J`. LeadStatus rows are matched by their name, not by ID,
   so their IDs differ from the source.
@@ -79,6 +75,8 @@ files or a SalesCompel bundle.
 | `--skip-metadata` | Do not deploy metadata. |
 | `--users` | A user mapping file (below). |
 | `--source-org` | The source org ID, the first part of the key that remembers loaded rows. Default: the manifest's `source.orgId`, then the `Id` of the single `Organization.csv` row, then `unknown` (warned). |
+| `--on-conflict keep\|overwrite` | Keep local edits by default. See [Loading a delta](#loading-a-delta) before choosing `overwrite`. |
+| `--base-run <run id>` | Identify the last completed load when a delta or its base lacks a manifest hash. |
 | `--validation-rules` | `skip` (default) or `run`. `skip` loads rows without running validation rules. `run` enforces the active rules the engine accepts and lists the rows they refuse in the report. Check the dry run's [`validation-rule-rejects-rows`](dry-run-codes.md#validation-rule-rejects-rows) items first. |
 | `--accept-blockers` | Load although the dry run found blockers. Without it a blocked dry run exits 2. |
 | `--out` | The report folder. Default `./load-report`. |
@@ -100,9 +98,11 @@ The load runs in phases: `dry-run`, `metadata`, `users`, `records`,
    chunk, one transaction per chunk. Lookups that point at rows not yet loaded
    are deferred.
 5. **references.** Pass 2 sets the deferred lookups.
-6. **files.** Attachment, ContentDocument, ContentVersion and
+6. **deletions.** For a delta, process the listed deletions, then check for
+   missing records and gaps in deletion coverage.
+7. **files.** Attachment, ContentDocument, ContentVersion and
    ContentDocumentLink rows, with their file bodies.
-7. **derived.** Totals that waited for the end (campaign counts, opportunity
+8. **derived.** Totals that waited for the end (campaign counts, opportunity
    amounts, quote totals, roll-up summary fields) are recomputed once per
    parent. If a roll-up was removed from an object after its rows were
    loaded, this phase fails for that object with `INVALID_TYPE`, on every
@@ -123,12 +123,88 @@ counts and the report path only.
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Complete. |
-| 4 | Complete, but some rows failed or were skipped in a way that loses their data. |
+| 0 | Complete, or the delta is already loaded and nothing changed. |
+| 4 | Complete with failed rows, skips that lose data, kept conflicts, possible deletions or gaps in deletion coverage. |
 | 2 | The dry run found blockers and `--accept-blockers` was not given. |
-| 3 | The input is invalid. |
+| 3 | Invalid input, a delta out of order or a missing required `--base-run`. |
 | 5 | Another run for this tenant is unfinished and its input differs. |
 | 1 | The load could not run, or was stopped. |
+
+## Loading a delta
+
+Load the full bundle first. At cutover, stop writes in Salesforce, extract
+the changes since that bundle and load the delta into the same tenant. Use
+the same source org and give each run its own report folder.
+
+```sh
+salescompel import load --tenant acme --out ./report-1 ./delta-1
+```
+
+### Check the order
+
+The delta's base manifest hash must match the **last completed load** for
+this tenant and source org. For the next delta, use the bundle you just
+loaded as its base. A missing base load or a known mismatch stops the
+command before the dry run (exit 3). Load any intervening bundles in order.
+
+For a time-based extract (`--since <time>`) or an older load that recorded
+no manifest hash, check the window yourself. Use `--status` or the previous
+report to find the run ID and pass `--base-run <run id>`. It must identify
+that last completed load. It cannot override a known mismatch.
+
+An already loaded delta prints “The delta is already loaded.” and exits 0
+without changing the tenant or report. The exception is a retry of kept
+conflicts on the latest delta. For an unfinished run, resume with the same
+command. A different input exits 5 until you finish or abandon that run.
+
+### Review changes and conflicts
+
+A delta supplies whole rows. An empty cell clears a writable field. A row
+that matches the tenant is `unchanged`, even during the extract's overlap.
+For a differing row or a deletion, the loader checks whether the target's
+`SystemModstamp` is later than the stamp from its last load write. Any
+later write counts, including a roll-up recalculation.
+
+With the default `--on-conflict keep`, the local record stays in place and
+the run exits 4. Review `conflicts/<Object>.csv` before proceeding. Its
+columns are `SourceId,TargetId,EditedAt,Fields`. The time is the target's
+stamp at the decision. The final column contains field names separated by
+`;`, with `IsDeleted` for a deletion. The report and CSV omit field values.
+
+If the source should win for **all** kept conflicts, rerun the same delta
+before loading the next one. This opens a new run and retries only the
+kept rows. There is no field-by-field merge.
+
+```sh
+salescompel import load --tenant acme --on-conflict overwrite --out ./report-1-retry ./delta-1
+```
+
+The Delta section in both reports gives the window (`since` through
+`coveredUntil`), `baseRun`, outcome counts, conflict details and deletion
+gaps. It counts records, files and listed deletions once, excluding the
+second pass over references. Overwritten conflicts also count as writes.
+Possible deletions and gaps are warnings without input rows.
+
+| Outcome | What to check |
+| --- | --- |
+| `loaded` (counted as `inserted`) | A new or purged record was inserted. Check any ID remapping warnings. |
+| `updated` | The source row replaced writable fields. Verify the result with reconcile. |
+| `restored` | The loader restored the record from the recycle bin and applied the row. Check its relationships. |
+| `unchanged` | An equal row needed no write. On a retry this also includes rows outside the retry set. No action is needed. |
+| `deleted` | The record went to the recycle bin. Restore an unintended deletion before retention ends. |
+| `delete-not-loaded` | No loaded target matched. Check the base load for missing or failed rows. |
+| `delete-already-deleted` | The record was absent or already in the bin, possibly through a parent cascade. No further deletion is needed. |
+| `delta-delete-invalid-target` | The ID maps to another object, the object has no table or it cannot use the recycle bin. Check the deletion file and target mapping. The deletion failed. |
+| `delta-conflict-kept` | Review the CSV and decide whether to keep the local version or retry. A parent deletion can also be held to protect a kept child. |
+| `delta-conflict-overwritten` | The source replaced a local edit or deleted the record. Review the affected IDs in the report. |
+| `delta-user-not-updated` | A supplied user field differs from the mapped user. The loader left the user unchanged. Review the source row and make any needed changes in Setup. New users follow the usual mapping rules. |
+| `delta-maybe-deleted` | A mapped record was missing from an object copied in full. Find its ID in `errors/<Object>.csv`, check Salesforce and remove it manually only if confirmed. |
+| `delta-deletions-incomplete` | Salesforce could not list all deletions. Check the reason and `availableFrom` time when present. Compare the uncovered period against the source before cutover. |
+
+The loader processes listed deletions after record updates and deferred lookups,
+children before parents. It never deletes a row solely because it is missing
+from a full copy or falls within a deletion gap. Either warning exits 4.
+An unmapped or already absent deletion alone exits 0.
 
 ## The users mapping file
 
@@ -160,33 +236,29 @@ acting user; the acting user did not create or change the record.
 
 ## Reading the report
 
-Delta outcome codes
-
-- `delta-conflict-kept` SalesCompel kept a local edit. Review the listed fields before retrying with overwrite.
-- `delta-conflict-overwritten` The delta replaced a local edit under the overwrite policy.
-- `delete-not-loaded` No loaded record matched the deletion. Check the base load for failures.
-- `delete-already-deleted` The record was already absent or in the recycle bin.
-- `delta-maybe-deleted` The record was missing from a full object copy. Check the source before deleting it.
-- `delta-deletions-incomplete` The source could not list all deletions. Review the gap before cutover.
-
-The load rewrites `load-report.json`, `load-report.md` and
-`errors/<Object>.csv` in `--out` after every phase. A report that already
-exists for another run makes the command stop (exit 1) unless you give
-`--force`; a report whose run is still `running` for the same tenant is
-rewritten without it (that is how a resume works).
+After every phase the load rewrites `load-report.json`, `load-report.md`,
+`errors/<Object>.csv` and any `conflicts/<Object>.csv` files in `--out`.
+A report from another run stops the command (exit 1) unless you give
+`--force`. A resume rewrites a report whose run is still `running` for the
+same tenant.
 
 `load-report.json` has `"format": "salescompel-load-report"` and `"version":
 1`, and these keys: `run`, `state` (`running`, `complete` or `abandoned`),
 `inputHash`, `sourceOrg`, `tenant`, `actingUser`, `startedAt`, `finishedAt`,
 `acceptedBlockers`, `dryRun` (the dry run's verdict and report path),
-`phases` (each with a state), `objects`, `users`, `files` and `derived`.
+`phases` (each with a state), `objects`, `users`, `files`, `derived` and, for a delta, `delta`.
 
 Each entry in `objects` is one object in one phase and pass (`phase`, `pass`:
-1 for records and files, 2 for references). It has `inputRows`, `loaded`,
+1 for records, deletions and files, 2 for references). It has `inputRows`, `loaded`,
 `alreadyLoaded`, `skipped`, `failed` (counts by code), `remapped`,
 `unresolved`, `deferred`, `warnings`, `firstRows` (the first five row numbers
 per warning), `ignoredColumns` and, when set, `prefixNotAdopted`. Loaded,
-already loaded, skipped and failed add up to the input rows.
+already loaded, skipped and failed add up to the input rows when you also
+include `updated`, `unchanged`, `restored`, `deleted` and `pendingCascades`.
+Pending cascades are child deletions awaiting their parent in an unfinished
+run. Negative row numbers in the error files identify deletion rows by
+their absolute number. Possible deletions have synthetic numbers after the
+last deletion, so use their source IDs.
 
 Two kinds of reference counts differ:
 
@@ -222,7 +294,12 @@ every abandoned run since the last completed one as its own for those two
 phases: it sets their deferred lookups from its own input and recomputes
 their derived values. The report's per-object counts still show those rows as
 `already-loaded`; `derived.deferred` counts every parent it recomputes.
-Records a **completed** run loaded are never updated by a later run. (A later run's derived phase can still recompute totals on such a parent when an abandoned run loaded children under it.)
+A later full load skips mapped records. A delta can update them. Either
+can recompute totals on parents touched by an abandoned run.
+
+When a record gets a new ID (`id-remapped`), a REST GET for a missing old
+ID returns 404 with the new ID in the message. Use the new ID for subsequent
+requests.
 
 A rerun must use the same `--source-org` as the original load (or let it fall
 back to the same manifest or `Organization.csv` value). The ID map remembers

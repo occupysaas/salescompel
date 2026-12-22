@@ -155,10 +155,15 @@ func openRunLocked(ctx context.Context, db DB, tenant, inputHash, sourceOrg, act
 		if in != nil && in.Manifest != nil {
 			manifestHash, created, delta = in.ManifestSHA256, in.Manifest.CreatedAt, in.Manifest.Delta != nil
 		}
-		options, err := json.Marshal(map[string]any{"chunk": opts.Chunk, "skipMetadata": opts.SkipMetadata,
+		values := map[string]any{"chunk": opts.Chunk, "skipMetadata": opts.SkipMetadata,
 			"acceptBlockers": opts.AcceptBlockers, "namespace": opts.Namespace, "usersFile": opts.UsersFile != "",
 			"manifestSha256": manifestHash, "manifestCreatedAt": created, "delta": delta,
-			"baseRun": opts.BaseRun, "onConflict": cmp.Or(opts.OnConflict, "keep")})
+			"baseRun": opts.BaseRun, "onConflict": cmp.Or(opts.OnConflict, "keep")}
+		if delta {
+			// Status and regenerated reports need the window without the bundle.
+			values["since"], values["coveredUntil"] = in.Manifest.Delta.Since, in.Manifest.Until()
+		}
+		options, err := json.Marshal(values)
 		if err != nil {
 			return err
 		}

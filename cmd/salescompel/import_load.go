@@ -168,6 +168,10 @@ func (a loadArgs) checkReportFree() error {
 // writeLoadSummary prints the run and per-object counts. Counts only.
 func writeLoadSummary(w io.Writer, run load.Run, r load.Report, outDir string) {
 	fmt.Fprintf(w, "Run %s: %s (phase %q, source org %s)\n", run.ID, run.State, run.Phase, run.SourceOrg)
+	if d := r.Delta; d != nil {
+		fmt.Fprintf(w, "Delta: updated %d, inserted %d, restored %d, deleted %d, unchanged %d, conflicts kept %d, overwritten %d, maybe deleted %d, deletion gaps %d\n",
+			d.Updated, d.Inserted, d.Restored, d.Deleted, d.Unchanged, d.ConflictsKept, d.ConflictsOverwritten, d.MaybeDeleted, len(d.DeletionGaps))
+	}
 	for _, o := range r.Objects {
 		fmt.Fprintf(w, "  %s %s pass %d: %d rows, loaded %d, already loaded %d, skipped %d, failed %d\n",
 			o.Object, o.Phase, o.Pass, o.InputRows, o.Loaded, o.Already, sum(o.Skipped), sum(o.Failed))

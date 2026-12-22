@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -229,4 +230,24 @@ func TestImportLoadDeltaOrder(t *testing.T) {
 			t.Errorf("refusal: %d %v %q %q", code, err, out, errw)
 		}
 	}
+}
+
+func TestImportLoadDeltaSummary(t *testing.T) {
+	var r load.Report
+	if err := json.Unmarshal([]byte(`{"delta":{"updated":2,"inserted":3,"deleted":4,"unchanged":5,"conflictsKept":6,"conflictsOverwritten":7,"deletionGaps":[{"object":"Contact"}]}}`), &r); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	writeLoadSummary(&out, load.Run{}, r, "")
+	for _, line := range strings.Split(out.String(), "\n") {
+		if strings.HasPrefix(line, "Delta") {
+			for _, want := range []string{"updated 2", "inserted 3", "deleted 4", "unchanged 5", "conflicts kept 6", "overwritten 7", "deletion gaps 1"} {
+				if !strings.Contains(line, want) {
+					t.Errorf("missing %q in %q", want, line)
+				}
+			}
+			return
+		}
+	}
+	t.Fatalf("missing delta summary in %q", out.String())
 }

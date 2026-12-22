@@ -33,6 +33,38 @@ type Report struct {
 	Users            UserReport     `json:"users"`
 	Files            FileReport     `json:"files"`
 	Derived          DerivedReport  `json:"derived"`
+	Delta            *DeltaSummary  `json:"delta,omitempty"`
+}
+
+// DeltaSummary counts each data or deletion row once. Overwrites also
+// count as writes. Missing rows and deletion gaps have no input row.
+type DeltaSummary struct {
+	Since                string               `json:"since"`
+	CoveredUntil         string               `json:"coveredUntil"`
+	BaseRun              string               `json:"baseRun"`
+	Updated              int                  `json:"updated"`
+	Inserted             int                  `json:"inserted"`
+	Restored             int                  `json:"restored"`
+	Unchanged            int                  `json:"unchanged"`
+	Deleted              int                  `json:"deleted"`
+	DeleteNotLoaded      int                  `json:"deleteNotLoaded"`
+	DeleteAlreadyDeleted int                  `json:"deleteAlreadyDeleted"`
+	ConflictsKept        int                  `json:"conflictsKept"`
+	ConflictsOverwritten int                  `json:"conflictsOverwritten"`
+	MaybeDeleted         int                  `json:"maybeDeleted"`
+	DeletionGaps         []bundle.DeletionGap `json:"deletionGaps"`
+	Conflicts            []DeltaConflict      `json:"conflicts,omitempty"`
+}
+
+// DeltaConflict identifies the local version seen by the loader.
+type DeltaConflict struct {
+	Object   string   `json:"object"`
+	SourceID string   `json:"sourceId"`
+	TargetID string   `json:"targetId"`
+	EditedAt string   `json:"editedAt"`
+	Fields   []string `json:"fields"`
+	Code     string   `json:"code"`
+	File     string   `json:"file,omitempty"`
 }
 
 // DryRunInfo is the dry run the load started from: its verdict and its
@@ -50,7 +82,8 @@ type PhaseState struct {
 }
 
 // ObjectCounts is one object in one phase and pass. Loaded, Already, Skipped,
-// Failed, Updated, Unchanged, Deleted and Restored add up to InputRows. In pass 2 (references) loaded
+// Failed, Updated, Unchanged, Deleted, Restored and PendingCascades add up
+// to InputRows. In pass 2 (references) loaded
 // means the row's deferred lookups were set or it had none, already loaded
 // means an earlier run loaded the row, and not-loaded skips rows pass 1
 // didn't load (pass 1 reports why).
@@ -64,6 +97,7 @@ type ObjectCounts struct {
 	Unchanged        int64              `json:"unchanged,omitempty"`
 	Restored         int64              `json:"restored,omitempty"`
 	Deleted          int64              `json:"deleted,omitempty"`
+	PendingCascades  int64              `json:"pendingCascades,omitempty"`
 	Already          int64              `json:"alreadyLoaded"`
 	Skipped          map[string]int64   `json:"skipped"`
 	Failed           map[string]int64   `json:"failed"`
@@ -133,7 +167,8 @@ func newObjectCounts(phase string, pass int, object string) ObjectCounts {
 func objectCounts(phase string, pass int, object string, c StepCounts) ObjectCounts {
 	c.ensure()
 	return ObjectCounts{Object: object, Phase: phase, Pass: pass, InputRows: c.InputRows, Loaded: c.Loaded, Already: c.Already,
-		Updated: c.Updated, Unchanged: c.Unchanged, Restored: c.Restored, Deleted: c.Deleted, DeletionGaps: c.DeletionGaps,
+		Updated: c.Updated, Unchanged: c.Unchanged, Restored: c.Restored, Deleted: c.Deleted,
+		DeletionGaps: c.DeletionGaps, PendingCascades: c.PendingCascades,
 		Skipped: c.Skipped, Failed: c.Failed, Remapped: c.Remapped, Unresolved: c.Unresolved, Deferred: c.Deferred,
 		Warnings: c.Warnings, FirstRows: c.FirstRows, IgnoredColumns: c.IgnoredColumns, PrefixNotAdopted: c.PrefixNotAdopted}
 }
@@ -151,6 +186,9 @@ func (r *Report) object(phase string, pass int, object string) *ObjectCounts {
 // ExitCode is the exit code of a complete load: 0, or 4 when a row failed
 // or was skipped for a reason that loses its data, or deletions may be missing.
 func (r Report) ExitCode() int {
+	if d := r.Delta; d != nil && (d.ConflictsKept > 0 || d.MaybeDeleted > 0 || len(d.DeletionGaps) > 0) {
+		return 4
+	}
 	for _, o := range r.Objects {
 		if o.Warnings[codeDeletionsIncomplete] > 0 || o.Warnings[codeMaybeDeleted] > 0 {
 			return 4
@@ -196,8 +234,12 @@ func BuildReport(ctx context.Context, db DB, run *Run) (Report, error) {
 			}
 		}
 		var opts struct {
-			Verdict string `json:"dryRunVerdict"`
-			Report  string `json:"dryRunReport"`
+			Verdict      string `json:"dryRunVerdict"`
+			Report       string `json:"dryRunReport"`
+			Delta        bool   `json:"delta"`
+			Since        string `json:"since"`
+			CoveredUntil string `json:"coveredUntil"`
+			BaseRun      string `json:"baseRun"`
 		}
 		if err := json.Unmarshal(options, &opts); err != nil {
 			return err
@@ -207,12 +249,61 @@ func BuildReport(ctx context.Context, db DB, run *Run) (Report, error) {
 		if err != nil {
 			return err
 		}
+		if opts.Delta {
+			r.Delta = &DeltaSummary{Since: opts.Since, CoveredUntil: opts.CoveredUntil, BaseRun: opts.BaseRun, DeletionGaps: []bundle.DeletionGap{}}
+			if err := r.readDelta(ctx, tx); err != nil {
+				return err
+			}
+		}
 		if err := r.readCreatedUsers(ctx, tx, run, created); err != nil {
 			return err
 		}
 		return r.readFiles(ctx, tx, run)
 	})
 	return r, err
+}
+
+func (r *Report) readDelta(ctx context.Context, tx pgx.Tx) error {
+	d := r.Delta
+	for _, o := range r.Objects {
+		if o.Phase == phaseReferences {
+			continue // Pass two revisits the same input.
+		}
+		d.Inserted += int(o.Loaded)
+		d.Updated += int(o.Updated)
+		d.Restored += int(o.Restored)
+		d.Unchanged += int(o.Unchanged)
+		d.Deleted += int(o.Deleted)
+		d.DeleteNotLoaded += int(o.Skipped[codeDeleteNotLoaded])
+		d.DeleteAlreadyDeleted += int(o.Skipped[codeDeleteAlreadyDeleted])
+		d.ConflictsKept += int(o.Skipped[codeConflictKept])
+		d.ConflictsOverwritten += int(o.Warnings[codeConflictOverwritten])
+		d.MaybeDeleted += int(o.Warnings[codeMaybeDeleted])
+		d.DeletionGaps = append(d.DeletionGaps, o.DeletionGaps...)
+	}
+	if d.ConflictsKept+d.ConflictsOverwritten == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, `SELECT object,source_id,target_id,edited_at,fields,code
+		FROM sc_load.row_outcomes WHERE tenant_id=$1 AND run_id=$2 AND code IN ($3,$4)
+		ORDER BY object,row_no`, r.Tenant, r.Run, codeConflictKept, codeConflictOverwritten)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c DeltaConflict
+		var edited time.Time
+		if err := rows.Scan(&c.Object, &c.SourceID, &c.TargetID, &edited, &c.Fields, &c.Code); err != nil {
+			return err
+		}
+		c.EditedAt = edited.UTC().Format(time.RFC3339Nano)
+		if c.Code == codeConflictKept {
+			c.File = "conflicts/" + safeFileName(c.Object) + ".csv"
+		}
+		d.Conflicts = append(d.Conflicts, c)
+	}
+	return rows.Err()
 }
 
 func phaseStates(run *Run) []PhaseState {
