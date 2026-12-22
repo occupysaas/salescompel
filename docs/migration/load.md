@@ -176,24 +176,32 @@ recycle bin and `conflicts/<Object>.csv` lists it with field `IsDeleted`;
 with `overwrite` it is restored and updated. A record a previous delta
 deleted and Salesforce restored is restored without a conflict.
 
-A deletion is held when SalesCompel has changed what the delete would take
-with it: a record created under the parent in SalesCompel, or a child
-edited since the load wrote it. The parent stays and is listed as
-`delta-conflict-kept`; `Fields` names `IsDeleted` and each such child
-object with its count, for example `IsDeleted;Contact:1`. With
-`--on-conflict overwrite` the parent is deleted with those children (into
-the recycle bin) and listed as `delta-conflict-overwritten`.
+If a parent deletion would take a child already kept in this run, the
+loader keeps the parent and lists `IsDeleted` in `Fields`. Otherwise,
+with `keep`, either of these children holds the deletion.
+
+- A mapped child edited since the loader last wrote that child.
+- An unmapped child created after the parent's first load and outside
+  all load runs for the same tenant and source org. Later updates to the
+  parent do not change that cutoff. A local child created during a load
+  can be missed (G84-21).
+
+For these two cases, the report lists the parent as `delta-conflict-kept`.
+`Fields` names `IsDeleted` and each affected child object with its count,
+for example `IsDeleted;Contact:1`. With `--on-conflict overwrite` the parent
+goes to the recycle bin with those children and the report lists it as
+`delta-conflict-overwritten`.
 
 `LastModifiedDate` and `LastModifiedById` never decide a conflict and are
 never listed in `Fields`: every SalesCompel edit moves them. A SalesCompel
 edit whose values match the source is updated to Salesforce's
 last-modified stamps without a conflict.
 
-The load's own side writes (line names after a product or opportunity
-rename, prices that follow the standard price, children restored with a
-parent, roll-ups and totals in the derived phase) don't count as
-SalesCompel edits. A record SalesCompel edited before such a write keeps
-its conflict.
+The loader tracks side writes such as line renames, standard price
+changes, children restored with a parent and recalculated totals. It
+preserves earlier local edits as conflicts. Some side writes can cause
+false conflicts, and a concurrent edit to a quote or person contact can
+be missed (G84-22 and G84-23).
 
 With the default `--on-conflict keep`, the local record stays in place and
 the run exits 4. Review `conflicts/<Object>.csv` before proceeding. Its
@@ -233,7 +241,7 @@ Possible deletions and gaps are warnings without input rows.
 | `delete-not-loaded` | No loaded target matched. Check the base load for missing or failed rows. |
 | `delete-already-deleted` | The record was absent or already in the bin, possibly through a parent cascade. No further deletion is needed. |
 | `delta-delete-invalid-target` | The ID maps to another object, the object has no table or it cannot use the recycle bin. Check the deletion file and target mapping. The deletion failed. |
-| `delta-conflict-kept` | Review the CSV and decide whether to keep the local version or retry. A parent deletion can also be held to protect a kept child, or by records created or edited under it in SalesCompel, and a deleted record the delta brings again stays in the bin. |
+| `delta-conflict-kept` | Review the CSV and decide whether to keep the local version or retry. For a held parent deletion, check the [child conflict rules](#review-changes-and-conflicts). A locally deleted record the delta brings again stays in the bin. |
 | `delta-conflict-overwritten` | The source replaced a local edit, deleted the record, or restored a record deleted in SalesCompel. Review the affected IDs in the report. |
 | `delta-user-not-updated` | A supplied user field differs from the mapped user. The loader left the user unchanged. Review the source row and make any needed changes in Setup. New users follow the usual mapping rules. |
 | `delta-maybe-deleted` | A mapped record was missing from an object copied in full. Find its ID in `errors/<Object>.csv`, check Salesforce and remove it manually only if confirmed. |

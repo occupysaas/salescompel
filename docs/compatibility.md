@@ -339,8 +339,10 @@ See the [record](compat/plan-43-reports-dashboards.md).
 - A delta load keeps local edits unless you choose `--on-conflict overwrite`.
   It cannot merge individual fields. It reports changes to mapped users
   and possible deletions from full copies for manual review. Failed delta
-  rows can't be retried, and a full rerun of the base stops the chain
-  (G84-01 to G84-04, G84-16 to G84-20,
+  rows can't be retried, and a full rerun of the base stops the chain.
+  Some load writes can cause false conflicts. A load can miss concurrent
+  child creation or edits to quotes and person contacts
+  (G84-01 to G84-04, G84-16 to G84-23,
   [record](compat/plan-84-delta-load.md#gaps)).
 - An export leaves out the recycle bin and earlier load runs. Reconcile
   compares records and files, not permissions, sharing or reports (G46-02

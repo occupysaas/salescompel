@@ -107,24 +107,26 @@ func (s *deleteStep) finishCascades(ctx context.Context) error {
 	return nil
 }
 
-// A parent's cascade must not silently undo a SalesCompel change below it: a
-// child kept in this run, a mapped child edited since the load wrote it, or
-// a record created under the parent in SalesCompel after the load wrote the
-// parent (generated children share the parent's stamp). Inspect the rows
-// actually moved under this root, while the delete can still roll back.
-// before holds the stamps the moved rows had before the delete.
+// Check the rows moved under this root while the delete can still roll back.
+// A kept child holds the parent. For mapped children compare the pre-delete
+// stamp with the child's own last load write. Unmapped children count as
+// local if created after the parent's first load and outside this tenant
+// and source org's load runs. A later parent update can't hide them.
 func (s *deleteStep) checkCascade(ctx context.Context, tx pgx.Tx, target string, before map[string]time.Time, out *Outcome) error {
 	if s.children == "" {
 		return nil
 	}
 	l := s.l
-	parentWritten, parentKnown, err := l.idMap().WrittenAt(ctx, tx, out.SourceID)
-	if err != nil {
-		return err
-	}
-	rows, err := tx.Query(ctx, `SELECT b.id,b.object,m.target_id IS NOT NULL,m.written_at,EXISTS(SELECT FROM sc_load.row_outcomes r
-		WHERE r.tenant_id=m.tenant_id AND r.run_id=$4 AND r.object=m.object AND r.source_id=m.source_id AND r.code=$5)
-		FROM (`+s.children+`) b LEFT JOIN sc_load.id_map m ON m.tenant_id=$1 AND m.source_org=$3 AND m.target_id=b.id`,
+	rows, err := tx.Query(ctx, `SELECT b.id,b.object,m.written_at,
+		EXISTS(SELECT FROM sc_load.row_outcomes r
+			WHERE r.tenant_id=m.tenant_id AND r.run_id=$4 AND r.object=m.object AND r.source_id=m.source_id AND r.code=$5),
+		m.target_id IS NULL AND b.created_date>p.loaded_at
+			AND NOT EXISTS(SELECT FROM sc_load.runs r
+				WHERE r.tenant_id=$1 AND r.source_org=$3
+				AND b.created_date BETWEEN r.created_at AND coalesce(r.finished_at,statement_timestamp()))
+		FROM (`+s.children+`) b
+		JOIN sc_load.id_map p ON p.tenant_id=$1 AND p.source_org=$3 AND p.target_id=$2
+		LEFT JOIN sc_load.id_map m ON m.tenant_id=$1 AND m.source_org=$3 AND m.target_id=b.id`,
 		l.run.Tenant, target, l.run.SourceOrg, l.run.ID, codeConflictKept)
 	if err != nil {
 		return err
@@ -134,9 +136,9 @@ func (s *deleteStep) checkCascade(ctx context.Context, tx pgx.Tx, target string,
 	var edited time.Time
 	for rows.Next() {
 		var id, object string
-		var mapped, kept bool
+		var kept, createdLocally bool
 		var written *time.Time
-		if err := rows.Scan(&id, &object, &mapped, &written, &kept); err != nil {
+		if err := rows.Scan(&id, &object, &written, &kept, &createdLocally); err != nil {
 			return err
 		}
 		if kept {
@@ -145,10 +147,7 @@ func (s *deleteStep) checkCascade(ctx context.Context, tx pgx.Tx, target string,
 			return nil
 		}
 		at, noted := before[id]
-		switch {
-		case !noted:
-		case mapped && written != nil && at.After(*written),
-			!mapped && parentKnown && at.After(parentWritten):
+		if noted && (createdLocally || written != nil && at.After(*written)) {
 			local[object]++
 			if at.After(edited) {
 				edited = at
@@ -185,7 +184,7 @@ func cascadeTables(cat metadata.Snapshot, root string) string {
 			for _, f := range child.Fields {
 				if f.Options.DeleteBehavior == "Cascade" && allows(f, parent) {
 					seen[child.Name] = true
-					tables = append(tables, "SELECT id,'"+child.Name+"' AS object FROM "+metadata.BinTableSQL(child)+" WHERE tenant_id=$1 AND delete_root=$2 AND id<>$2")
+					tables = append(tables, "SELECT id,created_date,'"+child.Name+"' AS object FROM "+metadata.BinTableSQL(child)+" WHERE tenant_id=$1 AND delete_root=$2 AND id<>$2")
 					visit(child.Name)
 					break
 				}

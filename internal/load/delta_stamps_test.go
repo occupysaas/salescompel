@@ -140,6 +140,15 @@ func TestDeltaStampRestoreConflict(t *testing.T) {
 // A record created in SalesCompel under a parent the delta deletes holds the
 // parent like a kept child does.
 func TestDeltaStampLocalChildHoldsDelete(t *testing.T) {
+	testLocalChildDelete(t, false)
+}
+
+func TestDeltaCascadeLocalAfterParentUpdate(t *testing.T) {
+	testLocalChildDelete(t, true)
+}
+
+func testLocalChildDelete(t *testing.T, updateParent bool) {
+	t.Helper()
 	tt := newTestTenant(t)
 	base := tt.loadedBase(map[string]string{"Account": deleteAccounts})
 	var local string
@@ -147,20 +156,57 @@ func TestDeltaStampLocalChildHoldsDelete(t *testing.T) {
 		local, err = ops.Create(tt.ctx, "Contact", map[string]any{"LastName": "Local", "AccountId": sfID(deleteA)})
 		return err
 	})
+	if updateParent {
+		base = deltaInput(t, base, chainData("Updated"), nil, nil)
+		l := tt.runDelta(base, Options{}, 0)
+		if k, c, _ := tt.outcome(l, "Account", 1); k != "updated" || c != "" {
+			t.Fatal("expected parent update", k, c)
+		}
+	}
 	in := deltaInput(t, base, nil, map[string]string{"Account": deletedCSV(deleteA)}, nil)
 	l := tt.runDelta(in, Options{}, 4)
 	if k, c, f := tt.outcome(l, "Account", -1); k != "skipped" || c != codeConflictKept || f != "IsDeleted,Contact:1" {
 		t.Fatal(k, c, f)
 	}
-	if tt.count("SELECT count(*) FROM public.contacts WHERE tenant_id=$1 AND id=$2", local) != 1 {
-		t.Fatal("local child went to the bin")
+	if tt.count("SELECT count(*) FROM public.accounts WHERE tenant_id=$1 AND id=$2", sfID(deleteA)) != 1 ||
+		tt.count("SELECT count(*) FROM public.contacts WHERE tenant_id=$1 AND id=$2", local) != 1 {
+		t.Fatal("parent or local child went to the bin")
 	}
 	l = tt.runDelta(in, Options{OnConflict: "overwrite"}, 0)
 	if k, c, f := tt.outcome(l, "Account", -1); k != "deleted" || c != codeConflictOverwritten || f != "IsDeleted,Contact:1" {
 		t.Fatal(k, c, f)
 	}
-	if tt.count("SELECT count(*) FROM sc_bin.contacts WHERE tenant_id=$1 AND id=$2", local) != 1 {
+	if tt.count("SELECT count(*) FROM sc_bin.accounts WHERE tenant_id=$1 AND id=$2", sfID(deleteA)) != 1 ||
+		tt.count("SELECT count(*) FROM sc_bin.contacts WHERE tenant_id=$1 AND id=$2 AND delete_root=$3", local, sfID(deleteA)) != 1 {
 		t.Fatal("overwrite did not delete the local child with its parent")
+	}
+}
+
+// Recreating a purged person account generates an unmapped Contact after
+// the Account's first load, but inside the first delta's run.
+func TestDeltaCascadeGeneratedChild(t *testing.T) {
+	tt := newDeltaPersonTenant(t)
+	const account = "001000000000Ac1"
+	data := map[string]string{"Account": personAccountsCSV}
+	base := tt.loadedBase(data)
+	tt.deleteRecord("Account", sfID(account))
+	tt.exec("DELETE FROM sc_bin.contacts WHERE tenant_id=$1", tt.tenant)
+	tt.exec("DELETE FROM sc_bin.accounts WHERE tenant_id=$1", tt.tenant)
+	one := deltaInput(t, base, data, nil, nil)
+	tt.runDelta(one, Options{}, 0)
+	if tt.count(`SELECT count(*) FROM public.contacts c JOIN sc_load.id_map p
+		ON p.tenant_id=c.tenant_id AND p.target_id=c.account_id
+		WHERE c.tenant_id=$1 AND c.created_date>p.loaded_at
+		AND NOT EXISTS(SELECT FROM sc_load.id_map m WHERE m.tenant_id=c.tenant_id AND m.target_id=c.id)`) != 1 {
+		t.Fatal("expected a new unmapped person contact")
+	}
+	two := deltaInput(t, one, nil, map[string]string{"Account": deletedCSV(account)}, nil)
+	l := tt.runDelta(two, Options{}, 0)
+	if k, c, f := tt.outcome(l, "Account", -1); k != "deleted" || c != "" || f != "" {
+		t.Fatal(k, c, f)
+	}
+	if tt.count("SELECT count(*) FROM sc_bin.contacts WHERE tenant_id=$1 AND delete_root=$2", sfID(account)) != 1 {
+		t.Fatal("generated contact did not cascade")
 	}
 }
 

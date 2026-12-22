@@ -198,7 +198,8 @@ func TestDeltaReparentedChild(t *testing.T) {
 	}
 }
 
-func TestDeltaRowPersonAccount(t *testing.T) {
+func newDeltaPersonTenant(t *testing.T) *testTenant {
+	t.Helper()
 	tt := newTestTenant(t)
 	tt.inTx(func(tx pgx.Tx) {
 		if _, err := metadata.AddRecordTypeFieldTx(tt.ctx, tx, tt.tenant, "Account"); err != nil {
@@ -208,6 +209,11 @@ func TestDeltaRowPersonAccount(t *testing.T) {
 	if err := metadata.EnablePersonAccounts(tt.ctx, tt.pool, tt.tenant); err != nil {
 		t.Fatal(err)
 	}
+	return tt
+}
+
+func TestDeltaRowPersonAccount(t *testing.T) {
+	tt := newDeltaPersonTenant(t)
 	data := map[string]string{"Account": personAccountsCSV, "Contact": personContactsCSV + "a@example.org\n"}
 	base := tt.loadedBase(data)
 	repeat := deltaInput(t, base, data, nil, nil)
