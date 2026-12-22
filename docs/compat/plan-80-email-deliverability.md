@@ -1,12 +1,22 @@
 # Plan 80 — Email deliverability and list email: sources and decisions
 
-Status: 2026-12-21, sources read and decisions recorded. Built so far: the
-storage (Task 2), the access level gate for single email, flow email and
-flow error email (Task 3: D80-01 to D80-05) and the ways to change the level
-(D80-06: `org set` in Task 3, the endpoint in Task 4; no Setup page yet).
-Bounces work (Tasks 5 to 8: D80-07 to D80-11, D80-13, D80-14): with the bounce
-settings `serve` sends tracked mail with one-time return addresses, polls the
-mailbox and marks emails, Contacts and Leads. The app doesn't warn yet.
+Status: 2026-12-21, built on branch `plan-80-email-deliverability`
+(Tasks 1 to 14); this record doesn't claim that it merged. D80-01 to D80-22
+are built:
+
+- the access level gate on every send path, when mail is queued and again
+  before each delivery (D80-01 to D80-05);
+- the ways to change the level: `org set`, the endpoint and the Setup page
+  Email access (D80-06);
+- bounce tracking: one-time return addresses, the POP3 poll of the bounce
+  mailbox, and the marks on emails, Contacts and Leads (D80-07 to D80-11,
+  D80-13, D80-14);
+- the person fields (D80-15) and the app's bounce warning (D80-12);
+- list email with its own daily limit, at most one message per person
+  (D80-16 to D80-22), the row selection in Contact and Lead list views, the
+  dialog and the status pages;
+- client coverage with JSforce, simple-salesforce and the browser.
+
 This record is Task 1 of
 [Plan 80](../superpowers/plans/2026-12-21-plan-80-email-deliverability.md);
 the plan holds the full design, this record the sources, the marks and the
@@ -120,17 +130,17 @@ G80-11.
 | D80-07 | Bounces arrive in a mailbox the server polls over POP3. | assumed; the protocol documented | R3; no hosted service, no open port |
 | D80-08 | Tracked mail leaves from a one-time return address with a random token; only the token's hash is stored. | assumed; the limit of 64 octets and the alignment rule documented | R2, R5 |
 | D80-09 | Tracked: mail with exactly one recipient that belongs to a logged email, or to a Contact or Lead with that address. List email is tracked, flow mail isn't. | contacts and leads only: documented; the rest assumed | S14. S5 says that the timeline shows no bounce for list email, S9 that an earlier bounce stops one; we track it |
-| D80-10 | Only a delivery status report counts. Hard are `5.1.1`, `5.1.2`, `5.1.3`, `5.1.6`, `5.1.10` and `5.2.1`, and only for the address the mail went to, not for one its server forwarded it to; everything else is soft. | what the codes blame, and a full mailbox as soft: documented; the choice of hard codes assumed | R1, R4, S5, S6. S13 draws the same line for `ListEmail` counters. **Differs from S5,** which calls 5xx codes hard, though it also says that reports are interpreted: a hard mark stops mail to a person, so a fault that can be ours must not set it |
+| D80-10 | Only a delivery status report counts. Hard are `5.1.1`, `5.1.2`, `5.1.3`, `5.1.6`, `5.1.10` and `5.2.1`, and only for the address the mail went to, not for one its server forwarded it to, nor for a report that names no recipient; everything else is soft. | what the codes blame, and a full mailbox as soft: documented; the choice of hard codes assumed | R1, R4, S5, S6. S13 draws the same line for `ListEmail` counters. **Differs from S5,** which calls 5xx codes hard, though it also says that reports are interpreted: a hard mark stops mail to a person, so a fault that can be ours must not set it |
 | D80-11 | Every bounce sets `IsBounced` on the logged email. A hard one also sets the date and the reason on the person, if the address is still the same. No automation runs. | the fields, hard only for the person, and soft setting `IsBounced`: documented; no automation assumed | S13, S5 |
 | D80-12 | Changing Email through the API doesn't clear a bounce; the app's form and the "address is correct" button blank both fields. The dialog doesn't send to a bounced address until then. | that both fields can be updated and must be blanked through the API, and that a bounced address can't be mailed until it is updated or confirmed: documented; our form and dialog assumed | S13, S1, S7 |
-| D80-13 | The mailbox is read oldest first within fixed budgets. At most 256 KiB of a message are read; a report counts when its status part lies complete within them. Only mail to a tokened address is deleted. | assumed | Our design |
+| D80-13 | The mailbox is read oldest first within fixed budgets. At most 256 KiB and 4,000 body lines of a message are read; a report counts when its status part lies complete within them. Only mail to a tokened address is deleted. | assumed | Our design |
 | D80-14 | The operator's mailbox setting is the only switch. Without it nothing is tracked. | assumed; **differs** from the documented setting per org, on by default | S17; G80-21 |
 | D80-15 | New fields on Contact and Lead: `HasOptedOutOfEmail`, `EmailBouncedDate`, `EmailBouncedReason` (255). The bounce fields can be set on create for Contact and **not for Lead**; everything else on create and update. `HasOptedOutOfEmail` is a checkbox and so has no field-level security here (G80-23); the bounce fields have it. Lead conversion keeps an opt-out. | types and flags documented; the length assumed (summary only); access, layout and conversion assumed | S13, S8. **Changed in Task 1:** the Lead flags. **Changed in Task 2:** access to the opt-out follows the object, not a field permission |
 | D80-16 | An own endpoint for 1 to 200 Contacts or Leads; no `ListEmail` objects. | 200 documented; the endpoint assumed | S10. S14 allows 250 IDs in the SOAP call. Our statuses, assumed: 201 for a new list and for a repeat of the same request; email off 400 `UNKNOWN_EXCEPTION`; a level that blocks user mail 403 `NO_MASS_MAIL_PERMISSION` (single email reports the same code inside its action result); no Send Email 403 `INSUFFICIENT_ACCESS`. A list's ID has the key prefix `0XB`, assumed to be the reference product's for `ListEmail` and not checked against a source |
 | D80-17 | Skipped: people the sender can't read, without a usable address, opted out, or with a bounced address. One record chosen twice gets one message; two people with one address get one each. | opt-out in mass email, and that a list email drops duplicate and invalid recipients: documented; opt-out and bounce in list email, and one address on two records: documented (S9, read 2026-12-21); hidden fields assumed | S14, S13, S9. S9's email privacy rules need the Individual object, which we don't have |
 | D80-18 | `MassEmail`: 5,000 addresses per UTC day, apart from `SingleEmail`; the operator can set another number. A list that doesn't fit is refused as a whole with `MASS_MAIL_LIMIT_EXCEEDED`. | the number, the GMT day, counting each address, the `/limits` entry and the code documented; refusing the whole list documented (S10, 000390814); its HTTP status 400 assumed; that `/limits` counts list email, and the operator's setting, assumed | S15, S16, S14, S10. **Changed in Task 1:** the plan had single email's code. **Conflict:** one article of S10 uses the org's time zone; we follow S16. Trial and developer orgs get 10 (S16); our default is a licensed org's |
 | D80-19 | At most one message per person. If it can't be known whether the server took the message, the person ends as `unknown` and isn't sent to again. A person found opted out, bounced or deleted at the handover is skipped, a bounce there always as `not-eligible`, because the sender's field access isn't known at that point. | assumed; the lost reply documented | R2 |
-| D80-20 | A list is `Running`, then `Sent`. Each person has a status and a reason. Lists are kept for 90 days. | the two names documented; the rest assumed | S13. Our count of sent mail leaves skipped people out, while `TotalSent` includes them |
+| D80-20 | A list is `Running`, then `Sent`. Each person has a status and a reason. Lists are kept for 90 days, and longer while a person still waits for delivery. After that, the same `requestId` stores a new list. | the two names documented; the rest assumed | S13. Our count of sent mail leaves skipped people out, while `TotalSent` includes them |
 | D80-21 | Sending needs the Send Email permission. A list is visible to its sender and to users with View All Data or Modify All Data. | assumed; **differs** from the documented own permissions for mass email (S14) and list email (S12) | S14, S12; G80-12 |
 | D80-22 | One message per person with one address, merged as the sender and logged. Classic text, HTML and custom templates only. | no Visualforce in mass email documented; the rest assumed | S16, Plan 79 |
 
@@ -176,13 +186,100 @@ G80-11.
 | G80-24 | `CampaignMember.HasOptedOutOfEmail` (Plan 41) stays false: the opt-out of the Contact or Lead isn't copied to it. |
 | G80-25 | A data load can't set the bounce fields of a Lead when it creates the record, because they can only be updated (D80-15). |
 | G80-26 | Mail to a Lead that is converted before the bounce arrives marks only the converted Lead, and a conversion doesn't carry a mark over. The new Contact is marked by the next mail that bounces. |
+| G80-27 | Each message has its own return address. After a user confirms a bounced address, a late report for a message sent before the confirmation marks the person again. |
+| G80-28 | Between the preparation of a list message and its last retry (about an hour) only the access level, the person's opt-out, bounce and Email are checked again, not the sender's access to the person or their Send Email permission. |
+
+## Changes met while building
+
+Each is a SalesCompel choice (assumed) unless it names a source. The plan's
+task notes hold the details.
+
+- **Storage.** The migration is `0043_email_deliverability.sql` on the
+  branch; it takes its final number at merge (`CONTRIBUTING.md`, "Migration
+  numbers"). In the `sc_bin` tables the opt-out column is nullable without a
+  default, as every bin column; rows binned before the upgrade read false.
+- **Person fields.** Changed in Task 1: a Lead's bounce fields can only be
+  updated (S13, D80-15, G80-10). Changed in Task 2: `HasOptedOutOfEmail` has
+  no field permission, because checkboxes have no field-level security here
+  (G80-23). So the tests of a hidden field hide `EmailBouncedDate`.
+- **Limit code.** Changed in Task 1: a list over the limit is refused with
+  `MASS_MAIL_LIMIT_EXCEEDED`, not single email's code (S14, S16, D80-18).
+- **Gate.** Changed in Task 3: a flow's Send Email checks its input before
+  the access level, as `emailSimple` does (D80-05).
+- **Delivery reports.** At most 256 KiB of a report are read; one whose
+  status part lies complete within them counts, any other cut marks nothing.
+  `message/global-delivery-status` (RFC 6533) counts as well. A hard failure
+  reported for another address than the one the mail went to, such as one the
+  recipient's server forwarded to, is soft (D80-10).
+- **Marks.** `records.MarkBounced` is a method of `Tx`. It locks the
+  message's related record, then the person, then the message, in the order
+  the deletes of those records use.
+- **Mailbox.** The settings are read in `internal/mail/bounce/config.go`. The
+  client sends no `LIST` and no `CAPA`: on `pop3://` the server must accept
+  `STLS` before `USER`, and a refused `TOP` means a server without it, which
+  is read with `RETR`. `STAT` and `UIDL` must agree, and only CRLF ends a
+  line. A settled message is remembered until the mailbox stops listing it,
+  because only `QUIT` deletes; a later round repeats `DELE`, at most 200 per
+  round, after all other work. The header is checked in every session before
+  anything is deleted, so a reused UID is a new message. A round takes no
+  more messages once half of its 15 minutes or of its 256 MiB is used, so it
+  reaches `QUIT`. Storing one report may take a minute; after that it counts
+  as failed. Database errors are logged by their SQLSTATE only.
+- **`bulk worker`** ignores the bounce settings: it sends only flow mail,
+  which isn't tracked.
+- **List email.** The charge is the last write of the `POST`. A list whose
+  people are all skipped is stored, charged 0 and `Sent`. `requestId` is 8 to
+  64 characters of letters, digits and `-`. A bounce found at the handover is
+  always `not-eligible` (D80-19).
+- **Final review (Task 15).**
+  - A report whose failed group names no recipient is soft, like one for a
+    forwarded address: it doesn't say whose address failed (D80-10).
+  - Before each handover of a list message the person's Email must still be
+    the address it was prepared for, apart from case and surrounding spaces;
+    otherwise the person is skipped as `not-eligible` (D80-19).
+  - The mail workers delete a list 90 days after it was created, with its
+    people, once nobody waits for delivery and no outbox row names it
+    (D80-20).
+  - A mailbox that another client keeps locked for 15 minutes is logged, at
+    most once an hour. A server that gives one UID to two messages fails the
+    round. Format characters such as bidirectional overrides become spaces in
+    `EmailBouncedReason`.
 
 ## Not checked
 
-- Nothing was compared with a Salesforce org. Of the rows above, only
-  D80-01 to D80-05 (without list email), D80-06 without its Setup page, and
-  D80-08 and D80-09 without the operator's settings, and the storage of D80-15
-  are built so far.
+- Nothing was compared with a Salesforce org (G80-18).
 - The release notes themselves, and everything named in G80-01.
 - The guides were searched for this plan's subjects and not read in full. That
   a guide is silent on something means only that the search found nothing.
+
+## Tests
+
+Go (database tests need `TEST_DATABASE_URL`, `TEST_RECORDS_URL` and
+`TEST_IDENTITY_URL` on a throwaway PostgreSQL 17):
+
+- **Storage and fields.** [`internal/migration/email_deliverability_test.go`](../../internal/migration/email_deliverability_test.go): `TestEmailDeliverabilityUpgrade`, `TestEmailSettingsProvisionAfterUpgrade`, `TestEmailSettingsNoDefault`, `TestEmailDeliverabilityIsolation`, `TestPersonEmailBinColumns`. [`internal/platform/person_email_fields_test.go`](../../internal/platform/person_email_fields_test.go): `TestPersonEmailFieldFlags`. The changed observed Contact query in `internal/platform/bulk_query_test.go`.
+- **Gate.** [`internal/mail/gate/gate_test.go`](../../internal/mail/gate/gate_test.go): `TestGateDecision`, `TestGateEnabled`, `TestGateFailsClosed`, `TestPermitIsForOneMessage`. [`callers_test.go`](../../internal/mail/gate/callers_test.go): `TestOnlyGateSends`, `TestOnlyGateSendsSeesBypasses`.
+- **Gate on each path.** [`internal/platform/email_level_test.go`](../../internal/platform/email_level_test.go): `TestEmailSimpleBlocked`, `TestEmailSimpleBlockedOrder`, `TestEmailSimpleBlockedBeforeSend`, `TestFlowEmailBlocked`, `TestFlowErrorEmailLevels`, `TestFlowErrorEmailSender`. [`internal/mail/outbox/worker_access_test.go`](../../internal/mail/outbox/worker_access_test.go): `TestQueuedMailBlockedAtDelivery`, `TestQueuedErrorMailLevels`, `TestLevelReadErrorKeepsMail`, `TestHandedAt`, `TestHandedAtLostLease`, `TestUnknownKindIsBlocked`.
+- **Changing the level.** [`internal/platform/http_email_deliverability_test.go`](../../internal/platform/http_email_deliverability_test.go): `TestEmailDeliverabilityRoundTrip`, `TestEmailDeliverabilityBounceMailbox`, `TestEmailDeliverabilityRefusals`, `TestEmailDeliverabilityWithoutSettings`, `TestEmailDeliverabilityStopsSending`; `TestOpenAPIDescribesEmailDeliverability`. [`cmd/salescompel/admin_email_test.go`](../../cmd/salescompel/admin_email_test.go): `TestOrgSetEmailAccess`, `TestAdminDailyMassEmails`.
+- **Return addresses.** [`internal/mail/bounce/address_test.go`](../../internal/mail/bounce/address_test.go): `TestTagLength`, `TestTagRoundTrip`. [`tokens_test.go`](../../internal/mail/bounce/tokens_test.go): `TestMintStoresOnlyHash`, `TestMintNothingToTrack`. [`internal/mail/envelope_test.go`](../../internal/mail/envelope_test.go): `TestEnvelopePrecedence`, `TestMessageJSONHasNoEnvelope`, `TestSendUncertain`. [`internal/platform/email_bounce_test.go`](../../internal/platform/email_bounce_test.go): `TestMintTargets`, `TestMintHiddenEmail`, `TestLogEmailReturnsID`, `TestMintRollsBackWithTheSend`.
+- **Delivery reports.** [`internal/mail/bounce/report_test.go`](../../internal/mail/bounce/report_test.go): `TestReportStatus`, `TestReportGroups`, `TestReportNotABounce`, `TestReportRecipient`, `TestReason`, `TestParseLimits`. [`report_fuzz_test.go`](../../internal/mail/bounce/report_fuzz_test.go): `FuzzParseReport`.
+- **Bounce marks.** [`internal/platform/bounce_apply_test.go`](../../internal/platform/bounce_apply_test.go): `TestBounceMarks`, `TestBounceMarksOnlyItsPerson`, `TestBounceTokenOtherTenant`, `TestBounceUnknownToken`, `TestBounceKeyMapRebuiltOnce`, `TestBounceAddressChanged`, `TestBounceForwarded`, `TestBounceReplayAfterClear`, `TestBounceDeletedRecords`, `TestBounceRunsNoAutomation`, `TestSentEmailStaysReadOnly`, `TestConvertKeepsOptOut`, `TestBounceWaitsForRelatedDelete`.
+- **POP3 and the poll.** [`internal/mail/pop3/pop3_test.go`](../../internal/mail/pop3/pop3_test.go): `TestPOP3Parse`, `TestPOP3Session`, `TestPOP3SignIn`, `TestPOP3NeedsTLS`, `TestPOP3Bounds`. [`internal/mail/bounce/config_test.go`](../../internal/mail/bounce/config_test.go): `TestBounceConfig`, `TestBounceConfigErrorsHideValues`. [`poller_test.go`](../../internal/mail/bounce/poller_test.go): `TestPollKeepsForeignMail`, `TestPollWithoutTop`, `TestPollKeepsOnDatabaseError`, `TestPollFailureGoesOn`, `TestPollCrashBeforeQuit`, `TestPollChecksEachSession`, `TestPollReusedUID`, `TestPollReportBeforeToken`, `TestPollForeignCount`, `TestPollSkips`, `TestPollBackoff`, `TestPollInUseLogged`. [`poller_limits_test.go`](../../internal/mail/bounce/poller_limits_test.go): `TestPollNoticesDontWedge`, `TestPollPanicsDontWedge`, `TestPollBrokenMessage`, `TestPollLimits`, `TestPollStopsBeforeItsLimits`, `TestPollServerKeepsMail`, `TestPollBrokenDelete`, `TestPollApplyInTime`. [`internal/platform/bounce_worker_test.go`](../../internal/platform/bounce_worker_test.go): `TestPollAppliesAndDeletes`, `TestBounceLogsHoldNoSecrets`, `TestPollCrashMarksOnce`, `TestBouncePruneFails`, `TestBounceLockIsExclusive`, `TestBounceTokensExpire`.
+- **Daily limit.** [`internal/platform/mass_email_usage_test.go`](../../internal/platform/mass_email_usage_test.go): `TestLimitsMassEmail`, `TestMassEmailOrgSet`, `TestMassEmailFirstReservationOverMax`, `TestMassEmailRollbackGivesBack`, `TestMassEmailRefundChargedDay`, `TestMassEmailConcurrentReserve`. The exact `MassEmail` of 5,000 in `internal/platform/http_limits_test.go`.
+- **List email, create and read.** [`internal/platform/list_email_test.go`](../../internal/platform/list_email_test.go): `TestListEmailCreate`, `TestListEmailAllSkipped`, `TestListEmailLeads`, `TestListEmailBadRequest`, `TestListEmailLimit`, `TestListEmailSameRequest`, `TestListEmailSameRequestStoredMeanwhile`. [`list_email_access_test.go`](../../internal/platform/list_email_access_test.go): `TestListEmailHiddenRecipient`, `TestListEmailNoObjectRead`, `TestListEmailHiddenAddress`, `TestListEmailHiddenBounce`, `TestListEmailHiddenTemplate`, `TestListEmailRefusals`, `TestListEmailVisibility`, `TestListEmailOverview`. [`list_email_openapi_test.go`](../../internal/platform/list_email_openapi_test.go): `TestOpenAPIDescribesListEmails`.
+- **List email, prepare and deliver.** [`internal/platform/list_email_worker_test.go`](../../internal/platform/list_email_worker_test.go): `TestListEmailOneRecipientEach`, `TestListEmailTwoWorkers`, `TestListEmailPrepareRollback`, `TestListEmailShortOutage`, `TestListEmailOptedOutLater`, `TestListEmailLevelLowered`, `TestListEmailSenderGone`, `TestListEmailSendEmailRemoved`, `TestListEmailRefundAfterMidnight`, `TestListEmailPreparePanicIsCounted`, `TestListEmailFailureCountedOnce`. [`internal/mail/outbox/list_test.go`](../../internal/mail/outbox/list_test.go): `TestListUncertainIsUnknown`, `TestListLeaseExpiredIsUnknown`, `TestListShutdownIsNotResent`, `TestListLeaseExpiredBeforeHandover`, `TestListCertainFailureRetried`, `TestListLastExpiredLeaseFails`, `TestListRecheckAtHandover`, `TestListRecheckSameEmail`, `TestListMailWaitsForOtherMail`, `TestListWrongShapeFails`, `TestListPreparePanicMovesOn`. [`list_prune_test.go`](../../internal/mail/outbox/list_prune_test.go): `TestListPrune`.
+
+Web unit tests:
+
+- [`web/test/email-deliverability.test.ts`](../../web/test/email-deliverability.test.ts): the Setup page Email access (load, save, refusal, the warning when the level is lowered, Retry, the locale keys).
+- [`web/test/email-bounce.test.ts`](../../web/test/email-bounce.test.ts): the bounce warning in To, Cc and Bcc in any letter case and for the address a template adds, confirming the address, a user who can't clear the fields, the reason shown as text, and the record form blanking both fields when Email changes.
+- [`web/test/list-email.test.ts`](../../web/test/list-email.test.ts): row selection with its limit of 200, the checkboxes only on Contact and Lead for a user who may send, the `POST` body, the `requestId` kept for a retry, the summary by reason, the list and detail pages with the unknown hint, the locale keys.
+
+Clients and browser:
+
+- Node acceptance steps ([`candidate-email-deliverability-steps.ts`](../../compat/clients/node/src/candidate-email-deliverability-steps.ts), with an unmodified JSforce connection): `email-deliverability/level`, `email-deliverability/bounce`, `list-email/send`. The POP3 stub the bounce step fills is [`src/pop3-stub.ts`](../../compat/clients/node/src/pop3-stub.ts). Unit tests in [`test/candidate-email-deliverability-steps.test.ts`](../../compat/clients/node/test/candidate-email-deliverability-steps.test.ts) and [`test/pop3-stub.test.ts`](../../compat/clients/node/test/pop3-stub.test.ts); the operations in [`test/candidate-openapi-inventory-plan80.ts`](../../compat/clients/node/test/candidate-openapi-inventory-plan80.ts).
+- Python probe: `probe.py --person-fields` writes `HasOptedOutOfEmail` with simple-salesforce and reads it and `EmailBouncedDate` back.
+- Playwright (CI only): "email deliverability journey en_US" and "email deliverability journey iw" in [`web/test/email-deliverability.spec.ts`](../../web/test/email-deliverability.spec.ts).
+
+Acceptance and Playwright run in CI only; this record claims no result for
+them.

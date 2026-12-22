@@ -120,7 +120,7 @@ The record holds each as a D80 row with its mark.
   - The relay must accept any sender below that address and pass it on unchanged. One that accepts a single sender refuses all tracked mail; one that rewrites the envelope sender sends it, and the bounces never arrive (G80-20). The deployment page tells operators to send a test message to an address that doesn't exist and wait for the mark.
   - The envelope sender's domain is the one SPF checks. For SPF to count for DMARC it must align with the From domain (R5), so the bounce address should be in the senders' own organizational domain. Otherwise the relay must sign with an aligned DKIM key.
 - **D80-09 What is tracked.** A message with exactly one envelope recipient that belongs to a logged `EmailMessage`, or to a Contact or Lead whose Email is that recipient. One token means one tenant, one address, and at most one message and one person. `emailSimple` with one address and list email are tracked. Several recipients, flow mail and flow error mail are not: with several recipients a token can't say who bounced, and S6 excludes alerts (G80-05). Bounce management covers contacts and leads only (documented, S14). S6 also says that bounce information isn't shown for list email, while S9 and the brief use it; we track it (decision 6).
-- **D80-10 What counts as a bounce.** Only a `multipart/report` with `report-type=delivery-status` and exactly one tokened address in its outer `To`, `Delivered-To` or `X-Original-To` headers. The first recipient group with `Action: failed` counts. Everything else (delayed, delivered, relayed, expanded, an automatic reply, a malformed report) changes nothing, and is deleted if it came to a tokened address (D80-13).
+- **D80-10 What counts as a bounce.** Only a `multipart/report` with `report-type=delivery-status` and exactly one tokened address in its outer `To`, `Delivered-To` or `X-Original-To` headers. The first recipient group with `Action: failed` counts. A group that names no `Final-Recipient` is soft: it doesn't say whose address failed (changed in Task 15). Everything else (delayed, delivered, relayed, expanded, an automatic reply, a malformed report) changes nothing, and is deleted if it came to a tokened address (D80-13).
 
   | Status | Kind |
   |---|---|
@@ -172,7 +172,7 @@ The record holds each as a D80 row with its mark.
   - A failure after the final dot without a reply is uncertain (R2). For list email it ends as `unknown` and isn't retried.
   - **An expired lease** of a list message without `handed_at` was never handed over, so it goes back to be sent. Only one with `handed_at` ends as `unknown`. A certain failure clears the mark before the retry.
   - **The crash window** runs from the commit of `handed_at` to the commit of the result. A worker that dies in it leaves the person `unknown`, even if it died before the first byte left. They may or may not have the message; nobody gets it twice from us. Flow mail keeps today's behaviour, which may send twice.
-- **D80-20 States.** List: `Running`, then `Sent` once nobody is pending or queued (two of the six documented values, S13). Recipient: `pending`, `queued`, `sent`, `failed`, `skipped`, `unknown`, with a reason. Lists are deleted after 90 days (assumed).
+- **D80-20 States.** List: `Running`, then `Sent` once nobody is pending or queued (two of the six documented values, S13). Recipient: `pending`, `queued`, `sent`, `failed`, `skipped`, `unknown`, with a reason. Lists are deleted 90 days after creation once nobody is pending or queued and no outbox row names them; after that the same `requestId` stores a new list (assumed; changed in Task 15).
 - **D80-21 Access.** Sending needs the Send Email permission (`EmailSingle`), checked at `POST` and at each preparation; an inactive sender stops the rest. A list is visible to its sender and to users with View All Data or Modify All Data; anyone else gets 404. Recipient rows hold IDs, states and reasons, no addresses. A separate permission for mass email is documented (S14), one for list email is documented as well (S12, read before Task 9); both are a gap (G80-12).
 - **D80-22 One message per person.** One address in To, no Cc or Bcc, merged as the sender by Plan 79's `mergeTemplate`, logged by Plan 52's `logEmail`. The log holds the merged text, not raw merge fields. Classic text, HTML and custom templates only.
 
@@ -293,7 +293,7 @@ A reviewer tries each attack and names the test that stops it.
 - [x] **Step 1:** Read the sources and note URL, date and mark for each fact. S1 to S12 couldn't be read as pages; S13 to S18 were read instead. Looked for first: what `emailSimple` returns under a restricted level (G80-03), whether flow error emails follow the level (G80-04), create and update flags of the three person fields (G80-10), and the list email rule on bounces (S6 against S9). Read the rest of RFC 5321 and RFC 9989 as well. A page that can't be read stays a gap.
 - [x] **Step 2:** Check the release notes since the roadmap's last review for deliverability, bounce and list email changes. The pages couldn't be read; what search summaries say is in the record.
 - [x] **Step 3:** Write the record in the shape of the Plan 79 record: sources, D80-01…22 with marks (`documented` only for what was read on the page itself), G80-01…22. Where the reading contradicts this plan, change the decision here, in the record and in the specs, and say so.
-- [ ] **Step 4:** Check that every `D80-` and `G80-` number used in the plan, the change and the record exists in the record. Commit `docs(plan-80): record, decisions and OpenSpec change`.
+- [x] **Step 4:** Check that every `D80-` and `G80-` number used in the plan, the change and the record exists in the record. Commit `docs(plan-80): record, decisions and OpenSpec change`.
 
 ### Task 2: Tables, person fields, the migration
 
@@ -589,8 +589,8 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 - The record form adds the two blanked fields only when Email changed and describe says both can be updated.
 - The reason is shown as text in `<bdi>`, never as HTML. The warning has `role="alert"` and doesn't rely on colour.
 
-- [ ] **Step 1:** Failing tests: load, save and refusal of the page; a warning when the bounced address is in `To`, in `Cc`, in `Bcc`, and in other letter case, and none for another address; with a template chosen and `To` emptied or changed, the warning stays and Send is off, and removing the template ends both; Send disabled until confirmed; the `PATCH` body is exactly the two nulls; a changed Email adds them, an unchanged one doesn't, and neither does a user without edit access; a reason with `<img>` shows as text; every new key exists in all five locales.
-- [ ] **Step 2:** `npm test` in `web/`. Expected: FAIL. **Step 3:** Implement. **Step 4:** `npm test` and `npm run build` pass; the checks. Commit `web: email access level page and bounce warning`.
+- [x] **Step 1:** Failing tests: load, save and refusal of the page; a warning when the bounced address is in `To`, in `Cc`, in `Bcc`, and in other letter case, and none for another address; with a template chosen and `To` emptied or changed, the warning stays and Send is off, and removing the template ends both; Send disabled until confirmed; the `PATCH` body is exactly the two nulls; a changed Email adds them, an unchanged one doesn't, and neither does a user without edit access; a reason with `<img>` shows as text; every new key exists in all five locales.
+- [x] **Step 2:** `npm test` in `web/`. Expected: FAIL. **Step 3:** Implement. **Step 4:** `npm test` and `npm run build` pass; the checks. Commit `web: email access level page and bounce warning`.
 
 ### Task 13: List email in the app
 
@@ -603,8 +603,8 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 - The dialog reuses `EmailTemplatePicker.vue`. It makes the `requestId` when it opens and keeps it for a retry after an error, so a lost answer can't create a second list. It says how many are chosen, and afterwards how many will be sent and how many were skipped, by reason.
 - `/list-emails` shows the user's newest 50 lists, without paging; a detail opens as a full modal with one status per person and a refresh button. `unknown` is explained: the message may have arrived and isn't sent again.
 
-- [ ] **Step 1:** Failing tests: selection rules with 200 and 201; no checkboxes on Account or without permission; the `POST` body; the same `requestId` after an error and a new one after reopening; labels for each state and reason; keyboard use and names of the checkboxes; locale keys.
-- [ ] **Step 2:** `npm test`. Expected: FAIL. **Step 3:** Implement. **Step 4:** `npm test` and `npm run build` pass; the checks. Commit `web: send a template to people chosen in a list`.
+- [x] **Step 1:** Failing tests: selection rules with 200 and 201; no checkboxes on Account or without permission; the `POST` body; the same `requestId` after an error and a new one after reopening; labels for each state and reason; keyboard use and names of the checkboxes; locale keys.
+- [x] **Step 2:** `npm test`. Expected: FAIL. **Step 3:** Implement. **Step 4:** `npm test` and `npm run build` pass; the checks. Commit `web: send a template to people chosen in a list`.
 
 ### Task 14: Client and browser coverage
 
@@ -614,13 +614,13 @@ func (p *Permit) Deliver(ctx context.Context, m mail.Message) error
 
 With a bounce address set, tracked mail in the run has a tokened envelope sender. The two existing assertions on the envelope sender (`candidate-email.ts:230`, `web/test/email.spec.ts:50`) are on messages with several recipients, which aren't tracked, so both stay as they are.
 
-- [ ] **Step 1:** Steps with an unmodified JSforce connection, names unique to the run:
+- [x] **Step 1:** Steps with an unmodified JSforce connection, names unique to the run:
   - `email-deliverability/level`: set `system` through the endpoint; `emailSimple` returns `NO_MASS_MAIL_PERMISSION` and the sink gets nothing; back to `all` in cleanup, also after a failure.
   - `email-deliverability/bounce`: send to a Contact, put a `5.1.1` report for the sink's envelope sender into the stub, wait until JSforce reads `EmailBouncedDate`; `EmailMessage.IsBounced` is true; blank the two fields.
   - `list-email/send`: three Contacts and one opted out: three sink messages with one recipient each, statuses as expected, and `limits` `MassEmail` lower by 3.
-- [ ] **Step 2:** Python: simple-salesforce writes `HasOptedOutOfEmail` and reads it and `EmailBouncedDate`.
-- [ ] **Step 3:** Playwright, `en_US` and `iw`: lower and raise the level in Setup; see the warning on a bounced Contact and confirm the address; choose two Contacts, send, and see both as sent. Tests that lower the level restore it and don't run beside other email tests.
-- [ ] **Step 4:** `npm run typecheck`, `npm run format:check`, and the new tests with the contract test. Waits use the run's usual long deadlines. Commit `compat: deliverability, bounce and list email coverage`.
+- [x] **Step 2:** Python: simple-salesforce writes `HasOptedOutOfEmail` and reads it and `EmailBouncedDate`.
+- [x] **Step 3:** Playwright, `en_US` and `iw`: lower and raise the level in Setup; see the warning on a bounced Contact and confirm the address; choose two Contacts, send, and see both as sent. Tests that lower the level restore it and don't run beside other email tests.
+- [x] **Step 4:** `npm run typecheck`, `npm run format:check`, and the new tests with the contract test. Waits use the run's usual long deadlines. Commit `compat: deliverability, bounce and list email coverage`.
 
 ### Task 15: Documentation and final review
 
@@ -630,6 +630,6 @@ With a bounce address set, tracked mail in the run has a tokened envelope sender
 - `docs/deployment.md`, after "Mail workers": access level and test copies, the bounce mailbox (dedicated, `name+tag`, what is deleted, emptying foreign mail, a test message first), relays that rewrite or restrict the envelope sender, a bounce domain that aligns for SPF and DMARC or an aligned DKIM signature, list email retries and `unknown`, all new variables
 - `docs/paths/README.md`; `openspec/changes/plan-80-email-deliverability/tasks.md`
 
-- [ ] **Step 1:** Update the docs. Say plainly that restoring production data into a test server sends real mail unless the level is lowered first.
-- [ ] **Step 2:** Whole-branch review by area (migration and records; gate, queue and list email; bounce input; web, clients and docs), each reviewer with "Security analysis and Review Focus". Fix what must be fixed.
-- [ ] **Step 3:** All checks, then `npm --prefix compat/clients/node run check`. Commit `docs(plan-80): record, deployment and compatibility pages`. The pull request says `Closes #142`; Actions runs the acceptance.
+- [x] **Step 1:** Update the docs. Say plainly that restoring production data into a test server sends real mail unless the level is lowered first.
+- [x] **Step 2:** Whole-branch review by area (migration and records; gate, queue and list email; bounce input; web, clients and docs), each reviewer with "Security analysis and Review Focus". Fix what must be fixed.
+- [x] **Step 3:** All checks, then `npm --prefix compat/clients/node run check`. Commit `docs(plan-80): record, deployment and compatibility pages`. The pull request says `Closes #142`; Actions runs the acceptance.
