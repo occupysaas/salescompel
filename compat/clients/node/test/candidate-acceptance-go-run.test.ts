@@ -355,6 +355,38 @@ test("a failure in one lane fails the gate and keeps the other's results", async
   );
 });
 
+test("an unreadable lane fails the gate after the other lane is read", async () => {
+  const read: string[] = [];
+  const dir = await mkdtemp(join(tmpdir(), "go-unreadable-"));
+  try {
+    const list = join(dir, "list");
+    const names = Array.from({ length: 400 }, (_, i) => `TestFake${i}`);
+    await writeFile(list, [...names, `ok  \t${platform}\t0.1s`, ""].join("\n"));
+    await assert.rejects(
+      runGoShard(
+        "go-1",
+        async (_, argv, __, env) => ({
+          resultPath: argv.includes("-run") ? String(env?.LANE) : list,
+          bindingPath: "",
+          categories: [],
+          complete: true,
+          exitCode: 0,
+        }),
+        async (_, path) => {
+          read.push(path);
+          throw new Error(path === "0" ? "RESULT" : "OTHER");
+        },
+        [{ LANE: "0" }, { LANE: "1" }],
+        { goPackages: [platform], runId: "run" },
+      ),
+      /^Error: RESULT$/,
+    );
+    assert.deepEqual(read, ["0", "1"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("a selection runs only its packages, over its own number of shards", async (t) => {
   const { calls, ran } = await shard(t, "go-1", {
     goPackages: [soql],

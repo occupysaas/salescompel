@@ -148,8 +148,16 @@ export async function runGoShard(
     ),
   );
   const results: ParsedResult[] = [];
+  // Loading a lane logs its failed tests, so an unreadable lane must not keep
+  // the other from being loaded.
+  const errors: unknown[] = [];
   for (const { resultPath } of done)
-    results.push(await load("go", resultPath, gate));
+    try {
+      results.push(await load("go", resultPath, gate));
+    } catch (error) {
+      errors.push(error);
+    }
+  if (errors.length) throw errors[0];
   const parsed: ParsedResult = {
     ...results[0],
     complete: results.every((r) => r.complete),

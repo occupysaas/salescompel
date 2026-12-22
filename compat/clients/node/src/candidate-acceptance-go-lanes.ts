@@ -13,17 +13,17 @@ import { stepResult } from "./candidate-acceptance-clients.ts";
 import { schemaFixture } from "./candidate-schema-runtime.ts";
 
 /** A second migrated database for the lane that runs beside the first. */
-async function secondLane(c: GateContext) {
+async function secondLane(c: GateContext, fixture: typeof schemaFixture) {
   const runId = randomBytes(12).toString("hex"),
     root = { database: c.database, runId };
-  const { url } = JSON.parse(await schemaFixture(c, "lane-create", root));
+  const { url } = JSON.parse(await fixture(c, "lane-create", root));
   const drop = async () => {
-    await schemaFixture(c, "lane-drop", root);
-    await schemaFixture(c, "roles-cleanup", root);
+    await fixture(c, "lane-drop", root);
+    await fixture(c, "roles-cleanup", root);
   };
   try {
     const urls = JSON.parse(
-      await schemaFixture(c, "bootstrap", { database: url, runId }),
+      await fixture(c, "bootstrap", { database: url, runId }),
     );
     const env: NodeJS.ProcessEnv = {
       DATABASE_URL: url,
@@ -45,8 +45,9 @@ export async function runGoGate(
   command: Command,
   load: Load,
   selection: Selection,
+  fixture = schemaFixture,
 ): Promise<ParsedResult> {
-  const lane = await secondLane(c);
+  const lane = await secondLane(c, fixture);
   let parsed: ParsedResult;
   try {
     parsed = await runGoShard(gate, command, load, [{}, lane.env], {
