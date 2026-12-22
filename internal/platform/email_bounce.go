@@ -132,8 +132,9 @@ func (s *Store) ApplyBounce(ctx context.Context, keys *BounceKeys, r bounce.Repo
 			return nil
 		}
 		// Another recipient is one that the person's server forwarded the mail
-		// to: that says nothing about their own address.
-		hard := r.Kind == bounce.Hard && (r.Recipient == "" || strings.EqualFold(r.Recipient, target.Address))
+		// to: that says nothing about their own address. A report that names
+		// no recipient doesn't say whose address failed, so it is soft (D80-10).
+		hard := r.Kind == bounce.Hard && r.Recipient != "" && strings.EqualFold(r.Recipient, target.Address)
 		marked, err := s.recordTx(p).MarkBounced(ctx, records.EmailBounce{
 			PersonID: target.PersonID, EmailMessageID: target.EmailMessageID, Address: target.Address,
 			Hard: hard, At: now, Reason: r.Reason,

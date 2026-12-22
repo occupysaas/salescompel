@@ -196,7 +196,8 @@ func TestBounceAddressChanged(t *testing.T) {
 }
 
 // The person's server forwarded the mail to an address that is dead, or the
-// report names nobody.
+// report names nobody: either is soft, the message is marked and the person
+// is not (D80-10).
 func TestBounceForwarded(t *testing.T) {
 	f := newBounceFixture(t)
 	contact := f.contact("pat@example.com")
@@ -208,7 +209,8 @@ func TestBounceForwarded(t *testing.T) {
 	r = f.mailed(bounce.Hard, contact, "pat@example.com")
 	r.Recipient = ""
 	f.apply(r, BounceApplied)
-	f.person("Contact", contact, "550 5.1.1 no such user")
+	f.person("Contact", contact, "")
+	f.bounced(2)
 }
 
 func TestBounceReplayAfterClear(t *testing.T) {

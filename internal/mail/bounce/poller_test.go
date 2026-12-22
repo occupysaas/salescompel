@@ -266,6 +266,46 @@ func TestPollSkips(t *testing.T) {
 	p.round(1, 0)
 }
 
+// A mailbox locked by another client for 15 minutes is logged once an hour,
+// in a fixed line; a round that gets in starts the count again.
+func TestPollInUseLogged(t *testing.T) {
+	p := newPolled(t, &pop3test.Server{InUse: true})
+	p.box.Add(readFile(t, "failed.eml"))
+	const line = "bounce mailbox: locked by another client"
+	logged := func(step string, want int) {
+		t.Helper()
+		if len(p.logs) != want || slices.ContainsFunc(p.logs, func(l string) bool { return l != line }) {
+			t.Fatalf("%s: log %q, want the line %d times", step, p.logs, want)
+		}
+	}
+	for range 15 {
+		p.round(0, 1)
+		p.after(time.Minute)
+	}
+	logged("14 minutes locked", 0)
+	p.round(0, 1)
+	logged("15 minutes locked", 1)
+	for range 59 {
+		p.after(time.Minute).round(0, 1)
+	}
+	logged("within the hour", 1)
+	p.after(time.Minute).round(0, 1)
+	logged("an hour later", 2)
+
+	p.box.Do(func() { p.box.InUse = false })
+	p.after(time.Minute).round(1, 0)
+	p.box.Do(func() { p.box.InUse = true })
+	for range 15 {
+		p.after(time.Minute).round(1, 0)
+	}
+	logged("14 minutes locked again", 2)
+	p.after(time.Minute).round(1, 0)
+	logged("15 minutes locked again", 3)
+	if strings.Contains(strings.Join(p.logs, ""), pop3test.Password) {
+		t.Fatal("the password was logged")
+	}
+}
+
 func TestPollBackoff(t *testing.T) {
 	var waits []time.Duration
 	results := []error{nil, errors.New("a"), errors.New("b"), errors.New("c"), errors.New("d"), errors.New("e"), errors.New("f"), nil, errors.New("g")}

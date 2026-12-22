@@ -35,7 +35,7 @@ func (f *fixture) listMail(tenant, list, address string, due time.Time) (id, per
 	must(f.t, err)
 	id, err = recordid.New("0EO")
 	must(f.t, err)
-	_, err = f.admin.Exec(ctx, "INSERT INTO public.contacts(tenant_id,id,last_name) VALUES($1,$2,'Person')", tenant, person)
+	_, err = f.admin.Exec(ctx, "INSERT INTO public.contacts(tenant_id,id,last_name,email) VALUES($1,$2,'Person',$3)", tenant, person, address)
 	must(f.t, err)
 	_, err = f.admin.Exec(ctx, `INSERT INTO sc_flow.list_email_recipients(tenant_id,list_email_id,person_id,status,due_at,updated_at)
  VALUES($1,$2,$3,'queued',$4,$4)`, tenant, list, person, due)
@@ -354,13 +354,15 @@ func TestListLastExpiredLeaseFails(t *testing.T) {
 	}
 }
 
-// Opt-out, bounce and existence are read again right before the handover:
-// nothing is sent, and the queued charge stays.
+// Opt-out, bounce, Email and existence are read again right before the
+// handover: nothing is sent, and the queued charge stays.
 func TestListRecheckAtHandover(t *testing.T) {
 	for _, tc := range []struct{ name, change, want string }{
 		{"opted out", "UPDATE public.contacts SET has_opted_out_of_email=true WHERE tenant_id=$1 AND id=$2", "skipped/opted-out"},
 		{"bounced", "UPDATE public.contacts SET email_bounced_date=now() WHERE tenant_id=$1 AND id=$2", "skipped/not-eligible"},
 		{"deleted", "DELETE FROM public.contacts WHERE tenant_id=$1 AND id=$2", "skipped/not-found"},
+		{"Email changed", "UPDATE public.contacts SET email='new@example.invalid' WHERE tenant_id=$1 AND id=$2", "skipped/not-eligible"},
+		{"Email blanked", "UPDATE public.contacts SET email=NULL WHERE tenant_id=$1 AND id=$2", "skipped/not-eligible"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
@@ -376,6 +378,20 @@ func TestListRecheckAtHandover(t *testing.T) {
 				t.Fatalf("person is %s, want %s", got, tc.want)
 			}
 		})
+	}
+}
+
+// An Email that differs from the address only in case or white space is the
+// same address: the message goes out.
+func TestListRecheckSameEmail(t *testing.T) {
+	f := newFixture(t)
+	tenant := f.tenant("a")
+	id, person := f.queued(tenant, "list", "p@example.invalid")
+	_, err := f.admin.Exec(t.Context(), "UPDATE public.contacts SET email=' P@Example.INVALID ' WHERE tenant_id=$1 AND id=$2", tenant, person)
+	must(t, err)
+	f.drain(f.worker("w"))
+	if got, s := f.recipient(tenant, person), f.get(tenant, id); len(f.sender.ids()) != 1 || got != "sent/" || s.State != "sent" {
+		t.Fatalf("sent %v, person is %s, row %+v", f.sender.ids(), got, s)
 	}
 }
 

@@ -32,6 +32,7 @@ var retryDelays = [MaxAttempts - 1]time.Duration{time.Minute, 5 * time.Minute, 1
 const (
 	sentKeep   = 24 * time.Hour      // flow outcomes need the row until their flush ran
 	failedKeep = 30 * 24 * time.Hour // failed rows stay for diagnosis
+	listKeep   = 90 * 24 * time.Hour // list emails, once nobody waits for delivery (D80-20)
 	// Failures that have no transport category.
 	categoryInvalid = "invalid message"
 	categoryExpired = "send interrupted"
@@ -166,9 +167,19 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 	return false, errs
 }
 
+// prune deletes the tenant's finished outbox rows and its list emails older
+// than listKeep. A list stays while a person is pending or queued, or an
+// outbox row still names it; its people go with it (ON DELETE CASCADE).
+// After that, a repeat of the list's requestId stores a new list (D80-20).
 func prune(ctx context.Context, tx pgx.Tx, tenant string, now time.Time) error {
 	_, err := tx.Exec(ctx, `DELETE FROM sc_flow.email_outbox WHERE tenant_id=$1 AND
  ((state='sent' AND updated_at<$2) OR (state='failed' AND updated_at<$3))`, tenant, now.Add(-sentKeep), now.Add(-failedKeep))
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM sc_flow.list_emails l WHERE l.tenant_id=$1 AND l.created_at<$2
+ AND NOT EXISTS(SELECT FROM sc_flow.list_email_recipients r WHERE r.tenant_id=l.tenant_id AND r.list_email_id=l.id AND r.status IN ('pending','queued'))
+ AND NOT EXISTS(SELECT FROM sc_flow.email_outbox o WHERE o.tenant_id=l.tenant_id AND o.list_email_id=l.id)`, tenant, now.Add(-listKeep))
 	return err
 }
 

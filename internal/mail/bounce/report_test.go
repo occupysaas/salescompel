@@ -87,9 +87,14 @@ func TestReportGroups(t *testing.T) {
 	first := rep(Soft, "4.4.7")
 	first.Recipient = "old@example.org"
 	want(t, "the first failure counts", edit(t, failed, "Final-Recipient:", "Action: failed\nStatus: 4.4.7\nFinal-Recipient: RFC822 ;<old@example.org>\n\nFinal-Recipient:"), first)
-	first = hard
+	// Without a recipient a hard status is soft: it doesn't say whose address
+	// failed (D80-10).
+	first = rep(Soft, "550 5.1.1 no such user")
 	first.Recipient = ""
 	want(t, "no recipient named", edit(t, failed, "Final-Recipient: rfc822; ada@example.com\n", ""), first)
+	want(t, "an empty recipient", edit(t, failed, "rfc822; ada@example.com", "rfc822; <>"), first)
+	want(t, "a recipient of format characters only", edit(t, failed, "rfc822; ada@example.com", "rfc822; \u200b\u202e"), first)
+	first = hard
 	first.Recipient = "a \uFFFD@example.com"
 	want(t, "a recipient with NUL and invalid UTF-8", edit(t, failed, "rfc822; ada@", "rfc822; a\x00\xff@"), first)
 	want(t, "on SMTPUTF8 mail", edit(t, edit(t, failed, "message/delivery-status", "message/global-delivery-status"), "rfc822;", "utf-8;"), hard)
@@ -153,6 +158,8 @@ func TestReason(t *testing.T) {
 		"folded":            {"smtp; 550\n\t  no such\n user", "550 no such user"},
 		"invalid UTF-8":     {"smtp; caf\xe9 zu", "caf\uFFFD zu"},
 		"C1 and separators": {"smtp; a\u0085b\u2028c", "a b c"},
+		"format characters": {"smtp; a\u202eb\u200bc\u2066d\ufeffe", "a b c d e"},
+		"only format":       {"smtp; \u200b\u202e", "5.1.1"},
 		"300 characters":    {"smtp; " + strings.Repeat("é", 300), strings.Repeat("é", 255)},
 		"cut at a space":    {"smtp; " + strings.Repeat("é", 254) + " end", strings.Repeat("é", 254)},
 		"HTML stays text":   {"smtp; <b>no</b>", "<b>no</b>"},

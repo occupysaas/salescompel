@@ -165,6 +165,11 @@ func (rep *Report) firstFailure(status []byte) error {
 			rep.Kind = Hard
 		}
 		rep.Recipient = cleanText(strings.Trim(withoutType(g.Header.Get("Final-Recipient")), "<> \t"))
+		if rep.Recipient == "" {
+			// Hard is only for the address the mail went to; a group that
+			// names no recipient doesn't say which one failed (D80-10).
+			rep.Kind = Soft
+		}
 		if rep.Reason = cleanText(withoutType(g.Header.Get("Diagnostic-Code"))); rep.Reason == "" {
 			rep.Reason = cleanText(code)
 		}
@@ -182,9 +187,11 @@ func withoutComment(s string) string {
 }
 
 // cleanText makes a remote server's text one line that the database takes.
+// Format characters (bidirectional overrides, zero-width marks) become spaces
+// like control characters, so the text shows as it reads.
 func cleanText(s string) string {
 	s = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return ' '
 		}
 		return r

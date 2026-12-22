@@ -239,6 +239,7 @@ func TestPOP3Bounds(t *testing.T) {
 		"more than STAT says":  {[]string{"+OK 1 9\r\n", "+OK\r\n1 a\r\n2 b\r\n.\r\n"}, list},
 		"fewer than STAT says": {[]string{"+OK 3 9\r\n", "+OK\r\n1 a\r\n2 b\r\n.\r\n"}, list},
 		"number twice":         {[]string{"+OK 2 9\r\n", "+OK\r\n1 a\r\n1 b\r\n.\r\n"}, list},
+		"UID twice":            {[]string{"+OK 3 9\r\n", "+OK\r\n1 a\r\n2 b\r\n3 a\r\n.\r\n"}, list},
 		"no UID":               {[]string{"+OK 1 9\r\n", "+OK\r\n1\r\n.\r\n"}, list},
 		"long UID":             {[]string{"+OK 1 9\r\n", "+OK\r\n1 " + strings.Repeat("a", 71) + "\r\n.\r\n"}, list},
 		"UID with a space":     {[]string{"+OK 1 9\r\n", "+OK\r\n1 a b\r\n.\r\n"}, list},

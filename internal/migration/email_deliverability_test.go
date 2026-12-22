@@ -232,6 +232,34 @@ func TestEmailDeliverabilityIsolation(t *testing.T) {
 		if err := asRecords("b", func(tx pgx.Tx) error { _, err := tx.Exec(ctx, insert, "a"); return err }); sqlState(err) != "42501" {
 			t.Errorf("%s: insert for another tenant: %v", table.name, err)
 		}
+		// Another tenant's update or delete reaches no row. Should the records
+		// login lose the right to a statement, it must be refused with 42501
+		// instead; which rights it has is pinned by
+		// TestRuntimeRejectsUnsafeFlowTables.
+		for verb, sql := range map[string]string{
+			"UPDATE": "UPDATE sc_flow." + table.name + " SET tenant_id=tenant_id WHERE tenant_id='a'",
+			"DELETE": "DELETE FROM sc_flow." + table.name + " WHERE tenant_id='a'",
+		} {
+			var allowed bool
+			if err := p.QueryRow(ctx, "SELECT has_table_privilege('salescompel_records',$1::text,$2::text)", "sc_flow."+table.name, verb).Scan(&allowed); err != nil {
+				t.Fatal(err)
+			}
+			var n int64 = -1
+			err := asRecords("b", func(tx pgx.Tx) error {
+				tag, err := tx.Exec(ctx, sql)
+				n = tag.RowsAffected()
+				return err
+			})
+			if allowed && (err != nil || n != 0) || !allowed && sqlState(err) != "42501" {
+				t.Errorf("%s: %s of another tenant's row: %d rows, %v (allowed %v)", table.name, verb, n, err, allowed)
+			}
+		}
+		var n int
+		if err := asRecords("a", func(tx pgx.Tx) error {
+			return tx.QueryRow(context.Background(), "SELECT count(*) FROM sc_flow."+table.name).Scan(&n)
+		}); err != nil || n != 1 {
+			t.Errorf("%s: after the other tenant's writes %d rows, want 1 (%v)", table.name, n, err)
+		}
 	}
 }
 

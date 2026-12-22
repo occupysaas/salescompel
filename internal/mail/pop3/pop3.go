@@ -252,12 +252,14 @@ type Message struct {
 }
 
 // List gives the messages, oldest first (UIDL). count is what Count said; a
-// list that differs from it is an error.
+// list that differs from it is an error, and so is a UID given twice: it must
+// name one message (RFC 1939), or a deletion could hit the wrong one.
 func (c *Conn) List(count int) ([]Message, error) {
 	if _, err := c.command("UIDL"); err != nil {
 		return nil, err
 	}
 	var out []Message
+	seen := map[string]bool{}
 	for {
 		line, err := c.line()
 		if err != nil {
@@ -268,9 +270,10 @@ func (c *Conn) List(count int) ([]Message, error) {
 		}
 		number, uid, _ := strings.Cut(line, " ")
 		n, err := strconv.Atoi(number)
-		if err != nil || n != len(out)+1 || n > count || !validUID(uid) {
+		if err != nil || n != len(out)+1 || n > count || !validUID(uid) || seen[uid] {
 			return nil, c.fail("not a list of the messages")
 		}
+		seen[uid] = true
 		out = append(out, Message{n, uid})
 	}
 	if len(out) != count {

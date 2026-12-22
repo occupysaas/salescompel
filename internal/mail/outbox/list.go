@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -81,12 +82,17 @@ func (w *Worker) expireHanded(ctx context.Context, tx pgx.Tx, tenant string, now
 }
 
 // listHandover runs in the authorizing transaction tx of a list row. It reads
-// the person's opt-out, bounce and existence again; a person who may no longer
-// get mail is skipped, and the row ends under this worker's lease. Queued
-// mail stays charged (D80-18). Otherwise it mints the return address into
-// c.envelope.
+// the person's opt-out, bounce, Email and existence again; a person who may no
+// longer get mail is skipped, and the row ends under this worker's lease.
+// Queued mail stays charged (D80-18). Otherwise it mints the return address
+// into c.envelope.
 func (w *Worker) listHandover(ctx context.Context, tx pgx.Tx, tenant, token string, c *claimed) (skipped bool, err error) {
-	reason, err := listRecheck(ctx, tx, tenant, c)
+	var m mail.Message
+	if err := json.Unmarshal(c.message, &m); err != nil || !listShape(c, m) {
+		// deliver fails such a row for good before it authorizes it.
+		return false, errors.New("list email: the message has not one recipient")
+	}
+	reason, err := listRecheck(ctx, tx, tenant, c, m.To[0])
 	if err != nil {
 		return false, err
 	}
@@ -102,11 +108,6 @@ func (w *Worker) listHandover(ctx context.Context, tx pgx.Tx, tenant, token stri
 		}
 		return true, w.listStatus(ctx, tx, tenant, c, "skipped", reason, categorySkipped)
 	}
-	var m mail.Message
-	if err := json.Unmarshal(c.message, &m); err != nil || !listShape(c, m) {
-		// deliver fails such a row for good before it authorizes it.
-		return false, errors.New("list email: the message has not one recipient")
-	}
 	c.envelope, err = w.Bounces.Mint(ctx, tx, tenant, bounce.Target{Address: m.To[0], PersonID: c.person, EmailMessageID: c.logged})
 	return false, err
 }
@@ -120,8 +121,9 @@ func listShape(c *claimed, m mail.Message) bool {
 // listRecheck is why the person of a list row may no longer get mail, "" when
 // they may. Opt-out and bounce are read with system access, as at preparation
 // (D80-17). The sender's field access isn't known here, so a bounce is
-// not-eligible, which never names a bounce that the sender can't see.
-func listRecheck(ctx context.Context, tx pgx.Tx, tenant string, c *claimed) (string, error) {
+// not-eligible, which never names a bounce that the sender can't see; so is an
+// Email that is no longer to, the address the message was prepared for.
+func listRecheck(ctx context.Context, tx pgx.Tx, tenant string, c *claimed, to string) (string, error) {
 	var object string
 	err := tx.QueryRow(ctx, "SELECT object FROM sc_flow.list_emails WHERE tenant_id=$1 AND id=$2", tenant, c.list).Scan(&object)
 	table, known := personTables[object]
@@ -134,8 +136,9 @@ func listRecheck(ctx context.Context, tx pgx.Tx, tenant string, c *claimed) (str
 		return "not-found", nil
 	}
 	var optedOut, bounced bool
-	err = tx.QueryRow(ctx, "SELECT coalesce(has_opted_out_of_email,false),email_bounced_date IS NOT NULL FROM "+table+" WHERE tenant_id=$1 AND id=$2",
-		tenant, c.person).Scan(&optedOut, &bounced)
+	var email string
+	err = tx.QueryRow(ctx, "SELECT coalesce(has_opted_out_of_email,false),email_bounced_date IS NOT NULL,coalesce(email,'') FROM "+table+" WHERE tenant_id=$1 AND id=$2",
+		tenant, c.person).Scan(&optedOut, &bounced, &email)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return "not-found", nil
@@ -143,7 +146,7 @@ func listRecheck(ctx context.Context, tx pgx.Tx, tenant string, c *claimed) (str
 		return "", err
 	case optedOut:
 		return "opted-out", nil
-	case bounced:
+	case bounced, !strings.EqualFold(strings.TrimSpace(email), strings.TrimSpace(to)):
 		return "not-eligible", nil
 	}
 	return "", nil

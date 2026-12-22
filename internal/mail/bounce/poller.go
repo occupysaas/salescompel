@@ -28,6 +28,9 @@ const (
 	applyMax  = time.Minute // of storing one report, which may wait for a lock
 	bodyLines = 4000        // of a message that is read; maxReport cuts it as well
 	maxFails  = 3           // rounds in a row before a message is put aside
+	// inUseWarn is how long another client may hold the mailbox before the log
+	// says so, at most once an hour.
+	inUseWarn = 15 * time.Minute
 )
 
 // Limits are the budgets of one round; 0 takes the default.
@@ -64,6 +67,9 @@ type Poller struct {
 
 	known  map[string]*known
 	logged time.Time
+
+	inUseSince  time.Time // of the rounds in a row that found the mailbox locked
+	inUseLogged time.Time // when that was last logged
 }
 
 // known is what is remembered about a message by its UID.
@@ -183,12 +189,14 @@ func (p *Poller) Round(ctx context.Context) error {
 	defer end()
 	conn, err := p.Mailbox.Dial(ctx)
 	if errors.Is(err, pop3.ErrInUse) {
+		p.inUse()
 		return nil
 	}
 	if err != nil {
 		return pollError(err.Error())
 	}
 	defer conn.Close()
+	p.inUseSince, p.inUseLogged = time.Time{}, time.Time{}
 	r := round{Poller: p, conn: conn, apply: apply, limits: p.Limits.orDefault()}
 	err = r.run(ctx)
 	if r.lastErr != nil {
@@ -196,6 +204,21 @@ func (p *Poller) Round(ctx context.Context) error {
 	}
 	p.count()
 	return err
+}
+
+// inUse notes a round that found the mailbox locked by another client. Once
+// that has lasted inUseWarn, it logs a fixed line at most once an hour: never
+// the server's text, the address or the password.
+func (p *Poller) inUse() {
+	now := p.now()
+	if p.inUseSince.IsZero() {
+		p.inUseSince = now
+	}
+	if now.Sub(p.inUseSince) < inUseWarn || !p.inUseLogged.IsZero() && now.Before(p.inUseLogged.Add(time.Hour)) {
+		return
+	}
+	p.inUseLogged = now
+	p.log("locked by another client")
 }
 
 // count logs at most once an hour how many messages stay.
