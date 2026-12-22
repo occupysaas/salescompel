@@ -26,6 +26,8 @@ var skipSuffixes = []string{
 }
 
 var skipNames = map[string]bool{
+	// Calculated in SalesCompel from opportunities and the calendar (Plan 81).
+	"ForecastingItem": true, "Period": true,
 	"ActiveFeatureLicenseMetric": true, "ActivePermSetLicenseMetric": true,
 	"ActiveProfileMetric": true, "AuthSession": true, "BackgroundOperation": true,
 	"ClientBrowser": true, "ConvDefDialogDailyMetric": true, "DeleteEvent": true,
@@ -38,6 +40,8 @@ var skipNames = map[string]bool{
 	"FlowDefinitionView": true, "FlowVersionView": true,
 	// Assignment rules, likewise: they move as metadata (Plan 76).
 	"AssignmentRule": true,
+	// Territory assignment rules, likewise (Plan 82).
+	"ObjectTerritory2AssignmentRule": true, "ObjectTerritory2AssignmentRuleItem": true, "RuleTerritory2Association": true,
 	// Approval processes move as metadata; their requests and history are
 	// written by the engine and not moved (Plan 75, G75-08).
 	"ProcessDefinition": true, "ProcessInstance": true, "ProcessInstanceStep": true,

@@ -35,7 +35,7 @@ func (w setupWriter) userRole(op, id string, data map[string]any) (string, error
 			if err != nil {
 				return "", dbError(err)
 			}
-			if _, err = w.db.Exec(w.ctx, "INSERT INTO sc_setup.groups(id,tenant_id,name,type,related_id) VALUES($1,$2,$3,$4,$5)", gid, w.p.Tenant, name, kind, id); err != nil {
+			if _, err = w.db.Exec(w.ctx, "INSERT INTO sc_setup.groups(id,tenant_id,name,type,role_id) VALUES($1,$2,$3,$4,$5)", gid, w.p.Tenant, name, kind, id); err != nil {
 				return "", dbError(err)
 			}
 		}
@@ -61,7 +61,7 @@ func (w setupWriter) userRole(op, id string, data map[string]any) (string, error
 		}
 		if v, ok := data["Name"]; ok {
 			// The role's system groups carry its name (D34-12).
-			if _, err := w.db.Exec(w.ctx, "UPDATE sc_setup.groups SET name=$3 WHERE tenant_id=$1 AND related_id=$2", w.p.Tenant, id, roleGroupName(v)); err != nil {
+			if _, err := w.db.Exec(w.ctx, "UPDATE sc_setup.groups SET name=$3 WHERE tenant_id=$1 AND role_id=$2", w.p.Tenant, id, roleGroupName(v)); err != nil {
 				return "", dbError(err)
 			}
 		}

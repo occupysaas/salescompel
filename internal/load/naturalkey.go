@@ -15,7 +15,7 @@ import (
 // first, then roles (created when missing), then groups, which can name
 // roles.
 func (u *userPhase) naturalKeys() error {
-	steps := []func() error{u.profiles, u.roles, u.groups, u.recordTypes, u.pricebooks,
+	steps := []func() error{u.profiles, u.roles, u.groups, u.recordTypes, u.pricebooks, u.territories,
 		func() error { return u.statuses("LeadStatus", "sc_setup.lead_statuses") },
 		func() error { return u.statuses("OpportunityStage", "sc_setup.opportunity_stages") }}
 	for _, step := range steps {
@@ -23,7 +23,7 @@ func (u *userPhase) naturalKeys() error {
 			return err
 		}
 	}
-	return nil
+	return u.forecastTypes()
 }
 
 // rows reads object's rows with a valid Id, in input order.

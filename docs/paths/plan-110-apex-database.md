@@ -43,6 +43,13 @@ Likely to touch:
 
 - How an Apex transaction maps to `records.Tx` and the save pipeline's automation.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Define the database access as an interface. Bind variables, `for` loops, result types and limit counting run against a fake, in parallel.
+- Database tests cover the real boundary: savepoints, sharing modes and partial success, on one tenant with lowered governor limits.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

@@ -41,6 +41,13 @@ Likely to touch:
 
 - How polymorphic lookups and compound fields appear in the typed WSDL.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Generate the WSDL from an in-memory catalog and compare it with a golden file. That covers every field type without a database.
+- One tenant and one typed round trip per call are enough for the endpoint.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

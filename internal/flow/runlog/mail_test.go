@@ -35,7 +35,8 @@ func TestFlowErrorEmailCapConcurrent(t *testing.T) {
 		}
 	})
 	for _, q := range []string{"INSERT INTO tenants(id) VALUES($1)", "INSERT INTO sc_catalog.flow_definitions(tenant_id,id,api_name) VALUES($1,'d','flow')",
-		"INSERT INTO sc_flow.settings(tenant_id,error_recipients) VALUES($1,'{ops@example.com}')"} {
+		"INSERT INTO sc_flow.settings(tenant_id,error_recipients) VALUES($1,'{ops@example.com}')",
+		"INSERT INTO sc_flow.email_settings(tenant_id,access_level,bounce_key) VALUES($1,'all',left(replace(gen_random_uuid()::text,'-',''),12))"} {
 		if _, err := p.Exec(ctx, q, tenant); err != nil {
 			t.Fatal(err)
 		}

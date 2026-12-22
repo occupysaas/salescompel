@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	registerHook("CampaignMemberStatus", Hook{Before: campaignStatusBefore, After: campaignStatusAfter, BeforeDelete: campaignStatusDelete, Load: LoadKeep})
+	registerHook("CampaignMemberStatus", Hook{Before: campaignStatusBefore, After: campaignStatusAfter, BeforeDelete: campaignStatusDelete, Load: LoadDefer})
 }
 
 // shareCampaignStatuses holds the campaign's status list steady until the

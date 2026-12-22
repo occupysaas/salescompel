@@ -48,6 +48,14 @@ Likely to touch:
 - Whether a SOAP session id is an access token or its own kind of session, and how long it lives.
 - How the WSDL is produced and kept in step with the catalog.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Parse and write envelopes, headers and faults without a database, as parallel table tests.
+- One tenant serves the describe and query cases. Lower the batch size through a seam to test `queryMore`, instead of creating thousands of records.
+- Add one client journey to acceptance. Header variations stay in Go.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

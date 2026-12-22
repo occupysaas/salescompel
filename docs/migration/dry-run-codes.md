@@ -312,9 +312,17 @@ A field type that SalesCompel keeps without a column, such as location, rich tex
 
 **To remove it:** Change the field to a type SalesCompel stores, or accept the loss.
 
+## territory-rule-inactive
+
+An active territory assignment rule (`Territory2Rule`) has an item SalesCompel can't evaluate: a field Account doesn't have, a comma-separated value, a multi-select picklist, a relationship field, or the `within` distance operation.
+
+**After a load:** The rule and its items are loaded, but inactive. It places no accounts. The territories, the users in them and the other rules work.
+
+**To remove it:** Change the item to a field and an operation SalesCompel evaluates, then redeploy the rule. Imported placements remain manual.
+
 ## security-not-enforced
 
-The metadata holds sharing rules, roles, groups or territories.
+The metadata holds sharing rules, roles, groups or territories of the original territory management (`Territory`). Enterprise Territory Management (`Territory2Model`, `Territory2`, `Territory2Type` and `Territory2Rule`) is loaded and enforced.
 
 **After a load:** They are stored but not enforced. Users see fewer records than in Salesforce, because access fails closed. This is a blocker.
 
@@ -464,6 +472,13 @@ A CSV file is for an object that SalesCompel does not have, and it has no rows.
 
 **To remove it:** Nothing is needed.
 
+## object-calculated
+
+A CSV file is for an object whose rows SalesCompel calculates itself: `ForecastingItem` (from the opportunities, the role hierarchy and the manager adjustments) and `Period` (calendar months, quarters and years).
+
+**After a load:** The file is not loaded and nothing is lost: the forecast numbers come from the loaded opportunities, quotas and adjustments. They can differ from the source where SalesCompel forecasts differently (see the [record](../compat/plan-81-forecasting.md#gaps)). This is info.
+
+**To remove it:** Nothing is needed. Leave the file out of the export if you like.
 ## person-accounts-disabled
 
 The export has person accounts, and person accounts are not turned on. Run: `salescompel person-accounts enable --tenant <tenant>`
@@ -643,7 +658,7 @@ report the count per code is per object and pass.
 
 The row's source ID could not be kept, so the record got a new ID. The report gives a reason: `prefix-mismatch` (the ID's three-character prefix is not the object's), `id-taken` (another record already has that ID) or `id-malformed` (an 18-character ID whose checksum characters are wrong). An ID that cannot be keyed at all fails the row with `MALFORMED_ID` in `errors/<Object>.csv` instead of being remapped.
 
-**After a load:** The record exists under a new ID. The load remembers the source ID, so references to it resolve, and a rerun does not load the row again. Looking up a record by its old ID is not supported yet. This is a warning.
+**After a load:** The record exists under a new ID. The load remembers the source ID, so references to it resolve, and a rerun does not load the row again. A REST `GET` of the record by its old ID answers 404 with a message that names the new ID ([D84-10](../compat/plan-84-delta-load.md#decisions)). This is a warning.
 
 **To remove it:** Nothing is needed for the data. For `prefix-mismatch` on a custom object, load into a tenant where the object has no records, so it can take the source prefix.
 
@@ -695,6 +710,14 @@ The users file maps the source user to `skip`.
 
 **To remove it:** Map the user to `create` or a username.
 
+## forecast-type-unmapped
+
+A forecast type in the input has no match. SalesCompel forecasts opportunity revenue by close date (`OpportunityRevenue`); quantity, split, product family and territory forecast types don't exist.
+
+**After a load:** The quotas and manager adjustments of that type are not loaded; their rows fail with an unresolved reference. This is a warning, counted once per forecast type.
+
+**To remove it:** Leave that type's `ForecastingQuota` and `ForecastingAdjustment` rows out of the input, or accept that they are not loaded.
+
 ## profile-mapped
 
 A source user's profile has no match in SalesCompel.
@@ -702,6 +725,14 @@ A source user's profile has no match in SalesCompel.
 **After a load:** The user gets the acting user's profile, which is often an administrator profile. This is a warning, counted once per source profile.
 
 **To remove it:** Create the profile first (deploy the metadata) so it matches, then load.
+
+## territory-unmapped
+
+A territory in the input belongs to a territory model or a territory type that is not in the input.
+
+**After a load:** The territory is not created, and the user and account assignments that name it fail as rows with an unknown reference. This is a warning, counted once per territory.
+
+**To remove it:** Export `Territory2Model` and `Territory2Type` with `Territory2`, or deploy the territory metadata before the load so the territories match by name.
 
 ## owner-queue-mapped
 
@@ -781,3 +812,38 @@ The loader could not find a person account for this Contact's AccountId.
 
 **To remove it:** Include the matching Account row with IsPersonAccount set
 to true and resolve any Account load errors.
+
+## delta-conflict-kept
+
+SalesCompel kept a local edit. Review the listed fields before retrying with overwrite.
+
+## delta-conflict-overwritten
+
+The delta replaced a local edit under the overwrite policy.
+
+## delete-not-loaded
+
+No loaded record matched the deletion. Check the base load for failures.
+
+## delete-already-deleted
+
+The record was already absent or in the recycle bin.
+
+## delta-maybe-deleted
+
+The record was missing from a full object copy. Check the source before deleting it.
+
+## delta-deletions-incomplete
+
+The source could not list all deletions. Review the gap before cutover.
+
+## delta-user-not-updated
+
+A field in the delta differs from the mapped user. The loader leaves the user
+unchanged. Review the source row and apply any needed changes in Setup.
+
+## delta-delete-invalid-target
+
+The mapped ID belongs to a different object, the object has no table or
+the record cannot go to the recycle bin. The deletion failed. Check the
+object name in the deletion file and the ID mapping before retrying.

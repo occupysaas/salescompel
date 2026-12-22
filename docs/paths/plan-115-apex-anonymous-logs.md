@@ -37,6 +37,13 @@ Likely to touch:
 
 - Which log event lines are written in the first cut.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Log formatting, levels and size limits run in memory, with a lowered size limit.
+- Pass a clock for retention. Test `tail log` with one CLI journey in acceptance.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

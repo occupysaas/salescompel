@@ -183,6 +183,7 @@ function bannerKey(e: { key: string; code: string }): string {
         </select></label
       >
       <FilterRow
+        :object="object"
         v-for="(filter, index) in draft.filters"
         :key="index"
         :model-value="filter"

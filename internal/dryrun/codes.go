@@ -30,6 +30,7 @@ var Codes = map[string]string{
 	"assignment-users-missing":       "An active assignment rule assigns to users the target doesn't have yet, so the load stores it inactive. Activate it in Setup after the users are loaded.",
 	"workflow-action-not-run":        "The workflow rule runs without some of its actions or notifications.",
 	"assignment-email-not-sent":      "An assignment rule names an email template; SalesCompel stores it but sends no assignment email.",
+	"territory-rule-inactive":        "An active territory assignment rule uses a field, value or operation SalesCompel can't evaluate, so the load stores it inactive.",
 	"approval-users-missing":         "An active approval process names users the target doesn't have yet, so the load stores it inactive. Deploy the process again after the users are loaded.",
 	"approval-action-not-run":        "An approval process runs without some of its actions, for example email alerts.",
 	"approval-approver-unsupported":  "An approval process names approvers SalesCompel can't assign, such as queues or the user hierarchy field.",
@@ -84,4 +85,5 @@ var Codes = map[string]string{
 	"value-unlisted":    "Values that are not in the field's picklist but are allowed.",
 	"id-column-missing": "The file has no Id column, so a load cannot tell whether a row was loaded before and skips its rows.",
 	"package-column":    "The column belongs to a package that does not run, which is already reported.",
+	"object-calculated": "SalesCompel calculates this object's rows itself, so the file is not loaded.",
 }

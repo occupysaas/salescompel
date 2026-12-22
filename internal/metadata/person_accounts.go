@@ -44,6 +44,7 @@ func personMirrors(s Snapshot) []personMirror {
 		case "Salutation":
 		// Same name and column on both objects.
 		case "Email", "MobilePhone", "HomePhone", "OtherPhone", "Birthdate", "Title", "Department", "LeadSource", "HasOptedOutOfEmail", "DoNotCall",
+			"EmailBouncedDate", "EmailBouncedReason",
 			"MailingStreet", "MailingCity", "MailingState", "MailingPostalCode", "MailingCountry":
 			f.Name = "Person" + source
 			f.Column = "person_" + f.Column

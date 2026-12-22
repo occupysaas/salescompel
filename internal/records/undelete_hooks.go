@@ -115,6 +115,13 @@ func runUndeleteHooks(ctx context.Context, db database, p Principal, s *restoreS
 }
 
 func finishUndeleteRollups(ctx context.Context, db database, p Principal, s *restoreState) error {
+	// A load's restore leaves the totals to its derived phase.
+	if deferDerived(ctx, p, "Opportunity", sortedUnique(s.opportunities)...) {
+		s.opportunities = nil
+	}
+	if deferDerived(ctx, p, "Quote", sortedUnique(s.quotes)...) {
+		s.quotes = nil
+	}
 	for _, id := range sortedUnique(s.opportunities) {
 		if err := rollUpOpportunity(ctx, db, p, id); err != nil {
 			return err

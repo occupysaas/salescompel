@@ -30,6 +30,10 @@ func TestParseReconcile(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(opts, want) {
 		t.Fatalf("overrides: %+v, %v", opts, err)
 	}
+	opts, err = parseReconcile(append(prefix, "--tenant", "test", "--base", "full", "--base", "first", "last"))
+	if err != nil || !reflect.DeepEqual(opts.Bases, []string{"full", "first"}) || !reflect.DeepEqual(opts.Inputs, []string{"last"}) {
+		t.Fatalf("bases: %+v, %v", opts, err)
+	}
 }
 
 func TestReconcileExitCodes(t *testing.T) {

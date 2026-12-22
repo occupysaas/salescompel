@@ -21,6 +21,14 @@ async function readAssignBox(): Promise<AssignBox | null> {
   } catch { return null; }
 }
 
+/** A person whose Email changes loses the old address's bounce mark, when this user may blank both fields (D80-12). */
+function clearBounceOnNewEmail(object: string, description: Description, data: Record<string, unknown>): void {
+  if (object !== 'Contact' && object !== 'Lead') return;
+  const names = ['EmailBouncedDate', 'EmailBouncedReason'];
+  if (!names.every(name => description.fields.some(f => f.name === name && f.updateable))) return;
+  for (const name of names) if (!(name in data)) data[name] = null;
+}
+
 export class FormState {
   recordTypeOptions: RecordTypeInfo[] = [];
   recordTypeId = '';
@@ -166,6 +174,7 @@ export class FormState {
         else for (const name of Object.keys(data)) if (personField(name)) delete data[name];
       }
       if (!this.id && this.recordTypeId) data.RecordTypeId = this.recordTypeId;
+      if (this.id && 'Email' in data) clearBounceOnNewEmail(this.object, this.description, data);
       if (isLineItem(this.object)) lineItemPrices(data, this.fields.filter(f => this.writable(f)), this.values, changed);
       // A Lead save runs the active assignment rule when the offered box is checked, or when the layout hides
       // the box but defaults it on; api() sends FALSE otherwise.

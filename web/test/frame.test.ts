@@ -53,7 +53,6 @@ test('a collapsed group holding the current page renders open, with its link cur
   try {
     const { default: NavItem } = await server.ssrLoadModule('/src/app/NavItem.vue');
     const { installRouteModals } = await server.ssrLoadModule('/src/app/route-modal.ts');
-    const { usePreferencesStore } = await server.ssrLoadModule('/src/stores/preferences.ts');
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/o/:object', component: { render: () => null } }] });
     installRouteModals(router, { describe: async () => ({ fields: [] }), history: { state: {}, replaceState() {} } });
     await router.push('/o/Lead');
@@ -67,7 +66,6 @@ test('a collapsed group holding the current page renders open, with its link cur
       ] } }),
     ]) });
     app.use(pinia).use(router).use(createI18n({ legacy: false, locale: 'en', messages: { en: { 'preview.itemNavigation': 'Toggle {item}', 'preview.planned': 'Planned' } } }));
-    usePreferencesStore(pinia).collapsedGroups = ['sales', 'service'];
     const html = await renderToString(app);
     assert.match(html, /<button(?=[^>]*aria-expanded="true")(?=[^>]*aria-label="Toggle Sales")[^>]*>/);
     assert.match(html, /<button(?=[^>]*aria-expanded="false")(?=[^>]*aria-label="Toggle Service")[^>]*>/);

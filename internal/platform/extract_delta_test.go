@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"salescompel/internal/extract"
+	"salescompel/internal/load"
 )
 
 // A full bundle and then a delta are extracted from SalesCompel itself, and
@@ -104,8 +106,10 @@ func TestDeltaExtractFromSalesCompel(t *testing.T) {
 	if _, err := s.DryRun(context.Background(), DryRunOptions{Tenant: a.Tenant, Inputs: []string{base}, Base: base}); err == nil || !strings.Contains(err.Error(), "not a delta bundle") {
 		t.Fatal(err)
 	}
-	// A delta is not something this build loads or reconciles.
-	if _, err := s.Load(context.Background(), LoadOptions{Tenant: a.Tenant, Inputs: []string{out}, Out: filepath.Join(dir, "load")}); err == nil || !strings.Contains(err.Error(), "delta bundle") {
-		t.Fatal(err)
+	// Extracting the base doesn't count as loading it.
+	target := newLoadFixture(t, nil)
+	res, err := target.s.Load(target.ctx, LoadOptions{Tenant: target.p.Tenant, Inputs: []string{out}, Out: target.out})
+	if !errors.Is(err, load.ErrDeltaOutOfOrder) || res.Exit != 3 {
+		t.Fatalf("delta before base: exit %d, error %v", res.Exit, err)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"os"
 	"salescompel/internal/metadata"
 	"salescompel/internal/platform"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -40,7 +41,8 @@ func adminCommand(ctx context.Context, s *platform.Store, args []string, out io.
 		}{{"SALESCOMPEL_DAILY_API_REQUESTS", &d.DailyAPIRequests, false, " must be a positive integer below 2147483648"},
 			{"SALESCOMPEL_DAILY_BULK_BATCHES", &d.DailyBulkBatches, true, " must be a positive integer below 2147483648, or default"},
 			{"SALESCOMPEL_DAILY_BULK_QUERY_JOBS", &d.DailyBulkQueryJobs, true, " must be a positive integer below 2147483648, or default"},
-			{"SALESCOMPEL_DAILY_SINGLE_EMAILS", &d.DailySingleEmails, true, " must be a positive integer below 2147483648, or default"}} {
+			{"SALESCOMPEL_DAILY_SINGLE_EMAILS", &d.DailySingleEmails, true, " must be a positive integer below 2147483648, or default"},
+			{"SALESCOMPEL_DAILY_MASS_EMAILS", &d.DailyMassEmails, true, " must be a positive integer below 2147483648, or default"}} {
 			v := os.Getenv(limit.name)
 			if v == "" {
 				continue
@@ -54,6 +56,9 @@ func adminCommand(ctx context.Context, s *platform.Store, args []string, out io.
 				return errors.New(limit.name + limit.mustHave)
 			}
 			*limit.to = int(n)
+		}
+		if d.EmailAccess = os.Getenv("SALESCOMPEL_EMAIL_ACCESS"); d.EmailAccess != "" && !slices.Contains(metadata.EmailAccessLevels, d.EmailAccess) {
+			return errors.New("SALESCOMPEL_EMAIL_ACCESS must be none, system or all")
 		}
 		return s.SetOrgDefaults(ctx, os.Getenv("SALESCOMPEL_TENANT"), d)
 	}

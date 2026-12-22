@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/bulk"
+	"salescompel/internal/fieldtype"
 	"salescompel/internal/load"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
@@ -26,6 +27,7 @@ type Expecter struct {
 	columns                     []load.Column
 	id, unit, person            int
 	mirrored                    map[string]bool
+	personAccount               map[string]bool
 	ignored                     []string
 }
 
@@ -36,6 +38,12 @@ func NewExpecter(cat metadata.Snapshot, o metadata.Object, header []string, m Ma
 		e.mirrored = map[string]bool{"AccountId": true, "IsPersonAccount": true}
 		for _, pair := range metadata.PersonFieldMap(cat) {
 			e.mirrored[pair.Contact] = true
+		}
+	}
+	if mode == "load" && cat.PersonAccounts && o.Name == "Account" {
+		e.personAccount = map[string]bool{}
+		for _, pair := range metadata.PersonFieldMap(cat) {
+			e.personAccount[pair.Account] = true
 		}
 	}
 	written := map[int]bool{}
@@ -146,6 +154,12 @@ func (e *Expecter) Expect(ctx context.Context, tx pgx.Tx, cells []string) (Expec
 					return Expected{}, err
 				}
 				r.Values[f.Name] = typ
+				continue
+			}
+			// A business Account stores no person checkbox: its write drops a
+			// false one (records.personAccountBefore), so the row reads empty.
+			if !person && e.personAccount[f.Name] && f.Kind() == fieldtype.Checkbox && !truth(strings.TrimSpace(v)) {
+				r.Values[f.Name] = ""
 				continue
 			}
 			if e.object == "CampaignMember" && f.Name == "FirstRespondedDate" {

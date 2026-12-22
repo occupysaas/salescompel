@@ -2,11 +2,20 @@ package records
 
 import "context"
 
+// Direct writes and cascades share the load's collector. The derived
+// phase calls recountCampaignsNow so it does not defer its own work.
+func recountCampaigns(ctx context.Context, db database, p Principal, ids ...string) error {
+	if deferDerived(ctx, p, "Campaign", ids...) {
+		return nil
+	}
+	return recountCampaignsNow(ctx, db, p, ids...)
+}
+
 // Opportunity amounts are converted into each campaign's currency in a
 // multi-currency tenant (D54-15); without currencies the factor is 1.
 // Acquire all campaign locks last, in id order. The separate UPDATE takes a
 // fresh READ COMMITTED snapshot after any competing writer commits.
-func recountCampaigns(ctx context.Context, db database, p Principal, ids ...string) error {
+func recountCampaignsNow(ctx context.Context, db database, p Principal, ids ...string) error {
 	var campaigns []string
 	for _, id := range ids {
 		if id != "" {

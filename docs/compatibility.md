@@ -45,9 +45,10 @@ report names every blocker for your data and metadata.
   [32](compat/plan-32-bulk-api.md)).
 - **Single sign-on.** SAML and OpenID Connect sign-in (G36-14,
   [record](compat/plan-36-application-shell.md)).
-- **Email beyond single messages.** Mass and list email, and bounce or open
-  tracking (G52-03, G52-09, [record](compat/plan-52-activity-email.md);
-  [Plan 80](paths/plan-80-email-deliverability.md)).
+- **Email beyond list email.** Open and click tracking, unsubscribe pages,
+  campaign email, scheduled lists and the `ListEmail` objects (G52-03,
+  [record](compat/plan-52-activity-email.md); G80-11, G80-13, G80-17,
+  [record](compat/plan-80-email-deliverability.md)).
 
 ## Gaps you're likely to hit
 
@@ -124,10 +125,19 @@ report names every blocker for your data and metadata.
 - Only some permissions are enforced. The rest are stored and grant
   nothing. Permission set groups, muting and licenses aren't modeled
   (G33-02, G33-03, [record](compat/plan-33-users-profiles-permissions.md)).
-- Sharing: no queues, teams, territories, restriction rules or
+- Sharing: no queues, teams, restriction rules or
   criteria-based sharing rules, and custom objects have no manual shares.
   Where SalesCompel can't evaluate access, it denies it (G34-05, G34-11,
   G34-15, [record](compat/plan-34-sharing.md)).
+- Territories (Enterprise Territory Management): members of an active territory
+  and their role managers reach its accounts, and those of the territories
+  below it, with the territory's levels for accounts, opportunities and
+  contacts. Account assignment rules run on save and on demand, on
+  Account's own fields only. Rules with comma lists are stored inactive.
+  Imported placements become manual. Leads and opportunities have no territory,
+  there are no forecasts by territory, activation is immediate, and the app
+  doesn't edit the hierarchy. None of this was observed on an org (G82-01
+  to G82-18, [record](compat/plan-82-territories.md#gaps)).
 - A user created through the API has no password and gets no welcome email;
   an administrator sets the password with `salescompel user set-password`
   (G33-01, G33-11).
@@ -151,6 +161,13 @@ report names every blocker for your data and metadata.
   sort key, and are shared only as Private or with everyone. No charts,
   Kanban or inline editing in lists (G42-31 to G42-35,
   [record](compat/plan-42-list-views-search.md)).
+- Forecasts: opportunity revenue by close date, calendar month and single
+  forecast category, up the role hierarchy, with quotas and one
+  adjustment per manager per number. No quantity, product family, split or territory
+  forecasts, no cumulative rollups, no owner adjustments, no custom fiscal
+  years and no forecast permissions. The numbers are calculated when read.
+  None of this was observed on an org (G81-01 to G81-15,
+  [record](compat/plan-81-forecasting.md#gaps)).
 - Opportunity stages are a fixed list, and the forecast category follows
   the stage (G38-01, G38-05, [record](compat/plan-38-opportunities.md)).
 - Files and notes can't be uploaded or edited in the app; it lists them
@@ -159,6 +176,12 @@ report names every blocker for your data and metadata.
   750 KB each (G79-14, [record](compat/plan-79-email-templates.md)).
 - Quotes have no PDF and can't be emailed (G53-02, G53-03,
   [record](compat/plan-53-quotes.md)).
+- A test server restored from production data keeps each org's email
+  access level, usually `all`, and mails real people: there is no sandbox
+  type (G80-02). Lower the level first. `emailSimple` doesn't refuse a
+  bounced or opted-out address; the app's dialog warns about a bounce
+  (G80-06). List email has no permission of its own: Send Email is enough
+  (G80-12, [record](compat/plan-80-email-deliverability.md)).
 - The language you pick is kept in your browser, not on your user record
   (G36-12). Translations other than English haven't been reviewed by native
   speakers (G55-01, [record](compat/plan-55-translations.md)).
@@ -334,9 +357,16 @@ See the [record](compat/plan-43-reports-dashboards.md).
   [record](compat/plan-47-connected-extraction.md)).
 - A delta extraction lists deletions only as far back as the source does
   (about 15 days in Salesforce) and says which objects that leaves
-  incomplete; a resumed extraction reads the object it was cut off in
-  again; a delta can't be loaded yet (G83-03, G83-06, G83-08,
-  [record](compat/plan-83-delta-extraction.md)).
+  incomplete. A resumed extraction reads the interrupted object again
+  (G83-03, G83-06, [record](compat/plan-83-delta-extraction.md)).
+- A delta load keeps local edits unless you choose `--on-conflict overwrite`.
+  It cannot merge individual fields. It reports changes to mapped users
+  and possible deletions from full copies for manual review. Failed delta
+  rows can't be retried, and a full rerun of the base stops the chain.
+  Some load writes can cause false conflicts. A load can miss concurrent
+  child creation or edits to quotes and person contacts
+  (G84-01 to G84-04, G84-16 to G84-23,
+  [record](compat/plan-84-delta-load.md#gaps)).
 - An export leaves out the recycle bin and earlier load runs. Reconcile
   compares records and files, not permissions, sharing or reports (G46-02
   to G46-04, [record](compat/plan-46-reconciliation-export.md)).
@@ -351,8 +381,9 @@ restrictions are the exception, and the first item below.
 - **Sign-in restrictions:** login IP ranges, login hours, login flows and
   session settings. Users can sign in more broadly than in Salesforce
   ([`login-restriction-not-enforced`](migration/dry-run-codes.md#login-restriction-not-enforced)).
-- **Imported sharing:** sharing rules, roles, groups and territories from an
-  import. Users see fewer records until you set up SalesCompel's own
+- **Imported sharing:** sharing rules, roles, groups and territories of the
+  original territory management from an import. Enterprise Territory
+  Management is loaded and, once its model is activated, enforced. Users see fewer records until you set up SalesCompel's own
   ([`security-not-enforced`](migration/dry-run-codes.md#security-not-enforced)).
 - **Permissions** that aren't enforced, such as tab settings and Apex
   access (G33-02,
@@ -408,7 +439,8 @@ restrictions are the exception, and the first item below.
 - **Activity fields:** reminders and recurrence (G40-01, G40-03).
 - **File and email flags:** `Attachment.IsPrivate` (G45-21), sharing types
   on file links beyond the stored value (G45-09), and `EmailMessage`
-  `IsBounced` and `IsOpened` (G52-03).
+  `IsOpened` (G52-03). `IsBounced` is set only with a bounce mailbox
+  (D80-14, [record](compat/plan-80-email-deliverability.md)).
 - **Email templates:** Lightning and Visualforce templates are stored and
   returned on retrieve but never sent. Letterheads aren't applied and
   template attachments aren't sent. Folder sharing (`sharedTo`) isn't
@@ -522,6 +554,18 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   and a recipient the sender can't read refuses the send. A template in a
   `Shared` or `Hidden` folder is visible to administrators only
   ([record](compat/plan-79-email-templates.md)).
+- **Email deliverability and list email:** each org has an email access
+  level (`none`, `system`, `all`), checked when mail is queued and again
+  before each delivery, set in Setup or with `org set`. With a bounce
+  mailbox set up (see [deployment](deployment.md#email-access-level-and-bounces)),
+  tracked mail leaves with a one-time return address; a bounce sets
+  `IsBounced` on the logged email, and a hard bounce sets `EmailBouncedDate`
+  and `EmailBouncedReason` on the Contact or Lead, and the email dialog warns
+  before mail goes to that address. Contact and Lead have
+  `HasOptedOutOfEmail`. A user with Send Email sends one Classic template to
+  up to 200 Contacts or Leads chosen in a list view, one message each,
+  logged, at most once per person, within `MassEmail`: 5,000 addresses per
+  UTC day ([record](compat/plan-80-email-deliverability.md)).
 - **Workflow rules:** active rules run on every create and update through the
   API, Bulk jobs and the app, and when a roll-up changes their record. They update fields of
   the record or its master, re-evaluate rules, create tasks, and queue the

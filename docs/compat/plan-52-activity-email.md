@@ -43,13 +43,13 @@ The `ToAddress` order for two addresses plus a `recipientId` put the recipient's
 | --- | --- |
 | G52-01 | Org-wide and workflow-user senders, threading tokens (refused, see "Refusals"). Templates and attachments: closed by [Plan 79](plan-79-email-templates.md). |
 | G52-02 | Restricted-user behavior: Send Email permission errors and `EmailMessage` access are from the documentation, unobserved. |
-| G52-03 | Bounces, open tracking, deliverability levels; `IsBounced`, `IsOpened` are stored and never set by the candidate. |
+| G52-03 | Open tracking: `IsOpened` is stored and never set by the candidate. Bounces and deliverability levels: closed by [Plan 80](plan-80-email-deliverability.md). Every send passes the org's email access level (`none`, `system`, `all`). With a bounce mailbox set up, a bounce sets `IsBounced` on the logged email, and a hard bounce sets `EmailBouncedDate` and `EmailBouncedReason` on the Contact or Lead. Still open there: bounces of mail with several recipients and of flow mail (G80-05); `emailSimple` doesn't refuse a bounced or opted-out address (G80-06). |
 | G52-04 | No tracking image in `HtmlBody`. |
 | G52-05 | No queued delivery or retries for the REST action; SMTP failure fails the input. A flow's Send Email action queues its mail and retries it ([Plan 71](plan-71-subflows-actions.md)). |
 | G52-06 | `ToAddress` keeps input order; the reference moved the recipient's address last in one sample. |
 | G52-07 | `EmailMessage` fields whose targets don't exist (`ParentId`, `FromId`, `EmailTemplateId`, `EmailRoutingAddressId`, `AutomationType`, `Source`). |
 | G52-08 | No Who picker in the dialog on Account and Opportunity pages. |
-| G52-09 | `MassEmail` limit and SOAP `sendEmail`. |
+| G52-09 | SOAP `sendEmail`. The `MassEmail` limit: closed by [Plan 80](plan-80-email-deliverability.md). List email, sent to Contacts or Leads chosen in a list view, counts against 5,000 addresses per UTC day, reported in `/limits` apart from `SingleEmail`. Still open there: no `ListEmail` objects (G80-11), no separate list or mass email permission (G80-12), no whole list view or campaign as the source and no schedule or draft (G80-13). |
 | G52-10 | `RelatedToId` stays null when `relatedRecordId` is a Task What target that `EmailMessage.RelatedToId` doesn't list. Reference behavior unobserved. |
 | G52-11 | A Contact deleted through a cascade from an Account delete still bins its email Tasks, unlike a direct Contact delete, which keeps them with `WhoId` null (D52-15). |
 | G52-12 | The compose dialog shows the server's English message. It isn't translated; Plan 59 owns that. |

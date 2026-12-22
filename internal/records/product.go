@@ -70,12 +70,18 @@ func productAfter(ctx context.Context, db database, p Principal, op, id string, 
 	if err := lockProductEntries(ctx, db, p, id); err != nil {
 		return err
 	}
+	if err := noteStamps(ctx, db, p, "public.pricebook_entries", "product2_id=$2", id); err != nil {
+		return err
+	}
 	if _, err := db.Exec(ctx, `UPDATE public.pricebook_entries e SET name=pr.name,product_code=pr.product_code,system_modstamp=now()
 		FROM public.products pr WHERE e.tenant_id=$1 AND e.product2_id=$2 AND pr.tenant_id=e.tenant_id AND pr.id=e.product2_id`, p.Tenant, id); err != nil {
 		return dbError(err)
 	}
 	if _, err := db.Exec(ctx, "SELECT id FROM public.opportunity_line_items WHERE tenant_id=$1 AND product2_id=$2 ORDER BY id FOR UPDATE", p.Tenant, id); err != nil {
 		return dbError(err)
+	}
+	if err := noteStamps(ctx, db, p, "public.opportunity_line_items", "product2_id=$2", id); err != nil {
+		return err
 	}
 	// A statement of its own: one that also waits for the locks would use an
 	// opportunity name it read before waiting.

@@ -77,6 +77,11 @@ func accountAfter(ctx context.Context, db database, p Principal, op, id string, 
 	if len(d) == 0 {
 		return nil
 	}
+	if op == "update" {
+		if err := noteStamps(ctx, db, p, "public.contacts", "id=$2", cid); err != nil {
+			return err
+		}
+	}
 	// Use the hooked pipeline's preset ID and keep sharing maintenance,
 	// without invoking user automation or inheriting the caller's Contact FLS.
 	ctx = context.WithValue(withoutDefaultFormulas(withoutRules(ctx)), personMirrorKey{}, true)

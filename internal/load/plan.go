@@ -32,13 +32,15 @@ var (
 	fileObjects = []string{"Attachment", "ContentVersion", "ContentDocumentLink"}
 	// Pricebook2 is here for the standard price book mapping; its other rows
 	// still load as records.
-	naturalKeyObjects = []string{"RecordType", "Profile", "UserRole", "Group", "Pricebook2", "LeadStatus", "OpportunityStage"}
+	// Plan 82: territory models, types and territories match by DeveloperName.
+	naturalKeyObjects = []string{"RecordType", "Profile", "UserRole", "Group", "Pricebook2", "LeadStatus", "OpportunityStage", "Territory2Model", "Territory2Type", "Territory2"}
 	// Never a Records step: users load in their own phase, ContentDocument is
 	// created by ContentVersion, Organization only supplies the source org.
 	// RecentlyViewed and the flow views are read-only views, not data.
 	// Assignment rules (Plan 76), email templates (Plan 79) and approval
 	// processes (Plan 75) move as metadata; approval history is not moved (G75-08).
 	skipObjects = []string{"Organization", "User", "ContentDocument", "RecentlyViewed", "FlowDefinitionView", "FlowVersionView", "AssignmentRule", "EmailTemplate",
+		"ObjectTerritory2AssignmentRule", "ObjectTerritory2AssignmentRuleItem", "RuleTerritory2Association",
 		"ProcessDefinition", "ProcessInstance", "ProcessInstanceStep", "ProcessInstanceWorkitem", "ProcessInstanceHistory"}
 	setupFirst = []string{"CampaignMemberStatus"}
 	priority   = []string{"Account", "Contact", "Lead", "Campaign", "Product2", "Pricebook2", "Opportunity"}

@@ -50,6 +50,9 @@ func (s *undeleteState) restoreRoot(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err = noteRows(ctx, db, p, set, true); err != nil {
+		return err
+	}
 	for _, name := range order {
 		if err = restoreObject(ctx, db, p, name, roots, set.ids(), deferred[name]); err != nil {
 			return err
@@ -61,6 +64,9 @@ func (s *undeleteState) restoreRoot(ctx context.Context) error {
 		}
 	}
 	if err = dropBinRows(ctx, db, p, roots, set, false); err != nil {
+		return err
+	}
+	if err = noteLinks(ctx, db, p, links); err != nil {
 		return err
 	}
 	applied, err := applyLinks(ctx, db, p, set, links)

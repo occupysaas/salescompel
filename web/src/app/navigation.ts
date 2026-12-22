@@ -67,12 +67,17 @@ export function liveNavigation(items: NavItem[], sobjects: ObjectSummary[]): Nav
   return result;
 }
 
+/** The Forecasts entry, shown when the forecast items can be queried (Plan 81). */
+export function forecastNavigation(sobjects: ObjectSummary[]): NavItem | null {
+  return sobjects.some(o => o.name === 'ForecastingItem' && o.queryable)
+    ? { key: 'forecasts', label: 'nav.forecasts', path: '/forecasts', state: 'live', currentEligible: true } : null;
+}
 /** The Setup entry, shown only when the session may use Setup (see setup/setup-access.ts). */
 export function setupNavigation(allowed: boolean): NavItem | null {
   return allowed ? { key: 'setup', label: 'nav.setup', path: '/setup', state: 'live', currentEligible: true } : null;
 }
 export function isCurrentNavigation(item: NavItem, path: string): boolean {
-  return item.currentEligible !== false && (item.path === '/analytics' || item.path === '/setup'
+  return item.currentEligible !== false && (item.path === '/analytics' || item.path === '/forecasts' || item.path === '/setup'
     ? path === item.path || path.startsWith(`${item.path}/`)
     : item.path === path && /^\/o\/[^/]+$/.test(path));
 }

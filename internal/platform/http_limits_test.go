@@ -62,7 +62,11 @@ func TestLimitsKeysMatchObservedFixture(t *testing.T) {
 			t.Fatalf("%s keys %v", k, g)
 		}
 		// SingleEmail is observed as 15 in a trial org; the candidate defaults to 5000 (D52-17).
-		if k != "DailyApiRequests" && k != "PermissionSets" && k != "SingleEmail" && (g["Max"] != w.(map[string]any)["Max"] || g["Remaining"] != g["Max"]) {
+		// MassEmail is observed as 10 there; a licensed org's 5000 is the default (D80-18).
+		if k == "MassEmail" && (g["Max"] != float64(5000) || g["Remaining"] != float64(5000)) {
+			t.Fatalf("%s = %v want 5000", k, g)
+		}
+		if k != "DailyApiRequests" && k != "PermissionSets" && k != "SingleEmail" && k != "MassEmail" && (g["Max"] != w.(map[string]any)["Max"] || g["Remaining"] != g["Max"]) {
 			t.Fatalf("%s = %v want max %v", k, g, w.(map[string]any)["Max"])
 		}
 	}

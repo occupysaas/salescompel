@@ -278,3 +278,18 @@ for (const action of ['task', 'call', 'event']) test(`saving a new ${action} ref
     assert.equal(subject().length, 1);
   });
 });
+
+test('record suggestions search the described name field beyond the first page with literal input', async () => {
+  const queries = await setup(url => {
+    if (url.endsWith('/Ticket__c/describe')) return Response.json({
+      name: 'Ticket__c', fields: [field('Subject__c', { nameField: true })],
+    });
+    if (url.includes('FROM Ticket__c WHERE')) {
+      queries.push(url);
+      return Response.json({ records: [{ Id: id, Subject__c: 'Ticket title' }] });
+    }
+  });
+  const { lookupOptions } = await import('../src/records/lookup-options.ts');
+  assert.deepEqual(await lookupOptions('Ticket__c', String.raw`O'Neil_50%\x`), [{ id, name: 'Ticket title' }]);
+  assert.ok(queries[0]?.endsWith(String.raw`SELECT Id,Subject__c FROM Ticket__c WHERE Subject__c LIKE '%O\'Neil\_50\%\\x%' ORDER BY Subject__c LIMIT 25`));
+});

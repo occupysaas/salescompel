@@ -158,18 +158,7 @@ func quoteEntryError(err error) error {
 }
 
 func quoteLineAfter(ctx context.Context, db database, p Principal, _, id string, _, data map[string]any) error {
-	if ctx.Value(mirroringKey{}) != nil {
-		return nil
-	}
-	if !p.Load { // a load brings the opportunity's lines as data
-		if err := mirrorQuoteLine(ctx, db, p, id, data, false); err != nil {
-			return err
-		}
-	}
-	if deferDerived(ctx, p, "Quote", data["QuoteId"].(string)) {
-		return nil
-	}
-	return recomputeQuote(ctx, db, p, data["QuoteId"].(string))
+	return quoteLineChanged(ctx, db, p, id, data, false)
 }
 
 func quoteLineBeforeDelete(ctx context.Context, db database, p Principal, id string) error {
@@ -178,11 +167,21 @@ func quoteLineBeforeDelete(ctx context.Context, db database, p Principal, id str
 }
 
 func quoteLineAfterDelete(ctx context.Context, db database, p Principal, id string, before map[string]any) error {
+	return quoteLineChanged(ctx, db, p, id, before, true)
+}
+
+func quoteLineChanged(ctx context.Context, db database, p Principal, id string, data map[string]any, deleting bool) error {
 	if ctx.Value(mirroringKey{}) != nil {
 		return nil
 	}
-	if err := mirrorQuoteLine(ctx, db, p, id, before, true); err != nil {
-		return err
+	if !p.Load { // a load brings the opportunity's lines as data
+		if err := mirrorQuoteLine(ctx, db, p, id, data, deleting); err != nil {
+			return err
+		}
 	}
-	return recomputeQuote(ctx, db, p, before["QuoteId"].(string))
+	quote := data["QuoteId"].(string)
+	if deferDerived(ctx, p, "Quote", quote) {
+		return nil
+	}
+	return recomputeQuote(ctx, db, p, quote)
 }

@@ -39,6 +39,8 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		if m, step, ok := destructiveAssignment(ctx, s, c); ok {
 			return m, step
 		}
+	case "Territory2Type", "Territory2Model", "Territory2", "Territory2Rule":
+		return destructiveTerritory(ctx, s, c)
 	case "CustomObject":
 		if o.Name != "" {
 			if o.Standard {
@@ -75,6 +77,9 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		if err == nil || stored >= 0 {
 			guard = func(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot) error {
 				if err := validation.GuardFieldDelete(ctx, tx, snap, obj, name); err != nil {
+					return err
+				}
+				if err := metadata.GuardTerritoryFieldDelete(ctx, tx, snap.Tenant, obj, name); err != nil {
 					return err
 				}
 				return metadata.GuardRollupFieldDelete(*snap, obj, name)

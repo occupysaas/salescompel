@@ -41,6 +41,7 @@ func LeadObjects() []Object {
 		setupLookup("ConvertedContactId", "Converted Contact ID", "converted_contact_id", "Contact", "ConvertedContact", "ConvertedLeads", "SetNull", true, false, false),
 		setupLookup("ConvertedOpportunityId", "Converted Opportunity ID", "converted_opportunity_id", "Opportunity", "ConvertedOpportunity", "ConvertedLeads", "SetNull", true, false, false),
 	}
+	fields = append(fields, personEmailFields("Lead")...)
 	for i := range fields {
 		if fields[i].Name != "OwnerId" {
 			fields[i] = Complete(fields[i])

@@ -130,8 +130,9 @@ sure of deletions, take deltas at least every two weeks, or take a full
 extraction. Some objects never list deletions; the dry run names them
 (`delta-deletions-unlisted`).
 
-A delta can't be loaded yet: `import load` refuses it (delta load is Plan
-84). `import reconcile` refuses it too.
+To load a delta into the tenant that holds its base, see
+[Loading a delta](load.md#loading-a-delta). To check it, see
+[Checking a delta](reconcile.md#checking-a-delta).
 
 ## Sign in
 

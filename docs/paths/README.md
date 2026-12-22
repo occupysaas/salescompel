@@ -9,6 +9,9 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 `path`. The design behind these rules is
 [2026-11-14-salescompel-parallel-paths-design.md](../superpowers/specs/2026-11-14-salescompel-parallel-paths-design.md).
 
+Open briefs have a "Keeping tests fast" section. It applies
+[AGENTS.md](../../AGENTS.md#keeping-tests-fast) to that plan's own risks.
+
 ## Free today
 
 Plans 106–123 (roadmap §5 item 6, Apex) were added on 2026-12-21 by maintainer decision, as track X, ahead of the first release, which they never hold up. Plan 106 (the parser and runtime architecture) needs nothing open; the core runs 106 → 108 → 109 → 110 → 111, and the other Apex plans fan out from it. Plan 19's experiment is the starting point. Voting closed for item 6. [Design](../superpowers/specs/2026-12-21-apex-paths-design.md).
@@ -44,6 +47,15 @@ templates deploy through the Metadata API and merge as the sender in
 It frees nothing new until it merges: Plan 80 needs it merged and #141 closed.
 [Decisions and gaps](../compat/plan-79-email-templates.md).
 
+Plan 80 (email deliverability and list email, track C) is implemented on
+branch `plan-80-email-deliverability` and awaits review. Each org has an
+email access level that every message passes, bounces mark the logged email
+and the Contact or Lead, and a user sends one template to up to 200 people
+chosen in a list view. It closes
+[#142](https://github.com/occupysaas/salescompel/issues/142) when it merges
+and frees nothing new.
+[Decisions, gaps and tests](../compat/plan-80-email-deliverability.md).
+
 Plan 72 (screen flows, independent in track H) merged on 2026-12-19
 ([#176](https://github.com/occupysaas/salescompel/pull/176), closing
 [#120](https://github.com/occupysaas/salescompel/issues/120)). An active screen
@@ -67,12 +79,31 @@ call subflows and send email, and failed flow runs are listed in Setup and
 reported by email. Other core actions stay refused.
 [Decisions, gaps and tests](../compat/plan-71-subflows-actions.md).
 
-Plan 83 (delta extraction, track D) is implemented on branch
-`plan-83-delta-extraction` and awaits review. `extract --since` writes a
-delta bundle with the changed and deleted records, `--resume` continues an
-interrupted run, and the dry run reports a delta against its base. Plan 84
-([#146](https://github.com/occupysaas/salescompel/issues/146)) needs it to
-merge. [Decisions and gaps](../compat/plan-83-delta-extraction.md).
+Plan 82 (Enterprise Territory Management, track C) merged on 2026-12-22
+([#174](https://github.com/occupysaas/salescompel/pull/174), closing
+[#144](https://github.com/occupysaas/salescompel/issues/144)). It was built
+without an org to observe.
+[Design](../superpowers/specs/2026-12-19-plan-82-territories-design.md),
+[decisions and gaps](../compat/plan-82-territories.md).
+
+Plan 81 (Collaborative forecasting, track C) is implemented on branch
+`plan-81-forecasting` and awaits review. It was built without an org to
+observe and with a design the maintainer has not reviewed yet.
+[Design](../superpowers/specs/2026-12-20-plan-81-forecasting-design.md),
+[decisions and gaps](../compat/plan-81-forecasting.md).
+
+Plan 83 (delta extraction, track D) merged on 2026-12-22
+([#172](https://github.com/occupysaas/salescompel/pull/172)).
+`extract --since` writes a delta bundle with the changed and deleted records,
+`--resume` continues an interrupted run, and the dry run reports a delta
+against its base. [Decisions and gaps](../compat/plan-83-delta-extraction.md).
+
+Plan 84 (delta load, track D) is in review on branch `plan-84-delta-load`
+([#146](https://github.com/occupysaas/salescompel/issues/146)).
+`import load` applies a delta to the tenant that holds its base, keeps local
+edits by default and sends deletions to the recycle bin. `import reconcile
+--base` checks the combined result.
+[Decisions, gaps and tests](../compat/plan-84-delta-load.md).
 
 Plan 87 (delete-triggered flows, independent in track G) is implemented on
 branch `plan-87-delete-triggered-flows` and awaits review. Active

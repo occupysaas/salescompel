@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LookupSuggestions from './LookupSuggestions.vue';
 import ErrorText from '../app/ErrorText.vue';
 import { ref, useId, watch } from 'vue';
 import { api, ApiError } from '../api.ts';
@@ -66,7 +67,8 @@ async function save() {
         <label :for="uid + '-campaign'">{{ t('campaign.campaign') }}</label>
         <input :id="uid + '-campaign'" v-model.trim="campaign" data-initial :list="uid + '-campaigns'" required :placeholder="t('field.lookupManual')" />
         <LoadingSpinner v-if="loadingCampaigns" inline />
-        <datalist :id="uid + '-campaigns'"><option v-for="c in campaigns" :key="c.Id" :value="c.Id">{{ c.Name }}</option></datalist>
+        <LookupSuggestions :id="uid + '-campaigns'" target="Campaign" :text="campaign"
+          :options="campaigns.map(c => ({ id: c.Id, name: c.Name }))" />
         <label :for="uid + '-status'">{{ t('campaign.status') }}</label>
         <select :id="uid + '-status'" v-model="status" required :disabled="!labels.length">
           <option value="">{{ t('field.none') }}</option>

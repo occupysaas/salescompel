@@ -89,7 +89,7 @@ func TestMigrationSharingUpgrade(t *testing.T) {
 	}
 	var fields int
 	if e := p.QueryRow(ctx, `SELECT count(*) FROM sc_catalog.fields f JOIN sc_catalog.objects o ON o.tenant_id=f.tenant_id AND o.id=f.object_id
-		WHERE f.api_name='OwnerId' AND f.tenant_id='t1'`).Scan(&fields); e != nil || fields != 12 { // 6 business objects, 3 file objects, Task, Event and Note
+		WHERE f.api_name='OwnerId' AND f.tenant_id='t1'`).Scan(&fields); e != nil || fields != 14 { // 6 business objects, 3 file objects, Task, Event, Note, and Plan 81's forecast items and adjustments
 		t.Fatalf("OwnerId fields %d %v", fields, e)
 	}
 }

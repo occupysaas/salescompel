@@ -215,6 +215,9 @@ func restoreLinks(ctx context.Context, db database, p Principal, set binSet) ([]
 // touchLinks moves the rows whose lookups the delete cleared to the delete
 // time (D30-10); their last-modified user stays.
 func touchLinks(ctx context.Context, db database, p Principal, links []Link) error {
+	if err := noteLinks(ctx, db, p, links); err != nil {
+		return err
+	}
 	byObject := binSet{}
 	for _, l := range links {
 		byObject[l.Object] = append(byObject[l.Object], l.ID)
@@ -246,6 +249,9 @@ func moveToBin(ctx context.Context, db database, p Principal, root string, set b
 	}
 	if links == nil {
 		links = []Link{}
+	}
+	if err = noteRows(ctx, db, p, set, false); err != nil {
+		return err
 	}
 	raw, err := json.Marshal(links)
 	if err != nil {

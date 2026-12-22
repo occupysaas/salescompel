@@ -16,12 +16,12 @@ import (
 // refuseAuditFields rejects data that names an audit field or IsDeleted
 // (D30-06): one error, every offered name in the order given, nothing is
 // written. Names are listed in sorted order because the request body is
-// decoded into a map before it reaches this package. A load-mode create
-// accepts the four creator and modifier fields (loadAuditField).
+// decoded into a map before it reaches this package. A load may supply
+// modifier fields and, on insert, creator fields (loadAuditField).
 func refuseAuditFields(p Principal, data map[string]any, create bool) error {
 	var names []string
 	for k := range data {
-		if metadata.IsAuditField(k) && !(p.Load && create && loadAuditField(k)) {
+		if metadata.IsAuditField(k) && !(p.Load && loadAuditField(k, create)) {
 			names = append(names, canonicalAuditName(k))
 		}
 	}
@@ -72,8 +72,8 @@ func stampCreate(user string, extra, data map[string]any) {
 
 // stampUpdate adds the last-modified user to extra and returns the SET
 // clauses for the two timestamps, which move to the transaction time. A
-// load-mode update keeps the source's LastModifiedDate and LastModifiedById
-// and moves only SystemModstamp, as a server-side write does (D30-11).
+// load-mode update writes supplied last-modified fields through the ordinary
+// columns and leaves omitted ones alone, so only SystemModstamp is stamped.
 func stampUpdate(p Principal, user string, extra map[string]any) []string {
 	if p.Load {
 		return []string{"system_modstamp=now()"}

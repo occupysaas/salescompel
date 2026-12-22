@@ -103,7 +103,7 @@ test('Contact list adds missing outer fields without changing a nested SELECT', 
 test('person indicators use localized text alone inside native options', async () => {
   const { readFileSync } = await import('node:fs');
   const source = (name: string) => readFileSync(new URL('../src/records/' + name + '.vue', import.meta.url), 'utf8');
-  for (const name of ['FieldInput', 'PolyLookupInput', 'EmailDialog']) {
+  for (const name of ['LookupSuggestions', 'EmailDialog']) {
     assert.match(source(name), /<option\b[^>]*>[^<]*<PersonIndicator\b[^>]*text-only/);
     assert.doesNotMatch(source(name), /👤/);
   }

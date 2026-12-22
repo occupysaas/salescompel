@@ -37,6 +37,13 @@ Likely to touch:
 
 - Outbound network access from customer code: reuse Plan 104's address rules.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Use mocks and local listeners. Inject the timeout, so no test waits for a real one.
+- Plan 104 tests the address rules. Check here once that Apex goes through them.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

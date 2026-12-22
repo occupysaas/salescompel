@@ -44,6 +44,14 @@ Likely to touch:
 
 - Whether SalesCompel enforces the coverage minimum on deploy or only reports it.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Keep the Apex test classes used as fixtures to a few lines. Coverage counting runs in memory.
+- Test isolation needs the database: one tenant, and one Apex test that touches every kind of record and automation.
+- Drive the asynchronous test queue directly instead of waiting for its worker.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

@@ -44,6 +44,10 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 		}
 		return shareWrite(setupWriter{ctx: ctx, db: db, p: p}, op, object, id, data)
 	}
+	if metadata.IsForecastAdjustment(object) {
+		// Managers adjust the forecasts below them: no setup gate (D81-08).
+		return forecastAdjustmentWrite(setupWriter{ctx: ctx, db: db, p: p}, op, id, data)
+	}
 	if metadata.IsApprovalObject(object) {
 		// Approvers and admins reassign work items; nothing else is written.
 		return approvalWrite(ctx, db, p, op, object, id, data)
@@ -73,6 +77,8 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 		}
 	}
 	switch object {
+	case "ForecastingType", "ForecastingQuota":
+		id, err = w.forecastWrite(op, object, id, data)
 	case "User":
 		if _, err = w.reference(data, "UserRoleId", "UserRole"); err != nil {
 			return "", err
@@ -96,6 +102,9 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 		id, err = w.assignment(op, id, data)
 	case metadata.CurrencyTypeObject:
 		id, err = w.currencyType(op, id, data)
+	case "Territory2Model", "Territory2Type", "Territory2", "UserTerritory2Association", "ObjectTerritory2Association",
+		"ObjectTerritory2AssignmentRule", "ObjectTerritory2AssignmentRuleItem", "RuleTerritory2Association":
+		id, err = w.territoryWrite(op, object, id, data)
 	default:
 		return "", errInsufficientAccess // D33-31: Profile and Organization are read-only
 	}
