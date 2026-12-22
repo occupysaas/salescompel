@@ -52,7 +52,9 @@ objects. These appear as `record-not-exported` and give exit 4. Records
 that another source org loaded into the tenant are not reported, as in a
 full reconcile. A base loaded before delta loads existed is found through
 the `--base-run` that the next delta recorded. If a layer has no completed
-load, the command gives exit 5.
+load, the command gives exit 5. Reconcile reads the outcomes of an
+`--on-conflict overwrite` retry and of the run it retried, so rows that
+failed in the first run stay explained.
 
 Row numbers refer to the original CSV in the bundle that supplied the
 row. Deletion checks use the row in `deleted/<Object>.csv` and do not

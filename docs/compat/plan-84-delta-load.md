@@ -90,7 +90,7 @@ the spec.
 | G84-09 | Chain reconcile keeps an index per object, estimated at 100–150 MB per million changed IDs. | spill large indexes to disk |
 | G84-10 | New bytes for an already mapped ContentVersion are ignored without warning. | send a new version ID or warn on a changed hash |
 | G84-11 | A mapped Attachment with a missing body file fails with `file-missing` even if its hash is unchanged. | supply the file or reuse the stored body after checking the hash |
-| G84-12 | Recomputing a Campaign, Quote or Opportunity can advance `written_at` even if the parent stayed unchanged. This can hide a local edit. | stamp only parents actually written |
+| G84-12 | Recomputing a Campaign, Quote or Opportunity can advance `written_at` even if the parent stayed unchanged. This can hide a local edit. **2026-12-22.** Closed in the final review: the load moves `written_at` only for rows it wrote that were clean before the write. | stamp only parents actually written |
 | G84-13 | If the catalog lookup fails for a full copy, the load silently skips the missing-record check. | report the lookup failure |
 | G84-14 | A mismatch between a mapped Contact and the person account's generated Contact can give `person-account-missing` even when the account exists. | a distinct error for the mismatch |
 | G84-15 | The references pass writes deferred fields on touched rows even when all are null. | skip writes when the values already match |

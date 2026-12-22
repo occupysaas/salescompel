@@ -170,6 +170,31 @@ this check existed take the finish time of the run that completed them. A
 record with no stamp (one of an unfinished run, or of an abandoned run no
 later load completed) is never checked: the delta overwrites it.
 
+A record deleted in SalesCompel after the load last wrote it is also a
+conflict when the delta brings it again: with `keep` it stays in the
+recycle bin and `conflicts/<Object>.csv` lists it with field `IsDeleted`;
+with `overwrite` it is restored and updated. A record a previous delta
+deleted and Salesforce restored is restored without a conflict.
+
+A deletion is held when SalesCompel has changed what the delete would take
+with it: a record created under the parent in SalesCompel, or a child
+edited since the load wrote it. The parent stays and is listed as
+`delta-conflict-kept`; `Fields` names `IsDeleted` and each such child
+object with its count, for example `IsDeleted;Contact:1`. With
+`--on-conflict overwrite` the parent is deleted with those children (into
+the recycle bin) and listed as `delta-conflict-overwritten`.
+
+`LastModifiedDate` and `LastModifiedById` never decide a conflict and are
+never listed in `Fields`: every SalesCompel edit moves them. A SalesCompel
+edit whose values match the source is updated to Salesforce's
+last-modified stamps without a conflict.
+
+The load's own side writes (line names after a product or opportunity
+rename, prices that follow the standard price, children restored with a
+parent, roll-ups and totals in the derived phase) don't count as
+SalesCompel edits. A record SalesCompel edited before such a write keeps
+its conflict.
+
 With the default `--on-conflict keep`, the local record stays in place and
 the run exits 4. Review `conflicts/<Object>.csv` before proceeding. Its
 columns are `SourceId,TargetId,EditedAt,Fields`. The time is the target's
@@ -179,6 +204,14 @@ stamp at the decision. The final column contains field names separated by
 If the source should win for **all** kept conflicts, rerun the same delta
 before loading the next one. This opens a new run and retries only the
 kept rows. There is no field-by-field merge.
+
+The retry run records `retryOf`, the run it retries, and keeps that run's
+`baseRun`. Its report shows both (`retryOf` in `load-report.json`, "Retry
+of" in `load-report.md`). An interrupted run resumes with the conflict
+policy it started with: resume a retry with or without `--on-conflict
+overwrite`; a run started with `keep` keeps conflicts even if `overwrite`
+is given on resume (the load prints a warning). Rerun with `overwrite`
+after it completes.
 
 ```sh
 salescompel import load --tenant acme --on-conflict overwrite --out ./report-1-retry ./delta-1
@@ -200,8 +233,8 @@ Possible deletions and gaps are warnings without input rows.
 | `delete-not-loaded` | No loaded target matched. Check the base load for missing or failed rows. |
 | `delete-already-deleted` | The record was absent or already in the bin, possibly through a parent cascade. No further deletion is needed. |
 | `delta-delete-invalid-target` | The ID maps to another object, the object has no table or it cannot use the recycle bin. Check the deletion file and target mapping. The deletion failed. |
-| `delta-conflict-kept` | Review the CSV and decide whether to keep the local version or retry. A parent deletion can also be held to protect a kept child. |
-| `delta-conflict-overwritten` | The source replaced a local edit or deleted the record. Review the affected IDs in the report. |
+| `delta-conflict-kept` | Review the CSV and decide whether to keep the local version or retry. A parent deletion can also be held to protect a kept child, or by records created or edited under it in SalesCompel, and a deleted record the delta brings again stays in the bin. |
+| `delta-conflict-overwritten` | The source replaced a local edit, deleted the record, or restored a record deleted in SalesCompel. Review the affected IDs in the report. |
 | `delta-user-not-updated` | A supplied user field differs from the mapped user. The loader left the user unchanged. Review the source row and make any needed changes in Setup. New users follow the usual mapping rules. |
 | `delta-maybe-deleted` | A mapped record was missing from an object copied in full. Find its ID in `errors/<Object>.csv`, check Salesforce and remove it manually only if confirmed. |
 | `delta-deletions-incomplete` | Salesforce could not list all deletions. Check the reason and `availableFrom` time when present. Compare the uncovered period against the source before cutover. |
