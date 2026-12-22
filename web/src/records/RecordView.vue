@@ -16,6 +16,7 @@ import ActivityLists from './ActivityLists.vue';
 import { activityParents } from './activity-state.ts';
 import RelatedList from './RelatedList.vue';
 import NotesAttachmentsList from './NotesAttachmentsList.vue';
+import ApprovalPanel from './ApprovalPanel.vue';
 import DeleteDialog from './DeleteDialog.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ state: Pick<RecordState, keyof RecordState> }>();
@@ -76,6 +77,7 @@ async function remove() {
       <RelatedList v-for="rl in state.related" :key="`${state.reloadKey}:${rl.name}`" :object="contactId && rl.field === 'ContactId' ? 'Contact' : state.object"
         :id="contactId && rl.field === 'ContactId' ? contactId : state.id" :related="rl"  :currency="state.currency" />
       <NotesAttachmentsList v-if="showNotes" :key="`${state.reloadKey}:notes`" :id="state.id" />
+      <ApprovalPanel v-if="showNotes" :key="`approvals:${state.id}`" :object="state.object" :id="state.id" @changed="state.refresh()" />
       <section v-if="state.stored.length" class="p-panel" role="note"><h3>{{ t('record.storedHeading') }}</h3><p>{{ t('field.storedHint') }}</p>
         <ul><li v-for="field in state.stored" :key="field.name"><bdi>{{ field.label }} ({{ field.name }})</bdi> — <bdi>{{ field.type }}</bdi></li></ul>
       </section>

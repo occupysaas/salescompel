@@ -154,7 +154,7 @@ func (s *saveState) workflowPredicates(items []workflowItem, row map[string]any,
 		if item.check >= 0 {
 			col = formula.StoredSQL(item.field, col)
 		}
-		pred, next, err := workflowPredicate(s.o, col, item.field, item.criterion, append(args, value), s.workflowEnv.Now, s.workflowEnv.Zone)
+		pred, next, err := workflowPredicate(s.p.Tenant, s.o, col, item.field, item.criterion, append(args, value), s.workflowEnv.Now, s.workflowEnv.Zone)
 		if err != nil {
 			return nil, nil, false
 		}

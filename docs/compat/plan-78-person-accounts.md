@@ -55,6 +55,7 @@ Review and full CI are pending.
 | D78-15 | assumed | Load Account first, bind source person Contact ID to generated PersonContactId, never insert a second Contact. Report a missing Account as a failed Contact row. Warn on differences, Account wins. Reconcile both objects to detect dropped references. |
 | D78-16 | assumed | S5 was unreadable. Keep the planned Contacts list behavior pending verification. Include person accounts and open the Account on selection, but exclude them from Contacts Recently Viewed. |
 | D78-16 | assumed | Show an indicator by default and route all person Contact links to Account for one editing surface. Offer record type selection and a localized person form with name parts, email, phones, birthdate and mailing address. |
+| D78-17 | assumed | Submit the Account for approval. Reject person Contact submissions. The ordinary Account lock governs edits and lead conversion (D75-11). System saves are exempt. Permitted Account writes mirror to the Contact as usual, including custom fields. Business accounts reject populated person field actions. See D75-19 through D75-22. |
 
 ## Write errors
 
@@ -136,6 +137,7 @@ Prefix each suffix with `Person`. Braces expand each listed component.
 | G78-11 | assumed | Contact auto-numbers and roll-up summaries have no Account mirror. Their counters and aggregate relationships belong to Contact. Account copies omit uniqueness and external ID flags. Master-detail fields become nullable lookups with SetNull to avoid cascading Account deletion. |
 | G78-12 | assumed | The catalog stores no controlling field name. Account picklists retain their values but omit the dependency and validFor masks until the controller can be resolved. |
 | G78-13 | assumed | Lead Description maps to Contact Description, which has no person field. Person conversion omits it. |
+| G78-14 | assumed | Undeleting the pair restores both records without approval history. Deletion removes requests under D75-18. |
 
 ## Tests
 

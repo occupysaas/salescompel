@@ -79,6 +79,7 @@ func init() {
 	RegisterApplier("EmailTemplateFolder", validator(emailFolder))
 	RegisterApplier("EmailTemplate", validator(emailTemplate))
 	RegisterApplier("Workflow", validator(workflowRules))
+	RegisterApplier("ApprovalProcess", validator(approvalProcess))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {
 	return mdapi.DeployMessage{FullName: c.FullName, FileName: c.FileName, ComponentType: c.Type, Success: true}

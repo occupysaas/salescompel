@@ -27,6 +27,8 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 	switch c.Type {
 	case "Flow", "FlowDefinition":
 		return destructiveFlow(ctx, s, c)
+	case "ApprovalProcess":
+		return destructiveApproval(ctx, s, c)
 	case "MatchingRule", "MatchingRules":
 		return destroyMatchingRules(ctx, s, c)
 	case "EmailTemplate", "EmailFolder", "EmailTemplateFolder":

@@ -44,6 +44,9 @@ func (s *saveState) initializeWrite(ctx context.Context, o Object) error {
 			s.caller = s.data
 		}
 		s.transfer, err = checkUpdate(s.ctx, s.db, s.p, o, s.id, s.data)
+		if err == nil {
+			err = approvalLockOnUpdate(s.ctx, s.db, s.p, o, s.id)
+		}
 	}
 	s.translateErrors = true
 	return err
@@ -385,6 +388,10 @@ func (s *saveState) update(ctx context.Context) error {
 	}
 	if tag.RowsAffected() == 0 {
 		return dbError(pgx.ErrNoRows)
+	}
+	// A submit may have won the row lock after the access stage.
+	if err = checkApprovalLock(ctx, db, p, s.o, id); err != nil {
+		return err
 	}
 	return dbError(syncSearch(ctx, db, p, object, id))
 }

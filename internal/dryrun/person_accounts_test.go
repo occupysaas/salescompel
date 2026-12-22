@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
+	"salescompel/internal/metadeploy"
 	"salescompel/internal/migration"
 )
 
@@ -83,6 +85,22 @@ func TestDryRunPersonAccountsEnabled(t *testing.T) {
 	}
 	if it := personData(t, s); it.Severity != Info || it.Classification != Supported {
 		t.Errorf("%+v", it)
+	}
+	manifest := mdapi.Package{Version: "65.0", Types: []mdapi.PackageType{{Name: "ApprovalProcess", Members: []string{"Account.Person"}}}}
+	archive := zipOf(t, map[string]string{
+		"package.xml": string(manifest.Marshal()),
+		"approvalProcesses/Account.Person.approvalProcess": `<ApprovalProcess xmlns="http://soap.sforce.com/2006/04/metadata">
+ <active>true</active><label>Person</label><recordEditability>AdminOnly</recordEditability>
+ <entryCriteria><criteriaItems><field>Account.PersonEmail</field><operation>equals</operation><value>ada@example.org</value></criteriaItems></entryCriteria>
+ <approvalStep><name>Review</name><label>Review</label><assignedApprover><approver><type>adhoc</type></approver></assignedApprover></approvalStep>
+ </ApprovalProcess>`,
+	})
+	checked, err := (&metadeploy.Engine{Pool: p}).Check(ctx, tx, tenant, "", archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items := ClassifyMetadata(checked, nil, "", func(string) bool { return false }).Items; summary(items) != "supported/info/" {
+		t.Fatalf("%+v", items)
 	}
 }
 

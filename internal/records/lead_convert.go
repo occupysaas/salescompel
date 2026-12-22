@@ -70,6 +70,9 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 	if err = lockUnconvertedLead(ctx, t.db, p, id, "This lead was already converted."); err != nil {
 		return result, err
 	}
+	if err = checkApprovalLock(ctx, t.db, p, leadObject, id); err != nil {
+		return result, err
+	}
 	lead, err := t.Read(ctx, "Lead", id)
 	if err != nil {
 		return result, err
@@ -109,7 +112,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 	}
 	var personContact string
 	if t.catalog.PersonAccounts {
-		if err = t.db.QueryRow(ctx, "SELECT coalesce(person_contact_id,'') FROM public.accounts WHERE tenant_id=$1 AND id=$2", p.Tenant, result.AccountID).Scan(&personContact); err != nil {
+		if err = t.db.QueryRow(ctx, "SELECT coalesce(person_contact_id,'') FROM public.accounts WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, result.AccountID).Scan(&personContact); err != nil {
 			return result, dbError(err)
 		}
 	}
@@ -240,6 +243,9 @@ func (t *Tx) conversionTarget(ctx context.Context, object, id string, edit bool)
 	}
 	if edit && (!canEdit || !t.principal.Perms.Object(object).Edit) {
 		return "", accessError("Edit")
+	}
+	if err = checkApprovalLock(ctx, t.db, t.principal, o, normalized); err != nil {
+		return "", err
 	}
 	return normalized, nil
 }

@@ -105,6 +105,10 @@ func cascadeSet(ctx context.Context, db database, p Principal, object, id string
 // UPDATE before its own children are read; without, it is an unlocked read
 // (the roll-up preview of beginRollupDelete).
 func cascadeFrom(ctx context.Context, db database, p Principal, start binSet, lock bool) (binSet, error) {
+	return walkCascade(ctx, db, p, start, lock, nil)
+}
+
+func walkCascade(ctx context.Context, db database, p Principal, start binSet, lock bool, order *[]string) (binSet, error) {
 	set, seen := binSet{}, map[string]bool{}
 	for name, ids := range start {
 		for _, id := range ids {
@@ -114,6 +118,11 @@ func cascadeFrom(ctx context.Context, db database, p Principal, start binSet, lo
 	}
 	frontier := start
 	for len(frontier) > 0 {
+		if order != nil {
+			level := frontier.ids()
+			sort.Strings(level)
+			*order = append(*order, level...)
+		}
 		next := binSet{}
 		for _, child := range p.Catalog.Objects {
 			if !metadata.Recyclable(child) {
