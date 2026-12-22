@@ -73,6 +73,9 @@ salescompel extract --instance-url https://example.my.salesforce.com \
 - A resumed bundle has the `createdAt` and `coveredUntil` of the first
   attempt. Objects read later can hold newer changes; the next delta starts
   from `coveredUntil` and takes them again.
+- A connection failure, a server error or a broken answer stops the run
+  instead of marking the object `inaccessible`, so `--resume` reads that
+  object again.
 - `<dir>.partial` holds records. Delete it if you won't resume.
 
 ## Deltas
@@ -90,7 +93,11 @@ salescompel import dry-run --tenant acme --base ./acme-bundle ./acme-delta-1
 ```
 
 `--since <bundle>` starts where that bundle ends (its `coveredUntil`) and
-records which bundle it continues. The next delta can continue the first one:
+records which bundle it continues. An object that bundle could not read, or
+could not list all deletions of, starts earlier, where that bundle's own span
+for it began, so its changes are not lost between the two; after a full
+bundle it is read whole. The command prints a line for each such object.
+`--out` can't be the earlier bundle's folder. The next delta can continue the first one:
 `--since ./acme-delta-1`. `--since <time>` starts at a time you give and
 records no base.
 

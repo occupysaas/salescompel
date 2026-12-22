@@ -107,9 +107,8 @@ func extractFileObject(ctx context.Context, c *Client, w *bundle.Writer, o Objec
 		err = tw.Error()
 	}
 	if err != nil {
-		var ae *APIError
-		if errors.As(err, &ae) && !errors.Is(err, ErrUnauthorized) && !errors.Is(err, ErrLimit) {
-			return inacc(ae.Code)
+		if code, ok := refusal(err); ok {
+			return inacc(code)
 		}
 		return FileResult{}, nil, err
 	}
@@ -207,12 +206,13 @@ func extractFileObject(ctx context.Context, c *Client, w *bundle.Writer, o Objec
 
 // downloadBody stores one body. A failed download returns an empty sha and a
 // reason made only of an HTTP status or error code; the error is for
-// cancellation, ErrUnauthorized, ErrLimit and bundle write failures.
+// cancellation, ErrUnauthorized, ErrLimit, a failure that may pass (see
+// refusal) and bundle write failures.
 func downloadBody(ctx context.Context, c *Client, w *bundle.Writer, path string) (sha, reason string, err error) {
 	rc, err := c.GetBody(ctx, path)
 	if err != nil {
 		var ae *APIError
-		if errors.As(err, &ae) && !errors.Is(err, ErrUnauthorized) && !errors.Is(err, ErrLimit) {
+		if _, ok := refusal(err); ok && errors.As(err, &ae) {
 			if ae.Status >= 300 {
 				return "", strconv.Itoa(ae.Status), nil
 			}
@@ -228,7 +228,8 @@ func downloadBody(ctx context.Context, c *Client, w *bundle.Writer, path string)
 		}
 		var be bodyReadError
 		if errors.As(err, &be) {
-			return "", "read error", nil
+			// The connection broke off: the file is read again on resume.
+			return "", "", &APIError{Code: "CONNECTION_ERROR", Op: opName(path)}
 		}
 		return "", "", err
 	}
@@ -258,16 +259,9 @@ func extractLinks(ctx context.Context, c *Client, w *bundle.Writer, docIDs []str
 	inacc := func(reason string) DataResult {
 		return DataResult{Inaccessible: &bundle.InaccessibleEntry{Area: "data", Object: name, Reason: reason}}
 	}
-	apiErr := func(err error) (string, bool) {
-		var ae *APIError
-		if errors.As(err, &ae) && !errors.Is(err, ErrUnauthorized) && !errors.Is(err, ErrLimit) {
-			return ae.Code, true
-		}
-		return "", false
-	}
 	o, err := Describe(ctx, c, name)
 	if err != nil {
-		if code, ok := apiErr(err); ok {
+		if code, ok := refusal(err); ok {
 			return inacc(code), nil
 		}
 		return DataResult{}, err
@@ -322,7 +316,7 @@ func extractLinks(ctx context.Context, c *Client, w *bundle.Writer, docIDs []str
 		total += n
 		if err != nil {
 			f.Close()
-			if code, ok := apiErr(err); ok {
+			if code, ok := refusal(err); ok {
 				if rerr := w.Remove(rel); rerr != nil {
 					return DataResult{}, rerr
 				}

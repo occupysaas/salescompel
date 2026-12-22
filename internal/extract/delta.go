@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"cmp"
 	"encoding/csv"
 	"errors"
 	"fmt"
@@ -8,16 +9,22 @@ import (
 	"os"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"salescompel/internal/bundle"
 )
 
-// Delta makes a run extract only what changed since Since. Base names the
-// bundle the delta continues, when it was started from one.
+// Delta makes a run extract only what changed since Since. Base and Path
+// name the bundle the delta continues, when it was started from one.
+// ObjectSince starts some objects earlier: those that bundle could not read
+// or list all deletions of. Names match in any case; a zero time means the
+// object is read whole.
 type Delta struct {
-	Since time.Time
-	Base  *bundle.ManifestBase
+	Since       time.Time
+	Base        *bundle.ManifestBase
+	Path        string
+	ObjectSince map[string]time.Time
 }
 
 const (
@@ -66,7 +73,58 @@ func DeltaFrom(value string) (*Delta, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s does not say when it was extracted", value)
 	}
-	return &Delta{Since: since.UTC(), Base: &bundle.ManifestBase{CreatedAt: m.CreatedAt, OrgID: m.Source.OrgID, ManifestSHA256: sum}}, nil
+	d := &Delta{Since: since.UTC(), Base: &bundle.ManifestBase{CreatedAt: m.CreatedAt, OrgID: m.Source.OrgID, ManifestSHA256: sum}, Path: value}
+	// An object the base missed starts where the base's own window for it
+	// began, so its changes are not in neither bundle. A full base holds
+	// nothing of such an object, so the delta reads it whole.
+	behind := func(name string) {
+		var t time.Time
+		if bd := m.Delta; bd != nil {
+			s := bd.Since
+			_, v, ok := lookup(bd.ObjectSince, name)
+			if ok {
+				s = v
+			}
+			if !ok || s != "" {
+				if t, err = time.Parse(time.RFC3339, s); err != nil {
+					t = time.Time{}
+				}
+			}
+		}
+		if d.ObjectSince == nil {
+			d.ObjectSince = map[string]time.Time{}
+		}
+		key, cur, ok := lookup(d.ObjectSince, name)
+		if !ok {
+			key = name
+		}
+		if !ok || (!cur.IsZero() && (t.IsZero() || t.Before(cur))) {
+			d.ObjectSince[key] = t.UTC()
+		}
+	}
+	for _, e := range m.Inaccessible {
+		if (e.Area == "data" || e.Area == "") && e.Object != "" && e.Field == "" {
+			behind(e.Object)
+		}
+	}
+	if m.Delta != nil {
+		for _, g := range m.Delta.DeletionGaps {
+			if g.Reason != GapNotReplicateable {
+				behind(g.Object)
+			}
+		}
+	}
+	return d, nil
+}
+
+// lookup finds name in m in any case.
+func lookup[V any](m map[string]V, name string) (key string, v V, ok bool) {
+	for k, val := range m {
+		if strings.EqualFold(k, name) {
+			return k, val, true
+		}
+	}
+	return "", v, false
 }
 
 // sameOrg compares org IDs in their 15- or 18-character form.
@@ -83,8 +141,7 @@ func (r *run) beginDelta() error {
 	if d == nil {
 		return nil
 	}
-	// A resumed delta was checked when it began; its covered-until time may
-	// have been lowered since.
+	// A resumed delta was checked when it began.
 	if until, err := time.Parse(time.RFC3339, st.Until); st.Delta == nil && (err != nil || d.Since.After(until)) {
 		return fmt.Errorf("--since %s is after the source's time, %s", d.Since.UTC().Format(time.RFC3339), st.Until)
 	}
@@ -93,15 +150,46 @@ func (r *run) beginDelta() error {
 	}
 	if st.Delta == nil {
 		st.Delta = &bundle.ManifestDelta{Since: d.Since.UTC().Format(time.RFC3339), Base: d.Base}
+		// Every object kept back is listed, also one this run can't read
+		// either, so the next delta keeps it back too.
+		for name, t := range d.ObjectSince {
+			if !t.IsZero() && !t.Before(d.Since) {
+				continue
+			}
+			if st.Delta.ObjectSince == nil {
+				st.Delta.ObjectSince = map[string]string{}
+			}
+			st.Delta.ObjectSince[name] = ""
+			if !t.IsZero() {
+				st.Delta.ObjectSince[name] = t.UTC().Format(time.RFC3339)
+			}
+		}
 	}
 	return nil
 }
 
-// window returns a delta's since and until.
-func (r *run) window() (since, until time.Time) {
+// window returns a delta's since and until for the object name. until is
+// the end of every request, the run's start. whole says the base holds none
+// of the object's records, so it is read whole and has no deletions.
+func (r *run) window(name string) (since, until time.Time, whole bool) {
 	since, _ = time.Parse(time.RFC3339, r.st.Delta.Since)
 	until, _ = time.Parse(time.RFC3339, r.st.Until)
-	return since, until
+	_, from, ok := lookup(r.st.Delta.ObjectSince, name)
+	if !ok {
+		return since, until, false
+	}
+	if !r.said[strings.ToLower(name)] {
+		if r.said == nil {
+			r.said = map[string]bool{}
+		}
+		r.said[strings.ToLower(name)] = true
+		r.say("object %s: read from %s, because the earlier bundle missed some of it", name, cmp.Or(from, "the start"))
+	}
+	if from == "" {
+		return since, until, true
+	}
+	t, _ := time.Parse(time.RFC3339, from)
+	return t, until, false
 }
 
 // changedSince returns the SOQL condition that keeps a delta's changed rows
@@ -111,7 +199,10 @@ func (r *run) changedSince(o Object) (where string, whole bool) {
 	if r.st.Delta == nil {
 		return "", false
 	}
-	since, _ := r.window()
+	since, _, all := r.window(o.Name)
+	if all {
+		return "", false
+	}
 	for _, f := range []string{"SystemModstamp", "LastModifiedDate"} {
 		if indexOf(o.Fields, f) >= 0 {
 			return f + " >= " + since.Add(-deltaOverlap).UTC().Truncate(time.Minute).Format(soqlTime), false
@@ -157,21 +248,27 @@ func (r *run) deletions(o Object) error {
 		gap(GapNotReplicateable, time.Time{})
 		return nil
 	}
-	since, until := r.window()
+	since, until, all := r.window(o.Name)
+	if all {
+		return nil
+	}
 	start, end := since.Add(-deltaOverlap).UTC().Truncate(time.Minute), until.Add(time.Minute)
 	reason, from := "", time.Time{}
-	if limit := until.Add(time.Hour - deletedRetention); start.Before(limit) {
+	// The source lists deletions of the last 15 days counted from when it is
+	// asked, which in a long or resumed run is well after until. An hour is
+	// kept in hand for the requests that follow.
+	if limit := r.c.SourceTime(r.now()).Add(time.Hour - deletedRetention).UTC().Truncate(time.Minute); start.Before(limit) {
 		start, reason, from = limit, GapRetention, limit
 	}
 	found := map[string]string{}
-	earliest, latest, code, err := r.deletedBetween(o.Name, start, end, found)
+	earliest, latest, code, listedFrom, err := r.deletedBetween(o.Name, start, end, found)
 	if err != nil {
 		return err
 	}
 	switch {
 	case code != "":
-		// What was listed before the refusal (half of a halved span) is kept.
-		reason, from = code, time.Time{}
+		// What was listed (the newer half of a halved span) is kept.
+		reason, from = code, listedFrom
 	case !latest.IsZero() && latest.Before(start):
 		reason, from = GapNotSettled, time.Time{}
 	case earliest.After(start):
@@ -182,9 +279,10 @@ func (r *run) deletions(o Object) error {
 	}
 	// The source may not have settled up to the run's start yet: the next
 	// delta then begins where this object's answer ends, even if that is
-	// before this delta's own start.
+	// before this delta's own start. Requests for later objects still end at
+	// the run's start.
 	if code == "" && !latest.IsZero() && latest.Before(until) && !latest.Before(start) {
-		st.Until = latest.Truncate(time.Minute).Format(time.RFC3339)
+		st.lowerCovered(latest.Truncate(time.Minute))
 	}
 	if len(found) == 0 {
 		return nil
@@ -223,8 +321,10 @@ func (r *run) deletions(o Object) error {
 
 // deletedBetween asks the source for the records of name deleted between
 // start and end and adds them to found. A window with too many deletions is
-// asked for in halves. code is the API's refusal, if it refused.
-func (r *run) deletedBetween(name string, start, end time.Time, found map[string]string) (earliest, latest time.Time, code string, err error) {
+// asked for in halves. code is the API's refusal, if it refused; listedFrom
+// is then where the deletions listed without a break begin, up to end, or
+// zero if the refusal left a hole before end.
+func (r *run) deletedBetween(name string, start, end time.Time, found map[string]string) (earliest, latest time.Time, code string, listedFrom time.Time, err error) {
 	var body struct {
 		DeletedRecords []struct {
 			ID          string `json:"id"`
@@ -235,19 +335,33 @@ func (r *run) deletedBetween(name string, start, end time.Time, found map[string
 	}
 	path := "sobjects/" + name + "/deleted?start=" + url.QueryEscape(start.UTC().Format(soqlTime)) + "&end=" + url.QueryEscape(end.UTC().Format(soqlTime))
 	if err = r.c.GetJSON(r.ctx, path, &body); err != nil {
-		var ae *APIError
-		if !errors.As(err, &ae) || errors.Is(err, ErrUnauthorized) || errors.Is(err, ErrLimit) {
-			return earliest, latest, "", err
+		refused, ok := refusal(err)
+		if !ok {
+			return earliest, latest, "", listedFrom, err
 		}
-		if ae.Code != "EXCEEDED_ID_LIMIT" || end.Sub(start) <= 4*time.Minute {
-			return earliest, latest, ae.Code, nil
+		if refused != "EXCEEDED_ID_LIMIT" || end.Sub(start) <= 4*time.Minute {
+			return earliest, latest, refused, listedFrom, nil
 		}
+		// Both halves are asked for, so a refused older half does not drop
+		// the deletions the newer half lists.
 		mid := start.Add(end.Sub(start) / 2).Truncate(time.Minute)
-		if earliest, _, code, err = r.deletedBetween(name, start, mid, found); err != nil || code != "" {
-			return earliest, latest, code, err
+		earliest, _, oldCode, oldFrom, err := r.deletedBetween(name, start, mid, found)
+		if err != nil {
+			return earliest, latest, "", listedFrom, err
 		}
-		_, latest, code, err = r.deletedBetween(name, mid, end, found)
-		return earliest, latest, code, err
+		_, latest, newCode, newFrom, err := r.deletedBetween(name, mid, end, found)
+		switch {
+		case err != nil:
+			return earliest, latest, "", listedFrom, err
+		case newCode != "":
+			return earliest, latest, newCode, newFrom, nil
+		case oldCode != "":
+			if oldFrom.IsZero() {
+				oldFrom = mid
+			}
+			return earliest, latest, oldCode, oldFrom, nil
+		}
+		return earliest, latest, "", listedFrom, nil
 	}
 	for _, d := range body.DeletedRecords {
 		if !idRE.MatchString(d.ID) {
@@ -259,7 +373,7 @@ func (r *run) deletedBetween(name string, start, end time.Time, found map[string
 		}
 		found[d.ID] = when
 	}
-	return sourceTime(body.EarliestDateAvailable), sourceTime(body.LatestDateCovered), "", nil
+	return sourceTime(body.EarliestDateAvailable), sourceTime(body.LatestDateCovered), "", listedFrom, nil
 }
 
 // allDocumentIDs lists every document the run extracts versions of. reason
@@ -283,9 +397,8 @@ func (r *run) allDocumentIDs() (ids []string, reason string, err error) {
 		return nil
 	})
 	if err != nil {
-		var ae *APIError
-		if errors.As(err, &ae) && !errors.Is(err, ErrUnauthorized) && !errors.Is(err, ErrLimit) {
-			return nil, ae.Code, nil
+		if code, ok := refusal(err); ok {
+			return nil, code, nil
 		}
 		return nil, "", err
 	}

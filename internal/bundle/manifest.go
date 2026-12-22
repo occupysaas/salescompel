@@ -43,6 +43,11 @@ type ManifestDelta struct {
 	FullObjects []string `json:"fullObjects,omitempty"`
 	// DeletionGaps lists the objects whose deletions the delta may miss.
 	DeletionGaps []DeletionGap `json:"deletionGaps,omitempty"`
+	// ObjectSince lists the objects whose window starts before Since,
+	// because the bundle the delta continues could not read them or list
+	// all their deletions. An empty time means the delta holds the object
+	// whole: the bundle it continues holds none of its records.
+	ObjectSince map[string]string `json:"objectSince,omitempty"`
 }
 
 // ManifestBase identifies the bundle a delta continues.
@@ -202,6 +207,11 @@ func parseManifest(b []byte) (*Manifest, string) {
 	if d := m.Delta; d != nil {
 		if _, err := time.Parse(time.RFC3339, d.Since); err != nil {
 			return nil, "delta.since is not a time"
+		}
+		for name, t := range d.ObjectSince {
+			if _, err := time.Parse(time.RFC3339, t); t != "" && err != nil {
+				return nil, "delta.objectSince." + name + " is not a time"
+			}
 		}
 	}
 	return &m, ""

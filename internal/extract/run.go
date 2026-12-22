@@ -69,6 +69,17 @@ type run struct {
 	o       Options
 	st      *runState
 	partial string
+	// installing is set once the resume state is dropped.
+	installing bool
+	began      time.Time
+	// said holds the objects whose earlier start was reported.
+	said map[string]bool
+}
+
+// now is the source-independent clock: Options.Now moved on by the time the
+// run has taken.
+func (r *run) now() time.Time {
+	return r.o.Now.Add(time.Since(r.began))
 }
 
 // Run extracts the org into o.Out. It writes o.Out+".partial" and renames it
@@ -97,7 +108,10 @@ func Run(ctx context.Context, c *Client, o Options) (Summary, error) {
 		return Summary{}, err
 	}
 	o.Out = out
-	r := &run{ctx: ctx, c: c, o: o, partial: o.Out + ".partial"}
+	if o.Delta != nil && o.Delta.Path != "" && replaces(o.Out, o.Delta.Path) {
+		return Summary{}, fmt.Errorf("--out %s would replace the earlier bundle %s; write the delta to another folder", o.Out, o.Delta.Path)
+	}
+	r := &run{ctx: ctx, c: c, o: o, partial: o.Out + ".partial", began: time.Now()}
 	if o.Resume {
 		err = r.resume()
 	} else {
@@ -106,14 +120,16 @@ func Run(ctx context.Context, c *Client, o Options) (Summary, error) {
 	if err != nil {
 		return Summary{}, err
 	}
-	if err := r.extractAll(); err != nil {
-		if !o.NoResume && r.worthKeeping() {
+	err = r.extractAll()
+	if err == nil {
+		err = r.finish()
+	}
+	if err != nil {
+		// Once the resume state is dropped, only the final move can fail
+		// (G83-11): nothing is left to resume.
+		if !o.NoResume && !r.installing && r.worthKeeping() {
 			return Summary{}, &InterruptedError{Err: err, Partial: r.partial}
 		}
-		os.RemoveAll(r.partial)
-		return Summary{}, err
-	}
-	if err := r.finish(); err != nil {
 		os.RemoveAll(r.partial)
 		return Summary{}, err
 	}
@@ -138,15 +154,40 @@ func (r *run) start() error {
 	return nil
 }
 
-// finish writes the manifest and moves the bundle into place.
+// finish writes the manifest and moves the bundle into place. The resume
+// state is kept until the manifest is written, so a failure before the move
+// leaves a run that can be resumed; a resumed run removes the manifest with
+// the other top-level files.
 func (r *run) finish() error {
-	if err := r.dropState(); err != nil {
-		return err
-	}
 	if err := r.w.Close(); err != nil {
 		return err
 	}
+	if err := r.dropState(); err != nil {
+		return err
+	}
+	r.installing = true
 	return install(r.partial, r.o.Out, r.o.Force)
+}
+
+// replaces reports whether writing out would replace or remove the bundle
+// at base: base is out, or inside it.
+func replaces(out, base string) bool {
+	if fo, err := os.Stat(out); err == nil {
+		if fb, err := os.Stat(base); err == nil && os.SameFile(fo, fb) {
+			return true
+		}
+	}
+	abs := func(p string) string {
+		if a, err := filepath.Abs(p); err == nil {
+			p = a
+		}
+		if e, err := filepath.EvalSymlinks(p); err == nil {
+			p = e
+		}
+		return p
+	}
+	rel, err := filepath.Rel(abs(out), abs(base))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 func (r *run) say(format string, a ...any) {
@@ -237,7 +278,7 @@ func (r *run) extractAll() error {
 		r.say("metadata: %d components", res.Components)
 	}
 	w.SetSource(bundle.ManifestSource{Kind: o.SourceKind, APIVersion: o.APIVersion, Edition: st.Edition, OrgID: st.OrgID, Namespace: namespace})
-	w.Update(func(m *bundle.Manifest) { m.CoveredUntil, m.Delta = st.Until, st.Delta })
+	w.Update(func(m *bundle.Manifest) { m.CoveredUntil, m.Delta = st.coveredUntil(), st.Delta })
 	return nil
 }
 
@@ -246,9 +287,8 @@ func (r *run) object(n string) error {
 	ctx, c, w, st := r.ctx, r.c, r.w, r.st
 	obj, err := Describe(ctx, c, n)
 	if err != nil {
-		var ae *APIError
-		if errors.As(err, &ae) && !errors.Is(err, ErrUnauthorized) && !errors.Is(err, ErrLimit) {
-			r.record(&bundle.InaccessibleEntry{Area: "data", Object: n, Reason: ae.Code})
+		if code, ok := refusal(err); ok {
+			r.record(&bundle.InaccessibleEntry{Area: "data", Object: n, Reason: code})
 			return nil
 		}
 		return err

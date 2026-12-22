@@ -25,6 +25,20 @@ type deltaOrg struct {
 	windows map[string][]string // object -> "start end" of each deleted call
 	// deleted answers a deleted call: a JSON body, or an error code.
 	deleted func(object string, start, end time.Time) (body, code string)
+	// fail, when it returns true, answers the query with a server error.
+	fail func(q string) bool
+	// ahead moves the source's clock (its Date header) forward.
+	ahead time.Duration
+}
+
+// date sends the source's clock, when it is moved.
+func (o *deltaOrg) date(w http.ResponseWriter) {
+	o.mu.Lock()
+	ahead := o.ahead
+	o.mu.Unlock()
+	if ahead != 0 {
+		w.Header().Set("Date", time.Now().Add(ahead).UTC().Format(http.TimeFormat))
+	}
 }
 
 func newDeltaOrg(t *testing.T) *deltaOrg {
@@ -51,6 +65,7 @@ func newDeltaOrg(t *testing.T) *deltaOrg {
 		"ContentDocumentLink": `{"replicateable":true,"fields":[` + stamp + `,{"name":"ContentDocumentId","type":"reference"}]}`,
 	}
 	o.handle("GET /services/data/v65.0/sobjects/{name}/describe", func(w http.ResponseWriter, r *http.Request) {
+		o.date(w)
 		fmt.Fprint(w, describes[r.PathValue("name")])
 	})
 	rows := map[string]string{
@@ -66,6 +81,11 @@ func newDeltaOrg(t *testing.T) *deltaOrg {
 		o.mu.Lock()
 		o.queries = append(o.queries, q)
 		o.mu.Unlock()
+		o.date(w)
+		if o.fail != nil && o.fail(q) {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
 		m := fromRE.FindStringSubmatch(q)
 		switch {
 		case m == nil:
@@ -91,6 +111,7 @@ func newDeltaOrg(t *testing.T) *deltaOrg {
 		o.mu.Lock()
 		o.windows[name] = append(o.windows[name], start.Format(time.RFC3339)+" "+end.Format(time.RFC3339))
 		o.mu.Unlock()
+		o.date(w)
 		body, code := `{"deletedRecords":[],"earliestDateAvailable":"2026-12-01T00:00:00.000+0000","latestDateCovered":"`+end.Format("2006-01-02T15:04:05.000+0000")+`"}`, ""
 		if o.deleted != nil {
 			if b, c := o.deleted(name, start, end); b != "" || c != "" {

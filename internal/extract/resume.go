@@ -27,17 +27,35 @@ const (
 // runState is a run's progress, saved after every finished object so an
 // interrupted run can continue (D83-09).
 type runState struct {
-	Version      int                   `json:"version"`
-	Fingerprint  string                `json:"fingerprint"`
-	OrgID        string                `json:"orgId"`
-	Edition      string                `json:"edition"`
-	Until        string                `json:"until"`
+	Version     int    `json:"version"`
+	Fingerprint string `json:"fingerprint"`
+	OrgID       string `json:"orgId"`
+	Edition     string `json:"edition"`
+	Until       string `json:"until"`
+	// Covered is lower than Until when the source's deletion list had not
+	// reached Until for some object; the next delta starts there.
+	Covered      string                `json:"covered,omitempty"`
 	Writer       bundle.WriterState    `json:"writer"`
 	Done         map[string]bool       `json:"done"`
 	Sum          Summary               `json:"summary"`
 	HaveVersions bool                  `json:"haveVersions"`
 	DocIDs       []string              `json:"docIds"`
 	Delta        *bundle.ManifestDelta `json:"delta,omitempty"`
+}
+
+// coveredUntil is the time the bundle covers the source up to.
+func (st *runState) coveredUntil() string {
+	if st.Covered != "" {
+		return st.Covered
+	}
+	return st.Until
+}
+
+// lowerCovered lowers the covered-until time to t, if t is earlier.
+func (st *runState) lowerCovered(t time.Time) {
+	if cur, err := time.Parse(time.RFC3339, st.coveredUntil()); err != nil || t.Before(cur) {
+		st.Covered = t.UTC().Format(time.RFC3339)
+	}
 }
 
 // fingerprint names the options a resumed run must repeat.

@@ -145,3 +145,39 @@ func TestClassifyDeltaChainAndBadDeletions(t *testing.T) {
 		t.Fatalf("%+v", bad)
 	}
 }
+
+// A warning in the base, such as a folder the format does not know, does not
+// make it invalid; a blocker does.
+func TestClassifyDeltaBaseWarningsOnly(t *testing.T) {
+	base := baseInput()
+	base.Problems = []bundle.Problem{{Code: "folder-unknown", Path: ".DS_Store"}}
+	items := ClassifyDelta(deltaInput(), base)
+	if len(withCode(items, "delta-base-mismatch")) != 0 {
+		t.Fatal(items)
+	}
+	one(t, items, "delta-columns-changed", "Account")
+}
+
+// A gap between a delta and a base that is itself a delta is reported too.
+func TestClassifyDeltaGapAgainstDeltaBase(t *testing.T) {
+	timed := deltaInput()
+	timed.Manifest.Delta.Base = nil
+	base := baseInput()
+	base.Manifest.CoveredUntil = "2026-12-17T00:00:00Z"
+	base.Manifest.Delta = &bundle.ManifestDelta{Since: "2026-12-16T00:00:00Z"}
+	items := ClassifyDelta(timed, base)
+	one(t, items, "delta-base-is-delta", "")
+	if it := one(t, items, "delta-base-gap", ""); it.Severity != Warning {
+		t.Fatal(it)
+	}
+}
+
+// Objects read from earlier than the delta's start are named.
+func TestClassifyDeltaObjectSince(t *testing.T) {
+	in := deltaInput()
+	in.Manifest.Delta.ObjectSince = map[string]string{"Note__c": "", "Account": "2026-12-10T00:00:00Z"}
+	it := one(t, ClassifyDelta(in, nil), "delta-bundle", "")
+	if !strings.HasSuffix(it.Message, " read from earlier: Account from 2026-12-10T00:00:00Z, Note__c whole.") {
+		t.Fatal(it.Message)
+	}
+}

@@ -62,6 +62,27 @@ func (e *APIError) Is(target error) bool {
 	return false
 }
 
+// refusal returns the code of an API error that says the source won't give
+// this: the step records it as inaccessible and the run goes on. A lost
+// session, a request limit, cancellation and a failure that may pass (no
+// connection, a server error or a broken response) are not refusals: they
+// stop the run, which can then be resumed, so the step is read again.
+func refusal(err error) (string, bool) {
+	var ae *APIError
+	if !errors.As(err, &ae) || errors.Is(err, ErrUnauthorized) || errors.Is(err, ErrLimit) || temporary(ae) {
+		return "", false
+	}
+	return ae.Code, true
+}
+
+func temporary(ae *APIError) bool {
+	switch ae.Code {
+	case "CONNECTION_ERROR", "SERVER_ERROR", "BAD_RESPONSE":
+		return true
+	}
+	return ae.Status >= 500
+}
+
 // Client talks to one org with one access token.
 type Client struct {
 	base    string

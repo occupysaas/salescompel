@@ -51,6 +51,17 @@ func ClassifyDelta(in, base *bundle.Input) []Item {
 	if d.Base != nil {
 		window += " It continues the bundle created " + d.Base.CreatedAt + "."
 	}
+	if len(d.ObjectSince) > 0 {
+		var parts []string
+		for _, name := range slices.Sorted(maps.Keys(d.ObjectSince)) {
+			if t := d.ObjectSince[name]; t != "" {
+				parts = append(parts, name+" from "+t)
+			} else {
+				parts = append(parts, name+" whole")
+			}
+		}
+		window += " The bundle it continues missed some objects, so they are read from earlier: " + named(parts) + "."
+	}
 	items := []Item{bundleItem("delta-bundle", Info, Supported, window)}
 
 	var unlisted []string
@@ -90,22 +101,24 @@ func ClassifyDelta(in, base *bundle.Input) []Item {
 	switch {
 	case base == nil:
 		items = append(items, bundleItem("delta-base-not-given", Info, Supported, ""))
-	case base.Manifest == nil || len(base.Problems) > 0:
+	case base.Manifest == nil || hasBlocker(base.Problems):
 		items = append(items, bundleItem("delta-base-mismatch", Blocker, Invalid, "It is not a valid bundle."))
 	case d.Base != nil && d.Base.ManifestSHA256 != base.ManifestSHA256:
 		items = append(items, bundleItem("delta-base-mismatch", Blocker, Invalid, "The delta continues the bundle created "+d.Base.CreatedAt+"; the one given was created "+base.Manifest.CreatedAt+"."))
 	case d.Base == nil && !sameSource(in.Manifest.Source.OrgID, base.Manifest.Source.OrgID):
 		items = append(items, bundleItem("delta-base-mismatch", Blocker, Invalid, "The two bundles come from different orgs."))
-	case base.Manifest.Delta != nil:
-		// A delta's base may be a delta too. It holds few of the org's
-		// records, so counting against it would call old records new.
-		items = append(items, bundleItem("delta-base-is-delta", Info, Supported, ""))
 	default:
-		compare = true
 		since, err1 := time.Parse(time.RFC3339, d.Since)
 		until, err2 := time.Parse(time.RFC3339, base.Manifest.Until())
 		if err1 == nil && err2 == nil && until.Before(since) {
 			items = append(items, bundleItem("delta-base-gap", Warning, Inaccessible, "The base covers the source up to "+base.Manifest.Until()+"; the delta begins at "+d.Since+"."))
+		}
+		if base.Manifest.Delta != nil {
+			// A delta's base may be a delta too. It holds few of the org's
+			// records, so counting against it would call old records new.
+			items = append(items, bundleItem("delta-base-is-delta", Info, Supported, ""))
+		} else {
+			compare = true
 		}
 	}
 
@@ -167,6 +180,12 @@ func ClassifyDelta(in, base *bundle.Input) []Item {
 		items = append(items, it)
 	}
 	return items
+}
+
+// hasBlocker reports whether a bundle's problems make it invalid. Warnings,
+// such as a folder the format does not know, do not.
+func hasBlocker(problems []bundle.Problem) bool {
+	return slices.ContainsFunc(ProblemItems(problems), func(it Item) bool { return it.Severity == Blocker })
 }
 
 // sameSource compares org IDs in their 15- or 18-character form. A bundle
