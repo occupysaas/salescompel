@@ -102,16 +102,8 @@ func emailMessageDelete(ctx context.Context, db database, p Principal, id string
 	if err := db.QueryRow(ctx, "SELECT activity_id,related_to_id FROM public.email_messages WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&task, &related); err != nil {
 		return nil, dbError(err)
 	}
-	if related != nil {
-		f, err := p.Catalog.Field("EmailMessage", "RelatedToId")
-		if err != nil {
-			return nil, err
-		}
-		if o, ok := p.Catalog.ReferenceTarget(f, *related); ok {
-			if _, err = db.Exec(ctx, "SELECT id FROM "+o.TableSQL()+" WHERE tenant_id=$1 AND id=$2 FOR KEY SHARE", p.Tenant, *related); err != nil {
-				return nil, dbError(err)
-			}
-		}
+	if err := lockRelatedTo(ctx, db, p, related); err != nil {
+		return nil, err
 	}
 	if task != nil {
 		if _, err := db.Exec(ctx, "SELECT id FROM public.tasks WHERE tenant_id=$1 AND id=$2 FOR UPDATE", p.Tenant, *task); err != nil {
@@ -133,6 +125,26 @@ func emailMessageDelete(ctx context.Context, db database, p Principal, id string
 		return nil, dbError(err)
 	}
 	return func() error { return binAlong(ctx, db, p, id, "Task", []string{*nowTask}) }, nil
+}
+
+// lockRelatedTo takes an email's RelatedTo record, if any, FOR KEY SHARE. A
+// delete of that record locks it before the email and the email's other
+// records, so taking it before those waits for the delete instead of
+// deadlocking with it.
+func lockRelatedTo(ctx context.Context, db database, p Principal, related *string) error {
+	if related == nil {
+		return nil
+	}
+	f, err := p.Catalog.Field("EmailMessage", "RelatedToId")
+	if err != nil {
+		return err
+	}
+	o, ok := p.Catalog.ReferenceTarget(f, *related)
+	if !ok {
+		return nil
+	}
+	_, err = db.Exec(ctx, "SELECT id FROM "+o.TableSQL()+" WHERE tenant_id=$1 AND id=$2 FOR KEY SHARE", p.Tenant, *related)
+	return dbError(err)
 }
 
 func samePtr(a, b *string) bool {

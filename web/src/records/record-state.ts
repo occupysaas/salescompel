@@ -11,6 +11,8 @@ export class RecordState {
   object = ''; id = ''; description: Description | null = null;
   record: RecordData = {}; sections: ViewSection[] = []; related: ResolvedRelatedList[] = []; stored: StoredField[] = []; calculating: string[] = [];
   currency = 'USD'; loading = false; deleting = false; error = ''; notFound = false;
+  // A person account's person contact, for its bounce fields (Plan 80, G80-29); null otherwise.
+  personContact: RecordData | null = null;
   statuses: LeadStatus[] = []; convertLeads = false; accountCreateable = false; contactCreateable = false;
   get convertedLead(): boolean { return this.object === 'Lead' && this.record.IsConverted === true; }
   get canConvert(): boolean { return this.object === 'Lead' && !!this.description?.updateable && !this.convertedLead && this.convertLeads && this.accountCreateable && this.contactCreateable; }
@@ -24,7 +26,7 @@ export class RecordState {
   cancel(): void { this.version++; }
   async open(object: string, id: string): Promise<void> {
     this.viewRecorded = false;
-    this.object = object; this.id = id; this.description = null; this.record = {}; this.sections = []; this.related = []; this.stored = []; this.calculating = [];
+    this.object = object; this.id = id; this.description = null; this.record = {}; this.sections = []; this.related = []; this.stored = []; this.calculating = []; this.personContact = null;
     this.statuses = []; this.convertLeads = false; this.accountCreateable = false; this.contactCreateable = false;
     this.stages = []; this.stageError = ''; this.stageDialogOpen = false;
     this.currency = 'USD';
@@ -74,7 +76,12 @@ export class RecordState {
         void api(`query?q=${encodeURIComponent(`SELECT Id FROM ${d.name} WHERE Id = '${id}' FOR VIEW`)}`).catch(() => {});
       }
       // Optional decorations never block or fail the record itself.
+      const personContact = object === 'Account' && typeof record.PersonContactId === 'string' && recordId.test(record.PersonContactId) ? record.PersonContactId : '';
+      if (!personContact) this.personContact = null;
       await Promise.all([
+        personContact ? api<{ records: RecordData[] }>(`query?q=${encodeURIComponent(`SELECT Id, Email, EmailBouncedDate, EmailBouncedReason FROM Contact WHERE Id = '${personContact}'`)}`)
+          .then(result => { if (version === this.version) this.personContact = result.records[0] ?? null; })
+          .catch(() => { if (version === this.version) this.personContact = null; }) : Promise.resolve(),
         api<{ storedFields: StoredField[] }>(`candidate/sobjects/${encodeURIComponent(object)}/storedFields`)
           .then(result => { if (version === this.version) this.stored = result.storedFields; }).catch(() => {}),
         api<{ rollups: RollupInfo[] }>(`candidate/sobjects/${encodeURIComponent(object)}/rollups`)
@@ -87,7 +94,7 @@ export class RecordState {
       if (e instanceof ApiError && e.status === 404) this.notFound = true;
       else this.error = errorCode(e);
       // A failed reload (as after a save) must not leave the old record on screen with its actions.
-      this.description = null; this.record = {};
+      this.description = null; this.record = {}; this.personContact = null;
     } finally {
       if (version === this.version) {
         this.loading = false;

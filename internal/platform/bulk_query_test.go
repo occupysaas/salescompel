@@ -98,13 +98,13 @@ func TestQueryJobFormats(t *testing.T) {
 		}
 	}
 	mustCreate(t, f, f.user, "Contact", map[string]any{"LastName": "Fmt Contact", "Email": "fmt@example.invalid", "Birthdate": "1990-02-03", "AccountId": a})
-	// Contact.HasOptedOutOfEmail and ReportsToId are not in SalesCompel's
-	// catalog; the observed query runs without them.
+	// Contact.ReportsToId is not in SalesCompel's catalog; the observed query
+	// runs without it.
 	header = strings.Split(string(bulkTestdata(t, "query-results-contact.csv")), "\n")[0]
-	header = strings.NewReplacer(`,"HasOptedOutOfEmail"`, "", `,"ReportsTo.Email"`, "").Replace(header)
+	header = strings.Replace(header, `,"ReportsTo.Email"`, "", 1)
 	cols = strings.ReplaceAll(strings.Trim(header, `"`), `","`, ", ")
 	_, lines = bulkQuery(t, f, admin, "query", "SELECT "+cols+" FROM Contact WHERE LastName = 'Fmt Contact'", 0, nil)
-	if len(lines) != 2 || lines[0] != header || !regexp.MustCompile(`^"003\w{15}","Fmt Contact","fmt@example.invalid","1990-02-03","Fmt A"$`).MatchString(lines[1]) {
+	if len(lines) != 2 || lines[0] != header || !regexp.MustCompile(`^"003\w{15}","Fmt Contact","fmt@example.invalid","1990-02-03","false","Fmt A"$`).MatchString(lines[1]) {
 		t.Fatalf("contact: %q", lines)
 	}
 }

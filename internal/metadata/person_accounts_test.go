@@ -51,6 +51,8 @@ func TestSnapshotWithPersonAccounts(t *testing.T) {
 	s := lifecycleSnapshot(t, p, "people")
 	for name, want := range map[string]string{
 		"PersonEmail": "person_email", "PersonMailingStreet": "person_mailing_street", "FirstName": "first_name",
+		"PersonHasOptedOutOfEmail": "person_has_opted_out_of_email", "PersonEmailBouncedDate": "person_email_bounced_date",
+		"PersonEmailBouncedReason": "person_email_bounced_reason",
 	} {
 		if f, err := s.Field("Account", name); err != nil || f.Column != want {
 			t.Errorf("%s column = %q, want %q (%v)", name, f.Column, want, err)
@@ -97,7 +99,7 @@ func TestSnapshotWithPersonAccounts(t *testing.T) {
 	if !name.Createable || !name.Updateable {
 		t.Error("business Name must remain writable")
 	}
-	for _, source := range strings.Fields("FirstName LastName Salutation Email MobilePhone HomePhone OtherPhone Birthdate Title Department LeadSource HasOptedOutOfEmail DoNotCall MailingAddress MailingStreet MailingCity MailingState MailingPostalCode MailingCountry Tier__c") {
+	for _, source := range strings.Fields("FirstName LastName Salutation Email MobilePhone HomePhone OtherPhone Birthdate Title Department LeadSource HasOptedOutOfEmail DoNotCall EmailBouncedDate EmailBouncedReason MailingAddress MailingStreet MailingCity MailingState MailingPostalCode MailingCountry Tier__c") {
 		target := "Person" + source
 		switch source {
 		case "FirstName", "LastName", "Salutation":

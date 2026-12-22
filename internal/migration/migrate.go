@@ -315,6 +315,12 @@ func manifest() []change {
 	}
 	sum45 := sha256.Sum256(sql45)
 	m = append(m, change{Entry{45, "load written at", hex.EncodeToString(sum45[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql45)); return err }})
+	sql46, err := sources.ReadFile("migrations/0046_email_deliverability.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum46 := sha256.Sum256(sql46)
+	m = append(m, change{Entry{46, "email deliverability", hex.EncodeToString(sum46[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql46)); return err }})
 	return m
 
 }

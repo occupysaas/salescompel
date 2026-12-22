@@ -14,8 +14,9 @@ export interface EmailForm {
 interface ActionResult { isSuccess: boolean; errors: { statusCode?: string; message?: string }[] | null }
 
 let settings: Promise<EmailSettings> | undefined;
-onSessionEnded(() => { settings = undefined; });
-/** Whether the server sends email and this user may send it; read once per session. */
+export function resetEmailSettings() { settings = undefined; }
+onSessionEnded(resetEmailSettings);
+/** Whether the server sends email and this user may send it; cached until sign-out or an access change. */
 export function loadEmailSettings(): Promise<EmailSettings> {
   settings ??= api<EmailSettings>('candidate/email/settings').catch(e => { settings = undefined; throw e; });
   return settings;

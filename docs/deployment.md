@@ -192,7 +192,9 @@ runs once a `serve` process with a worker starts.
 ### Mail workers
 
 Email that flows queue (Send Email actions and flow error emails) is sent by
-mail workers inside `salescompel serve`: `--mail-workers=N` sets how many
+mail workers inside `salescompel serve`. The same workers prepare and send
+list email (see [Email access level and bounces](#email-access-level-and-bounces)).
+`--mail-workers=N` sets how many
 (default 1, `0` turns them off). They don't start when email is off
 (`SALESCOMPEL_SMTP_URL` unset) and use their own database pool of at least one
 connection per worker. A message is sent only after the flow's transaction
@@ -221,6 +223,120 @@ resumed run that has been idle for a day goes back to paused. With
 Once flows send email, the request, bulk and scheduler pools each open up to
 2 more connections to `DATABASE_URL`. Allow for them in the database's
 connection limit.
+
+### Email access level and bounces
+
+**The access level.** Each organization has one email access level:
+
+- `none`: no email leaves the organization.
+- `system`: only email the server sends on its own leaves, such as flow error
+  emails. Email that users write (the app's Send Email, `emailSimple`), a
+  flow's Send Email action and list email are refused.
+- `all`: all email leaves.
+
+The level is checked when a message is queued and again right before each
+delivery. Queued mail that a lower level refuses fails for good; raising the
+level later doesn't send it. Mail already handed to the relay can't be
+called back.
+
+New and upgraded organizations start at `all`. A user with Modify All Data
+changes the level in Setup → Email access. The operator can set it with the
+operator URL:
+
+```sh
+SALESCOMPEL_TENANT=acme SALESCOMPEL_EMAIL_ACCESS=none salescompel org set
+```
+
+The value must be `none`, `system` or `all`; unset, the level stays as it is.
+
+**Test copies send real mail.** SalesCompel has no sandbox type. If you
+restore production data into a test server, its organizations keep their
+level, usually `all`, and the test server mails real customers. Lower the
+level with `org set` before that server's mail settings let anything out.
+
+**The bounce mailbox.** Without it, nothing is tracked and the server sends
+as before. With it, a message to one address that belongs to a logged email,
+Contact or Lead leaves with a one-time return address. A bounce report to
+that address marks the logged email as bounced, and a permanent failure also
+marks the Contact or Lead with the date and the reason. The app then warns
+before mail goes to that address. Mail with several recipients and flow mail
+aren't tracked.
+
+- `SALESCOMPEL_BOUNCE_ADDRESS` is the base address, for example
+  `bounces@example.com`. The part before `@` has at most 25 characters and no
+  `+`. Tracked mail leaves as `bounces+<tag>@example.com`, so the mailbox
+  must accept such `name+tag` addresses.
+- `SALESCOMPEL_BOUNCE_MAILBOX_URL` is the POP3 mailbox that receives them:
+  `pop3s://user@host` (TLS, port 995 by default) or `pop3://user@host`
+  (port 110 by default), where the server must accept `STLS` before the
+  user name is sent. `?tls=none` allows plain text, for tests only.
+- `SALESCOMPEL_BOUNCE_MAILBOX_PASSWORD` is the mailbox password.
+
+The address and the URL go together, and both need `SALESCOMPEL_SMTP_URL`.
+A missing or bad value stops `serve` at its start; the error names the
+variable, never its value. `serve` logs "bounce mailbox: on" when it polls.
+
+Use the mailbox for nothing else. The server polls it once a minute; after
+failures in a row it waits 1, 2, 4 and 8 minutes, then 15 minutes, until a
+poll works again. One `serve` process polls at a time, and a round is skipped
+while another client holds the mailbox; after 15 minutes of that the log says
+so, at most once an hour. The server deletes only mail to one
+of its tracked return addresses, once it has handled it, also when the
+message turned out not to be a failure report. Other mail stays: its number
+is logged at most once an hour, and it is never read past its header. Monitor mailbox size and remove unrelated mail regularly. Spam to
+the bare bounce address counts toward the limit for all tenants. At more than 100,000 messages the server stops
+polling and logs that the mailbox needs emptying. Return addresses are kept
+for 30 days; a report that comes later is deleted without a mark.
+
+Before you rely on it, send a test email from the app to a Contact whose
+address doesn't exist, and wait until the Contact shows the bounce.
+
+**The relay.** Tracked mail uses the return address as its envelope sender
+(`MAIL FROM`). The relay must accept any envelope sender below the bounce
+address and pass it on unchanged. A relay that accepts only one sender
+refuses all tracked mail. A relay that rewrites the envelope sender sends
+it, but the bounces never arrive, and the server can't tell. For DMARC
+(RFC 9989), keep the bounce address in the senders' own organizational
+domain so that SPF aligns with the From address, or have the relay sign the
+mail with a DKIM key of that domain.
+
+`SALESCOMPEL_SMTP_ENVELOPE_FROM` keeps its meaning for mail that isn't
+tracked: such mail uses it as the envelope sender when it is set, and the
+From address otherwise.
+
+**List email.** A user sends one template to up to 200 Contacts or Leads
+chosen in a list view. The mail workers prepare one person at a time and
+send each person a message of their own. List mail waits behind all other
+due mail. With `--mail-workers=0` lists wait until a `serve` process with a
+mail worker runs.
+
+- A person is never sent to twice. A failure the relay reports, or one before
+  the whole message was sent, is retried after 1, 5, 15 and 40 minutes.
+  When it can't be known whether the relay took the message, for example
+  because the connection broke after the end of the message or the process
+  stopped during the send, the person ends as `unknown` and isn't sent to
+  again. The app explains this state on the list's page.
+- A preparation that fails, for example during a short database outage, is
+  tried again after 1, 5, 15 and 40 minutes. The fifth failure ends the
+  person as failed.
+- List email counts against its own daily limit, `MassEmail` in `/limits`:
+  5,000 addresses per UTC day by default, apart from `SingleEmail`. Set it
+  with `SALESCOMPEL_DAILY_MASS_EMAILS=<n> salescompel org set`; `default`
+  restores 5,000. A list that doesn't fit is refused as a whole.
+- A list and its people are deleted 90 days after it was created, once no
+  person waits for delivery. After that, a repeat of its `requestId` creates
+  a new list.
+
+| Variable | Used by | Meaning |
+| --- | --- | --- |
+| `SALESCOMPEL_EMAIL_ACCESS` | `org set` | The organization's level: `none`, `system` or `all` |
+| `SALESCOMPEL_DAILY_MASS_EMAILS` | `org set` | Daily list email limit in addresses (default 5,000; `default` restores it) |
+| `SALESCOMPEL_BOUNCE_ADDRESS` | `serve` | Base return address for tracked mail |
+| `SALESCOMPEL_BOUNCE_MAILBOX_URL` | `serve` | POP3 mailbox that receives the bounces |
+| `SALESCOMPEL_BOUNCE_MAILBOX_PASSWORD` | `serve` | Password of that mailbox |
+
+With a bounce mailbox, `serve` opens 2 more connections to `DATABASE_URL`
+for the poll.
 
 ## Backups, upgrade and rollback
 

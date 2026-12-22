@@ -240,6 +240,25 @@ def main():
             # Exit 0 so the parent reads the error type and HTTP status.
             print(json.dumps({'error': type(exc).__name__, 'status': getattr(exc, 'status', None)}))
             return 0
+    if sys.argv[1:] == ['--person-fields']:
+        # Plan 80: HasOptedOutOfEmail written and read back, and
+        # EmailBouncedDate read, on a Contact the parent created, through
+        # simple-salesforce's public calls. Only flags and the date are printed.
+        try:
+            body = json.loads(os.environ['COMPAT_PROBE_BODY'])
+            status = sf.Contact.update(body['contactId'], {'HasOptedOutOfEmail': True})
+            row = sf.Contact.get(body['contactId'])
+            print(json.dumps({
+                'updated': status == 204,
+                'optedOut': row.get('HasOptedOutOfEmail'),
+                'hasBouncedDate': 'EmailBouncedDate' in row,
+                'bouncedDate': row.get('EmailBouncedDate'),
+            }))
+            return 0
+        except Exception as exc:
+            # Exit 0 so the parent reads the error type and HTTP status.
+            print(json.dumps({'error': type(exc).__name__, 'status': getattr(exc, 'status', None)}))
+            return 0
     if sys.argv[1:] == ['--assign-header-false']:
         # Plan 76: a Lead created with Sforce-Auto-Assign: FALSE through
         # simple-salesforce's public calls keeps the running user as owner.

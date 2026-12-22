@@ -1,0 +1,27 @@
+From: Ada <ada@example.com>
+To: bounces+0123456789ababcdefghijklmnopqrstuvwxya@example.com
+Subject: Fwd: a report of someone else
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=delivery-status; boundary=a
+
+--a
+Content-Type: multipart/mixed; boundary=b
+
+--b
+Content-Type: multipart/mixed; boundary=c
+
+--c
+Content-Type: multipart/mixed; boundary=d
+
+--d
+Content-Type: message/delivery-status
+
+Reporting-MTA: dns; relay.example.com
+
+Action: failed
+Status: 5.1.1
+
+--d--
+--c--
+--b--
+--a--

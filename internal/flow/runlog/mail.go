@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/flow"
 	"salescompel/internal/mail"
+	"salescompel/internal/mail/gate"
 	"salescompel/internal/recordid"
 	"salescompel/internal/records"
 )
@@ -45,8 +46,9 @@ type Mail struct {
 
 // Record logs failures and queues one error email for each flow version
 // among them, in tx. The log entries say what became of the email: queued,
-// off, no-recipient or capped. An email that can't be queued never costs the
-// log entries: their status stays "" and the server log gets a line.
+// off (also when the organization's email access level stops it), no-recipient
+// or capped. An email that can't be queued never costs the log entries: their
+// status stays "" and the server log gets a line.
 func Record(ctx context.Context, tx pgx.Tx, tenant string, fs []records.FlowFailure, m Mail) error {
 	byVersion := make(map[string][]records.FlowFailure)
 	for _, f := range fs {
@@ -107,6 +109,11 @@ func queueMail(ctx context.Context, tx pgx.Tx, tenant string, fs []records.FlowF
 		return "", nil
 	}
 	if err != nil {
+		return "", err
+	}
+	if err := gate.Check(ctx, tx, tenant, gate.System); errors.Is(err, gate.ErrBlocked) {
+		return "off", nil
+	} else if err != nil {
 		return "", err
 	}
 	from := envelopeFrom

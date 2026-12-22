@@ -44,6 +44,15 @@ templates deploy through the Metadata API and merge as the sender in
 It frees nothing new until it merges: Plan 80 needs it merged and #141 closed.
 [Decisions and gaps](../compat/plan-79-email-templates.md).
 
+Plan 80 (email deliverability and list email, track C) is implemented on
+branch `plan-80-email-deliverability` and awaits review. Each org has an
+email access level that every message passes, bounces mark the logged email
+and the Contact or Lead, and a user sends one template to up to 200 people
+chosen in a list view. It closes
+[#142](https://github.com/occupysaas/salescompel/issues/142) when it merges
+and frees nothing new.
+[Decisions, gaps and tests](../compat/plan-80-email-deliverability.md).
+
 Plan 72 (screen flows, independent in track H) merged on 2026-12-19
 ([#176](https://github.com/occupysaas/salescompel/pull/176), closing
 [#120](https://github.com/occupysaas/salescompel/issues/120)). An active screen

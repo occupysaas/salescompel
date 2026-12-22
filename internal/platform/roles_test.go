@@ -338,7 +338,7 @@ func TestRuntimeRejectsUnsafeFlowTables(t *testing.T) {
 		{"GRANT CREATE ON SCHEMA sc_flow TO " + logins[0], "REVOKE CREATE ON SCHEMA sc_flow FROM " + logins[0], [2]bool{true, false}},
 		{"GRANT CREATE ON SCHEMA sc_flow TO " + logins[1], "REVOKE CREATE ON SCHEMA sc_flow FROM " + logins[1], [2]bool{false, true}},
 	}
-	for _, name := range []string{"scheduled_items", "interview_failures", "email_outbox", "settings"} {
+	for _, name := range []string{"scheduled_items", "interview_failures", "email_outbox", "settings", "email_settings", "email_bounce_tokens", "list_emails", "list_email_recipients"} {
 		table := "sc_flow." + name
 		changes = append(changes,
 			change{"ALTER TABLE " + table + " NO FORCE ROW LEVEL SECURITY", "ALTER TABLE " + table + " FORCE ROW LEVEL SECURITY", [2]bool{true, true}},

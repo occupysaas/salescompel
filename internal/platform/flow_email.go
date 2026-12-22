@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/mail"
+	"salescompel/internal/mail/gate"
 	"salescompel/internal/recordid"
 	"salescompel/internal/records"
 )
@@ -74,6 +75,12 @@ func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Prin
 	if n > emailMaxAddresses {
 		return &actionError{"INVALID_INPUT", "You can send an email to at most 150 addresses in To, Cc and Bcc together."}
 	}
+	// Checked again right before each delivery (D80-04).
+	if err := gate.Check(ctx, tx, user.Tenant, gate.User); errors.Is(err, gate.ErrBlocked) {
+		return errEmailLevel
+	} else if err != nil {
+		return err
+	}
 	scoped := *s
 	scoped.tx = tx
 	msg, err := scoped.emailMessage(ctx, user, in)
@@ -103,7 +110,7 @@ func (s *Store) QueueFlowEmail(ctx context.Context, tx pgx.Tx, user, writer Prin
 	}
 	records.AddEmailReservation(tx, records.EmailReservation{OutboxID: id, Count: n, At: now})
 	if in.Log {
-		if err := scoped.logEmail(ctx, writer, in, msg, nil, now); err != nil {
+		if _, err := scoped.logEmail(ctx, writer, in, msg, nil, now); err != nil {
 			return err
 		}
 	}

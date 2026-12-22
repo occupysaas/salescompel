@@ -248,3 +248,29 @@ func TestExpectPersonContactGap(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// A business Account stores no person checkbox, so false or blank reads
+// empty; true and a person row keep their value.
+func TestExpectBusinessAccountPersonCheckbox(t *testing.T) {
+	f := setupExpect(t)
+	f.cat.PersonAccounts = true
+	opt, err := f.cat.Field("Contact", "HasOptedOutOfEmail")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opt.Name, opt.Column = "PersonHasOptedOutOfEmail", "person_"+opt.Column
+	for i, o := range f.cat.Objects {
+		if o.Name == "Account" {
+			f.cat.Objects[i].Fields = append(o.Fields, metadata.Field{Name: "IsPersonAccount", Type: "boolean"}, opt)
+		}
+	}
+	header := []string{"IsPersonAccount", "PersonHasOptedOutOfEmail"}
+	for _, c := range []struct{ person, cell, want string }{
+		{"false", "false", ""}, {"", "", ""}, {"false", "true", "true"}, {"true", "false", "false"}, {"true", "true", "true"},
+	} {
+		got := f.row(t, "Account", "load", header, []string{c.person, c.cell})
+		if v, ok := got.Values["PersonHasOptedOutOfEmail"]; !ok || v != c.want {
+			t.Fatal(c, got)
+		}
+	}
+}

@@ -101,6 +101,7 @@ func StandardObjects() []Object {
 		}
 	}
 	account, contact = append(account, OwnerField()), append(contact, OwnerField())
+	contact = append(contact, personEmailFields("Contact")...)
 	// The account hierarchy (Plan 57). It follows OwnerId, where migration 24
 	// adds it for existing tenants.
 	account = append(account, Complete(setupLookup("ParentId", "Parent Account ID", "parent_id", "Account", "Parent", "ChildAccounts", "SetNull", true, true, true)))
@@ -185,6 +186,9 @@ func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 		return false, e
 	}
 	if e = seedSharing(ctx, tx, tenant); e != nil {
+		return false, e
+	}
+	if e = seedEmailSettings(ctx, tx, tenant); e != nil {
 		return false, e
 	}
 	return true, nil
