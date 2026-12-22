@@ -130,6 +130,13 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		}
 	} else if personContact != "" {
 		result.ContactID = personContact
+		// A person account made by this conversion keeps the Lead's opt-out;
+		// an existing one keeps its own, as an existing Contact does.
+		if req.AccountID == "" {
+			if err = t.copyOptOut(ctx, id, personContact); err != nil {
+				return result, err
+			}
+		}
 	} else {
 		data := t.mappedLead("Contact", lead)
 		data["AccountId"] = result.AccountID

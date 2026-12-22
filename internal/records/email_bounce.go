@@ -27,6 +27,24 @@ type EmailBounce struct {
 func (t *Tx) MarkBounced(ctx context.Context, b EmailBounce) (bool, error) {
 	ctx = context.WithValue(ctx, systemWriteKey{}, true)
 	marked := false
+	// A person account mirrors its contact's bounce (D80-23). Its delete locks
+	// the account before its children, a RelatedTo Opportunity among them, and
+	// then the contact: lock it first. (A RelatedTo parent Account of the
+	// person account is locked after it, against that parent's delete order;
+	// a deadlock there rolls the report back, and the next poll reads it again.)
+	account := ""
+	if b.Hard && b.PersonID != "" {
+		if _, err := normalizeID(t.principal, "Contact", b.PersonID); err == nil {
+			if account, err = t.personAccountOf(ctx, b.PersonID); err != nil {
+				return false, err
+			}
+		}
+	}
+	if account != "" {
+		if _, err := t.db.Exec(ctx, "SELECT FROM public.accounts WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", t.principal.Tenant, account); err != nil {
+			return false, dbError(err)
+		}
+	}
 	// The RelatedTo record before the person and the message: its delete locks
 	// it first, then the others in either order. The person before the message,
 	// as the cascade of the delete of the person's Account locks them.
@@ -55,6 +73,13 @@ func (t *Tx) MarkBounced(ctx context.Context, b EmailBounce) (bool, error) {
 				"email_bounced_date": b.At, "email_bounced_reason": b.Reason,
 			}); err != nil {
 				return false, err
+			}
+			if account != "" {
+				if err = updateRecord(ctx, t.db, t.principal, maskSystemUpdate, "Account", account, nil, map[string]any{
+					"person_email_bounced_date": b.At, "person_email_bounced_reason": b.Reason,
+				}); err != nil {
+					return false, err
+				}
 			}
 			marked = true
 		}
@@ -85,11 +110,32 @@ func bouncePerson(p Principal, id string) (string, error) {
 
 // copyOptOut opts the Contact made from an opted-out Lead out as well, whatever
 // the converting user may see or edit: losing it would mail someone who opted
-// out (D80-15). The caller holds the Lead's row lock.
+// out (D80-15). A person contact's account mirrors it (D80-23). The caller
+// holds the Lead's row lock and, for a person account, the account's.
 func (t *Tx) copyOptOut(ctx context.Context, lead, contact string) error {
 	var out bool
 	if err := t.db.QueryRow(ctx, "SELECT has_opted_out_of_email FROM public.leads WHERE tenant_id=$1 AND id=$2", t.principal.Tenant, lead).Scan(&out); err != nil || !out {
 		return dbError(err)
 	}
-	return updateRecord(ctx, t.db, t.principal, maskSystemUpdate, "Contact", contact, nil, map[string]any{"has_opted_out_of_email": true})
+	if err := updateRecord(ctx, t.db, t.principal, maskSystemUpdate, "Contact", contact, nil, map[string]any{"has_opted_out_of_email": true}); err != nil {
+		return err
+	}
+	account, err := t.personAccountOf(ctx, contact)
+	if err != nil || account == "" {
+		return err
+	}
+	return updateRecord(ctx, t.db, t.principal, maskSystemUpdate, "Account", account, nil, map[string]any{"person_has_opted_out_of_email": true})
+}
+
+// personAccountOf is the person account of a person contact, else "".
+func (t *Tx) personAccountOf(ctx context.Context, contact string) (string, error) {
+	if !t.principal.Catalog.PersonAccounts {
+		return "", nil
+	}
+	var account string
+	err := t.db.QueryRow(ctx, "SELECT coalesce(account_id,'') FROM public.contacts WHERE tenant_id=$1 AND id=$2 AND is_person_account", t.principal.Tenant, contact).Scan(&account)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return account, dbError(err)
 }
