@@ -1,0 +1,19 @@
+{
+ "variant": "task_bad_offset",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowTask",
+   "fullName": "Opportunity.P73_Tb",
+   "problemType": "Error",
+   "problem": "Invalid offsetFromField, 'Opportunity.NextStep'"
+  },
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 Uf",
+   "problemType": "Error",
+   "problem": "In field: name - no WorkflowTask named Opportunity.P73_Tb found"
+  }
+ ]
+}

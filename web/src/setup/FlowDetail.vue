@@ -8,7 +8,7 @@ import { loadMore } from '../app/load-more-focus.ts';
 import AppModal from '../app/AppModal.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 import RequestError from '../app/RequestError.vue';
-import { FlowDetailState, groupReasons } from './flow-state.ts';
+import { FlowDetailState, flowType, groupReasons } from './flow-state.ts';
 import FlowScheduled from './FlowScheduled.vue';
 import type { FlowScheduledState } from './flow-scheduled.ts';
 const props = defineProps<{ name: string; state?: FlowDetailState; scheduled?: FlowScheduledState }>();
@@ -43,6 +43,7 @@ const more = () => loadMore(versionList.value, { items: 'li[data-version]', butt
           <dt>{{ t('setup.flows.label') }}</dt><dd><bdi>{{ state.flow.label }}</bdi></dd>
           <dt>{{ t('setup.flows.apiName') }}</dt><dd><bdi dir="ltr">{{ state.flow.apiName }}</bdi></dd>
           <template v-if="state.flow.description"><dt>{{ t('setup.description') }}</dt><dd><bdi>{{ state.flow.description }}</bdi></dd></template>
+          <template v-if="state.flow.processType"><dt>{{ t('setup.flows.type') }}</dt><dd><bdi>{{ flowType(state.flow.processType, t) }}</bdi><template v-if="state.flow.triggerType">{{ ' · ' }}<bdi>{{ state.flow.triggerType }}</bdi></template></dd></template>
         </dl>
         <div ref="versionList">
           <h3>{{ t('setup.flows.versions') }}</h3>

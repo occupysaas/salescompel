@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>65.0</apiVersion>
+    <environments>Default</environments>
+    <interviewLabel>P74 Follow Up {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P74 Acceptance Follow Up</label>
+    <processType>AutoLaunchedFlow</processType>
+    <recordUpdates>
+        <name>Note_Follow_Up</name><label>Note Follow Up</label><locationX>0</locationX><locationY>0</locationY>
+        <filterLogic>and</filterLogic>
+        <filters><field>Id</field><operator>EqualTo</operator><value><elementReference>recordId</elementReference></value></filters>
+        <inputAssignments><field>Description</field><value><stringValue>Noted by the launched flow</stringValue></value></inputAssignments>
+        <object>Opportunity</object>
+    </recordUpdates>
+    <start><locationX>0</locationX><locationY>0</locationY><connector><targetReference>Note_Follow_Up</targetReference></connector></start>
+    <status>Active</status>
+    <variables><name>recordId</name><dataType>String</dataType><isCollection>false</isCollection><isInput>true</isInput><isOutput>false</isOutput></variables>
+</Flow>

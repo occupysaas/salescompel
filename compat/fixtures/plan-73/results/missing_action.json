@@ -1,0 +1,13 @@
+{
+ "variant": "missing_action",
+ "checkOnly": true,
+ "status": "Failed",
+ "failures": [
+  {
+   "componentType": "WorkflowRule",
+   "fullName": "Opportunity.P73 A",
+   "problemType": "Error",
+   "problem": "In field: name - no WorkflowFieldUpdate named Opportunity.P73_Nope found"
+  }
+ ]
+}

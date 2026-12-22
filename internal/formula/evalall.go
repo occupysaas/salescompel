@@ -60,6 +60,12 @@ func normalizeCells(i int, row map[string]any, fields []metadata.Field, prefix s
 
 // EvalAll returns a matrix indexed by input row and then by check (results[row][check]).
 func EvalAll(ctx context.Context, q Querier, snap *metadata.Snapshot, checks []*Checked, object string, env Env, rows []WriteRow) ([][]Result, error) {
+	return evalAll(ctx, q, snap, checks, nil, object, env, rows)
+}
+
+// evalAll is EvalAll. With stored, the formula fields that checks belong to, a
+// result is the field's stored form, as a query shows it, and an error is blank.
+func evalAll(ctx context.Context, q Querier, snap *metadata.Snapshot, checks []*Checked, stored []metadata.Field, object string, env Env, rows []WriteRow) ([][]Result, error) {
 	var reads []FieldRef
 	var prior []metadata.Field
 	r := batchResolver{NewTableResolver(snap, "r", env.Now, env.Zone, 1), map[string]string{}}
@@ -127,6 +133,9 @@ func EvalAll(ctx context.Context, q Querier, snap *metadata.Snapshot, checks []*
 		alias := fmt.Sprintf("x%d", i)
 		projections = append(projections, expr+" AS "+alias)
 		value := "(" + alias + ").v"
+		if stored != nil {
+			value = StoredSQL(stored[i], "(CASE WHEN ("+alias+").e THEN NULL ELSE "+value+" END)")
+		}
 		switch c.Type {
 		case TNumber:
 			value = "trim_scale(" + value + ")::text"

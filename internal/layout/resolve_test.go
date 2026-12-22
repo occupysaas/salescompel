@@ -156,9 +156,11 @@ func TestGeneratedLayoutForNewCustomObject(t *testing.T) {
 	if !reflect.DeepEqual(fields, want) {
 		t.Fatal(fields, want)
 	}
-	// Attachments and links are children of every record object; they are
-	// left out of generated layouts.
-	rels := slices.DeleteFunc(s.ChildRelationships(parent.Name), func(r metadata.ChildRelationship) bool { return metadata.IsFileObject(r.ChildSObject) })
+	// Attachments, links and approval requests are children of every record
+	// object; they are left out of generated layouts.
+	rels := slices.DeleteFunc(s.ChildRelationships(parent.Name), func(r metadata.ChildRelationship) bool {
+		return metadata.IsFileObject(r.ChildSObject) || metadata.IsApprovalObject(r.ChildSObject)
+	})
 	if len(rels) != 4 || len(got.Body.Related) != len(rels) {
 		t.Fatal(rels, got)
 	}

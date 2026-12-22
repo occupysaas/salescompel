@@ -102,6 +102,12 @@ func run(ctx context.Context) error {
 			"sc_catalog.flow_versions":         "sc_catalog.flow_versions",
 			"sc_setup.assignment_rules":        "sc_setup.assignment_rules",
 			"sc_setup.assignment_rule_entries": "sc_setup.assignment_rule_entries",
+			"sc_setup.email_folders":           "sc_setup.email_folders",
+			"sc_setup.email_templates":         "sc_setup.email_templates",
+			"sc_setup.workflow_rules":          "sc_setup.workflow_rules",
+			"sc_setup.workflow_actions":        "sc_setup.workflow_actions",
+			"sc_setup.workflow_time_triggers":  "sc_setup.workflow_time_triggers",
+			"sc_setup.workflow_action_refs":    "sc_setup.workflow_action_refs",
 		}
 		for _, name := range []string{"Account", "Contact"} {
 			var schema, table string

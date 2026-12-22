@@ -44,6 +44,9 @@ func (s *saveState) initializeWrite(ctx context.Context, o Object) error {
 			s.caller = s.data
 		}
 		s.transfer, err = checkUpdate(s.ctx, s.db, s.p, o, s.id, s.data)
+		if err == nil {
+			err = approvalLockOnUpdate(s.ctx, s.db, s.p, o, s.id)
+		}
 	}
 	s.translateErrors = true
 	return err
@@ -69,6 +72,13 @@ func (s *saveState) prepareHook(ctx context.Context) error {
 			return dbError(pgx.ErrNoRows)
 		}
 	}
+	if s.object == "Account" && !s.p.Catalog.PersonAccounts {
+		for key := range s.data {
+			if strings.EqualFold(key, "LastName") || strings.EqualFold(key, "FirstName") {
+				return invalid("FEATURENOTENABLED", "Person accounts are not enabled for this organization.")
+			}
+		}
+	}
 	if s.data, err = canonicalFields(s.p, s.object, s.data); err != nil {
 		return err
 	}
@@ -82,7 +92,7 @@ func (s *saveState) prepareHook(ctx context.Context) error {
 		defaultCurrency(s.p, s.o, s.data)
 	}
 	if s.mask[StagePrepare] {
-		if err = Validate(s.p, s.object, s.data, s.op == "create"); err != nil {
+		if err = s.validateHookInput(ctx); err != nil {
 			if s.hook.ValidationError != nil {
 				return s.hook.ValidationError(s.data, err)
 			}
@@ -113,6 +123,15 @@ func (s *saveState) systemBefore(ctx context.Context) error {
 		if err := s.hook.Before(ctx, s.db, s.p, s.op, id, s.data, s.extra); err != nil {
 			return err
 		}
+	}
+	// The generated Account name still participates in final required-field validation.
+	if s.object == "Account" && s.p.Catalog.PersonAccounts && s.data["Name"] != nil {
+		s.supplied["Name"] = s.data["Name"]
+	}
+	// Install the mirror only for enabled tenants so other Account saves
+	// avoid both hook snapshots. Preserve any explicitly registered After.
+	if s.object == "Account" && s.p.Catalog.PersonAccounts && s.hook.After == nil {
+		s.hook.After = accountAfter
 	}
 	// Before acquires parent locks before the snapshot locks a child row.
 	if s.op == "update" && s.hook.After != nil {
@@ -150,6 +169,31 @@ func (s *saveState) createDefaults(ctx context.Context) error {
 		}
 	}
 	s.hidden = defaultsFor(s.p, s.o, s.data, given)
+	// A mirrored checkbox defaults to false. On business Accounts omit
+	// implicit person defaults, leaving explicit values for the hook to refuse.
+	if s.object == "Account" && s.p.Catalog.PersonAccounts {
+		var defaults []string
+		for _, f := range metadata.PersonFieldMap(*s.p.Catalog) {
+			if _, sent := given[f.Account]; sent {
+				continue
+			}
+			_, visible := s.data[f.Account]
+			_, hidden := s.hidden[f.Account]
+			if visible || hidden {
+				defaults = append(defaults, f.Account)
+			}
+		}
+		if len(defaults) > 0 {
+			person, err := personAccountCreateType(ctx, s.db, s.p, s.data)
+			if err != nil || person {
+				return err
+			}
+			for _, name := range defaults {
+				delete(s.data, name)
+				delete(s.hidden, name)
+			}
+		}
+	}
 	return nil
 }
 
@@ -177,8 +221,10 @@ func (s *saveState) prepareRecord(ctx context.Context) error {
 	if s.data, err = canonicalFields(p, object, s.data); err != nil {
 		return err
 	}
-	if err = applyRecordType(ctx, db, p, object, s.data, create); err != nil {
-		return err
+	if id, _ := s.data["RecordTypeId"].(string); id == "" || id != s.systemRecordType {
+		if err = applyRecordType(ctx, db, p, object, s.data, create); err != nil {
+			return err
+		}
 	}
 	if s.data, err = normalizeReferences(p, object, s.data); err != nil {
 		return err
@@ -219,8 +265,9 @@ func (s *saveState) prepareRecord(ctx context.Context) error {
 	return nil
 }
 
-// validate takes roll-up master locks before enforceWrite locks the detail row,
-// preserving Plan 63's master-before-detail lock order. Preparing audit stamps,
+// validate takes roll-up master locks, and those the object's workflow rules
+// may need, before enforceWrite locks the detail row, preserving Plan 63's
+// master-before-detail lock order. Preparing audit stamps,
 // the record ID and columns and running the update precondition here keeps them
 // ahead of the rule check, as required by the existing write order (D30-23, D62-16).
 func (s *saveState) validate(ctx context.Context) error {
@@ -239,9 +286,9 @@ func (s *saveState) validate(ctx context.Context) error {
 	var err error
 	if s.mask[StageRollups] {
 		if create {
-			s.rollup, err = beginRollupInsert(ctx, db, p, o, s.data)
+			s.rollup, err = beginRollupInsert(ctx, db, p, o, s.data, s.mask[StageWorkflowRules])
 		} else {
-			s.rollup, err = beginRollupUpdate(ctx, db, p, o, s.id, s.data)
+			s.rollup, err = beginRollupUpdate(ctx, db, p, o, s.id, s.data, s.mask[StageWorkflowRules])
 		}
 		if err != nil {
 			return err
@@ -341,6 +388,10 @@ func (s *saveState) update(ctx context.Context) error {
 	}
 	if tag.RowsAffected() == 0 {
 		return dbError(pgx.ErrNoRows)
+	}
+	// A submit may have won the row lock after the access stage.
+	if err = checkApprovalLock(ctx, db, p, s.o, id); err != nil {
+		return err
 	}
 	return dbError(syncSearch(ctx, db, p, object, id))
 }

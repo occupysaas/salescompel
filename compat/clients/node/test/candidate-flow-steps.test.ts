@@ -37,9 +37,11 @@ test("flows/* are required oauth coverage after the roll-up step", () => {
     "flows/run-autolaunched",
     "flows/before-save",
     "flows/after-save",
+    "flows/custom-error",
     "flows/scheduled-path",
     "flows/subflow-email",
     "flows/failure-log",
+    "flows/screen-run",
   ]);
   const at = laterOauthSteps.indexOf("flows/versions-roundtrip");
   assert.equal(laterOauthSteps[at - 1], "rollup-summary/calculated");
@@ -167,7 +169,7 @@ const warned = (name: string, patch: Row = {}) => ({
         componentType: "FlowDefinition",
         fullName: name,
         problemType: "Warning",
-        problem: `Version 1 of flow ${name} stays inactive. Flows don't run in SalesCompel yet: screens Welcome.`,
+        problem: `Version 1 of flow ${name} stays inactive. screens isn't supported in flows yet: screens Welcome.`,
         ...patch,
       },
     ],

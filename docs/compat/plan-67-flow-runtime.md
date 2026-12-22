@@ -154,7 +154,9 @@ These change or confirm the design's decisions.
   (F1) is not enforced; its error text is unobserved.
 - **G67-08:** a merge field that follows a relationship from a record
   variable (`{!acct.Owner.Name}`) is refused at activation; only the record
-  variable's own fields can be referenced.
+  variable's own fields can be referenced. This holds for ordinary flows;
+  processes can read such fields
+  ([D74-01a](plan-74-process-builder.md#decisions)).
 
 - **G67-09:** no permission is needed to invoke a flow (D67-09c).
   A flow whose metadata sets `isAdditionalPermissionRequiredToRun` to `true`
@@ -223,7 +225,7 @@ These change or confirm the design's decisions.
   | Assign, Add, Subtract, AddItem, AddAtStart, RemoveFirst, RemoveAll, RemoveAfterFirst, RemoveBeforeFirst, RemovePosition, RemoveUncommon, AssignCount | assignment | supported, on the types Salesforce allows each |
   | EqualTo, NotEqualTo, GreaterThan, LessThan, GreaterThanOrEqualTo, LessThanOrEqualTo, StartsWith, EndsWith, Contains, IsNull, In, NotIn, IsBlank, IsEmpty | decision condition; record filter where Flow Builder offers it | supported |
   | IsChanged | condition | supported in before-save record-triggered flows (Plan 68), false on create. Autolaunched flows without a record trigger refuse it (`unsupported-option`) |
-  | WasSet, WasSelected, WasVisited | condition | refused; screen flows, Plan 72 |
+  | WasSet, WasSelected, WasVisited | condition | refused here; in screen flows, WasSelected and WasVisited work within the limits in [Plan 72](plan-72-screen-flows.md#gaps) |
   | any other name | | refused at activation |
 - **Q67-02:** whether a limit reached inside a save that a flow element
   started can be caught by that element's fault connector. Plan 65 treats it

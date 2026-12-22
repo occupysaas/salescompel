@@ -69,12 +69,37 @@ func (s *deleteState) initializeDelete(ctx context.Context, o Object) error {
 	if err != nil {
 		return err
 	}
-	// checkDelete only reads. The roll-up lock step takes the first locks (the
-	// masters, then the root), then the delete hook, then the cascade set
-	// below, so the lock order holds (Plan 39, Plan 63). Lookups the hook
-	// clears itself are kept for undelete like SetNull ones.
-	s.rd, err = beginRollupDelete(ctx, db, p, o, nid)
+	if err = checkApprovalLock(ctx, db, p, o, nid); err != nil {
+		return err
+	}
+	preview, err := lockPendingCascade(ctx, db, p, o, nid)
+	if err != nil {
+		return err
+	}
+	s.rd, err = beginRollupDelete(ctx, db, p, o, nid, preview)
 	return err
+}
+
+// Lock requests before masters, in the same ancestor-first order even when
+// another delete starts partway down this cascade. Share the unlocked preview
+// with roll-ups. Requests arriving after the pending check can escape (G75-14).
+func lockPendingCascade(ctx context.Context, db database, p Principal, o Object, id string) (binSet, error) {
+	var pending bool
+	if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM sc_setup.process_instance_rows WHERE tenant_id=$1 AND status='Pending')`, p.Tenant).Scan(&pending); err != nil {
+		return nil, dbError(err)
+	}
+	if !pending {
+		return nil, nil
+	}
+	var ids []string
+	set, err := walkCascade(ctx, db, p, binSet{o.Name: {id}}, false, &ids)
+	if err != nil {
+		return nil, err
+	}
+	_, err = db.Exec(ctx, `SELECT i.id FROM sc_setup.process_instance_rows i
+ JOIN unnest($2::text[]) WITH ORDINALITY u(id,n) ON i.target_object_id=u.id
+ WHERE i.tenant_id=$1 AND i.status='Pending' ORDER BY u.n FOR UPDATE OF i`, p.Tenant, ids)
+	return set, dbError(err)
 }
 
 func (s *deleteState) deleteRows(ctx context.Context) error {
@@ -85,6 +110,9 @@ func (s *deleteState) deleteRows(ctx context.Context) error {
 	}
 	set, err := cascadeSet(ctx, db, p, o.Name, nid)
 	if err != nil {
+		return err
+	}
+	if err = checkCascadeLocks(ctx, db, p, nid, set); err != nil {
 		return err
 	}
 	s.checked = true
@@ -113,7 +141,18 @@ func (s *deleteState) deleteRows(ctx context.Context) error {
 		return err
 	}
 	ids := set.ids()
-	if _, err = db.Exec(ctx, "DELETE FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=ANY($2) AND state='pending'", p.Tenant, ids); err != nil {
+	// Work items and history cascade from their instance.
+	if _, err = db.Exec(ctx, `DELETE FROM sc_setup.process_instance_rows WHERE tenant_id=$1 AND target_object_id=ANY($2)`, p.Tenant, ids); err != nil {
+		return dbError(err)
+	}
+	if _, err = db.Exec(ctx, `WITH candidates AS (SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=ANY($2)
+ AND kind='process' AND state IN ('pending','running')),
+ gone AS (SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=ANY($2)
+ AND kind='process' AND state IN ('pending','running') ORDER BY id FOR UPDATE SKIP LOCKED),
+ skipped AS (INSERT INTO sc_flow.process_cancellations(tenant_id,item_id)
+ SELECT $1,id FROM candidates WHERE id NOT IN (SELECT id FROM gone))
+ DELETE FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=ANY($2)
+ AND (id IN (SELECT id FROM gone) OR kind<>'process' AND state='pending')`, p.Tenant, ids); err != nil {
 		return err
 	}
 	if err = removeSearch(ctx, db, p, ids); err != nil {

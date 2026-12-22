@@ -20,7 +20,8 @@ var SalesforcePrefixes = map[string]string{
 	"GroupMember": "011", "PermissionSet": "0PS", "PermissionSetAssignment": "0Pa",
 	"ObjectPermissions": "110", "FieldPermissions": "01k",
 	"AccountShare": "00r", "OpportunityShare": "00t", "ContactShare": "03s",
-	"OpportunityStage": "01J", "LeadStatus": "01g" /* seeded 01g; Salesforce 01J, kept by ruling (existing tenant IDs), see gaps */, "RecordType": "012",
+	"ProcessDefinition": "04a", "ProcessInstance": "04g", "ProcessInstanceStep": "04h", "ProcessInstanceWorkitem": "04i", "ProcessInstanceHistory": "",
+	"OpportunityStage": "01J", "LeadStatus": "01g" /* seeded 01g; Salesforce 01J, kept by ruling (existing tenant IDs), see gaps */, "RecordType": "012", "EmailTemplate": "00X",
 	"Attachment": "00P", "ContentDocument": "069", "ContentVersion": "068", "ContentDocumentLink": "06A",
 	"AssignmentRule": "01Q", // assumed (Plan 76, D76-18): only a rule ID in Plan 32's observed Bulk error
 }

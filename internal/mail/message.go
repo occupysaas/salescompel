@@ -11,7 +11,6 @@ import (
 	"mime/multipart"
 	"mime/quotedprintable"
 	"net/mail"
-	"net/textproto"
 	"strings"
 	"time"
 )
@@ -22,6 +21,8 @@ type Message struct {
 	To, Cc, Bcc           []string
 	Subject, Text, HTML   string
 	MessageID             string
+	// Attachments, when present, make the message multipart/mixed.
+	Attachments []Attachment
 }
 
 // Sender sends messages.
@@ -66,7 +67,7 @@ func (m Message) Validate() error {
 			}
 		}
 	}
-	return nil
+	return validateAttachments(m.Attachments)
 }
 
 func parseAddr(a string) (*mail.Address, error) {
@@ -110,6 +111,12 @@ func (m Message) Bytes(now time.Time) ([]byte, error) {
 		h("Message-ID", m.MessageID)
 	}
 	h("MIME-Version", "1.0")
+	if len(m.Attachments) > 0 {
+		if err := m.writeMixed(&b); err != nil {
+			return nil, err
+		}
+		return b.Bytes(), nil
+	}
 	if m.HTML == "" {
 		h("Content-Type", "text/plain; charset=utf-8")
 		h("Content-Transfer-Encoding", "quoted-printable")
@@ -122,19 +129,7 @@ func (m Message) Bytes(now time.Time) ([]byte, error) {
 	mw := multipart.NewWriter(&b)
 	h("Content-Type", "multipart/alternative; boundary="+mw.Boundary())
 	b.WriteString("\r\n")
-	for _, p := range []struct{ typ, body string }{{"text/plain", m.Text}, {"text/html", m.HTML}} {
-		pw, err := mw.CreatePart(textproto.MIMEHeader{
-			"Content-Type":              {p.typ + "; charset=utf-8"},
-			"Content-Transfer-Encoding": {"quoted-printable"},
-		})
-		if err != nil {
-			return nil, err
-		}
-		if err := writeQP(pw, p.body); err != nil {
-			return nil, err
-		}
-	}
-	if err := mw.Close(); err != nil {
+	if err := writeAlternative(mw, m.Text, m.HTML); err != nil {
 		return nil, err
 	}
 	return b.Bytes(), nil

@@ -92,10 +92,18 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 			c.unsupported(at, ref)
 		} else {
 			c.g.Deferred[ref] = true
+			if c.g.IsProcess() {
+				owner := c.element.field("name")
+				c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
+			}
 		}
 		return nil
 	}
 	if base == "$Flow" {
+		if c.g.IsProcess() {
+			owner := c.element.field("name")
+			c.resourceRefs[owner] = append(c.resourceRefs[owner], ref)
+		}
 		kind, ok := globals[field]
 		if !ok || write {
 			c.unsupported(at, ref)
@@ -120,7 +128,7 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		c.unsupported(at, ref)
 		return nil
 	}
-	if c.unregistered(base) {
+	if c.unregistered(base) || c.refusedFields[base] {
 		return nil
 	}
 	r := c.g.Resources[base]
@@ -132,16 +140,27 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		c.unsupported(at, ref)
 		return nil
 	}
-	if resourceKind(c.element.XMLName.Local) || c.g.Nodes[c.element.field("name")] != nil {
+	// A choice label can display the choice without its value depending on itself.
+	if at.XMLName.Local != "choiceText" && (resourceKind(c.element.XMLName.Local) || c.g.Nodes[c.element.field("name")] != nil) {
 		owner := c.element.field("name")
-		c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
+		if c.g.IsProcess() && write {
+			if c.processWriters == nil {
+				c.processWriters = make(map[string][]string)
+			}
+			c.processWriters[base] = append(c.processWriters[base], owner)
+		} else {
+			c.resourceRefs[owner] = append(c.resourceRefs[owner], base)
+		}
 	}
-	if !qualified {
+	if !qualified || r.Kind == ScreenInput && c.g.Resources[ref] == r {
 		return &r.Type
 	}
 	if strings.Contains(field, ".") {
-		c.unsupported(at, ref)
-		return nil
+		if write || !c.g.IsProcess() {
+			c.unsupported(at, ref)
+			return nil
+		}
+		return c.relatedReference(at, ref, r.Type)
 	}
 	if field == "" || r.Type.Kind != value.KRecord || r.Type.Collection {
 		c.invalid(at, ref)
@@ -221,8 +240,11 @@ func (c *compiler) operand(e *xmlOption) (Operand, *value.Type) {
 func (c *compiler) compileFormula(ch *xmlOption, typ value.Type) *FormulaRef {
 	f := &FormulaRef{Source: ch.Text, Type: typ}
 
+	if c.g.IsProcess() && !c.processFormula(ch, f) {
+		return f
+	}
 	if c.snap != nil {
-		c.declareFormulaCallRefs(ch.Text)
+		c.declareFormulaCallRefs(f.Source)
 		c.checkFormula(ch, f)
 		return f
 	}

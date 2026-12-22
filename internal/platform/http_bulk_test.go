@@ -292,6 +292,25 @@ func TestBulkHTTPMultipartOneJob(t *testing.T) {
 	}
 }
 
+// A multipart create whose body ends before the closing boundary is the
+// client's error, and leaves no open job and no upload behind.
+func TestBulkHTTPMultipartCutShort(t *testing.T) {
+	job := "------B\r\nContent-Disposition: form-data; name=\"job\"\r\nContent-Type: application/json\r\n\r\n" + bulkIngestJob
+	content := "\r\n------B\r\nContent-Disposition: form-data; name=\"content\"\r\nContent-Type: text/csv\r\n\r\nName\nMP3\n"
+	for name, body := range map[string]string{"in the job part": job, "in the content part": job + content} {
+		f := newReadFixture(t)
+		w := f.bulkReq("POST", "jobs/ingest", "multipart/form-data; boundary=----B", strings.NewReader(body))
+		if w.Code != 400 || !strings.Contains(w.Body.String(), `"errorCode":"API_ERROR"`) {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+		var left int
+		f.sqlScan(&left, "SELECT (SELECT count(*) FROM sc_bulk.jobs WHERE tenant_id=$1 AND state<>'Aborted')::int + (SELECT count(*) FROM sc_bulk.files WHERE tenant_id=$1)::int", f.tenant)
+		if left != 0 {
+			t.Errorf("%s: %d open jobs and upload rows are left", name, left)
+		}
+	}
+}
+
 // A job part over 1 MiB is refused as a whole; its first 1 MiB is not taken
 // for the job.
 func TestBulkHTTPMultipartJobPartLimit(t *testing.T) {

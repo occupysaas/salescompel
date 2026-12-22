@@ -13,10 +13,12 @@ import (
 
 type evaluation struct {
 	*runner
+	screenOutput bool // templates rendered for a screen may project fields, never whole records
 	members      []*interview
 	active       map[string]bool
 	cache        map[string][]value.Value
 	dependencies map[string]map[string]bool
+	related      relatedRows
 }
 
 // An automatic output has no declared type until its call stores a value.
@@ -68,7 +70,7 @@ func (r *runner) read(m []*interview, op flow.Operand) []value.Value {
 	return r.evaluate(m).operand(op)
 }
 func (r *runner) evaluate(m []*interview) *evaluation {
-	return &evaluation{runner: r, members: m, active: map[string]bool{}, cache: map[string][]value.Value{}, dependencies: map[string]map[string]bool{}}
+	return &evaluation{runner: r, members: m, active: map[string]bool{}, cache: map[string][]value.Value{}, dependencies: map[string]map[string]bool{}, related: relatedRows{}}
 }
 func (e *evaluation) operand(op flow.Operand) []value.Value {
 	if op.Literal == nil {
@@ -114,6 +116,7 @@ func (e *evaluation) ref(name string) []value.Value {
 	e.active[name] = true
 	defer delete(e.active, name)
 	res := e.g.Resources[name]
+	rel, isRelated := e.g.Related[name]
 	switch {
 	case strings.HasPrefix(name, "$Flow."):
 		for j, i := range e.members {
@@ -123,6 +126,8 @@ func (e *evaluation) ref(name string) []value.Value {
 		for j, i := range e.members {
 			out[j] = i.values[name]
 		}
+	case isRelated:
+		e.relatedField(rel, out)
 	case res == nil:
 		base, _, _ := strings.Cut(name, ".")
 		f, ok := e.g.Fields[name]
@@ -137,6 +142,18 @@ func (e *evaluation) ref(name string) []value.Value {
 			if err != nil {
 				e.members[j].fail("UNKNOWN_EXCEPTION", err.Error())
 			}
+		}
+	case res.Kind == flow.Outcome:
+		for j, i := range e.members {
+			out[j] = value.Bool(i.values[res.Decision].Param() == name)
+		}
+	case res.Kind == flow.ScreenInput:
+		for j, i := range e.members {
+			v, ok := i.values[res.Name]
+			if !ok {
+				v = value.Null(res.Type)
+			}
+			out[j] = v
 		}
 	case res.Formula != nil:
 		out = e.formula(res)
@@ -173,6 +190,14 @@ func (e *evaluation) ref(name string) []value.Value {
 	e.cache[name] = out
 	return out
 }
+func (e *evaluation) mergeText(v value.Value) string {
+	if e.screenOutput && v.Type().Kind == value.KRecord {
+		e.members[0].fail("UNKNOWN_EXCEPTION", "screen text requires a field of the record")
+		return ""
+	}
+	return v.Text(v.Type())
+}
+
 func (e *evaluation) template(parts []flow.Part) []value.Value {
 	buf := make([]strings.Builder, len(e.members))
 	e.ensureBudget()
@@ -188,7 +213,7 @@ func (e *evaluation) template(parts []flow.Part) []value.Value {
 				if !e.walk(e.members[j], value.ItemsWalked(refs[j].Len())) {
 					return make([]value.Value, len(buf))
 				}
-				text = refs[j].Text(refs[j].Type())
+				text = e.mergeText(refs[j])
 			}
 			if len(text) > maxInterviewBytes-buf[j].Len() || len(text) > maxInterviewBytes-e.bytes-built {
 				e.limit(e.members[j])

@@ -14,6 +14,11 @@ export function flowFailure(e: unknown, t: Translate): string {
   return failure(e, t);
 }
 
+/** A flow's type: a process is named in words, any other type is its processType. */
+export function flowType(processType: string, t: Translate): string {
+  return processType === 'Workflow' || processType === 'InvocableProcess' ? t(`setup.flows.processType.${processType}`) : processType;
+}
+
 /** The reasons grouped by element, groups in the order their element first appears. */
 export function groupReasons(reasons: FlowReason[]): { element: string; reasons: FlowReason[] }[] {
   const groups: { element: string; reasons: FlowReason[] }[] = [];

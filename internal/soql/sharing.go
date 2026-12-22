@@ -82,6 +82,9 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 	if depth > 4 {
 		return "FALSE"
 	}
+	if metadata.IsApprovalObject(obj.Name) {
+		return s.approvalClause(alias, obj, level, depth)
+	}
 	activity := metadata.IsActivityObject(obj.Name) || obj.Name == "Note"
 	if activity || metadata.IsFileObject(obj.Name) || metadata.IsEmailObject(obj.Name) {
 		if s.p.Perms.Bypass(obj.Name, level != LevelRead) {
@@ -138,6 +141,9 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 			return "FALSE"
 		}
 		return s.parent(alias, pgx.Identifier{f.Column}.Sanitize(), po, level, depth)
+	}
+	if obj.Name == "EmailTemplate" {
+		return s.emailTemplateClause(alias, obj, level) // Plan 79, D79-08
 	}
 	if metadata.IsSetupObject(obj.Name) || column(obj, "OwnerId") == "" {
 		return "" // setup objects keep Plan 33's rules; they have no owner

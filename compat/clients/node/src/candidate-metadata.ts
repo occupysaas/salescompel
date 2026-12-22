@@ -12,6 +12,8 @@ import { orderFlows } from "./candidate-order-steps.ts";
 import { rollupFlows } from "./candidate-rollup-steps.ts";
 import { flowFlows } from "./candidate-flow-steps.ts";
 import { assignmentFlows } from "./candidate-assignment-steps.ts";
+import { workflowFlows } from "./candidate-workflow-steps.ts";
+import { processFlows } from "./candidate-process-steps.ts";
 import {
   FIXTURE,
   OBJECT,
@@ -268,6 +270,10 @@ export async function metadataFlows(c: GateContext, o: Options) {
   await orderFlows(c, o);
   // assignment/* (Plan 76) run after the order step.
   await assignmentFlows(c, o);
+  // workflow/rule (Plan 73) runs after the assignment steps.
+  await workflowFlows(c, o);
+  // process/rule (Plan 74) runs after the workflow step.
+  await processFlows(c, o);
 
   async function assertDeployed() {
     const d = await conn.sobject(OBJECT).describe();

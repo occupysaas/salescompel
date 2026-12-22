@@ -34,7 +34,7 @@ type rollupDelete struct {
 // read: a root restored after it then fails the delete in collect).
 // The test seam rollupAfterRead runs between the unlocked reads and the
 // locks.
-func beginRollupDelete(ctx context.Context, db database, p Principal, o Object, id string) (*rollupDelete, error) {
+func beginRollupDelete(ctx context.Context, db database, p Principal, o Object, id string, preview binSet) (*rollupDelete, error) {
 	if p.Catalog == nil || id == "" || !catalogHasRollups(p) {
 		return nil, nil
 	}
@@ -56,9 +56,12 @@ func beginRollupDelete(ctx context.Context, db database, p Principal, o Object, 
 			addMaster(own, k.master, old[i])
 		}
 	}
-	preview, err := cascadeFrom(ctx, db, p, binSet{o.Name: {id}}, false)
-	if err != nil {
-		return nil, err
+	if preview == nil {
+		var err error
+		preview, err = cascadeFrom(ctx, db, p, binSet{o.Name: {id}}, false)
+		if err != nil {
+			return nil, err
+		}
 	}
 	surviving, err := cascadeMasters(ctx, db, p, preview, id)
 	if err != nil {
@@ -89,13 +92,10 @@ func beginRollupDelete(ctx context.Context, db database, p Principal, o Object, 
 	if deferRollupMasters(ctx, p, all) {
 		return &rollupDelete{deferred: true}, nil
 	}
-	// The root's own masters first, then the root FOR UPDATE at its sorted
-	// place among the surviving masters. The second call runs also without
-	// surviving masters, so the root is always locked after its masters.
-	if err = lockRollupMasters(ctx, db, p, own, nil); err != nil {
-		return nil, err
-	}
-	if err = lockRollupMasters(ctx, db, p, surviving, &masterRef{Object: o, ID: id}); err != nil {
+	// One sort for all: the root, FOR UPDATE, comes after its own masters
+	// because they are above its object, and the masters that workflow rules
+	// can reach above the surviving ones sort with its own.
+	if err = lockRollupMasters(ctx, db, p, all, &masterRef{Object: o, ID: id}); err != nil {
 		return nil, err
 	}
 	if len(keys) > 0 {

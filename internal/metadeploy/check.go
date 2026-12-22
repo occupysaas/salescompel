@@ -9,6 +9,7 @@ import (
 	"salescompel/internal/flow"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
+	"salescompel/internal/workflow"
 )
 
 // Outcome is what a deploy would do with one component.
@@ -28,6 +29,19 @@ type Checked struct {
 	// StoredElements names, for a Profile or PermissionSet, the top-level
 	// elements kept in the remainder instead of applied. Sorted, unique.
 	StoredElements []string
+	// FlowContent and FlowTargets describe the version checked for the dry run.
+	FlowContent []byte
+	FlowTargets map[string]flow.Target
+	// MissingVersion is the version a FlowDefinition asks for when there is none.
+	MissingVersion int
+	// Catalog is set for a Workflow file: the tenant catalog with the objects
+	// and fields the archive adds. The dry run checks the file's rules
+	// against it.
+	Catalog *metadata.Snapshot
+	// Workflow is set with Catalog when the file was checked: the rules the
+	// deploy takes from it, with the actions they have after the deploy, the
+	// tenant's stored ones included.
+	Workflow *workflow.Set
 }
 
 // CheckResult is the result of Check.
@@ -41,7 +55,8 @@ type CheckResult struct {
 	// gives none. The dry run checks assignment rules against it.
 	Catalog *metadata.Snapshot
 	// StoredFlows are the tenant's flows as subflow targets, by lower-case
-	// name. The dry run checks subflows against them and the archive's flows.
+	// name, for a result without FlowTargets. Check leaves it nil: it resolves
+	// only the flows that each component calls, in FlowTargets.
 	StoredFlows map[string]flow.Target
 }
 
@@ -69,9 +84,6 @@ func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip 
 		r.Components = append(r.Components, c)
 	})
 	if err != nil {
-		return CheckResult{}, err
-	}
-	if r.StoredFlows, err = flow.StoredTargets(ctx, tx, nil); err != nil {
 		return CheckResult{}, err
 	}
 	return r, nil

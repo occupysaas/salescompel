@@ -49,6 +49,23 @@ test('rows show the path or schedule, the record, the due time, the state, attem
   ]);
 });
 
+test('a scheduled action without a due time shows what it waits for', async () => {
+  const parked = item('p', { kind: 'process', path: 'W.One', dueAt: null });
+  const [row] = scheduledRows([parked], t, v => `at ${v}`);
+  assert.equal(row!.due, 'setup.flows.scheduledNoDate');
+  assert.equal(row!.kind, 'setup.flows.scheduledKind.process');
+  assert.equal(row!.canDelete, true);
+  await withServer(async (load, render) => {
+    const api = { listScheduled: async () => [parked, item('q', { kind: 'process', path: 'W.Two' })], removeScheduled: async () => {} };
+    const state = new FlowScheduledState(t, api as never);
+    await state.load('Close_Won');
+    const html = await render(await load('/src/setup/FlowScheduled.vue'), { name: 'Close_Won', state });
+    const rows = [...html.slice(html.indexOf('<tbody')).matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map(r => [...r[1]!.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map(c => text(c[1]!)));
+    assert.deepEqual(rows[0]!.slice(0, 5), ['Scheduled action', 'W.One', '006000000000001AAA', 'When the date is set', 'Pending']);
+    assert.match(rows[1]![3]!, /2030/);
+  });
+});
+
 test('the state loads items, removes one and reports failures', async () => {
   let items = [item('a'), item('b', { state: 'failed' })];
   const calls: string[] = [];

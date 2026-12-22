@@ -142,18 +142,24 @@ func readRollupKeys(ctx context.Context, db database, p Principal, o Object, key
 
 // beginRollupInsert locks the masters a new detail row names. It runs after
 // checkLookups, so a missing or hidden master keeps its own error and a
-// hidden one is never waited for. nil when no roll-up summarizes o.
-func beginRollupInsert(ctx context.Context, db database, p Principal, o Object, data map[string]any) (*rollupWrite, error) {
+// hidden one is never waited for. nil when no roll-up summarizes o. With
+// rules, it also locks the masters the object's workflow rules may write.
+func beginRollupInsert(ctx context.Context, db database, p Principal, o Object, data map[string]any, rules bool) (*rollupWrite, error) {
 	if p.Catalog == nil {
 		return nil, nil
 	}
-	rollups := p.Catalog.RollupsOver(o.Name)
-	if len(rollups) == 0 {
-		return nil, nil
-	}
-	keys, err := rollupKeys(o, rollups)
+	keys, err := rollupKeys(o, p.Catalog.RollupsOver(o.Name))
 	if err != nil {
 		return nil, err
+	}
+	summarized := len(keys) > 0
+	var fields masterFields
+	if rules {
+		reach, set, err := workflowReach(ctx, db, p, o)
+		if err != nil {
+			return nil, err
+		}
+		keys, fields = addKeys(keys, reach...), set
 	}
 	masters := map[string][]string{}
 	for _, k := range keys {
@@ -163,7 +169,7 @@ func beginRollupInsert(ctx context.Context, db database, p Principal, o Object, 
 	if len(masters) == 0 || deferRollupMasters(ctx, p, masters) {
 		return nil, nil
 	}
-	if err = lockRollupMasters(ctx, db, p, masters, nil); err != nil {
+	if err = lockMasters(ctx, db, p, masters, nil, fields); err != nil || !summarized {
 		return nil, err
 	}
 	return &rollupWrite{detail: o, masters: masters}, nil
@@ -175,20 +181,38 @@ func beginRollupInsert(ctx context.Context, db database, p Principal, o Object, 
 // to another master in between is errRollupMasterMoved, as the activity
 // parents are (activity.go). nil, with no query, when no roll-up summarizes o
 // or data changes nothing a roll-up reads; nil when the row does not exist,
-// which the UPDATE then reports.
-func beginRollupUpdate(ctx context.Context, db database, p Principal, o Object, id string, data map[string]any) (*rollupWrite, error) {
+// which the UPDATE then reports. With rules, it also locks the masters the
+// object's workflow rules may write, whatever data names.
+func beginRollupUpdate(ctx context.Context, db database, p Principal, o Object, id string, data map[string]any, rules bool) (*rollupWrite, error) {
 	if p.Catalog == nil {
 		return nil, nil
 	}
-	rollups := p.Catalog.RollupsOver(o.Name)
-	if len(rollups) == 0 {
-		return nil, nil
-	}
-	keys, err := rollupKeys(o, rollups)
+	keys, err := relevantKeys(p, o, data)
 	if err != nil {
 		return nil, err
 	}
-	if !rollupRelevant(p, o, rollups, keys, data) {
+	return lockUpdateMasters(ctx, db, p, o, id, data, rules, keys, nil)
+}
+
+// lockUpdateMasters locks the masters of keys, those of the workflow rules
+// with rules, and the masters above them that a change of fields there
+// reaches.
+func lockUpdateMasters(ctx context.Context, db database, p Principal, o Object, id string, data map[string]any, rules bool, keys []rollupKey, fields masterFields) (*rollupWrite, error) {
+	summarized := len(keys) > 0
+	if rules {
+		reach, set, err := workflowReach(ctx, db, p, o)
+		if err != nil {
+			return nil, err
+		}
+		keys = addKeys(keys, reach...)
+		if len(set) > 0 {
+			all := masterFields{}
+			all.add(fields)
+			all.add(set)
+			fields = all
+		}
+	}
+	if len(keys) == 0 {
 		return nil, nil
 	}
 	old, found, err := readRollupKeys(ctx, db, p, o, keys, id)
@@ -209,7 +233,7 @@ func beginRollupUpdate(ctx context.Context, db database, p Principal, o Object, 
 	if rollupAfterRead != nil {
 		rollupAfterRead()
 	}
-	if err = lockRollupMasters(ctx, db, p, masters, nil); err != nil {
+	if err = lockMasters(ctx, db, p, masters, nil, fields); err != nil {
 		return nil, err
 	}
 	now, found, err := readRollupKeys(ctx, db, p, o, keys, id)
@@ -218,6 +242,9 @@ func beginRollupUpdate(ctx context.Context, db database, p Principal, o Object, 
 	}
 	if !slices.Equal(now, old) {
 		return nil, errRollupMasterMoved
+	}
+	if !summarized {
+		return nil, nil
 	}
 	return &rollupWrite{detail: o, masters: masters}, nil
 }

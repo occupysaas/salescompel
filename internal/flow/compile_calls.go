@@ -11,7 +11,7 @@ import (
 func (c *compiler) declareCallOutputs(doc *xmlOption) {
 	for _, e := range doc.Children {
 		name := e.field("name")
-		if e.XMLName.Local != "subflows" || c.g.Nodes[name] == nil || e.field("storeOutputAutomatically") != "true" {
+		if (e.XMLName.Local != "subflows" && !c.processLaunch(e)) || c.g.Nodes[name] == nil || e.field("storeOutputAutomatically") != "true" {
 			continue
 		}
 		if c.autoSubflows == nil {
@@ -47,10 +47,22 @@ const emailOther = "senderType emailSubject emailBody sendRichBody useLineBreaks
 func (c *compiler) call(e *xmlOption, n *Node) {
 	auto := c.recordBool(e, "storeOutputAutomatically")
 	n.Next = c.connector(e, "connector")
-	action := n.Kind == "actionCalls"
-	if action {
-		n.Action = &ActionOp{Type: e.field("actionType"), Name: e.field("actionName"), Auto: auto}
+	if e.XMLName.Local == "actionCalls" {
 		n.Fault = c.connector(e, "faultConnector")
+		if model := e.child("flowTransactionModel"); model != nil && !listed("CurrentTransaction Automatic", e.field("flowTransactionModel")) {
+			c.unsupported(model, "flowTransactionModel")
+		}
+	}
+	if c.processLaunch(e) {
+		if ch := e.child("faultConnector"); ch != nil {
+			c.reason(ch, CodeUnsupportedOption, n.Name+" (Action) - A faultConnector isn't supported on a flow that a process launches: when that flow fails, the process fails")
+		}
+		n.Subflow = &SubflowOp{Flow: e.field("actionName"), Auto: auto, Launch: true}
+		if n.Subflow.Flow == "" {
+			c.invalid(e.at("actionName"), "actionName")
+		}
+	} else if n.Kind == "actionCalls" {
+		n.Action = &ActionOp{Type: e.field("actionType"), Name: e.field("actionName"), Auto: auto}
 		if n.Action.Type != "emailSimple" || n.Action.Name != "emailSimple" {
 			unsupported := n.Action.Type
 			if unsupported == "emailSimple" {
@@ -59,15 +71,13 @@ func (c *compiler) call(e *xmlOption, n *Node) {
 			c.reason(e, CodeUnsupportedOption, unsupported+" actions aren't supported in flows yet")
 			return
 		}
-		if model := e.child("flowTransactionModel"); model != nil && !listed("CurrentTransaction Automatic", e.field("flowTransactionModel")) {
-			c.unsupported(model, "flowTransactionModel")
-		}
 	} else {
 		n.Subflow = &SubflowOp{Flow: e.field("flowName"), Auto: auto}
 		if n.Subflow.Flow == "" {
 			c.invalid(e.at("flowName"), "flowName")
 		}
 	}
+	email := n.Action != nil
 	var inputs []CallParam
 	var outputs []CallOutput
 	recipient := false
@@ -79,7 +89,7 @@ func (c *compiler) call(e *xmlOption, n *Node) {
 				c.invalid(ch, "input name")
 				continue
 			}
-			if action {
+			if email {
 				switch {
 				case listed(emailRecipients, name):
 					recipient = true
@@ -91,7 +101,7 @@ func (c *compiler) call(e *xmlOption, n *Node) {
 				}
 			}
 			op, _ := c.requiredOperand(ch, "value")
-			if action && name == "senderType" && op.Literal != nil {
+			if email && name == "senderType" && op.Literal != nil {
 				v := ch.child("value")
 				if v.child("stringValue") == nil || v.child("stringValue").Text != "CurrentUser" {
 					c.unsupported(ch, name)
@@ -107,7 +117,7 @@ func (c *compiler) call(e *xmlOption, n *Node) {
 			outputs = append(outputs, CallOutput{name, target})
 		}
 	}
-	if action {
+	if email {
 		n.Action.Inputs, n.Action.Outputs = inputs, outputs
 		if !recipient {
 			c.reason(e, CodeUnsupportedOption, n.Name+" (Action) - Provide at least one email recipient.")

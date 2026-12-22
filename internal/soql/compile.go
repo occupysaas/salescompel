@@ -371,10 +371,10 @@ func (c *compiler) funcExpr(owner string, v BoundValue) string {
 	if v.Label {
 		return c.labelExpr(col, v.Field)
 	}
-	if v.Func == "DAY_ONLY" && v.Field.Kind() == fieldtype.Date {
+	if v.Field.Kind() == fieldtype.Date {
 		// A Date value is already a calendar day; a time-zone round trip would
 		// depend on the session TimeZone.
-		return col
+		return dateFuncSQLDate(v.Func, col)
 	}
 	return dateFuncSQL(v.Func, col)
 }

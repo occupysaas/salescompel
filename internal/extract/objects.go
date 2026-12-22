@@ -38,6 +38,13 @@ var skipNames = map[string]bool{
 	"FlowDefinitionView": true, "FlowVersionView": true,
 	// Assignment rules, likewise: they move as metadata (Plan 76).
 	"AssignmentRule": true,
+	// Approval processes move as metadata; their requests and history are
+	// written by the engine and not moved (Plan 75, G75-08).
+	"ProcessDefinition": true, "ProcessInstance": true, "ProcessInstanceStep": true,
+	"ProcessInstanceWorkitem": true, "ProcessInstanceHistory": true, "ProcessInstanceNode": true,
+	"ProcessNode": true,
+	// Email templates move as metadata (Plan 79).
+	"EmailTemplate": true,
 }
 
 func skipped(name string) bool {

@@ -120,6 +120,7 @@ type ChildRelationship struct {
 const MasterRecordTypeID = "012000000000000AAA"
 
 type RecordTypeInfo struct {
+	Person        bool              `json:"-"`
 	RecordTypeID  string            `json:"recordTypeId"`
 	Name          string            `json:"name"`
 	DeveloperName string            `json:"developerName"`
@@ -130,6 +131,7 @@ type RecordTypeInfo struct {
 	URLs          map[string]string `json:"urls"`
 }
 type Object struct {
+	HasWorkflow                       bool                `json:"-"`
 	HasActiveValidationRules          bool                `json:"-"`
 	RecordTypeInfos                   []RecordTypeInfo    `json:"recordTypeInfos,omitempty"`
 	ID, Tenant, Schema, Table, Prefix string              `json:"-"`
@@ -150,9 +152,10 @@ type Object struct {
 }
 
 type Snapshot struct {
-	Tenant   string
-	Revision int64
-	Currency string
+	Tenant         string
+	Revision       int64
+	Currency       string
+	PersonAccounts bool
 	// MultiCurrency is the tenant's multi-currency switch; Currencies holds
 	// its CurrencyType rows when it is on (docs/compat D54-01 to D54-03).
 	MultiCurrency bool
@@ -253,6 +256,10 @@ func MintChildRelationshipName(child Object, fieldAPIName string) string {
 }
 
 func childRelationshipName(o Object, f Field) string {
+	// Person Account links have no reverse traversal, even by default name.
+	if o.Name == "Account" && (f.Name == "PersonContactId" || strings.HasSuffix(f.Name, "__pc")) {
+		return ""
+	}
 	// Sync pointers can be described as lookups but have no named reverse traversal.
 	if IsActivityObject(o.Name) && (f.Name == "AccountId" || f.Name == "RecurrenceActivityId") || o.Name == "Opportunity" && f.Name == "SyncedQuoteId" || o.Name == "QuoteLineItem" && f.Name == "OpportunityLineItemId" ||
 		o.Name == "ContentDocument" && f.Name == "LatestPublishedVersionId" || o.Name == "ContentVersion" && f.Name == "FirstPublishLocationId" || emailUnnamedLink(o.Name, f.Name) {

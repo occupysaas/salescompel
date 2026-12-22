@@ -30,6 +30,7 @@ func setupWriteAllowed(p Principal) bool {
 // delete; id is empty on create. writeAccess has already refused hidden
 // objects and unsupported operations. It returns the record ID.
 func setupWrite(ctx context.Context, db database, p Principal, op, object, id string, data map[string]any) (string, error) {
+	unit(ctx).forgetAssignees()
 	if metadata.IsShareObject(object) {
 		// Owners share their records: no Manage Users gate (D34-04).
 		var err error
@@ -42,6 +43,10 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 			return "", err
 		}
 		return shareWrite(setupWriter{ctx: ctx, db: db, p: p}, op, object, id, data)
+	}
+	if metadata.IsApprovalObject(object) {
+		// Approvers and admins reassign work items; nothing else is written.
+		return approvalWrite(ctx, db, p, op, object, id, data)
 	}
 	if !setupWriteAllowed(p) {
 		return "", errInsufficientAccess // D33-08

@@ -7,10 +7,13 @@ import (
 )
 
 type Graph struct {
+	Choices                                         map[string]*Choice
+	ChoiceSets                                      map[string]*ChoiceSet
 	Deferred                                        map[string]bool
 	Schedule                                        *Schedule
 	Trigger                                         *Trigger
 	Fields                                          map[string]metadata.Field
+	Related                                         map[string]RelatedField // by reference, in processes only
 	ProcessType, TriggerType, RunInMode, APIVersion string
 	Start                                           string
 	Resources                                       map[string]*Resource
@@ -20,13 +23,16 @@ type Graph struct {
 type ResourceKind string
 
 const (
-	Variable     ResourceKind = "variables"
-	Constant     ResourceKind = "constants"
-	Formula      ResourceKind = "formulas"
-	TextTemplate ResourceKind = "textTemplates"
+	Outcome        ResourceKind = "rules"
+	ChoiceResource ResourceKind = "choices"
+	Variable       ResourceKind = "variables"
+	Constant       ResourceKind = "constants"
+	Formula        ResourceKind = "formulas"
+	TextTemplate   ResourceKind = "textTemplates"
 )
 
 type Resource struct {
+	Decision      string // owning decision for an outcome
 	Name          string
 	Kind          ResourceKind
 	Type          value.Type
@@ -47,15 +53,25 @@ type Operand struct {
 	Ref     string
 }
 type Node struct {
-	Subflow     *SubflowOp
-	Action      *ActionOp
-	Name, Kind  string
-	Next, Fault string
-	Assign      []AssignItem
-	Rules       []Rule
-	DefaultNext string
-	Loop        *Loop
-	Record      *RecordOp
+	Wait         *Wait
+	Screen       *ScreenOp
+	Subflow      *SubflowOp
+	Action       *ActionOp
+	Name, Kind   string
+	Next, Fault  string
+	Assign       []AssignItem
+	Rules        []Rule
+	DefaultNext  string
+	Loop         *Loop
+	Record       *RecordOp
+	CustomErrors []CustomMessage
+}
+
+// CustomMessage is one message of a Custom Error element. Field is empty for a
+// message shown for the whole record, or the triggering object's field name.
+type CustomMessage struct {
+	Text  []Part
+	Field string
 }
 type AssignItem struct {
 	Target, Operator string
@@ -77,6 +93,7 @@ type CallParam struct {
 }
 type CallOutput struct{ Name, Target string }
 type SubflowOp struct {
+	Launch  bool // A process action that requires an active target.
 	Flow    string
 	Inputs  []CallParam
 	Outputs []CallOutput

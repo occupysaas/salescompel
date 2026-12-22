@@ -27,9 +27,10 @@ import (
 const liveFormulaText = "Calculated by SalesCompel."
 
 // StoredReason is why a checked formula field is stored and not calculated,
-// or "" when the component is not one.
+// or a duplicate rule stored and not run. It is "" for any other component.
 func StoredReason(c Checked) string {
-	if c.Component.Type != "CustomField" || c.Component.Node == nil || c.Component.Node.Child("formula") == nil {
+	formula := c.Component.Type == "CustomField" && c.Component.Node != nil && c.Component.Node.Child("formula") != nil
+	if !formula && c.Component.Type != "DuplicateRule" {
 		return ""
 	}
 	for _, m := range c.Messages {

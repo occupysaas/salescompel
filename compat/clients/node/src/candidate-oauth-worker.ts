@@ -399,7 +399,7 @@ async function main(c: GateContext) {
     await opportunityFlows(c, { ...flows, sfEnv });
     await campaignFlows(c, { ...flows, sfEnv });
     await activityFlows(c, flows);
-    await emailFlows(c, flows);
+    await emailFlows(c, { ...flows, sfEnv });
     await quoteFlows(c, { ...flows, sfEnv });
     await laterOauthFlows(c, { ...flows, sfEnv });
     await dailyAllowanceFlow(c, passed);

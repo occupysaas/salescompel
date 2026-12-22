@@ -16,7 +16,8 @@ func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.Dep
 			changed, created, err := op.step.Apply(ctx, tx)
 			if err != nil {
 				var api *contract.APIError
-				if op.deletion && errors.As(err, &api) {
+				// A flow's write gives one only when a save queued an action after validation.
+				if (op.deletion || op.c.Type == "Flow") && errors.As(err, &api) {
 					m := r.Details.ComponentSuccesses[op.index]
 					m.Success = false
 					m.ProblemType = "Error"
@@ -50,7 +51,13 @@ func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.Dep
 				return err
 			}
 		}
+		if err := recheckLaunches(ctx, tx, ops); err != nil {
+			return err
+		}
 		if err := recheckAssignment(ctx, tx, j.tenant, ops); err != nil {
+			return err
+		}
+		if err := recheckWorkflow(ctx, tx, j.tenant); err != nil {
 			return err
 		}
 		if err := metadata.BumpRevisionTx(ctx, tx, j.tenant); err != nil {

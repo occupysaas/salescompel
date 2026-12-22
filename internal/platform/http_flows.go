@@ -74,16 +74,16 @@ func viewFlowSummary(d flow.Definition) flowSummary {
 		ProcessType: d.ProcessType, TriggerType: d.TriggerType}
 }
 
-func viewFlowDetail(d flow.Definition, vs []flow.Version) flowDetail {
+func viewFlowDetail(d flow.Definition, vs []flow.Version, reports []flow.Report) flowDetail {
 	out := flowDetail{flowSummary: viewFlowSummary(d), Versions: make([]flowVersionView, 0, len(vs))}
-	for _, v := range vs {
+	for i, v := range vs {
 		status := "Inactive"
 		if d.ActiveVersion != nil && *d.ActiveVersion == v.Number {
 			status = "Active"
 		}
 		out.Versions = append(out.Versions, flowVersionView{Number: v.Number, Status: status, DeclaredStatus: v.DeclaredStatus,
 			Label: v.Label, ProcessType: v.ProcessType, TriggerType: v.TriggerType, DeployedBy: v.DeployedBy,
-			DeployedAt: v.DeployedAt.UTC(), Report: viewFlowReport(flow.Check(v.Content))})
+			DeployedAt: v.DeployedAt.UTC(), Report: viewFlowReport(reports[i])})
 	}
 	return out
 }
@@ -115,7 +115,11 @@ func readFlowDetail(ctx context.Context, tx pgx.Tx, apiName string) (flowDetail,
 	if !found {
 		return flowDetail{}, problem(404, "NOT_FOUND", "Flow not found")
 	}
-	return viewFlowDetail(d, vs), nil
+	reports, e := flow.VersionReports(ctx, tx, d.APIName, vs)
+	if e != nil {
+		return flowDetail{}, e
+	}
+	return viewFlowDetail(d, vs, reports), nil
 }
 
 // serveFlows is candidate/flows, the Setup page's flows API. It needs Modify
@@ -247,35 +251,12 @@ func writeFlow(ctx context.Context, s *Store, p Principal, apiName string, n int
 	return out, 200, err
 }
 
-// runFlowJob queues the job and waits until the worker finishes it, at most
-// ruleDeployWait.
+// runFlowJob queues the activation job and waits for it.
 func runFlowJob(ctx context.Context, s *Store, p Principal, apiName string, n int) (metadeploy.FlowActivation, error) {
-	ctx, cancel := context.WithTimeout(ctx, ruleDeployWait)
-	defer cancel()
-	var id string
-	err := inMetadataTx(ctx, s, p, func(q metadeploy.Querier) (e error) {
-		id, e = metadeploy.SubmitFlowActivation(ctx, q, p.Tenant, p.User, apiName, n)
-		return e
+	return runMetadataJob(ctx, s, p, func(ctx context.Context, q metadeploy.Querier) (string, error) {
+		return metadeploy.SubmitFlowActivation(ctx, q, p.Tenant, p.User, apiName, n)
+	}, func(ctx context.Context, q metadeploy.Querier, id string) (metadeploy.FlowActivation, bool, error) {
+		res, err := metadeploy.FlowActivationResult(ctx, q, p.Tenant, id)
+		return res, res.Done, err
 	})
-	if err != nil {
-		return metadeploy.FlowActivation{}, dbError(err)
-	}
-	for {
-		var res metadeploy.FlowActivation
-		err = inMetadataTx(ctx, s, p, func(q metadeploy.Querier) (e error) {
-			res, e = metadeploy.FlowActivationResult(ctx, q, p.Tenant, id)
-			return e
-		})
-		if err != nil && ctx.Err() == nil {
-			return res, dbError(err)
-		}
-		if err == nil && res.Done {
-			return res, nil
-		}
-		select {
-		case <-ctx.Done():
-			return res, problem(503, "SERVER_UNAVAILABLE", "The change was queued but hasn't been applied yet. Check that the metadata worker is running, then reload the page.")
-		case <-time.After(ruleDeployPoll):
-		}
-	}
 }

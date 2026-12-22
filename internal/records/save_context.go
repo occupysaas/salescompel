@@ -3,6 +3,7 @@ package records
 import (
 	"context"
 	"fmt"
+	"time"
 )
 
 // SaveMode identifies whether a save runs as the user or the system.
@@ -40,9 +41,16 @@ type chargeKey struct {
 	key   string
 }
 
+type recordHistory struct {
+	entries   map[string]int
+	processes map[processRecord]*processRuns
+}
+
 type saveContext struct {
-	flowDefinitions flowDefinitionCache
-	charged         map[chargeKey]bool
+	recordHistory
+	workflowDefinitions workflowDefinitionCache
+	flowDefinitions     flowDefinitionCache
+	charged             map[chargeKey]bool
 	// Registration checks for work scheduled to run after commit.
 	postCommitChecks []func() error
 	sharedLimits     bool
@@ -57,12 +65,14 @@ type saveContext struct {
 	dmlStatements int
 	dmlRows       int
 	depth         int
-	entries       map[string]int
+	// deleting holds the records whose before-delete automation is running.
+	deleting map[string]bool
+	now      time.Time // see instant
 }
 
 // BeginUnit starts an independent save unit, including when ctx already carries one.
 func BeginUnit(ctx context.Context) context.Context {
-	return context.WithValue(ctx, saveContextKey{}, &saveContext{entries: make(map[string]int)})
+	return context.WithValue(ctx, saveContextKey{}, &saveContext{recordHistory: recordHistory{entries: make(map[string]int)}})
 }
 
 // BeginCompositeUnit shares governor counters across subrequest chunks.
@@ -141,7 +151,19 @@ func (u *saveContext) failLimit(msg string) error {
 	return u.limit
 }
 
+// instant is the time the chunk's saves judge rules at: the request's, or
+// outside a request the first one asked for, so that a save and the master
+// saves it causes agree.
+func (u *saveContext) instant(ctx context.Context) time.Time {
+	if u.now.IsZero() {
+		u.now = requestTime(ctx)
+	}
+	return u.now
+}
+
 func (u *saveContext) resetChunk() {
+	u.now = time.Time{}
+	u.forgetAssignees() // the next subrequest may change a user
 	clear(u.charged)
 	u.row = 0
 	u.savingRows = nil
@@ -150,6 +172,7 @@ func (u *saveContext) resetChunk() {
 		return
 	}
 	clear(u.entries)
+	u.processes = nil
 	u.limit = nil
 	u.queries = 0
 	u.queryRows = 0

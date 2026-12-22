@@ -116,7 +116,8 @@ export class ObjectListState {
       : { query: listQuery(this.object, cols, this.sort, this.direction), recentIds: undefined };
     if (version !== this.version) return;
     this.recentIds = compiled.recentIds;
-    const query = compiled.query;
+    const query = this.object === 'Contact'
+      ? contactQuery(compiled.query, this.description?.fields ?? []) : compiled.query;
     const page = await api<QueryPage>(`query?q=${encodeURIComponent(query)}`);
     this.acceptPage(page, version);
     if (version !== this.version) return;
@@ -135,7 +136,7 @@ export class ObjectListState {
   }
   private acceptPage(page: QueryPage, version: number): void {
     if (version !== this.version) return;
-    this.buffered.push(...page.records);
+    this.buffered.push(...listRows(this.object, page.records, this.isRecent));
     this.next = page.nextRecordsUrl ?? '';
   }
   async more(): Promise<void> {
@@ -169,7 +170,10 @@ export class ObjectListState {
     finally { if (version === this.version) this.loading = false; }
   }
 }
-export function cell(object: string, row: RecordData, field: Field): { text: string; to?: string } {
+export function listRows(object: string, rows: RecordData[], recent: boolean) {
+  return object === 'Contact' && recent ? rows.filter(r => !r.IsPersonAccount) : rows;
+}
+export function cell(object: string, row: RecordData, field: Field): { text: string; to?: string; person?: boolean } {
   if (field.type === 'reference') {
     const related = row[field.relationshipName ?? ''] as RecordData | null;
     if (!related) {
@@ -185,5 +189,28 @@ export function cell(object: string, row: RecordData, field: Field): { text: str
     return target && id ? { text, to: `/r/${encodeURIComponent(target)}/${encodeURIComponent(String(id))}` } : { text };
   }
   const text = String(row[field.name] ?? '—');
+  if (object === 'Contact' && field.nameField && row.IsPersonAccount)
+    return { text, person: true, to: row.AccountId ? '/r/Account/' + encodeURIComponent(String(row.AccountId)) : undefined };
   return field.nameField && row.Id ? { text, to: `/r/${encodeURIComponent(object)}/${encodeURIComponent(String(row.Id))}` } : { text };
+}
+
+// Inspect only the outer projection. A child query can select the same fields.
+export function contactQuery(query: string, fields: Pick<Field, 'name'>[]) {
+  if (!fields.some(f => f.name === 'IsPersonAccount')) return query;
+  const missing = new Set(['IsPersonAccount', 'AccountId'].filter(n => fields.some(f => f.name === n)));
+  let depth = 0;
+  for (const match of query.matchAll(/'(?:\\.|[^'\\])*'|[()]|[\w.]+/g)) {
+    const token = match[0];
+    if (token === '(') depth++;
+    else if (token === ')') depth--;
+    else if (!depth) {
+      if (token.toUpperCase() === 'FROM') {
+        if (!missing.size) return query;
+        const projection = query.slice(0, match.index).trimEnd();
+        return projection + ',' + [...missing].join(',') + query.slice(projection.length);
+      }
+      for (const name of missing) if (name.toLowerCase() === token.toLowerCase()) missing.delete(name);
+    }
+  }
+  return query;
 }

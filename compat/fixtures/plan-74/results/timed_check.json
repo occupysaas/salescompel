@@ -1,0 +1,487 @@
+[
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifIfAAI?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifIfAAI"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:39:59.000+0000",
+   "Id": "006i8000003ifIfAAI"
+  }
+ },
+ {
+  "label": "T untouched",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:39:59.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifFRAAY?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifFRAAY"
+   },
+   "NextStep": "-",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:33:16.000+0000",
+   "Id": "006i8000003ifFRAAY"
+  }
+ },
+ {
+  "label": "T leaves criteria",
+  "value": {
+   "NextStep": "-",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:33:16.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifH3AAI?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifH3AAI"
+   },
+   "NextStep": "-",
+   "P70When__c": "2026-12-22T02:33:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:33:16.000+0000",
+   "Id": "006i8000003ifH3AAI"
+  }
+ },
+ {
+  "label": "T later",
+  "value": {
+   "NextStep": "-",
+   "P70When__c": "2026-12-22T02:33:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:33:16.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifCDAAY?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifCDAAY"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:39:59.000+0000",
+   "Id": "006i8000003ifCDAAY"
+  }
+ },
+ {
+  "label": "T sooner",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:39:59.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifDpAAI?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifDpAAI"
+   },
+   "NextStep": "-",
+   "P70When__c": null,
+   "LastModifiedDate": "2026-12-20T02:33:16.000+0000",
+   "Id": "006i8000003ifDpAAI"
+  }
+ },
+ {
+  "label": "T cleared",
+  "value": {
+   "NextStep": "-",
+   "P70When__c": null,
+   "LastModifiedDate": "2026-12-20T02:33:16.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifKHAAY?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifKHAAY"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T01:33:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:33:59.000+0000",
+   "Id": "006i8000003ifKHAAY"
+  }
+ },
+ {
+  "label": "T past",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T01:33:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:33:59.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifSLAAY?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifSLAAY"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T01:33:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:34:00.000+0000",
+   "Id": "006i8000003ifSLAAY"
+  }
+ },
+ {
+  "label": "T moved to past",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T01:33:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:34:00.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifVZAAY?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifVZAAY"
+   },
+   "NextStep": "- ran/new",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:02.000+0000",
+   "Id": "006i8000003ifVZAAY"
+  }
+ },
+ {
+  "label": "T description changed",
+  "value": {
+   "NextStep": "- ran/new",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:02.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifTxAAI?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifTxAAI"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:02.000+0000",
+   "Id": "006i8000003ifTxAAI"
+  }
+ },
+ {
+  "label": "T blank then set",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:02.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifQjAAI?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifQjAAI"
+   },
+   "NextStep": "-",
+   "P70When__c": null,
+   "LastModifiedDate": "2026-12-20T02:33:22.000+0000",
+   "Id": "006i8000003ifQjAAI"
+  }
+ },
+ {
+  "label": "T blank",
+  "value": {
+   "NextStep": "-",
+   "P70When__c": null,
+   "LastModifiedDate": "2026-12-20T02:33:22.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifXBAAY?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifXBAAY"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:01.000+0000",
+   "Id": "006i8000003ifXBAAY"
+  }
+ },
+ {
+  "label": "T out and in",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:01.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifYnAAI?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifYnAAI"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:02.000+0000",
+   "Id": "006i8000003ifYnAAI"
+  }
+ },
+ {
+  "label": "U untouched",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:02.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003iflhAAA?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003iflhAAA"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:00.000+0000",
+   "Id": "006i8000003iflhAAA"
+  }
+ },
+ {
+  "label": "U leaves criteria",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:00.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifiTAAQ?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifiTAAQ"
+   },
+   "NextStep": "-",
+   "P70When__c": "2026-12-22T02:33:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:33:47.000+0000",
+   "Id": "006i8000003ifiTAAQ"
+  }
+ },
+ {
+  "label": "U later",
+  "value": {
+   "NextStep": "-",
+   "P70When__c": "2026-12-22T02:33:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:33:47.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003if2YAAQ?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003if2YAAQ"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:02.000+0000",
+   "Id": "006i8000003if2YAAQ"
+  }
+ },
+ {
+  "label": "U sooner",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:02.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifk5AAA?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifk5AAA"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": null,
+   "LastModifiedDate": "2026-12-20T02:34:00.000+0000",
+   "Id": "006i8000003ifk5AAA"
+  }
+ },
+ {
+  "label": "N now",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": null,
+   "LastModifiedDate": "2026-12-20T02:34:00.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ifnJAAQ?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ifnJAAQ"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": null,
+   "LastModifiedDate": "2026-12-20T02:34:00.000+0000",
+   "Id": "006i8000003ifnJAAQ"
+  }
+ },
+ {
+  "label": "N leaves criteria",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": null,
+   "LastModifiedDate": "2026-12-20T02:34:00.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003idNKAAY?fields=NextStep,P70When__c,LastModifiedDate",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003idNKAAY"
+   },
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:01.000+0000",
+   "Id": "006i8000003idNKAAY"
+  }
+ },
+ {
+  "label": "O deactivated",
+  "value": {
+   "NextStep": "- ran/old",
+   "P70When__c": "2026-12-20T02:39:05.000+0000",
+   "LastModifiedDate": "2026-12-20T02:40:01.000+0000"
+  }
+ },
+ {
+  "method": "GET",
+  "path": "query?q=SELECT%20InterviewLabel%2CInterviewStatus%2CCurrentElement%2CCreatedDate%20FROM%20FlowInterview%20WHERE%20InterviewLabel%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "totalSize": 2,
+   "done": true,
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowInterview",
+      "url": "/services/data/v67.0/sobjects/FlowInterview/0Foi8000000EVn7CAG"
+     },
+     "InterviewLabel": "P74 Met_InterviewLabel",
+     "InterviewStatus": "Paused",
+     "CurrentElement": "myWait_myRule_1",
+     "CreatedDate": "2026-12-20T02:33:09.000+0000"
+    },
+    {
+     "attributes": {
+      "type": "FlowInterview",
+      "url": "/services/data/v67.0/sobjects/FlowInterview/0Foi8000000EW3FCAW"
+     },
+     "InterviewLabel": "P74 Once_InterviewLabel",
+     "InterviewStatus": "Paused",
+     "CurrentElement": "myWait_myRule_1",
+     "CreatedDate": "2026-12-20T02:33:39.000+0000"
+    }
+   ]
+  }
+ },
+ {
+  "label": "queue",
+  "value": [
+   [
+    "P74 Met_InterviewLabel",
+    "Paused",
+    "myWait_myRule_1",
+    "2026-12-20T02:33:09.000+0000"
+   ],
+   [
+    "P74 Once_InterviewLabel",
+    "Paused",
+    "myWait_myRule_1",
+    "2026-12-20T02:33:39.000+0000"
+   ]
+  ]
+ },
+ {
+  "label": "time",
+  "value": "2026-12-20T02:43:46Z"
+ }
+]

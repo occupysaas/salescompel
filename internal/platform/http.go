@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"salescompel/internal/duplicates"
 	"salescompel/internal/metadata"
 	"salescompel/internal/records"
 	"strings"
@@ -98,6 +99,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 	}
 	o.throttleLog = newThrottleLog(o.now)
 	o.forwardedIgnored = new(sync.Once)
+	candidateRoutes := setupRoutes(o)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// CLI joins its trailing-slash instance URL with absolute service paths.
 		// Preserve RawPath so encoded slashes inside external IDs remain data.
@@ -145,6 +147,9 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		ctx, cancel := timeBound(r)
 		defer cancel()
 		ctx = records.WithRequestTime(ctx, time.Now())
+		if header := r.Header.Get("Sforce-Duplicate-Rule-Header"); header != "" {
+			ctx = duplicates.WithOptions(ctx, duplicates.ParseHeader(header))
+		}
 		r = r.WithContext(ctx)
 		if strings.HasPrefix(requestPath, soapPartnerPrefix) {
 			servePartnerSOAP(s, o, w, r)
@@ -242,7 +247,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if path == strings.TrimSuffix(apiBase, "/") {
 			if method(w, r, "GET") {
-				writeJSON(w, 200, map[string]string{"sobjects": apiBase + "sobjects", "query": apiBase + "query", "recent": apiBase + "recent", "search": apiBase + "search", "parameterizedSearch": apiBase + "parameterizedSearch", "openapi": apicontract.CandidateOpenAPIPath, "composite": apiBase + "composite", "actions": apiBase + "actions"})
+				writeJSON(w, 200, map[string]string{"sobjects": apiBase + "sobjects", "query": apiBase + "query", "recent": apiBase + "recent", "search": apiBase + "search", "parameterizedSearch": apiBase + "parameterizedSearch", "openapi": apicontract.CandidateOpenAPIPath, "composite": apiBase + "composite", "actions": apiBase + "actions", "process": apiBase + "process"})
 			}
 			return
 		}
@@ -292,6 +297,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveActions(s, ctx, p, o, w, r, parts)
 			return
 		}
+		if parts[0] == "process" && len(parts) == 2 && parts[1] == "approvals" {
+			serveProcessApprovals(s, ctx, p, w, r)
+			return
+		}
 		if parts[0] == "search" || parts[0] == "parameterizedSearch" {
 			serveSearch(s, ctx, p, w, r, parts)
 			return
@@ -328,8 +337,8 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveLeadConvert(s, ctx, p, w, r, parts[2])
 			return
 		}
-		if len(parts) >= 2 && parts[0] == "candidate" && setupRoutes[parts[1]] != nil {
-			setupRoutes[parts[1]](s, p, w, r, parts[2:])
+		if len(parts) >= 2 && parts[0] == "candidate" && candidateRoutes[parts[1]] != nil {
+			candidateRoutes[parts[1]](s, p, w, r, parts[2:])
 			return
 		}
 		if parts[0] == "candidate" && len(parts) >= 2 && len(parts) <= 3 && parts[1] == "recyclebin" {

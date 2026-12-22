@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { personAccountPath } from './person-account.ts';
 import { errorKey, knownError } from '../error-messages.ts';
 import { computed, inject, reactive, ref, watch, nextTick, onBeforeUnmount, useId } from 'vue';
 import { routerViewLocationKey, useRouter, useRoute } from 'vue-router';
@@ -14,6 +15,7 @@ import RecordTypePicker from './RecordTypePicker.vue';
 import FieldInput from './FieldInput.vue';
 import AssignCheckbox from './AssignCheckbox.vue';
 import AppModal from '../app/AppModal.vue';
+import DuplicateDialog from './DuplicateDialog.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 const props = defineProps<{ object: string; id?: string }>();
 const router = useRouter();
@@ -26,6 +28,7 @@ const { close, overDetail } = useRouteModal();
 const state = reactive(new FormState());
 const updatePage = usePageUpdate();
 const modal = ref<InstanceType<typeof AppModal>>();
+const duplicates = ref<InstanceType<typeof DuplicateDialog>>();
 const form = ref<HTMLFormElement>();
 const formId = useId();
 const locale = computed(() => languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US');
@@ -56,9 +59,14 @@ async function load() {
     if (match) {
       const today = sessionDateFormat('sv-SE').format(new Date());
       defaults = newActivityDefaults(kind, object, match[2], today);
+      const who = (view?.value ?? current).query.who;
+      if (object === 'Account' && typeof who === 'string' && /^[a-zA-Z0-9]{15,18}$/.test(who)) defaults.WhoId = who;
     }
   }
   await state.open(props.object, props.id, parent.value, defaults);
+  const redirect = personAccountPath(props.object, state.record);
+  if (redirect) return router.replace(redirect);
+  if (defaults.WhoId && object === 'Account') state.lookupTargets.WhoId = 'Contact';
   if (await updatePage()) focusFirstField();
 }
 watch(() => [props.object, props.id, parent.value, activity.value, parentObject.value], load, { immediate: true });
@@ -67,7 +75,9 @@ async function chooseType(id: string) {
   if (await updatePage()) focusFirstField();
 }
 async function save() {
-  const id = await state.save();
+  let id = await state.save();
+  // A duplicate rule refused the save: show what it found. An alert may be accepted.
+  if (!id && state.duplicates && await duplicates.value?.ask(state.duplicates)) id = await state.save(true);
   if (id) {
     // Edits and creates over a detail return to it; a create over a page opens the new record.
     if (props.id || overDetail.value) await close();
@@ -94,7 +104,8 @@ function cancel() { void discard(); }
         <fieldset :disabled="state.loading || state.saving">
           <p v-if="object === 'OpportunityLineItem'">{{ t('lineItem.priceHint') }}</p>
           <section v-for="(section, index) in state.sections" :key="index" class="p-panel">
-            <h3 v-if="section.useHeading"><bdi>{{ section.heading }}</bdi></h3>
+            <h3 v-if="state.person && index === 0">{{ t('record.personAccount') }}</h3>
+            <h3 v-else-if="section.useHeading"><bdi>{{ section.heading }}</bdi></h3>
             <div v-for="(row, ri) in section.rows" :key="ri" class="layout-row" :style="{ gridTemplateColumns: `repeat(${section.columns}, minmax(0, 1fr))` }">
               <div v-for="(item, ii) in row" :key="ii">
                 <template v-for="name in item.fields" :key="name">
@@ -118,6 +129,7 @@ function cancel() { void discard(); }
       <button v-if="!state.notFound" class="p-primary" type="submit" :form="formId" :disabled="!state.description || state.loading || state.saving">{{ t('action.save') }}</button>
     </template>
   </AppModal>
+  <DuplicateDialog ref="duplicates" />
 </template>
 <style scoped>
 fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
