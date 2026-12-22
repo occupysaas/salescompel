@@ -51,6 +51,12 @@ report names every blocker for your data and metadata.
 
 ## Gaps you're likely to hit
 
+- **Person accounts.** Enablement is permanent. Switching between business
+  and person accounts, merging people and standard person duplicate rules
+  are unsupported. [Load](migration/load.md#person-accounts) discards
+  Contact-only values. [Plan 78](compat/plan-78-person-accounts.md#open-gaps)
+  lists the assumptions still awaiting reference-org verification.
+
 ### Client APIs
 
 - Only API version 65.0 is served. Pin your clients to it; `sf` defaults to
@@ -416,6 +422,14 @@ restrictions are the exception, and the first item below.
   ([`integration-not-run`](migration/dry-run-codes.md#integration-not-run)).
 
 ## What works
+
+Enable [person accounts](compat/plan-78-person-accounts.md) once per tenant
+with `salescompel person-accounts enable --tenant <id>`. Supply LastName and
+set RecordTypeId to the person record type unless it is already your default
+for Account. Edit the Account to update its linked
+Contact. Use PersonContactId for campaign members and contact roles.
+A lead without a company can convert to a person account. The app opens
+the Account from person Contact links.
 
 Since Plan 65, a detail write can fail on its master's validation rule
 (G63-08 closed). Saves prepare the row, run before-save slots and system

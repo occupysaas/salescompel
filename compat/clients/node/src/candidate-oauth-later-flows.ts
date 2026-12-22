@@ -1,3 +1,4 @@
+import { personAccounts } from "./candidate-person-accounts.ts";
 import type { GateContext } from "./candidate-acceptance-preflight.ts";
 import { metadataFlows } from "./candidate-metadata.ts";
 import { dryRunFlows } from "./candidate-dry-run.ts";
@@ -30,4 +31,5 @@ export async function laterOauthFlows(c: GateContext, o: Options) {
   await formulaFieldFlows(c, o);
   await formulaDefaultFlows(c, o);
   await duplicateRuleFlows(c, o);
+  await personAccounts(c, o);
 }

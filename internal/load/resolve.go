@@ -48,6 +48,9 @@ var systemColumns = map[string]bool{"SystemModstamp": true, "LastViewedDate": tr
 // stored fields a load-mode insert can't take (auto-numbers …) are listed
 // as ignored.
 func silentlyDropped(f metadata.Field) bool {
+	if f.Name == "IsPersonAccount" || f.Name == "PersonContactId" {
+		return true
+	}
 	return systemColumns[f.Name] || f.Calculated || f.Compound() || f.NameField && !f.AutoNumber && f.Kind() != fieldtype.AutoNumber
 }
 

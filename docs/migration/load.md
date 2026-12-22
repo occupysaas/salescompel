@@ -41,6 +41,26 @@ has a number in the [compatibility record](../compat/plan-45-data-load.md).
   reference org (G45-16, G45-17).
 - **Metadata deploy cannot be cancelled** while it runs (see "Stopping").
 
+## Person accounts
+
+Run the dry run first. If it reports `person-accounts-disabled`, set Contact
+sharing to Controlled by Parent or set both Account and Contact to Private.
+Then run `salescompel person-accounts enable --tenant <id>` on the target.
+You can repeat the command, but you cannot disable the feature.
+
+Keep both CSV rows and their source IDs. The loader processes Account first.
+It maps the source Contact ID to the generated PersonContactId so dependent
+records can still refer to the person. A skipped `person-contact-merged` row
+is expected. For `person-account-missing`, check Contact.AccountId and fix
+any Account errors before retrying.
+
+Compare the files before loading. Account wins when mirrors differ. Move
+populated Contact-only values such as Phone and Description into suitable
+Account fields or archive them first. The loader discards these values.
+[person-contact-differs](dry-run-codes.md#person-contact-differs) lists
+affected fields and sample rows. Reconciliation reports populated fields
+without mirrors as `load-gap`.
+
 ## Running a load
 
 ```

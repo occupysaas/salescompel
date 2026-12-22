@@ -50,6 +50,7 @@ func (l *Loader) loadReferences(ctx context.Context) error {
 
 // refLoad is one references step in progress.
 type refLoad struct {
+	personCol  int
 	l          *Loader
 	object     string
 	cols       []Column
@@ -72,6 +73,7 @@ func (l *Loader) referenceObject(ctx context.Context, cat metadata.Snapshot, ste
 		return err
 	}
 	rl := &refLoad{l: l, object: o.Name, idCol: -1, checkpoint: checkpoint, counts: counts}
+	rl.personCol = colIndex(header, "IsPersonAccount")
 	deferred := map[string]bool{}
 	for _, d := range step.Deferred {
 		deferred[d] = true
@@ -157,6 +159,10 @@ func (rl *refLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBu
 		return out, nil, nil
 	}
 	out.Kind, out.Code = kindLoaded, ""
+	if rl.object == "Contact" && personRow(r.cells, rl.personCol) {
+		out.Kind = kindAlready
+		return out, nil, nil
+	}
 	data := map[string]any{}
 	var warns []warning
 	for _, c := range rl.cols {

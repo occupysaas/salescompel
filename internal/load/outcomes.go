@@ -137,7 +137,15 @@ func (c *StepCounts) add(o Outcome, warns []warning) {
 	case kindFailed:
 		c.Failed[o.Code]++
 	}
+	personWarned := false
 	for _, w := range warns {
+		if w.code == codeDiffers {
+			c.firstRow(w.code+":"+w.detail, o.Row)
+			if personWarned {
+				continue
+			}
+			personWarned = true
+		}
 		switch w.code {
 		case codeIDRemapped:
 			c.Remapped[w.detail]++

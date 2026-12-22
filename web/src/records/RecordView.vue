@@ -27,6 +27,8 @@ async function saveStage(stage: string) {
   path.value?.restoreFocus(props.state.stageFocusTarget);
 }
 const dialog = ref<InstanceType<typeof DeleteDialog>>();
+const contactId = computed(() => props.state.object === 'Account' && typeof props.state.record.PersonContactId === 'string'
+  ? props.state.record.PersonContactId : undefined);
 const typeName = computed(() => props.state.description ? recordTypeName(props.state.description, props.state.record.RecordTypeId) : undefined);
 const title = computed(() => {
   if (props.state.notFound) return t('app.notFound');
@@ -70,8 +72,9 @@ async function remove() {
       <SalesPath ref="path" v-if="state.object === 'Lead'" mode="lead" :stages="[]" :statuses="state.statuses" :current="String(state.record.Status ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'Status')?.picklistValues" @save="saveStage" />
       <SalesPath ref="path" v-if="state.object === 'Opportunity'" :stages="state.stages" :current="String(state.record.StageName ?? '')" :can-edit="state.canEditStage" :busy="state.savingStage" :labels="state.description.fields.find(f => f.name === 'StageName')?.picklistValues" :error="state.stageError" @save="saveStage" @dialog-open="state.openStageDialog()" @dialog-close="state.stageDialogOpen = false" />
       <LayoutSection v-for="(section, i) in state.sections" :key="`${state.id}:${i}`" :section="section" :description="state.description" :record="state.record" :currency="state.currency" :calculating="state.calculating" />
-      <ActivityLists v-if="activityParents.includes(state.object)" :key="`activities:${state.reloadKey}`" :object="state.object" :id="state.id" :email="String(state.record.Email ?? '')" />
-      <RelatedList v-for="rl in state.related" :key="`${state.reloadKey}:${rl.name}`" :object="state.object" :id="state.id" :related="rl" :currency="state.currency" />
+      <ActivityLists v-if="activityParents.includes(state.object)" :key="`activities:${state.reloadKey}`" :object="state.object" :id="state.id" :person-contact-id="contactId" :email="String(state.record.PersonEmail ?? state.record.Email ?? '')" />
+      <RelatedList v-for="rl in state.related" :key="`${state.reloadKey}:${rl.name}`" :object="contactId && rl.field === 'ContactId' ? 'Contact' : state.object"
+        :id="contactId && rl.field === 'ContactId' ? contactId : state.id" :related="rl"  :currency="state.currency" />
       <NotesAttachmentsList v-if="showNotes" :key="`${state.reloadKey}:notes`" :id="state.id" />
       <section v-if="state.stored.length" class="p-panel" role="note"><h3>{{ t('record.storedHeading') }}</h3><p>{{ t('field.storedHint') }}</p>
         <ul><li v-for="field in state.stored" :key="field.name"><bdi>{{ field.label }} ({{ field.name }})</bdi> — <bdi>{{ field.type }}</bdi></li></ul>

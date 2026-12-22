@@ -234,3 +234,17 @@ func TestExpectCanonicalFailureNotCompared(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestExpectPersonContactGap(t *testing.T) {
+	f := setupExpect(t)
+	f.cat.PersonAccounts = true
+	for i, o := range f.cat.Objects {
+		if o.Name == "Contact" {
+			f.cat.Objects[i].Fields = append(o.Fields, metadata.Field{Name: "IsPersonAccount", Type: "boolean"})
+		}
+	}
+	got := f.row(t, "Contact", "load", []string{"IsPersonAccount", "Phone", "Description", "Fax", "CreatedDate"}, []string{"true", "555", "notes", "", "2020-01-01"})
+	if len(got.Rules) != 2 || got.Rules["Phone"] != CodeLoadGap || got.Rules["Description"] != CodeLoadGap {
+		t.Fatal(got)
+	}
+}

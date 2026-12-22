@@ -229,7 +229,9 @@ export async function provisionLoadTenant(
   tag: string,
 ): Promise<LoadTenant> {
   const id = "00D" + c.runId.slice(0, 12) + "L" + tag + "A";
-  const token = randomBytes(32).toString("hex");
+  // "<org id>!<token>", like the run's admin token: sf org login access-token
+  // refuses any other form.
+  const token = id + "!" + randomBytes(32).toString("hex");
   addSecret(token);
   const command = ownerCommand(c);
   const env = { MIGRATION_DATABASE_URL: c.database };

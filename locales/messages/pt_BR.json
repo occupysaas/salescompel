@@ -1,6 +1,8 @@
 {
   "recordType.choose": "Escolher um tipo de registro",
   "recordType.label": "Tipo de registro",
+  "email.chooseContact": "Escolher um contato",
+  "record.personAccount": "Conta pessoal",
   "recordType.next": "Avançar",
   "quote.new": "Nova cotação",
   "quote.startSync": "Iniciar sincronização",

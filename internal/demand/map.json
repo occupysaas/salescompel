@@ -18,6 +18,7 @@
     {"id": "14", "title": "M10 tracks: Service Cloud and others", "plans": null}
   ],
   "codes": {
+    "person-accounts-disabled": "4",
     "formula-not-live": "1",
     "rollup-not-live": "1",
     "validation-rule-unsupported": "1",

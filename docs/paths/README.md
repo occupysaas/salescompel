@@ -30,6 +30,12 @@ why. It closes [#122](https://github.com/occupysaas/salescompel/issues/122)
 when it merges.
 [Decisions, gaps and tests](../compat/plan-74-process-builder.md).
 
+Plan 78 (Person Accounts, track C) is in progress on branch
+`plan-78-person-accounts`. A PR will follow
+([#140](https://github.com/occupysaas/salescompel/issues/140)). It adds
+tenant enablement, linked Contacts, lead conversion, migration and app support.
+[Decisions and gaps](../compat/plan-78-person-accounts.md).
+
 Plan 79 (email templates and attachments, track C) is implemented on branch
 `plan-79-email-templates`, awaiting review and CI
 ([#141](https://github.com/occupysaas/salescompel/issues/141)). Classic email

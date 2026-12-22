@@ -69,6 +69,13 @@ func (s *saveState) prepareHook(ctx context.Context) error {
 			return dbError(pgx.ErrNoRows)
 		}
 	}
+	if s.object == "Account" && !s.p.Catalog.PersonAccounts {
+		for key := range s.data {
+			if strings.EqualFold(key, "LastName") || strings.EqualFold(key, "FirstName") {
+				return invalid("FEATURENOTENABLED", "Person accounts are not enabled for this organization.")
+			}
+		}
+	}
 	if s.data, err = canonicalFields(s.p, s.object, s.data); err != nil {
 		return err
 	}
@@ -82,7 +89,7 @@ func (s *saveState) prepareHook(ctx context.Context) error {
 		defaultCurrency(s.p, s.o, s.data)
 	}
 	if s.mask[StagePrepare] {
-		if err = Validate(s.p, s.object, s.data, s.op == "create"); err != nil {
+		if err = s.validateHookInput(ctx); err != nil {
 			if s.hook.ValidationError != nil {
 				return s.hook.ValidationError(s.data, err)
 			}
@@ -113,6 +120,15 @@ func (s *saveState) systemBefore(ctx context.Context) error {
 		if err := s.hook.Before(ctx, s.db, s.p, s.op, id, s.data, s.extra); err != nil {
 			return err
 		}
+	}
+	// The generated Account name still participates in final required-field validation.
+	if s.object == "Account" && s.p.Catalog.PersonAccounts && s.data["Name"] != nil {
+		s.supplied["Name"] = s.data["Name"]
+	}
+	// Install the mirror only for enabled tenants so other Account saves
+	// avoid both hook snapshots. Preserve any explicitly registered After.
+	if s.object == "Account" && s.p.Catalog.PersonAccounts && s.hook.After == nil {
+		s.hook.After = accountAfter
 	}
 	// Before acquires parent locks before the snapshot locks a child row.
 	if s.op == "update" && s.hook.After != nil {
@@ -150,6 +166,31 @@ func (s *saveState) createDefaults(ctx context.Context) error {
 		}
 	}
 	s.hidden = defaultsFor(s.p, s.o, s.data, given)
+	// A mirrored checkbox defaults to false. On business Accounts omit
+	// implicit person defaults, leaving explicit values for the hook to refuse.
+	if s.object == "Account" && s.p.Catalog.PersonAccounts {
+		var defaults []string
+		for _, f := range metadata.PersonFieldMap(*s.p.Catalog) {
+			if _, sent := given[f.Account]; sent {
+				continue
+			}
+			_, visible := s.data[f.Account]
+			_, hidden := s.hidden[f.Account]
+			if visible || hidden {
+				defaults = append(defaults, f.Account)
+			}
+		}
+		if len(defaults) > 0 {
+			person, err := personAccountCreateType(ctx, s.db, s.p, s.data)
+			if err != nil || person {
+				return err
+			}
+			for _, name := range defaults {
+				delete(s.data, name)
+				delete(s.hidden, name)
+			}
+		}
+	}
 	return nil
 }
 

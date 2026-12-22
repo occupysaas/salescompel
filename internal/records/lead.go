@@ -2,6 +2,7 @@ package records
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -12,9 +13,13 @@ func init() {
 	registerHook("Lead", h)
 }
 
-// leadBefore refuses an update of a converted lead. A load's update (its
+// leadBefore normalizes blank Company to null when person accounts are enabled.
+// It refuses an update of a converted lead. A load's update (its
 // references phase) may set lookups on a converted lead it loaded as data.
-func leadBefore(ctx context.Context, db database, p Principal, op, id string, _ map[string]any) error {
+func leadBefore(ctx context.Context, db database, p Principal, op, id string, data map[string]any) error {
+	if company, ok := data["Company"].(string); p.Catalog.PersonAccounts && ok && strings.TrimSpace(company) == "" {
+		data["Company"] = nil
+	}
 	if op != "update" || p.Load {
 		return nil
 	}

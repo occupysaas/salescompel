@@ -3,9 +3,11 @@ package records
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
 	"salescompel/internal/soql"
 )
 
@@ -77,10 +79,39 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		result.AccountID, err = t.conversionTarget(ctx, "Account", req.AccountID, false)
 	} else {
 		data := t.mappedLead("Account", lead)
+		// A field hidden by FLS must not turn a business lead into a person.
+		var blankCompany bool
+		if t.catalog.PersonAccounts {
+			if err = t.db.QueryRow(ctx, "SELECT company IS NULL FROM public.leads WHERE tenant_id=$1 AND id=$2", p.Tenant, id).Scan(&blankCompany); err != nil {
+				return result, dbError(err)
+			}
+		}
+		if blankCompany {
+			types, e := customRecordTypes(ctx, t.db, p, "Account")
+			if e != nil {
+				return result, e
+			}
+			data = t.mappedPersonLead(lead)
+			for _, rt := range types {
+				if rt.Available && rt.Person {
+					data["RecordTypeId"] = rt.RecordTypeID
+					break
+				}
+			}
+			if data["RecordTypeId"] == nil {
+				return result, fieldProblem("INVALID_CROSS_REFERENCE_KEY", "No person record type is available.", "RecordTypeId")
+			}
+		}
 		result.AccountID, err = createWithMask(t.loadContext(ctx), t.db, t.principal, maskLeadConvert, "Account", t.conversionFields("Account", data))
 	}
 	if err != nil {
 		return result, err
+	}
+	var personContact string
+	if t.catalog.PersonAccounts {
+		if err = t.db.QueryRow(ctx, "SELECT coalesce(person_contact_id,'') FROM public.accounts WHERE tenant_id=$1 AND id=$2", p.Tenant, result.AccountID).Scan(&personContact); err != nil {
+			return result, dbError(err)
+		}
 	}
 	if req.ContactID != "" {
 		result.ContactID, err = t.conversionTarget(ctx, "Contact", req.ContactID, true)
@@ -91,9 +122,11 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		if err = t.db.QueryRow(ctx, "SELECT account_id FROM public.contacts WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE", p.Tenant, result.ContactID).Scan(&account); err != nil {
 			return result, dbError(err)
 		}
-		if account == nil || *account != result.AccountID {
+		if account == nil || *account != result.AccountID || (personContact != "" && personContact != result.ContactID) {
 			return result, invalid("INVALID_ID_FIELD", "We can't convert the lead because the contact isn't associated with the account.")
 		}
+	} else if personContact != "" {
+		result.ContactID = personContact
 	} else {
 		data := t.mappedLead("Contact", lead)
 		data["AccountId"] = result.AccountID
@@ -111,6 +144,9 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 		campaign, err := t.readableConversionCampaign(ctx, campaigns)
 		if err != nil {
 			return result, err
+		}
+		if company, _ := data["Name"].(string); t.catalog.PersonAccounts && strings.TrimSpace(company) == "" {
+			data["Name"] = personName(lead)
 		}
 		if req.OpportunityName != "" {
 			data["Name"] = req.OpportunityName
@@ -140,7 +176,8 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 	if err := t.moveConversionMembers(ctx, id, result.ContactID); err != nil {
 		return result, err
 	}
-	if req.ContactID != "" && req.OverwriteLeadSource {
+	// Ignore OverwriteLeadSource for person accounts because their Contact is managed by the Account.
+	if req.ContactID != "" && personContact == "" && req.OverwriteLeadSource {
 		if err := t.overwriteContactLeadSource(ctx, result.ContactID, lead); err != nil {
 			return result, err
 		}
@@ -153,7 +190,7 @@ func (t *Tx) convertLead(ctx context.Context, req ConvertRequest) (ConvertResult
 				return result, err
 			}
 		}
-		if req.ContactID == "" {
+		if req.ContactID == "" && personContact == "" {
 			if err := updateWithMask(t.loadContext(ctx), t.db, t.principal, maskLeadConvert, "Contact", result.ContactID, owner); err != nil {
 				return result, err
 			}
