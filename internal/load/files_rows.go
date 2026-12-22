@@ -188,6 +188,9 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 		if err == nil {
 			err = b.ids.Put(ctx, tx, key, s.object.Name, target)
 		}
+		if err == nil {
+			err = b.ids.Touch(ctx, tx, target)
+		}
 		if err != nil {
 			return out, nil, errors.Join(err, rollbackRow(ctx, tx))
 		}

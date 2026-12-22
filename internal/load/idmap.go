@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -73,7 +74,7 @@ func (m *IDMap) LookupKind(ctx context.Context, tx pgx.Tx, sourceID string) (tar
 // Put adds a row. A second target for one source, or a second source for
 // one target, is a unique violation.
 func (m *IDMap) Put(ctx context.Context, tx pgx.Tx, sourceID, object, targetID string) error {
-	return m.insert(ctx, tx, "sc_load.id_map", sourceID, object, targetID)
+	return m.insert(ctx, tx, sourceID, object, targetID, false)
 }
 
 // Bind maps sourceID to targetID unless it is already mapped: a Put when no
@@ -89,20 +90,50 @@ func (m *IDMap) Bind(ctx context.Context, tx pgx.Tx, sourceID, object, targetID 
 	if !used {
 		return m.Put(ctx, tx, sourceID, object, targetID)
 	}
-	return m.insert(ctx, tx, "sc_load.id_alias", sourceID, object, targetID)
+	return m.insert(ctx, tx, sourceID, object, targetID, true)
 }
 
-func (m *IDMap) insert(ctx context.Context, tx pgx.Tx, table, sourceID, object, targetID string) error {
+func (m *IDMap) insert(ctx context.Context, tx pgx.Tx, sourceID, object, targetID string, alias bool) error {
 	id, ok := normalizeID(sourceID)
 	if !ok {
 		return fmt.Errorf("load: malformed source ID %q", sourceID)
 	}
-	_, err := tx.Exec(ctx, "INSERT INTO "+table+"(tenant_id,source_org,source_id,object,target_id,run_id) VALUES($1,$2,$3,$4,$5,$6)",
-		m.tenant, m.sourceOrg, id, object, targetID, m.runID)
+	sql := "INSERT INTO sc_load.id_map(tenant_id,source_org,source_id,object,target_id,run_id,written_at) VALUES($1,$2,$3,$4,$5,$6,now())"
+	if alias {
+		sql = "INSERT INTO sc_load.id_alias(tenant_id,source_org,source_id,object,target_id,run_id) VALUES($1,$2,$3,$4,$5,$6)"
+	}
+	_, err := tx.Exec(ctx, sql, m.tenant, m.sourceOrg, id, object, targetID, m.runID)
 	if err == nil {
-		m.cache[id] = mapped{targetID, object, table == "sc_load.id_alias"}
+		m.cache[id] = mapped{targetID, object, alias}
 	}
 	return err
+}
+
+// Touch records the transaction time used for SystemModstamp by the records layer.
+func (m *IDMap) Touch(ctx context.Context, tx pgx.Tx, targetIDs ...string) error {
+	if len(targetIDs) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE sc_load.id_map SET written_at=now()
+		WHERE tenant_id=$1 AND source_org=$2 AND target_id=ANY($3) AND written_at IS DISTINCT FROM now()`,
+		m.tenant, m.sourceOrg, targetIDs)
+	return err
+}
+
+// WrittenAt returns the last load write, if the mapping has a conflict baseline.
+func (m *IDMap) WrittenAt(ctx context.Context, tx pgx.Tx, sourceID string) (time.Time, bool, error) {
+	id, valid := normalizeID(sourceID)
+	if !valid {
+		return time.Time{}, false, nil
+	}
+	var stamp time.Time
+	err := tx.QueryRow(ctx, `SELECT written_at FROM sc_load.id_map
+		WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3 AND written_at IS NOT NULL`,
+		m.tenant, m.sourceOrg, id).Scan(&stamp)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	return stamp, err == nil, err
 }
 
 // LookupRun finds the target of sourceID only when this run's own pass 1,

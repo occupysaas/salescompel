@@ -110,3 +110,29 @@ func TestDataLoadMigration(t *testing.T) {
 		t.Fatalf("tenant a sees %d, tenant b sees %d", a, b)
 	}
 }
+
+func TestWrittenAtBackfill(t *testing.T) {
+	p := testPool(t)
+	ctx := context.Background()
+	if err := up(ctx, p, manifest()[:44]); err != nil {
+		t.Fatal(err)
+	}
+	productExec(t, p,
+		"INSERT INTO tenants VALUES('loada')",
+		`INSERT INTO sc_load.runs(id,tenant_id,input_hash,source_org,acting_user,phase,state,finished_at) VALUES
+			('r1','loada','h1','org','u','complete','complete','2026-04-03 12:34:56+00'),
+			('r2','loada','h2','org','u','records','running',NULL)`,
+		`INSERT INTO sc_load.id_map(tenant_id,source_org,source_id,object,target_id,run_id) VALUES
+			('loada','org','001000000000001AAA','Account','001000000000001AAA','r1'),
+			('loada','org','001000000000002AAA','Account','001000000000002AAA','r2')`)
+	if err := Up(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	var complete, running bool
+	err := p.QueryRow(ctx, `SELECT
+		(SELECT written_at='2026-04-03 12:34:56+00' FROM sc_load.id_map WHERE run_id='r1'),
+		(SELECT written_at IS NULL FROM sc_load.id_map WHERE run_id='r2')`).Scan(&complete, &running)
+	if err != nil || !complete || !running {
+		t.Fatalf("completed stamp matches: %v, running stamp null: %v, error: %v", complete, running, err)
+	}
+}

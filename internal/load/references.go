@@ -188,6 +188,9 @@ func (rl *refLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBu
 	}
 	err = ops.Update(ctx, rl.object, target, data)
 	if err == nil {
+		if err := b.ids.Touch(ctx, tx, target); err != nil {
+			return out, nil, err
+		}
 		if _, err = tx.Exec(ctx, "RELEASE SAVEPOINT load_row"); err != nil {
 			return out, nil, err
 		}
