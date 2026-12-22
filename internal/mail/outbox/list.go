@@ -135,15 +135,21 @@ func listRecheck(ctx context.Context, tx pgx.Tx, tenant string, c *claimed, to s
 	case !known:
 		return "not-found", nil
 	}
-	var optedOut, bounced bool
+	converted := "false"
+	if object == "Lead" {
+		converted = "is_converted"
+	}
+	var optedOut, bounced, wasConverted bool
 	var email string
-	err = tx.QueryRow(ctx, "SELECT coalesce(has_opted_out_of_email,false),email_bounced_date IS NOT NULL,coalesce(email,'') FROM "+table+" WHERE tenant_id=$1 AND id=$2",
-		tenant, c.person).Scan(&optedOut, &bounced, &email)
+	err = tx.QueryRow(ctx, "SELECT coalesce(has_opted_out_of_email,false),email_bounced_date IS NOT NULL,coalesce(email,''),"+converted+" FROM "+table+" WHERE tenant_id=$1 AND id=$2",
+		tenant, c.person).Scan(&optedOut, &bounced, &email, &wasConverted)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return "not-found", nil
 	case err != nil:
 		return "", err
+	case wasConverted:
+		return "not-eligible", nil
 	case optedOut:
 		return "opted-out", nil
 	case bounced, !strings.EqualFold(strings.TrimSpace(email), strings.TrimSpace(to)):

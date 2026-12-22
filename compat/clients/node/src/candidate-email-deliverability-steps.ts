@@ -4,6 +4,7 @@
 // email-deliverability/<name> and list-email/send in the oauth group, after
 // the Plan 79 template steps. Everything runs against the candidate, never
 // Salesforce; every name and address is the run's own.
+import { provisionLoadTenant } from "./candidate-load-support.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Connection } from "jsforce";
@@ -250,10 +251,11 @@ export async function emailDeliverabilityFlows(c: GateContext, o: Options) {
   };
   const withSubject = (subject: string) => (m: SinkMessage) =>
     sinkHeader(m, "Subject") === subject;
+  const { conn: isolated } = await provisionLoadTenant(c, "M");
   const setLevel = (level: string) =>
-    conn.requestPut(DELIVERABILITY, { accessLevel: level });
+    isolated.requestPut(DELIVERABILITY, { accessLevel: level });
   const levelIs = async (accessLevel: string) =>
-    assert.deepEqual(await conn.request(DELIVERABILITY), {
+    assert.deepEqual(await isolated.request(DELIVERABILITY), {
       accessLevel,
       bounceMailbox: true,
     });
@@ -299,7 +301,7 @@ export async function emailDeliverabilityFlows(c: GateContext, o: Options) {
     const refused = `${tag} level`;
     await withAccessLevel(setLevel, "system", async () => {
       await levelIs("system");
-      const r = await invoke(conn, [
+      const r = await invoke(isolated, [
         {
           emailAddresses: `p80-${lower}-level@example.com`,
           emailSubject: refused,

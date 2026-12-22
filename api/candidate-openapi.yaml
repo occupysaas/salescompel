@@ -14738,6 +14738,7 @@ components:
           enum: [pending, queued, sent, failed, skipped, unknown]
         reason:
           type: [string, "null"]
+          enum: [null, not-found, no-address, opted-out, bounced, not-eligible, sender, access-level, error]
       required: [id, status, reason]
       additionalProperties: false
     CandidateWorkflowRule:

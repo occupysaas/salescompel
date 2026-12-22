@@ -1,18 +1,17 @@
 import { expect, type APIRequestContext } from '@playwright/test';
-import { api, messagesFor, signIn, test } from './helpers/app-session';
+import { api as requestApi, tenantAdmin, messagesFor, signIn, test } from './helpers/app-session';
 import { withReportCleanup } from '../../compat/clients/node/src/candidate-reports-assertions.ts';
 import { deployZip, destructiveZip, wrap } from '../../compat/clients/node/src/metadata-zip.ts';
 import { sinkHeader, waitForSinkMessages } from '../../compat/clients/node/src/smtp-sink-messages.ts';
 
 // Plan 80: in Setup, lower the email access level to system and raise it again; on a Contact whose address
 // bounced, see the warning and confirm the address; choose two Contacts in a list, send them a template as a list
-// email and see both as sent. Changing the level affects every email of the tenant, so the tests run one after the
-// other (the run has one worker) and set the level back to all whatever failed.
+// email and see both as sent.
 test.describe.configure({ mode: 'serial' });
 
 // Deploys over the REST endpoint and waits for the result, as email-template.spec.ts does.
-async function deploy(request: APIRequestContext, zip: Buffer) {
-  const headers = { Authorization: `Bearer ${process.env.CANDIDATE_TOKEN}` };
+async function deployTemplate(request: APIRequestContext, zip: Buffer, token: string) {
+  const headers = { Authorization: `Bearer ${token}` };
   const base = `${process.env.CANDIDATE_URL}/services/data/v65.0/metadata/deployRequest`;
   const started = await request.post(base, { headers, multipart: {
     entity_content: { name: 'entity_content', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ deployOptions: { singlePackage: true, rollbackOnError: true } })) },
@@ -25,12 +24,18 @@ async function deploy(request: APIRequestContext, zip: Buffer) {
   expect(deployResult.success, JSON.stringify(deployResult.details?.componentFailures)).toBe(true);
 }
 
-const level = async (request: APIRequestContext) => (await api(request, 'candidate/emailDeliverability')).accessLevel;
 
-for (const locale of ['en_US', 'iw']) test(`email deliverability journey ${locale}`, async ({ page, request, users }) => {
+
+for (const locale of ['en_US', 'iw']) test(`email deliverability journey ${locale}`, async ({ page, request }) => {
   // Two metadata deploys (up to 60 s each), list mail that the mail worker sends in the background and the page
   // journeys: a deadline only a hang reaches.
   test.setTimeout(420_000);
+  // A lower access level permanently fails queued mail, so isolate this entire journey.
+  const { admin, token } = tenantAdmin('email');
+  const api = (client: APIRequestContext, path: string, method = 'GET', data?: unknown) =>
+    requestApi(client, path, method, data, token);
+  const deploy = (client: APIRequestContext, zip: Buffer) => deployTemplate(client, zip, token);
+  const level = async (client: APIRequestContext) => (await api(client, 'candidate/emailDeliverability')).accessLevel;
   const sink = process.env.SALESCOMPEL_ACCEPTANCE_SMTP_DIR!;
   expect(sink, 'the run sets the SMTP sink directory').toBeTruthy();
   const text = messagesFor(locale);
@@ -51,8 +56,6 @@ for (const locale of ['en_US', 'iw']) test(`email deliverability journey ${local
   let deployed = false;
 
   const cleanup = async () => {
-    // The level first: everything else in the run sends mail.
-    await api(request, 'candidate/emailDeliverability', 'PUT', { accessLevel: 'all' });
     const subjects = people.map(p => `'${subjectOf(p.lastName)}'`).join(', ');
     const found = await api(request, 'query?q=' + encodeURIComponent(`SELECT Id FROM EmailMessage WHERE Subject IN (${subjects})`));
     for (const { Id } of found.records as { Id: string }[]) await api(request, 'sobjects/EmailMessage/' + Id, 'DELETE');
@@ -74,12 +77,12 @@ for (const locale of ['en_US', 'iw']) test(`email deliverability journey ${local
         `<available>true</available><encodingKey>UTF-8</encodingKey><name>${label}</name><subject>P80 web note for {!Contact.LastName}</subject><type>text</type><uiType>Aloha</uiType>`),
     }));
     for (const p of [...people, bounced]) {
-      ({ id: p.id } = await api(request, 'sobjects/Contact', 'POST', { LastName: p.lastName, Email: p.email, OwnerId: users.admin.id }));
+      ({ id: p.id } = await api(request, 'sobjects/Contact', 'POST', { LastName: p.lastName, Email: p.email, OwnerId: admin.id }));
     }
     // A bounce as the server would mark it (D80-11), set through the API.
     await api(request, 'sobjects/Contact/' + bounced.id, 'PATCH', { EmailBouncedDate: '2026-12-01T10:00:00Z', EmailBouncedReason: '550 5.1.1 no such user here' });
     // A view of just this journey's two Contacts. The API token's user creates it and the browser signs in as
-    // users.admin, another user, who sees a Private view only of their own (listviews.List), so it is for Everyone.
+    // admin, another user, who sees a Private view only of their own (listviews.List), so it is for Everyone.
     ({ id: view } = await api(request, 'candidate/sobjects/Contact/listviews', 'POST', {
       developerName: `P80Web_${run}`, label: prefix, visibility: 'Everyone', filterScope: 'Everything',
       filters: [{ field: 'LastName', operation: 'startsWith', value: prefix }],
@@ -88,7 +91,7 @@ for (const locale of ['en_US', 'iw']) test(`email deliverability journey ${local
 
     // Setup → Email access: lower the level to system, then raise it to all again (D80-06).
     // Sign-in returns only to the routes session_http.go allows (no setup page), so open the page after it.
-    await signIn(page, users.admin);
+    await signIn(page, admin);
     await page.goto('/#/setup/email-deliverability');
     await expect(page).toHaveURL(/#\/setup\/email-deliverability$/);
     // The heading is still in the default language here; the locale is chosen next.
@@ -104,7 +107,7 @@ for (const locale of ['en_US', 'iw']) test(`email deliverability journey ${local
       await expect(dialog).toBeVisible();
       await dialog.getByRole('radio', { name: text[`setup.emailDeliverability.level.${to}`], exact: true }).check();
       // Lowering says that waiting mail won't be sent; raising says nothing.
-      await expect(dialog.locator('[data-lower]')).toHaveCount(to === 'system' ? 1 : 0);
+      await expect(dialog.locator('[data-lower]')).toHaveText(to === 'system' ? text['setup.emailDeliverability.lowerWarning']! : '');
       await dialog.getByRole('button', { name: text['action.save'], exact: true }).click();
       await expect(dialog).toBeHidden();
       await expect(current).toHaveText(text[`setup.emailDeliverability.level.${to}`]);
@@ -150,7 +153,10 @@ for (const locale of ['en_US', 'iw']) test(`email deliverability journey ${local
     await mailer.getByLabel(text['email.template'], { exact: true }).selectOption({ label });
     await mailer.locator('[data-send]').click();
     await expect(mailer.locator('[data-result]')).toBeVisible({ timeout: 30_000 });
-    await mailer.getByRole('link', { name: text['listEmail.viewList'], exact: true }).click();
+    const href = await mailer.getByRole('link', { name: text['listEmail.viewList'], exact: true }).getAttribute('href');
+    await mailer.locator('footer').getByRole('button', { name: text['action.close'], exact: true }).click();
+    await expect(page.getByRole('button', { name: text['listEmail.send'], exact: true })).toBeFocused();
+    await page.goto(new URL(href!, page.url()).href);
     await expect(mailer).toBeHidden();
     const detail = page.getByRole('dialog', { name: text['listEmail.detailTitle'] });
     await expect(detail).toBeVisible();

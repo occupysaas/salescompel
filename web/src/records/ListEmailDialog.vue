@@ -5,7 +5,6 @@ import { computed, nextTick, reactive, ref, useId } from 'vue';
 import { t } from '../i18n';
 import AppModal from '../app/AppModal.vue';
 import EmailTemplatePicker from './EmailTemplatePicker.vue';
-import { ApiError } from '../api.ts';
 import { errorKey, unknownCode } from '../error-messages.ts';
 import { errorCode } from './errors.ts';
 import { TemplateState } from './email-template-state.ts';
@@ -33,22 +32,25 @@ function open() {
   void templates.open(true);
   modal.value?.open();
 }
-function close() { if (!sending.value) modal.value?.close(); }
+function close() {
+  if (sending.value) return;
+  modal.value?.close();
+  if (result.value) emit('sent', result.value);
+}
 async function send() {
   if (sending.value || result.value || !templates.chosenId || !props.ids.length) return;
   sending.value = true; error.value = ''; code.value = undefined;
   try {
     const detail = await listEmails.create({ requestId: requestId.value, object: props.object, templateId: templates.chosenId, recipientIds: [...props.ids] });
     result.value = detail;
-    emit('sent', detail);
     sending.value = false;
     await nextTick();
     (resultBox.value?.querySelector<HTMLElement>('a') ?? closeButton.value)?.focus();
   } catch (e) {
-    // The same requestId stays for the retry. The server's reason for a refusal is shown as it came.
+    // The same requestId stays for the retry.
     const c = errorCode(e);
-    if (e instanceof ApiError && e.message && e.message !== e.code && !c.startsWith('REQUEST_LIMIT_EXCEEDED')) error.value = e.message;
-    else { error.value = c.startsWith('REQUEST_LIMIT_EXCEEDED') ? c : t(errorKey(c)); code.value = unknownCode(c); }
+    error.value = c.startsWith('REQUEST_LIMIT_EXCEEDED') ? c : t(errorKey(c));
+    code.value = unknownCode(c);
   } finally { sending.value = false; }
 }
 defineExpose({ open });

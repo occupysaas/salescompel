@@ -148,6 +148,11 @@ func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, 
 		stopRequest()
 		err = permit.Deliver(ctx, msg)
 		commitTimer = time.AfterFunc(emailCommitBound, cancel)
+		// A lost final reply may mean delivery. Keep the log, token and charge to avoid a duplicate retry.
+		if mail.Uncertain(err) {
+			log.Printf("email: uncertain delivery: %s", mail.Category(err))
+			err = nil
+		}
 		if err != nil {
 			// Only the category: never the relay, addresses or reply text.
 			log.Printf("email: send failed: %s", mail.Category(err))

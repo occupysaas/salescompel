@@ -146,6 +146,8 @@ func TestListEmailAllSkipped(t *testing.T) {
 
 func TestListEmailLeads(t *testing.T) {
 	f := newListFixture(t)
+	converted := f.created("Lead", `{"LastName":"Converted","Company":"Co","Email":"converted@example.com"}`)
+	f.sqlAs("UPDATE public.leads SET is_converted=true WHERE tenant_id=$1 AND id=$2", f.tenant, converted)
 	good := f.created("Lead", `{"LastName":"Good","Company":"Co","Email":"lead@example.com"}`)
 	out := f.created("Lead", `{"LastName":"Out","Company":"Co","Email":"lout@example.com","HasOptedOutOfEmail":true}`)
 	bounced := f.created("Lead", `{"LastName":"Bounced","Company":"Co","Email":"lb@example.com"}`)
@@ -153,12 +155,12 @@ func TestListEmailLeads(t *testing.T) {
 	if code, body := f.do("PATCH", "sobjects/Lead/"+bounced, `{"EmailBouncedDate":"2026-12-01T00:00:00.000+0000"}`, false); code != 204 {
 		t.Fatal(code, body)
 	}
-	got := reasons(t, f.post(f.readFixture, listBody("leads-0001", "Lead", f.tpl, good, out, bounced), 201))
-	want := map[string]string{good: "pending/", out: "skipped/opted-out", bounced: "skipped/bounced"}
+	got := reasons(t, f.post(f.readFixture, listBody("leads-0001", "Lead", f.tpl, good, out, bounced, converted), 201))
+	want := map[string]string{converted: "skipped/not-eligible", good: "pending/", out: "skipped/opted-out", bounced: "skipped/bounced"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("recipients %v, want %v", got, want)
 	}
-	f.wantStored(1, 3, 1)
+	f.wantStored(1, 4, 1)
 }
 
 // Every refused body stores nothing and charges nothing.

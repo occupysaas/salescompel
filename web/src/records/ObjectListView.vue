@@ -134,7 +134,7 @@ defineExpose({
     </div>
     <div v-if="selecting" class="list-selection" data-list-selection>
       <p role="status" aria-atomic="true">{{ t('listEmail.selected', { count: selection.count, max: LIST_EMAIL_MAX }) }}</p>
-      <button type="button" :disabled="!selection.count" @click="mailer?.open()">{{ t('listEmail.send') }}</button>
+      <button type="button" :aria-disabled="!selection.count" @click="selection.count && mailer?.open()">{{ t('listEmail.send') }}</button>
       <RouterLink to="/list-emails">{{ t('listEmail.history') }}</RouterLink>
       <p role="status" data-limit>{{ limited ? t('listEmail.limitReached', { max: LIST_EMAIL_MAX }) : '' }}</p>
       <ListEmailDialog ref="mailer" :object="state.object" :ids="selection.ids" @sent="selection.clear(); limited = false" />

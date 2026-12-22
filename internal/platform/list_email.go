@@ -149,6 +149,10 @@ func listEmailHash(object, templateID string, people []string) []byte {
 	return h.Sum(nil)
 }
 
+func canSendList(p Principal) bool {
+	return p.Perms.System().EmailSingle && p.Perms.Object("Task").Create && p.Perms.Object("EmailMessage").Create
+}
+
 // CreateListEmail stores a list email in the order of Plan 80, Task 10: email
 // on, access level, permission, body (bodyErr is its parse error), template,
 // people, store, charge. The rows and the charge are one transaction, and the
@@ -167,7 +171,7 @@ func (s *Store) CreateListEmail(ctx context.Context, p Principal, sender mail.Se
 			}
 			return err
 		}
-		if !p.Perms.System().EmailSingle {
+		if !canSendList(p) {
 			return errListEmailPermission
 		}
 		if bodyErr != nil {

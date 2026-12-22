@@ -3,6 +3,7 @@
 import { computed, ref } from 'vue';
 import { t, language, languages } from '../i18n';
 import { onModalClosed } from '../app/route-modal.ts';
+import { objects } from '../app/catalog.ts';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 import ErrorText from '../app/ErrorText.vue';
 import { failureTime } from '../setup/flow-failures.ts';
@@ -18,7 +19,7 @@ async function load() {
   try {
     const found = await listEmails.list();
     if (current === version) { items.value = found; loaded.value = true; }
-  } catch (e) { if (current === version) error.value = errorCode(e); }
+  } catch (e) { if (current === version) { items.value = []; loaded.value = false; error.value = errorCode(e); } }
   finally { if (current === version) loading.value = false; }
 }
 void load();
@@ -46,7 +47,7 @@ const statusText = (status: string) => { const key = listStatusKey(status); retu
         </tr></thead>
         <tbody><tr v-for="item in items" :key="item.id">
           <th scope="row"><RouterLink :to="`/list-emails/${encodeURIComponent(item.id)}`"><bdi>{{ time(item.createdDate) }}</bdi></RouterLink></th>
-          <td><bdi dir="ltr">{{ item.object }}</bdi></td>
+          <td><bdi>{{ objects.find(o => o.name === item.object)?.label ?? item.object }}</bdi></td>
           <td><bdi>{{ statusText(item.status) }}</bdi></td>
           <td>{{ item.total }}</td><td>{{ item.pending + item.queued }}</td><td>{{ item.sent }}</td>
           <td>{{ item.skipped }}</td><td>{{ item.failed }}</td><td>{{ item.unknown }}</td>

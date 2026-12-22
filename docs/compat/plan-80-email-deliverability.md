@@ -137,7 +137,7 @@ G80-11.
 | D80-14 | The operator's mailbox setting is the only switch. Without it nothing is tracked. | assumed; **differs** from the documented setting per org, on by default | S17; G80-21 |
 | D80-15 | New fields on Contact and Lead: `HasOptedOutOfEmail`, `EmailBouncedDate`, `EmailBouncedReason` (255). The bounce fields can be set on create for Contact and **not for Lead**; everything else on create and update. `HasOptedOutOfEmail` is a checkbox and so has no field-level security here (G80-23); the bounce fields have it. Lead conversion keeps an opt-out. | types and flags documented; the length assumed (summary only); access, layout and conversion assumed | S13, S8. **Changed in Task 1:** the Lead flags. **Changed in Task 2:** access to the opt-out follows the object, not a field permission |
 | D80-16 | An own endpoint for 1 to 200 Contacts or Leads; no `ListEmail` objects. | 200 documented; the endpoint assumed | S10. S14 allows 250 IDs in the SOAP call. Our statuses, assumed: 201 for a new list and for a repeat of the same request; email off 400 `UNKNOWN_EXCEPTION`; a level that blocks user mail 403 `NO_MASS_MAIL_PERMISSION` (single email reports the same code inside its action result); no Send Email 403 `INSUFFICIENT_ACCESS`. A list's ID has the key prefix `0XB`, assumed to be the reference product's for `ListEmail` and not checked against a source |
-| D80-17 | Skipped: people the sender can't read, without a usable address, opted out, or with a bounced address. One record chosen twice gets one message; two people with one address get one each. | opt-out in mass email, and that a list email drops duplicate and invalid recipients: documented; opt-out and bounce in list email, and one address on two records: documented (S9, read 2026-12-21); hidden fields assumed | S14, S13, S9. S9's email privacy rules need the Individual object, which we don't have |
+| D80-17 | Skipped: converted leads and people the sender can't read, without a usable address, opted out, or with a bounced address. One record chosen twice gets one message; two people with one address get one each. | opt-out in mass email, and that a list email drops duplicate and invalid recipients: documented; opt-out and bounce in list email, and one address on two records: documented (S9, read 2026-12-21); hidden fields assumed | S14, S13, S9. S9's email privacy rules need the Individual object, which we don't have |
 | D80-18 | `MassEmail`: 5,000 addresses per UTC day, apart from `SingleEmail`; the operator can set another number. A list that doesn't fit is refused as a whole with `MASS_MAIL_LIMIT_EXCEEDED`. | the number, the GMT day, counting each address, the `/limits` entry and the code documented; refusing the whole list documented (S10, 000390814); its HTTP status 400 assumed; that `/limits` counts list email, and the operator's setting, assumed | S15, S16, S14, S10. **Changed in Task 1:** the plan had single email's code. **Conflict:** one article of S10 uses the org's time zone; we follow S16. Trial and developer orgs get 10 (S16); our default is a licensed org's |
 | D80-19 | At most one message per person. If it can't be known whether the server took the message, the person ends as `unknown` and isn't sent to again. A person found opted out, bounced or deleted at the handover is skipped, a bounce there always as `not-eligible`, because the sender's field access isn't known at that point. | assumed; the lost reply documented | R2 |
 | D80-20 | A list is `Running`, then `Sent`. Each person has a status and a reason. Lists are kept for 90 days, and longer while a person still waits for delivery. After that, the same `requestId` stores a new list. | the two names documented; the rest assumed | S13. Our count of sent mail leaves skipped people out, while `TotalSent` includes them |
@@ -246,6 +246,22 @@ task notes hold the details.
     most once an hour. A server that gives one UID to two messages fails the
     round. Format characters such as bidirectional overrides become spaces in
     `EmailBouncedReason`.
+
+## Review decisions and remaining gaps
+
+- List email requires Send Email and Create on Task and EmailMessage. A
+  converted Lead is ineligible at creation, preparation and handover.
+- D80-17 permits the sender to learn that a visible recipient is ineligible
+  for delivery. For a Contact with a usable address and no opt-out, this can
+  imply a hidden bounce. The response never discloses a hidden bounce date
+  or reason. This tradeoff preserves per-person delivery outcomes.
+- If the SMTP relay may have accepted an emailSimple message, keep the log,
+  bounce token and charge and report success to prevent duplicate retries.
+- The shared POP3 mailbox still stops polling over 100,000 messages. See
+  the mailbox maintenance instructions in docs/deployment.md. Automatic
+  cleanup of unrelated mail remains out of scope.
+- List email history does not yet identify senders by name. Invalid inputs
+  use the localized generic error for their code.
 
 ## Not checked
 

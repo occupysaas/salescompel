@@ -133,11 +133,11 @@ test('other objects, a user who may not send, email off or unreadable settings: 
 
 test('the header checkbox chooses the loaded rows; the choice stays when more load and goes when the view changes', async ctx => {
   const m = await mountList(ctx, 'Contact', { more: people(4, 6) });
-  assert.equal(button(m.root, 'listEmail.send')!.props.disabled, true, 'nothing chosen, nothing to send');
+  assert.equal(button(m.root, 'listEmail.send')!.props['aria-disabled'], true, 'nothing chosen, nothing to send');
   await m.all(true);
   assert.deepEqual(m.checked(), [true, true, true]);
   assert.equal(m.header()!.props.checked, true);
-  assert.equal(button(m.root, 'listEmail.send')!.props.disabled, false);
+  assert.equal(button(m.root, 'listEmail.send')!.props['aria-disabled'], false);
   await m.state.more(); await flush();
   assert.equal(m.rowBoxes().length, 6);
   assert.deepEqual(m.checked(), [true, true, true, false, false, false]);
@@ -215,7 +215,8 @@ const created = (body: string) => {
 async function openDialog(ctx: Ctx, answer: Answer, english = false) {
   const m = await mountList(ctx, 'Contact', { answer, english });
   await m.toggle(2); await m.toggle(0);
-  button(m.root, english ? (await readCatalog('en_US'))['listEmail.send']! : 'listEmail.send')!.props.onClick(); await flush();
+  const opener = button(m.root, english ? (await readCatalog('en_US'))['listEmail.send']! : 'listEmail.send')!;
+  opener.focus(); opener.props.onClick(); await flush();
   const dialog = m.dialog();
   const choose = async () => { dialog.find('select')[0]!.props.onChange({ target: { value: templates[0]!.Id } }); await Vue.nextTick(); };
   const submit = async () => { dialog.find('form')[0]!.props.onSubmit({ preventDefault() {} }); await flush(); };
@@ -235,6 +236,9 @@ test('Send posts exactly the request, the object, the template and the chosen ID
   assert.deepEqual(Object.keys(posted).sort(), ['object', 'recipientIds', 'requestId', 'templateId']);
   assert.deepEqual({ ...posted, requestId: '' }, { requestId: '', object: 'Contact', templateId: templates[0]!.Id, recipientIds: [personId(3), personId(1)] });
   assert.match(posted.requestId, /^[A-Za-z0-9-]{8,64}$/);
+  assert.deepEqual(d.checked(), [true, false, true]);
+  button(d.dialog, 'action.close')!.props.onClick(); await flush();
+  assert.equal(d.focused(), button(d.root, 'listEmail.send'));
   assert.deepEqual(d.checked(), [false, false, false], 'a sent list clears the choice');
 });
 
@@ -248,7 +252,7 @@ test('a retry after an error keeps the requestId; closing and opening again make
   assert.equal(d.dialog.open, true, 'an error keeps the dialog open');
   await d.submit();
   const alert = d.dialog.find('p').find(p => p.props.role === 'alert');
-  assert.equal(text(alert!).trim(), 'Over the daily limit for list email.', 'the server’s reason is shown as it came');
+  assert.equal(text(alert!).trim(), 'error.MASS_MAIL_LIMIT_EXCEEDED');
   const [first, second] = d.posts();
   assert.equal(first.requestId, second.requestId);
   button(d.dialog, 'action.cancel')!.props.onClick(); await flush();
@@ -309,7 +313,7 @@ async function mountPage(ctx: Ctx, path: string, component: string, props: Recor
   const shell = await mountSfc(`/src/records/${component}.vue`, props, ctx, server, app => { app.use(router); app.provide(matchedRouteKey, Vue.computed(() => record)); });
   ctx.after(() => { delete (globalThis as any).window; });
   await flush();
-  return { ...shell, requests };
+  return { ...shell, requests, router };
 }
 
 const allStates = view({ id: '0LE000000000002AAA', status: 'Sent', total: 15, sent: 1, failed: 1, unknown: 1, skipped: 11, pending: 1, queued: 1, recipients: [
@@ -385,4 +389,34 @@ test('the list emails are a page and a list is a full-page modal over it', () =>
   assert.equal(detail.matched.at(-1)!.path, '/list-emails/:id');
   assert.equal(detail.matched.at(-1)!.meta.modal, 'full');
   assert.equal(detail.params.id, '0LE000000000001AAA');
+});
+
+for (const detail of [true, false]) test(`failed refresh clears stale list email ${detail ? 'detail' : 'history'} and offers retry`, async ctx => {
+  const row = allStates;
+  let fail = false;
+  const path = '/list-emails/' + row.id;
+  const page = await mountPage(ctx, detail ? path : '/list-emails', detail ? 'ListEmailDetail' : 'ListEmails',
+    detail ? { id: row.id } : {}, () => fail ? Response.json([], { status: 500 }) : Response.json(detail ? row : [row]));
+  assert.ok(page.root.find('table').length);
+  fail = true;
+  if (detail) button(page.root, 'listEmail.refresh')!.props.onClick();
+  else { await page.router.push(path); await page.router.push('/list-emails'); }
+  await flush();
+  assert.equal(page.root.find('table').length, 0);
+  assert.ok(button(page.root, 'app.retry'));
+});
+
+test('X and Escape both confirm before discarding unsaved list-email changes', async ctx => {
+  const m = await openDialog(ctx, () => undefined);
+  await m.choose();
+  for (const action of ['X', 'Escape']) {
+    if (action === 'X') m.dialog.find('button')[0]!.props.onClick();
+    else m.dialog.props.onCancel({ preventDefault() {} });
+    await flush();
+    const confirm = m.root.find('dialog').find(d => d.open && d !== m.dialog);
+    assert.ok(confirm, action);
+    button(confirm, 'form.keepEditing')!.props.onClick();
+    await flush();
+    assert.equal(m.dialog.open, true);
+  }
 });

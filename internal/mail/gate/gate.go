@@ -26,7 +26,8 @@ const (
 // is safe to log and to store.
 var ErrBlocked = errors.New("blocked by the email access level")
 
-// errUsed guards against a second message on one authorization.
+// TestOnlyGateSends checks that production callers go through the gate.
+// errUsed only catches accidental reuse of the same permit.
 var errUsed = errors.New("email permit already used")
 
 // Gate hands messages to a transport.

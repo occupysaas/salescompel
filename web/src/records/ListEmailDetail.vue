@@ -6,6 +6,7 @@ import { t, language, languages } from '../i18n';
 import { useRouteModal } from '../app/route-modal.ts';
 import { usePageUpdate } from '../app/page-update.ts';
 import AppModal from '../app/AppModal.vue';
+import { objects } from '../app/catalog.ts';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 import ErrorText from '../app/ErrorText.vue';
 import { ApiError } from '../api.ts';
@@ -28,7 +29,8 @@ async function load() {
     if (current === version) detail.value = found;
   } catch (e) {
     if (current !== version) return;
-    if (e instanceof ApiError && e.status === 404) { detail.value = null; notFound.value = true; }
+    detail.value = null;
+    if (e instanceof ApiError && e.status === 404) notFound.value = true;
     else error.value = errorCode(e);
   } finally { if (current === version) loading.value = false; }
   if (current === version) await updatePage();
@@ -46,10 +48,9 @@ const record = (id: string) => `/r/${encodeURIComponent(detail.value?.object ?? 
       <template v-if="detail">
         <p><button type="button" :disabled="loading" @click="load()">{{ t('listEmail.refresh') }}</button>
           <LoadingSpinner v-if="loading" inline /></p>
-        <p v-if="error" role="alert" class="p-error"><ErrorText :code="error" /></p>
         <dl class="list-email-facts">
           <dt>{{ t('listEmail.created') }}</dt><dd><bdi>{{ created }}</bdi></dd>
-          <dt>{{ t('listEmail.object') }}</dt><dd><bdi dir="ltr">{{ detail.object }}</bdi></dd>
+          <dt>{{ t('listEmail.object') }}</dt><dd><bdi>{{ objects.find(o => o.name === detail?.object)?.label ?? detail.object }}</bdi></dd>
           <dt>{{ t('listEmail.listStatusLabel') }}</dt><dd><bdi>{{ listStatus(detail.status) }}</bdi></dd>
           <dt>{{ t('listEmail.total') }}</dt><dd>{{ detail.total }}</dd>
           <dt>{{ t('listEmail.toSend') }}</dt><dd>{{ detail.pending + detail.queued }}</dd>

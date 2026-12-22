@@ -33,6 +33,7 @@ async function mountAt(ctx: Parameters<typeof mountSfc>[2], path: string, answer
     if (!to) return Response.json({ accessToken: 'mock', expiresIn: 300, user: { id: 'u' } });
     const method = init?.method ?? 'GET', body = init?.body === undefined ? undefined : String(init.body);
     requests.push({ call: `${method} ${to}`, ...(body === undefined ? {} : { body }) });
+    if (to === 'candidate/email/settings') return Response.json({ enabled: true, sendEmail: true });
     return to === at ? answer(method, body) : Response.json([{ errorCode: 'NOT_FOUND' }], { status: 404 });
   });
   const server = await startServer(ctx);
@@ -50,12 +51,12 @@ async function mountAt(ctx: Parameters<typeof mountSfc>[2], path: string, answer
   await flush();
   const dialogs = shell.root.find('dialog'), dialog = dialogs.find(d => d.find('form').length)!;
   return {
-    ...shell, router, requests, dialog, address: () => router.currentRoute.value.fullPath,
+    ...shell, router, requests, dialog, server, address: () => router.currentRoute.value.fullPath,
     current: () => label(shell.root.find('strong')[0]!),
     mailbox: () => label(shell.root.findAll(el => el.props['data-mailbox'] !== undefined)[0]!),
     radios: () => dialog.find('input'),
     choose: async (i: number) => { dialog.find('input')[i]!.props.onChange(); await Vue.nextTick(); },
-    note: () => dialog.findAll(el => el.props['data-lower'] !== undefined).length > 0,
+    note: () => !!label(dialog.findAll(el => el.props['data-lower'] !== undefined)[0]!),
     alert: () => dialog.find('p').filter(p => p.props.role === 'alert').map(label),
     submit: async () => { await dialog.find('form')[0]!.props.onSubmit({ preventDefault() {} }); await flush(); },
   };
@@ -158,4 +159,30 @@ test('Email access is a page of its own', () => {
   const found = router.resolve(page);
   assert.equal(found.matched.at(-1)!.components!.default, marker);
   assert.equal(found.matched.at(-1)!.meta.modal, undefined, 'not a modal');
+});
+
+test('X and Escape both confirm before discarding unsaved email-deliverability changes', async ctx => {
+  const m = await mountAt(ctx, editor, levels({ accessLevel: 'all', bounceMailbox: false }));
+  await m.choose(1);
+  for (const action of ['X', 'Escape']) {
+    if (action === 'X') m.dialog.find('button')[0]!.props.onClick();
+    else m.dialog.props.onCancel({ preventDefault() {} });
+    await flush();
+    const confirm = m.root.find('dialog').find(d => d.open && d !== m.dialog);
+    assert.ok(confirm, action);
+    button(confirm, 'form.keepEditing')!.props.onClick();
+    await flush();
+    assert.equal(m.dialog.open, true);
+  }
+});
+
+test('saving a new level invalidates the session email settings', async ctx => {
+  const m = await mountAt(ctx, editor, levels({ accessLevel: 'all', bounceMailbox: true }));
+  const { loadEmailSettings } = await m.server.ssrLoadModule('/src/records/email-state.ts');
+  await loadEmailSettings();
+  await loadEmailSettings();
+  await m.choose(1);
+  await m.submit();
+  await loadEmailSettings();
+  assert.equal(m.requests.filter(r => r.call === 'GET candidate/email/settings').length, 2);
 });

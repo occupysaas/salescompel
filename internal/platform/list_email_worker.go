@@ -114,7 +114,7 @@ func (s *Store) prepareListTurn(ctx context.Context, p Principal, t listTurn, no
 	if err != nil {
 		return err
 	}
-	if !p.Perms.System().EmailSingle {
+	if !canSendList(p) {
 		return errListSender
 	}
 	if err := gate.Check(ctx, s.tx, p.Tenant, gate.User); errors.Is(err, gate.ErrBlocked) {
@@ -122,16 +122,16 @@ func (s *Store) prepareListTurn(ctx context.Context, p Principal, t listTurn, no
 	} else if err != nil {
 		return err
 	}
-	people, err := listEligibility(ctx, s, p, t.object, []string{t.person})
+	addresses, err := listReadable(ctx, s, p, t.object, []string{t.person})
+	if err != nil {
+		return err
+	}
+	people, err := classifyList(ctx, s, p, t.object, []string{t.person}, addresses)
 	if err != nil {
 		return err
 	}
 	if reason := people[0].Reason; reason != nil {
 		return listEnd(ctx, s.tx, p.Tenant, t, "skipped", *reason, now)
-	}
-	addresses, err := listReadable(ctx, s, p, t.object, []string{t.person})
-	if err != nil {
-		return err
 	}
 	// One address in To, no Cc or Bcc, merged as the sender (D80-22).
 	in := emailInput{To: []string{addresses[t.person]}, TemplateID: t.template, RecipientID: t.person, Log: true}

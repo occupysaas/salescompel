@@ -12,6 +12,7 @@ import { usePageUpdate } from '../app/page-update.ts';
 import AppModal from '../app/AppModal.vue';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 import RequestError from '../app/RequestError.vue';
+import { resetEmailSettings } from '../records/email-state.ts';
 import { ACCESS_LEVELS, EmailDeliverabilityState, emailDeliverabilityApi, explainKey, levelKey, lowers, type AccessLevel } from './email-deliverability-api.ts';
 const props = defineProps<{ state?: EmailDeliverabilityState }>();
 const state = reactive(props.state ?? new EmailDeliverabilityState(emailDeliverabilityApi(), t)) as EmailDeliverabilityState;
@@ -50,7 +51,10 @@ const ended = ref(false);
 onBeforeUnmount(onSessionEnded(() => { ended.value = true; }));
 const { discard, closed } = useModalLeaveGuard({ requestClose: async () => await modal.value?.requestClose() ?? true, dirty: () => dirty.value, close, skip: () => ended.value });
 async function save() {
-  if (choice.value !== stored.value && await state.save(choice.value)) await discard();
+  if (choice.value !== stored.value && await state.save(choice.value)) {
+    resetEmailSettings();
+    await discard();
+  }
 }
 </script>
 <template>
@@ -80,7 +84,7 @@ async function save() {
             <p :id="`${id}-${level}-hint`" class="hint">{{ t(explainKey(level)) }}</p>
           </div>
         </fieldset>
-        <p v-if="lower" class="lower" role="status" data-lower>{{ t('setup.emailDeliverability.lowerWarning') }}</p>
+        <p class="lower" role="status" data-lower>{{ lower ? t('setup.emailDeliverability.lowerWarning') : '' }}</p>
       </form>
       <template #footer>
         <button type="button" :disabled="state.saving" @click="discard">{{ t('action.cancel') }}</button>

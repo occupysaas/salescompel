@@ -192,3 +192,16 @@ func TestListEmailOverview(t *testing.T) {
 		t.Fatalf("oldest %v", oldest)
 	}
 }
+
+func TestListRequiresLoggingPermissions(t *testing.T) {
+	for _, object := range []string{"Task", "EmailMessage"} {
+		t.Run(object, func(t *testing.T) {
+			f := newListFixture(t)
+			sender := f.newUser("list-no-create", "Standard User")
+			contact := f.created("Contact", `{"LastName":"A","Email":"a@example.com"}`)
+			setProfileObject(t, f.writeFixture, object, "permissions_create=false")
+			wantListError(t, f.post(sender, listBody("no-create-1", "Contact", f.tpl, contact), 403), "INSUFFICIENT_ACCESS")
+			f.wantStored(0, 0, 0)
+		})
+	}
+}

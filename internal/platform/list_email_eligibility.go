@@ -25,6 +25,10 @@ func listEligibility(ctx context.Context, s *Store, p Principal, object string, 
 	if err != nil {
 		return nil, err
 	}
+	return classifyList(ctx, s, p, object, ids, addresses)
+}
+
+func classifyList(ctx context.Context, s *Store, p Principal, object string, ids []string, addresses map[string]string) ([]listRecipient, error) {
 	marks, err := listMarks(ctx, s, p, object, ids)
 	if err != nil {
 		return nil, err
@@ -42,6 +46,8 @@ func listEligibility(ctx context.Context, s *Store, p Principal, object string, 
 		switch {
 		case !readable || !exists:
 			reason = listNotFound
+		case mark.converted:
+			reason = listNotEligible
 		case !bareAddress(address):
 			reason = listNoAddress
 		case mark.optedOut:
@@ -92,7 +98,7 @@ func listReadable(ctx context.Context, s *Store, p Principal, object string, ids
 }
 
 // listMark is a person's opt-out and bounce, read with system access.
-type listMark struct{ optedOut, bounced bool }
+type listMark struct{ optedOut, bounced, converted bool }
 
 // listMarks reads the opt-out and the bounce of each existing ID in the
 // tenant's transaction, with row-level security in force and without the
@@ -111,7 +117,11 @@ func listMarks(ctx context.Context, s *Store, p Principal, object string, ids []
 		return nil, err
 	}
 	optOutColumn, bounceColumn := pgx.Identifier{optOut.Column}.Sanitize(), pgx.Identifier{bounce.Column}.Sanitize()
-	rows, err := s.tx.Query(ctx, "SELECT id,coalesce("+optOutColumn+",false),"+bounceColumn+" IS NOT NULL FROM "+o.TableSQL()+
+	converted := "false"
+	if object == "Lead" {
+		converted = "is_converted"
+	}
+	rows, err := s.tx.Query(ctx, "SELECT id,coalesce("+optOutColumn+",false),"+bounceColumn+" IS NOT NULL,"+converted+" FROM "+o.TableSQL()+
 		" WHERE tenant_id=$1 AND id=ANY($2::text[])", p.Tenant, ids)
 	if err != nil {
 		return nil, err
@@ -121,7 +131,7 @@ func listMarks(ctx context.Context, s *Store, p Principal, object string, ids []
 	for rows.Next() {
 		var id string
 		var m listMark
-		if err := rows.Scan(&id, &m.optedOut, &m.bounced); err != nil {
+		if err := rows.Scan(&id, &m.optedOut, &m.bounced, &m.converted); err != nil {
 			return nil, err
 		}
 		out[id] = m

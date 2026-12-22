@@ -283,8 +283,8 @@ while another client holds the mailbox; after 15 minutes of that the log says
 so, at most once an hour. The server deletes only mail to one
 of its tracked return addresses, once it has handled it, also when the
 message turned out not to be a failure report. Other mail stays: its number
-is logged at most once an hour, and it is never read past its header. Empty
-it by hand now and then. At more than 100,000 messages the server stops
+is logged at most once an hour, and it is never read past its header. Monitor mailbox size and remove unrelated mail regularly. Spam to
+the bare bounce address counts toward the limit for all tenants. At more than 100,000 messages the server stops
 polling and logs that the mailbox needs emptying. Return addresses are kept
 for 30 days; a report that comes later is deleted without a mark.
 
