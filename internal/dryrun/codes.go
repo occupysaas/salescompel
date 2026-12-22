@@ -84,4 +84,5 @@ var Codes = map[string]string{
 	"value-unlisted":    "Values that are not in the field's picklist but are allowed.",
 	"id-column-missing": "The file has no Id column, so a load cannot tell whether a row was loaded before and skips its rows.",
 	"package-column":    "The column belongs to a package that does not run, which is already reported.",
+	"object-calculated": "SalesCompel calculates this object's rows itself, so the file is not loaded.",
 }

@@ -175,6 +175,14 @@ func setupObjectAccess(s SystemPerms, object string) ObjectAccess {
 		api := s.APIEnabled || s.ManageUsers || s.ViewAllData
 		return ObjectAccess{Read: api, Create: api, Edit: api, Delete: api}
 	}
+	if metadata.IsForecastObject(object) {
+		// Every API user reads the forecast objects; the access predicate
+		// limits the rows to the user's part of the role hierarchy. Managers
+		// write adjustments; the write rules decide which (D81-07, D81-08).
+		api := s.APIEnabled || s.ManageUsers || s.ViewAllData
+		write := api && metadata.IsForecastAdjustment(object)
+		return ObjectAccess{Read: api, Create: write, Edit: write, Delete: write, ViewAll: s.ViewAllData}
+	}
 	if metadata.IsApprovalObject(object) {
 		// Every API user reads the approval objects; the access predicate
 		// limits requests to records the user can read. An admin or the

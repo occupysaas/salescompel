@@ -76,6 +76,12 @@ call subflows and send email, and failed flow runs are listed in Setup and
 reported by email. Other core actions stay refused.
 [Decisions, gaps and tests](../compat/plan-71-subflows-actions.md).
 
+Plan 81 (Collaborative forecasting, track C) is implemented on branch
+`plan-81-forecasting` and awaits review. It was built without an org to
+observe and with a design the maintainer has not reviewed yet.
+[Design](../superpowers/specs/2026-12-20-plan-81-forecasting-design.md),
+[decisions and gaps](../compat/plan-81-forecasting.md).
+
 Plan 83 (delta extraction, track D) merged on 2026-12-22
 ([#172](https://github.com/occupysaas/salescompel/pull/172)).
 `extract --since` writes a delta bundle with the changed and deleted records,

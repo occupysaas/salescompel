@@ -464,6 +464,13 @@ A CSV file is for an object that SalesCompel does not have, and it has no rows.
 
 **To remove it:** Nothing is needed.
 
+## object-calculated
+
+A CSV file is for an object whose rows SalesCompel calculates itself: `ForecastingItem` (from the opportunities, the role hierarchy and the manager adjustments) and `Period` (calendar months, quarters and years).
+
+**After a load:** The file is not loaded and nothing is lost: the forecast numbers come from the loaded opportunities, quotas and adjustments. They can differ from the source where SalesCompel forecasts differently (see the [record](../compat/plan-81-forecasting.md#gaps)). This is info.
+
+**To remove it:** Nothing is needed. Leave the file out of the export if you like.
 ## person-accounts-disabled
 
 The export has person accounts, and person accounts are not turned on. Run: `salescompel person-accounts enable --tenant <tenant>`
@@ -694,6 +701,14 @@ The users file maps the source user to `skip`.
 **After a load:** The user is not created, and records that user owns belong to the acting user (`--as`). This is a warning.
 
 **To remove it:** Map the user to `create` or a username.
+
+## forecast-type-unmapped
+
+A forecast type in the input has no match. SalesCompel forecasts opportunity revenue by close date (`OpportunityRevenue`); quantity, split, product family and territory forecast types don't exist.
+
+**After a load:** The quotas and manager adjustments of that type are not loaded; their rows fail with an unresolved reference. This is a warning, counted once per forecast type.
+
+**To remove it:** Leave that type's `ForecastingQuota` and `ForecastingAdjustment` rows out of the input, or accept that they are not loaded.
 
 ## profile-mapped
 

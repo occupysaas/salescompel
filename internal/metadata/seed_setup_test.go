@@ -18,10 +18,16 @@ func TestSetupObjectsMatchSpec(t *testing.T) {
 		// Plan 34 sharing objects.
 		"UserRole": {"00E", true, true, true}, "Group": {"00G", true, true, true},
 		"GroupMember": {"011", true, false, true}, "AccountShare": {"00r", true, true, true},
-		"ContactShare":     {"03s", true, true, true},
-		"OpportunityShare": {"00t", true, true, true},
-		"OpportunityStage": {"01J", false, false, false},
-		"LeadStatus":       {"01g", false, false, false},
+		"ContactShare": {"03s", true, true, true},
+		// Plan 81: periods and forecast items are calculated; the one
+		// forecast type can be renamed and switched off.
+		"Period": {"026", false, false, false}, "ForecastingItem": {"0Dc", false, false, false},
+		"ForecastingType":       {"0Db", false, true, false},
+		"ForecastingQuota":      {"0J9", true, true, true},
+		"ForecastingAdjustment": {"0Ja", true, true, true},
+		"OpportunityShare":      {"00t", true, true, true},
+		"OpportunityStage":      {"01J", false, false, false},
+		"LeadStatus":            {"01g", false, false, false},
 		// Plan 75: approval processes.
 		"ProcessDefinition": {"04a", false, false, false}, "ProcessInstance": {"04g", false, false, false},
 		"ProcessInstanceStep": {"04h", false, false, false}, "ProcessInstanceWorkitem": {"04i", false, true, false},

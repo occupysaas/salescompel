@@ -24,6 +24,7 @@ var codeMessages = map[string]string{
 	codeUnresolved:           "A reference names a record that was not loaded.",
 	codeIDColumnMissing:      "The file has no Id column, so its rows cannot be loaded once only.",
 	codeSourceDeleted:        "The row was deleted in the source.",
+	"forecast-type-unmapped": "A forecast type has no match (only opportunity revenue is forecast); its quotas and adjustments are not loaded.",
 	codeMerged:               "The source Contact maps to the Contact created with its person account.",
 	codeDiffers:              "The listed Contact values differ from the Account or have no Account mirror. The Account values were kept.",
 	codeMissingAccount:       "AccountId does not map to a loaded person account.",

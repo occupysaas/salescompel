@@ -174,6 +174,7 @@ func SetupObjects() []Object {
 		{Name: "FieldPermissions", Label: "Field Permissions", PluralLabel: "Field Permissions", Table: "field_permissions", Prefix: "01k", Fields: fieldPerms, Createable: true, Updateable: true, Deletable: true},
 		{Name: "PermissionSetAssignment", Label: "Permission Set Assignment", PluralLabel: "Permission Set Assignments", Table: "permission_set_assignments", Prefix: "0Pa", Fields: assignment, Createable: true, Deletable: true},
 	}
+	objects = append(objects, forecastSetupObjects()...)
 	objects = append(objects, sharingObjects()...)
 	objects = append(objects, opportunityStageObject(), leadStatusObject(), assignmentRuleObject(), recordTypeObject(), emailTemplateObject())
 	objects = append(objects, approvalSetupObjects()...)

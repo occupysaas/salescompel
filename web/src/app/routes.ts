@@ -51,6 +51,7 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'setup/email-deliverability', component: components.emailDeliverability ?? {} },
       { path: 'setup/workflow-rules/:id', component: components.workflowRuleDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
       { path: 'setup/assignment-rules/:id', component: components.assignmentRuleDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
+      { path: 'forecasts', component: components.forecasts ?? {} },
       { path: 'recycle-bin', component: components.recycleBin ?? {} },
       { path: 'unavailable', component: components.unavailable ?? {} },
       { path: ':pathMatch(.*)*', name: 'not-found', component: components.notFound ?? {} },

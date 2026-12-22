@@ -35,6 +35,11 @@ has a number in the [compatibility record](../compat/plan-45-data-load.md).
 - **Quote lines** are not paired with opportunity lines (G45-14).
 - **Bulk API and multipart** with blob columns are not observed in the
   reference org (G45-16, G45-17).
+- **Forecasts.** Quotas and manager adjustments of the opportunity revenue
+  forecast type load as records. Forecast items and periods are not loaded:
+  SalesCompel calculates them from the loaded opportunities. Other forecast
+  types report `forecast-type-unmapped` and their rows are not loaded
+  ([record](../compat/plan-81-forecasting.md), D81-09).
 - **Metadata deploy cannot be cancelled** while it runs (see "Stopping").
 
 ## Person accounts

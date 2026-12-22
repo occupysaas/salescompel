@@ -82,6 +82,9 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 	if depth > 4 {
 		return "FALSE"
 	}
+	if metadata.IsForecastObject(obj.Name) {
+		return s.forecastObject(alias, obj)
+	}
 	if metadata.IsApprovalObject(obj.Name) {
 		return s.approvalClause(alias, obj, level, depth)
 	}
@@ -204,6 +207,61 @@ func (s *sharer) terms(alias string, obj metadata.Object, level Level) []string 
 	return out
 }
 
+// ForecastReadable reports whether the principal may see sums of opportunity
+// amounts: Read on Opportunity and on Opportunity.Amount (Plan 81, D81-07).
+func ForecastReadable(p policy.Principal) bool {
+	if p.Catalog == nil || !p.Perms.Object("Opportunity").Read {
+		return false
+	}
+	o, err := p.Catalog.Object("Opportunity")
+	if err != nil {
+		return false
+	}
+	for _, f := range o.Fields {
+		if f.Name == "Amount" {
+			return p.Perms.FieldRead("Opportunity", f)
+		}
+	}
+	return false
+}
+
+// forecastObject limits the forecast objects to the user's part of the role
+// hierarchy (Plan 81, D81-07): items and quotas of the user and of everyone
+// in a role below, and the adjustments made by them or those below. View All Data and
+// Modify All Data read everything. Periods and forecast types are not
+// limited. Without Read on Opportunity none of the numbers is readable.
+func (s *sharer) forecastObject(alias string, obj metadata.Object) string {
+	item := strings.EqualFold(obj.Name, "ForecastingItem")
+	if sys := s.p.Perms.System(); sys.ViewAllData || sys.ModifyAllData {
+		if item {
+			return alias + ".reader_id IS NULL"
+		}
+		return ""
+	}
+	mine := func(col string) string { return alias + "." + col + " IN " + s.principals(alias) }
+	switch strings.ToLower(obj.Name) {
+	case "period", "forecastingtype":
+		return ""
+	}
+	// The numbers are sums of opportunity amounts: without Read on
+	// Opportunity and on its Amount field a user reads none of them.
+	if !ForecastReadable(*s.p) {
+		return "FALSE"
+	}
+	if strings.EqualFold(obj.Name, "ForecastingQuota") && s.p.Perms.System().ManageUsers {
+		return "" // who sets quotas reads them
+	}
+	switch strings.ToLower(obj.Name) {
+	case "forecastingitem":
+		return alias + ".reader_id=" + s.userParam()
+	case "forecastingquota":
+		return mine("quota_owner_id")
+	case "forecastingadjustment":
+		return mine("owner_id")
+	}
+	return "FALSE"
+}
+
 // parent admits alias when its parent row (column col of alias) is
 // admitted at level.
 func (s *sharer) parent(alias, col string, po metadata.Object, level Level, depth int) string {
@@ -283,6 +341,9 @@ func firstOf(v []string) string {
 // shareAnd is " AND <predicate>" for alias's rows of obj at Read, or "".
 func (c *compiler) shareAnd(alias string, obj metadata.Object) string {
 	if c.access == nil {
+		if strings.EqualFold(obj.Name, "ForecastingItem") {
+			return " AND " + alias + ".reader_id IS NULL"
+		}
 		return ""
 	}
 	if s := SharingClause(c.access, alias, obj, LevelRead, c.addArg); s != "" {

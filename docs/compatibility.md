@@ -152,6 +152,13 @@ report names every blocker for your data and metadata.
   sort key, and are shared only as Private or with everyone. No charts,
   Kanban or inline editing in lists (G42-31 to G42-35,
   [record](compat/plan-42-list-views-search.md)).
+- Forecasts: opportunity revenue by close date, calendar month and single
+  forecast category, up the role hierarchy, with quotas and one
+  adjustment per manager per number. No quantity, product family, split or territory
+  forecasts, no cumulative rollups, no owner adjustments, no custom fiscal
+  years and no forecast permissions. The numbers are calculated when read.
+  None of this was observed on an org (G81-01 to G81-15,
+  [record](compat/plan-81-forecasting.md#gaps)).
 - Opportunity stages are a fixed list, and the forecast category follows
   the stage (G38-01, G38-05, [record](compat/plan-38-opportunities.md)).
 - Files and notes can't be uploaded or edited in the app; it lists them

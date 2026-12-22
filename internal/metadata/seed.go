@@ -179,6 +179,9 @@ func SeedTenant(ctx context.Context, tx pgx.Tx, tenant string) (bool, error) {
 	if e = seedLeadStatuses(ctx, tx, tenant); e != nil {
 		return false, e
 	}
+	if e = seedForecastTypes(ctx, tx, tenant); e != nil {
+		return false, e
+	}
 	if e = seedStandardPricebook(ctx, tx, tenant); e != nil {
 		return false, e
 	}
