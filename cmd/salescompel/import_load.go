@@ -17,7 +17,7 @@ import (
 	"salescompel/internal/platform"
 )
 
-const loadUsage = "usage: salescompel import load --tenant <tenant> [--as <username>] [--metadata <zip>] [--users <csv>] [--source-org <id>] [--accept-blockers] [--skip-metadata] [--validation-rules skip|run] [--out <dir>] [--force] [--namespace <ns>] <input>... | --status | --abandon"
+const loadUsage = "usage: salescompel import load --tenant <tenant> [--as <username>] [--metadata <zip>] [--users <csv>] [--source-org <id>] [--on-conflict keep|overwrite] [--base-run <run id>] [--accept-blockers] [--skip-metadata] [--validation-rules skip|run] [--out <dir>] [--force] [--namespace <ns>] <input>... | --status | --abandon"
 
 // loadStore is the part of the platform store the command uses.
 type loadStore interface {
@@ -41,6 +41,8 @@ func parseLoad(args []string) (loadArgs, error) {
 	metadataPath := fs.String("metadata", "", "metadata ZIP")
 	users := fs.String("users", "", "user mapping CSV")
 	sourceOrg := fs.String("source-org", "", "source org ID")
+	onConflict := fs.String("on-conflict", "keep", "delta conflicts: keep or overwrite")
+	baseRun := fs.String("base-run", "", "completed run the delta continues")
 	accept := fs.Bool("accept-blockers", false, "load although the dry run is blocked")
 	rules := fs.String("validation-rules", "skip", "validation rules: skip or run")
 	skip := fs.Bool("skip-metadata", false, "do not deploy the metadata")
@@ -53,12 +55,16 @@ func parseLoad(args []string) (loadArgs, error) {
 	if err := fs.Parse(args[2:]); err != nil || (*rules != "skip" && *rules != "run") || *tenant == "" || *maxEntry <= 0 || (*status && *abandon) {
 		return a, errors.New(loadUsage)
 	}
+	if *onConflict != "keep" && *onConflict != "overwrite" {
+		return a, errors.New(loadUsage)
+	}
 	if inputs := fs.NArg(); (*status || *abandon) == (inputs > 0) {
 		return a, errors.New(loadUsage)
 	}
 	limits := bundle.DefaultLimits
 	limits.MaxEntry = *maxEntry
 	a.opts = platform.LoadOptions{Tenant: *tenant, ActingUser: *as, Metadata: *metadataPath, UsersFile: *users, SourceOrg: *sourceOrg,
+		OnConflict: *onConflict, BaseRun: *baseRun,
 		ValidationRules: *rules == "run", AcceptBlockers: *accept, SkipMetadata: *skip, Out: *outDir, Namespace: *namespace, Inputs: fs.Args(), Limits: limits}
 	a.force, a.status, a.abandon = *force, *status, *abandon
 	return a, nil
@@ -110,14 +116,20 @@ func loadWith(ctx context.Context, st loadStore, a loadArgs, out, errw io.Writer
 		writeLoadSummary(out, *run, rep, "")
 		return 0, nil
 	}
-	if err := checkReportFree(a); err != nil {
-		return 1, err
-	}
+	a.opts.CheckReport = a.checkReportFree
 	if a.opts.Progress == nil {
 		a.opts.Progress = errw
 	}
 	res, err := st.Load(ctx, a.opts)
 	if err != nil {
+		if errors.Is(err, load.ErrDeltaAlreadyLoaded) {
+			fmt.Fprintln(out, "The delta is already loaded.")
+			return 0, nil
+		}
+		if errors.Is(err, load.ErrDeltaOutOfOrder) || errors.Is(err, load.ErrDeltaNeedsBaseRun) {
+			fmt.Fprintf(errw, "SalesCompel: %v\n", err)
+			return 3, nil
+		}
 		switch res.Exit {
 		case 2, 3:
 			fmt.Fprintf(errw, "SalesCompel: %v\nDry-run report: %s\n", err, filepath.Join(a.opts.Out, "dry-run", "report.md"))
@@ -136,10 +148,8 @@ func loadWith(ctx context.Context, st loadStore, a loadArgs, out, errw io.Writer
 }
 
 // checkReportFree refuses to overwrite another run's report without
-// --force. A run that resumes rewrites its own report. It runs before the
-// store looks for another input's unfinished run, so an existing report can
-// show exit 1 where exit 5 would apply; --force gets past it.
-func checkReportFree(a loadArgs) error {
+// --force. A run that resumes rewrites its own report.
+func (a loadArgs) checkReportFree() error {
 	path := filepath.Join(a.opts.Out, "load-report.json")
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) || a.force {

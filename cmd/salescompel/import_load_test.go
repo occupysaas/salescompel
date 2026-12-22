@@ -13,7 +13,7 @@ import (
 	"salescompel/internal/platform"
 )
 
-const wantLoadUsage = "usage: salescompel import load --tenant <tenant> [--as <username>] [--metadata <zip>] [--users <csv>] [--source-org <id>] [--accept-blockers] [--skip-metadata] [--validation-rules skip|run] [--out <dir>] [--force] [--namespace <ns>] <input>... | --status | --abandon"
+const wantLoadUsage = "usage: salescompel import load --tenant <tenant> [--as <username>] [--metadata <zip>] [--users <csv>] [--source-org <id>] [--on-conflict keep|overwrite] [--base-run <run id>] [--accept-blockers] [--skip-metadata] [--validation-rules skip|run] [--out <dir>] [--force] [--namespace <ns>] <input>... | --status | --abandon"
 
 type fakeLoad struct {
 	got       platform.LoadOptions
@@ -24,6 +24,11 @@ type fakeLoad struct {
 }
 
 func (f *fakeLoad) Load(_ context.Context, o platform.LoadOptions) (load.Result, error) {
+	if f.err == nil && o.CheckReport != nil {
+		if err := o.CheckReport(); err != nil {
+			return load.Result{Exit: 1}, err
+		}
+	}
 	f.got = o
 	return f.res, f.err
 }
@@ -69,7 +74,7 @@ func TestImportLoadParsesEveryFlag(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 	d, err := parseLoad([]string{"import", "load", "--tenant", "t", "in"})
-	if err != nil || d.opts.Out != "./load-report" || d.opts.AcceptBlockers || d.force {
+	if err != nil || d.opts.OnConflict != "keep" || d.opts.Out != "./load-report" || d.opts.AcceptBlockers || d.force {
 		t.Fatalf("defaults %+v %v", d, err)
 	}
 	if s, err := parseLoad([]string{"import", "load", "--tenant", "t", "--status"}); err != nil || !s.status {
@@ -190,6 +195,38 @@ func TestLoadFlag(t *testing.T) {
 		}
 		if err != nil || a.opts.ValidationRules != (v == "run") {
 			t.Fatal(v, err)
+		}
+	}
+}
+
+func TestImportLoadDeltaFlags(t *testing.T) {
+	for _, value := range []string{"keep", "overwrite"} {
+		a, err := parseLoad([]string{"import", "load", "--tenant", "t", "--on-conflict", value, "--base-run", "run-1", "in"})
+		if err != nil || a.opts.OnConflict != value || a.opts.BaseRun != "run-1" {
+			t.Errorf("%s: %+v %v", value, a.opts, err)
+		}
+	}
+	code, err := loadEntry([]string{"import", "load", "--tenant", "t", "--on-conflict=bogus", "in"}, &bytes.Buffer{})
+	if code != 1 || err == nil || err.Error() != wantLoadUsage {
+		t.Fatalf("bad conflict policy: %d %v", code, err)
+	}
+}
+
+func TestImportLoadDeltaOrder(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "load-report.json"), []byte(`{"state":"complete","tenant":"t"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeLoad{err: load.ErrDeltaAlreadyLoaded}
+	code, err, out, errw := runLoad(t, f, "--out", dir, "delta")
+	if code != 0 || err != nil || !strings.Contains(out, "already loaded") || strings.Count(out, "\n") != 1 || errw != "" {
+		t.Fatalf("duplicate: %d %v %q %q", code, err, out, errw)
+	}
+	for _, refusal := range []error{load.ErrDeltaOutOfOrder, load.ErrDeltaNeedsBaseRun} {
+		f.err, f.res.Exit = refusal, 3
+		code, err, out, errw := runLoad(t, f, "--out", t.TempDir(), "delta")
+		if code != 3 || err != nil || out != "" || !strings.Contains(errw, refusal.Error()) || strings.Contains(errw, "Dry-run report") {
+			t.Errorf("refusal: %d %v %q %q", code, err, out, errw)
 		}
 	}
 }
