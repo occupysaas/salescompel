@@ -37,6 +37,13 @@ Likely to touch:
 
 - The library is large: list what is implemented and refuse the rest at compile time with a clear error, so nothing runs half-supported.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Tables of input and expected output, in parallel, without a database.
+- Pass the clock, time zone and locale in, so tests need no users for them.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

@@ -32,6 +32,13 @@ Likely to touch:
 - `internal/apex`, `internal/events`
 - `docs/compat/plan-121-apex-platform-events.md`
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Run triggers directly on stored events, without waiting for the bus.
+- Lower the batch size to test checkpoints, and use a fake clock for retries.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

@@ -33,6 +33,13 @@ Likely to touch:
 - `internal/apex`
 - `docs/compat/plan-113-apex-dynamic-json.md`
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Describe, JSON and `Type` cases run against an in-memory catalog and fake host, in parallel.
+- Use the database for a few dynamic SOQL and SOSL cases on one tenant.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

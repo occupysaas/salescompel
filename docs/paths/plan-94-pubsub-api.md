@@ -41,6 +41,13 @@ Likely to touch:
 
 - How the gRPC port is exposed in the Docker and Compose deployments.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Test Avro encoding, replay presets and flow control against an in-memory event store and an in-process gRPC connection.
+- Shorten keepalives through a setting. Use the database for one subscribe-and-publish round trip and for tenant isolation.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

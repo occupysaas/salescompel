@@ -157,6 +157,27 @@ a measurement. Performance belongs on dedicated servers.
   milliseconds) that only a hang would reach.
 - A check that a slow machine can only make pass, never fail, is fine.
 
+## Keeping tests fast
+
+The suite grows with every plan. These are habits, not limits: never drop a
+test or a case to save time.
+
+- Test logic without a database when the behavior doesn't need one, with
+  `t.Parallel()`. Such a test takes milliseconds, and one that sends requests
+  to a database takes seconds under the race detector.
+- When a database is needed, write related cases as subtests on one tenant and
+  send few requests. Most of the time goes on the requests, not the tenant.
+- To test paging, batches and limits, lower the limit through a seam instead
+  of creating thousands of records.
+- Pass in a clock, and wait on a notification. Don't sleep or wait for a real
+  timeout, schedule or retry.
+- Put new behavior and its tests in its own package. Keep `internal/platform`
+  for its HTTP and store surface, because most changes rerun its tests.
+- Cover a client journey once in acceptance, and its variations in Go. A new
+  kind of client, or a slow set of journeys, gets its own acceptance group.
+
+A roadmap brief's "Keeping tests fast" section applies these to its plan.
+
 ## Other rules
 
 - Every commit is signed off (`git commit -s`), see CONTRIBUTING.md.

@@ -40,6 +40,13 @@ Likely to touch:
 
 - Batch size and retry behavior for event-triggered runs.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Start runs directly from a stored event, without waiting for the bus's poll interval.
+- The Flow runtime has its own tests. Cover only what an event trigger adds: the user, the batch, the transaction and the error log.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

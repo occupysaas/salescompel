@@ -40,6 +40,13 @@ Likely to touch:
 
 - Whether a class that parses but won't compile can still be stored inactive, as for flows.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Use classes of a few lines. Syntax errors belong in Plan 106's corpus, and here one failing class shows how a deploy reports them.
+- Run the deploy, retrieve and REST cases as subtests on one tenant.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

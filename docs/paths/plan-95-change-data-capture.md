@@ -40,6 +40,13 @@ Likely to touch:
 
 - Which objects support change events in the first cut.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Every write path needs a check. Make it one table of paths on one tenant, reading the events after each write, not one tenant per path.
+- Build the `ChangeEventHeader` and gap events in tests without a database.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).
