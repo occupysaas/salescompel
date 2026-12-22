@@ -51,7 +51,9 @@ func (ol *objectLoad) compareValues(ctx context.Context, b *rowBuilder, r source
 				}
 				if !ok {
 					// A later chunk may still supply this ID. Pass two decides.
-					want[f.Name] = raw
+					// The marker never equals a canonical ID, even for a
+					// malformed cell, so the row counts as changed.
+					want[f.Name] = "unresolved:" + raw
 					continue
 				}
 				v = id

@@ -181,6 +181,11 @@ func (b *rowBuilder) buildCells(ctx context.Context, cells []string, cols []Colu
 		if v == "" {
 			if update && !b.shape.deferred[f.Name] {
 				data[f.Name] = nil
+				if f.Type == "boolean" || f.Kind().DescribeType() == "boolean" {
+					// A checkbox has no null; false is what the store keeps,
+					// so a repeat compares equal.
+					data[f.Name] = false
+				}
 			}
 			continue
 		}

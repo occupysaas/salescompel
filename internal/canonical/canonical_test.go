@@ -35,6 +35,10 @@ func TestCanonicalByType(t *testing.T) {
 		{"datetime", "2021-01-05T09:30:01.123456Z", "2021-01-05T09:30:01.123Z"},
 		{"id", "001AC0000000001", "001AC0000000001YAA"},
 		{"reference", "001AC0000000001YAA", "001AC0000000001YAA"},
+		{"time", "09:30:00", "09:30:00.000"},
+		{"time", "09:30:00.000Z", "09:30:00.000"},
+		{"time", "09:30:00.5", "09:30:00.500"},
+		{"time", "09:30", "09:30:00.000"},
 		{"currency", nil, ""},
 		{"date", "", ""},
 	} {
@@ -46,7 +50,7 @@ func TestCanonicalByType(t *testing.T) {
 }
 
 func TestCanonicalInvalid(t *testing.T) {
-	for typ, value := range map[string]string{"id": "short", "currency": "1/2", "boolean": "yes", "date": "2021-02-30", "datetime": "yesterday"} {
+	for typ, value := range map[string]string{"id": "short", "currency": "1/2", "boolean": "yes", "date": "2021-02-30", "datetime": "yesterday", "time": "9am"} {
 		if _, err := Canonical(metadata.Field{Type: typ}, value); err == nil {
 			t.Errorf("%s accepted invalid input", typ)
 		}

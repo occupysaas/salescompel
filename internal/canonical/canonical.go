@@ -56,6 +56,15 @@ func Canonical(f metadata.Field, v any) (string, error) {
 			}
 		}
 		return "", fieldtype.ErrSyntax
+	case "time":
+		// PostgreSQL gives 09:30:00; an export may give 09:30:00.000Z.
+		t := strings.TrimSuffix(s, "Z")
+		for _, layout := range []string{"15:04:05.999999999", "15:04"} {
+			if p, err := time.Parse(layout, t); err == nil {
+				return p.Format("15:04:05.000"), nil
+			}
+		}
+		return "", fieldtype.ErrSyntax
 	case "multipicklist":
 		parts := strings.Split(s, ";")
 		slices.Sort(parts)
