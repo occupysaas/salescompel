@@ -78,9 +78,10 @@ for (const locale of ['en_US', 'iw']) test(`email deliverability journey ${local
     }
     // A bounce as the server would mark it (D80-11), set through the API.
     await api(request, 'sobjects/Contact/' + bounced.id, 'PATCH', { EmailBouncedDate: '2026-12-01T10:00:00Z', EmailBouncedReason: '550 5.1.1 no such user here' });
-    // A private view of just this journey's two Contacts.
+    // A view of just this journey's two Contacts. The API token's user creates it and the browser signs in as
+    // users.admin, another user, who sees a Private view only of their own (listviews.List), so it is for Everyone.
     ({ id: view } = await api(request, 'candidate/sobjects/Contact/listviews', 'POST', {
-      developerName: `P80Web_${run}`, label: prefix, visibility: 'Private', filterScope: 'Everything',
+      developerName: `P80Web_${run}`, label: prefix, visibility: 'Everyone', filterScope: 'Everything',
       filters: [{ field: 'LastName', operation: 'startsWith', value: prefix }],
       columns: ['LastName', 'Email'], sortField: 'LastName', sortDirection: 'ASC',
     }));
