@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PersonIndicator from './PersonIndicator.vue';
+import LookupSuggestions from './LookupSuggestions.vue';
 import { ref, useId, watch } from 'vue';
 import { t } from '../i18n';
 import { objects } from '../app/catalog.ts';
@@ -22,7 +22,7 @@ watch(target, async (object, _, cleanup) => {
   let current = true;
   cleanup(() => { current = false; });
   options.value = []; loading.value = true;
-  const result = await lookupOptions(object, true);
+  const result = await lookupOptions(object);
   if (current) { options.value = result; loading.value = false; }
 }, { immediate: true });
 function changeTarget(event: Event) {
@@ -42,6 +42,6 @@ function changeTarget(event: Event) {
       :aria-invalid="errorId ? true : undefined" :aria-describedby="errorId"
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)" />
     <LoadingSpinner v-if="loading" inline />
-    <datalist :id="uid + '-options'"><option v-for="o in options" :key="o.id" :value="o.id">{{ o.name }}<PersonIndicator v-if="o.person" text-only /></option></datalist>
+    <LookupSuggestions :id="uid + '-options'" :options="options" :text="modelValue" :target="target" />
   </div>
 </template>

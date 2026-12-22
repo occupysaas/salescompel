@@ -119,7 +119,7 @@
   "field.calculating": "Calculando",
   "field.opensInNewTab": "(abre em uma nova aba)",
   "field.timeZone": "Datas e horas são exibidas no fuso horário do seu navegador.",
-  "field.lookupManual": "ID do registro",
+  "field.lookupManual": "Pesquisar por nome ou inserir o ID do registro",
   "field.invalidNumber": "Digite um número com dígitos e um ponto decimal opcional.",
   "field.numberRange": "Este número tem dígitos demais para o campo.",
   "app.objects": "Objetos",

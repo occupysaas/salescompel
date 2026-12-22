@@ -13,7 +13,7 @@ const topGroup = computed(() => props.level === 0 && !!props.item.children && !p
 const label = computed(() => props.item.literalLabel ? props.item.label : t(props.item.label));
 const expanded = ref(false);
 const open = computed(() => topGroup.value
-  ? groupOpen(props.item.key, preferences.collapsedGroups, containsCurrent(props.item, pageRoute.value.path))
+  ? groupOpen(props.item.key, preferences.expandedGroups, containsCurrent(props.item, pageRoute.value.path))
   : expanded.value);
 const submenuId = `app-submenu-${useId()}`;
 </script>

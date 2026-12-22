@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PersonIndicator from './PersonIndicator.vue';
+import LookupSuggestions from './LookupSuggestions.vue';
 import ErrorText from '../app/ErrorText.vue';
 import PolyLookupInput from './PolyLookupInput.vue';
 import { valueDirection } from './direction.ts';
@@ -86,12 +86,6 @@ const options = computed(() => {
       { value: current, label: current, active: true, defaultValue: false },
     ];
   return list;
-});
-const lookups = computed(() => {
-  const current = text.value;
-  if (current && !props.lookupOptions.some((o) => o.id === current))
-    return [...props.lookupOptions, { id: current, name: current }];
-  return props.lookupOptions;
 });
 // Stable element ids for the datalist and the described-by hint.
 const uid = useId();
@@ -204,11 +198,8 @@ function checkDecimal(event: Event) {
       :required="required"
       :placeholder="t('field.lookupManual')"
       :disabled="disabled" />
-    <datalist :id="listId">
-      <option v-for="option in lookups" :key="option.id" :value="option.id">
-        {{ option.name }}<PersonIndicator v-if="option.person" text-only />
-      </option>
-    </datalist>
+    <LookupSuggestions :id="listId" :options="lookupOptions" :text="text"
+      :target="field.referenceTo?.[0]" />
   </template>
   <template v-else-if="isNumeric(field)">
     <label :for="uid">{{ label }}</label>

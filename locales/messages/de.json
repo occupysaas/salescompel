@@ -119,7 +119,7 @@
   "field.calculating": "Wird berechnet",
   "field.opensInNewTab": "(öffnet in einem neuen Tab)",
   "field.timeZone": "Datums- und Zeitwerte werden in der Zeitzone Ihres Browsers angezeigt.",
-  "field.lookupManual": "Datensatz-ID",
+  "field.lookupManual": "Nach Namen suchen oder Datensatz-ID eingeben",
   "field.invalidNumber": "Geben Sie eine Zahl aus Ziffern und optionalem Dezimalpunkt ein.",
   "field.numberRange": "Diese Zahl hat zu viele Stellen für das Feld.",
   "app.objects": "Objekte",
