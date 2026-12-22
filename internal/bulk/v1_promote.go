@@ -47,6 +47,13 @@ func (s *Service) v1Promote(ctx context.Context, tenant, parent string) error {
 		if pj.State == StateAborted || pj.State == StateFailed {
 			return nil // an abort owns the held batches
 		}
+		// A batch ended, was added or the job was closed: keep the parent's
+		// modstamp current so housekeeping does not take it for abandoned.
+		if pj.State == StateOpen {
+			if _, e := tx.Exec(ctx, "UPDATE sc_bulk.jobs SET system_modstamp=$3 WHERE tenant_id=$1 AND id=$2", tenant, parent, s.now()); e != nil {
+				return e
+			}
+		}
 		var id string
 		e = tx.QueryRow(ctx, `SELECT id FROM sc_bulk.jobs WHERE tenant_id=$1 AND options->>'parent'=$2
  AND options->>'hold'='true' AND state='UploadComplete' ORDER BY (options->>'seq')::int,id LIMIT 1 FOR UPDATE SKIP LOCKED`, tenant, parent).Scan(&id)

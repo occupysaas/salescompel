@@ -36,7 +36,7 @@ wire shapes do not change.
 | --- | --- | --- | --- |
 | D91-01 | How 1.0 jobs are stored | A parent row and one ordinary job row per batch in `sc_bulk.jobs`, marked in `options` (`api: "1.0"`, `role: "job"` or `"batch"`, `parent`, `seq`, `hold`, `concurrencyMode`, `closed`); no migration | SalesCompel choice |
 | D91-02 | 1.0 jobs in the 2.0 API and limits | Hidden from every 2.0 path (list, get, state, delete, upload, results: 404); batches count toward the same daily Bulk limits (each batch is a 2.0 job), the parent counts for nothing | SalesCompel choice |
-| D91-03 | Serial mode | Batches are created held; the worker's claim skips held rows; under a per-parent advisory lock the oldest held batch is released when no sibling is active | documented (Serial guarantees one at a time); assumed (mechanism) |
+| D91-03 | Serial mode | Batches are created held; the worker's claim skips held rows; under a per-parent advisory lock the oldest held batch is released when no sibling is active. The batch's sequence number is assigned and its row inserted under the parent's row lock, so concurrent adds are ordered and a Close cannot complete the job between its check and the insert | documented (Serial guarantees one at a time); assumed (mechanism) |
 | D91-04 | Job state | `Open`, `Closed`, `Aborted`, `Failed` from the parent and its closed flag; a closed job with batches still running shows `Closed`; a job with failed batches is still `Closed` (batch errors are reported per batch) | documented (the state list); assumed (aggregation) |
 | D91-05 | Batch state | `Queued` (held, Open, or unclaimed UploadComplete), `InProgress`, `Completed`, `Failed`, `Not Processed` (Aborted), from the batch row | documented |
 | D91-06 | Content types | `CSV`, `XML` (the 1.0 default) and `JSON`; `ZIP_CSV`, `ZIP_JSON` and `ZIP_XML` (binary attachments) are refused | documented (types); assumed (refusal) |
@@ -46,10 +46,11 @@ wire shapes do not change.
 | D91-10 | Response format | JSON when the job's content type is JSON; XML (`text/xml`) for CSV and XML jobs; result data (ingest records, query pages) in the job's content type | documented |
 | D91-11 | Ingest results | CSV `"Id","Success","Created","Error"`, XML `<results><result>...`, JSON array; the row number is the result id | documented (CSV); assumed (XML/JSON details, row-number ids) |
 | D91-12 | Query results | `/result` is a `<result-list>` of page numbers and `/result/{id}` one stored page; JSON is `{"result":[...]}` | documented (XML); assumed (JSON) |
-| D91-13 | Authentication | `X-SFDC-Session` (or a Bearer token), same scopes, API-enabled check and request counting as REST; 1.0 faults in XML (JSON when asked) | documented (the header); assumed (fault body) |
+| D91-13 | Authentication | `X-SFDC-Session` (or a Bearer token), same scopes, API-enabled check and request counting as REST; every refusal on a 1.0 path (authentication, API enabled, request limit, scope, throttle) answers as a 1.0 fault in XML (JSON when asked) | documented (the header); assumed (fault body) |
 | D91-14 | Processing | Each batch runs on the 2.0 worker and record service: hooks, validation, sharing, field permissions and the recycle bin apply as the batch's creator | SalesCompel choice |
-| D91-15 | Batch payload conversion | CSV is kept (its line ending is detected); XML `sObjects` and JSON arrays of objects become a CSV header of the field names in first-appearance order; nested relationship values become a JSON cell | documented (formats); assumed (conversion) |
+| D91-15 | Batch payload conversion | CSV is kept (its line ending is detected); XML `sObjects` and JSON arrays of objects become a CSV header of the field names in first-appearance order; nested relationship values become a JSON cell; an explicit null (XML `xsi:nil="true"`, JSON `null`) becomes `#N/A` so update and upsert clear the field, while an absent member stays empty | documented (formats); assumed (conversion) |
 | D91-16 | Line endings | The 2.0 engine reads the payload's own line ending (LF or CRLF); `Sforce-Line-Ending` is not served | documented (the header); assumed (detection) |
+| D91-17 | Batch size limit | A batch body is at most 10,000,000 bytes (the guide's character limit, counted in bytes); over it answers 413 `ExceededQuota` | documented (the limit); assumed (fault code) |
 
 ## Gaps
 
@@ -66,7 +67,7 @@ wire shapes do not change.
 | G91-09 | Ingest results are addressed by row number, not by record id | a client that fetches results by id |
 | G91-10 | XML and JSON query results are rendered from the stored CSV page; the guide shows CSV only | the XML/JSON query result samples |
 | G91-11 | Assignment rules run only for Lead (G76-04), as in 2.0 | Case rules with roadmap item 14 |
-| G91-12 | A batch payload is buffered in memory (up to 100 MB) while XML/JSON is converted | a streaming converter |
+| G91-12 | A batch payload is buffered in memory (bounded by the 10,000,000-byte 1.0 limit, D91-17) while XML/JSON is converted | a streaming converter |
 | G91-13 | Only API version 65.0 answers (R3), so a client must pin it | platform-wide version routing |
 | G91-14 | The exact refusal text for a batch over 10,000 records is SalesCompel's (`ExceededQuota`) | a real 10,001-record batch |
 | G91-15 | The 1.0 error body (`error/exceptionCode/exceptionMessage`) is assumed from the client toolkit, not shown in the guide | an observed error response |
@@ -79,8 +80,10 @@ wire shapes do not change.
 - 1.0 batches are processed by the normal Bulk workers (`serve
   --bulk-workers` or `salescompel bulk worker`); a serial job needs at least
   one worker.
-- Held (serial) batches are released by the worker after each batch; a job
-  aborted by housekeeping after 24 hours stops its queued batches.
+- Held (serial) batches are released by the worker after each batch.
+  Housekeeping aborts an Open 1.0 job only after 24 hours with no activity
+  and no unfinished batches; a closed job, or one whose batches still run,
+  is left alone.
 - 1.0 jobs are not shown in Bulk API 2.0 job lists; the same daily limits
   apply to their batches.
 
@@ -95,13 +98,15 @@ Go tests:
 
 - `internal/bulk`: `TestV1ToCSV`, `TestV1ToCSVFaults`,
   `TestV1TooManyRecords` (no database); `TestV1JobAggregatesAndIsolation`,
-  `TestV1SerialBatches`, `TestV1QueryBatch`, `TestV1BatchContentType` (with
-  `TEST_DATABASE_URL` and `TEST_RECORDS_URL`).
+  `TestV1BatchSeqIsUnique`, `TestV1SerialBatches`, `TestV1QueryBatch`,
+  `TestV1BatchContentType`, `TestHousekeepKeepsV1JobsWithUnfinishedBatches`
+  (with `TEST_DATABASE_URL` and `TEST_RECORDS_URL`).
 - `internal/platform`: `TestV1JobAggregates`, `TestV1BatchState`,
-  `TestV1SplitError`, `TestV1CSVToXMLAndJSON`, `TestV1FaultBody` (no
-  database); `TestV1IngestJourney`, `TestV1XMLJobAndJSONJob`,
-  `TestV1QueryJourney`, `TestV1AbortAndStates`, `TestV1Errors`,
-  `TestBulk1OpenAPI` (with a database, and Node for the traffic check).
+  `TestV1SplitError`, `TestV1CSVToXMLAndJSON`, `TestV1FaultBody`,
+  `TestV1BatchBodyLimit` (no database); `TestV1IngestJourney`,
+  `TestV1XMLJobAndJSONJob`, `TestV1QueryJourney`, `TestV1AbortAndStates`,
+  `TestV1Errors`, `TestV1RefusalsUseV1Faults`, `TestBulk1OpenAPI` (with a
+  database, and Node for the traffic check).
 
 The traffic check validates the 1.0 exchanges against the
 `/services/async/65.0/` entries of `api/candidate-openapi.yaml`.

@@ -25,7 +25,7 @@ content types `CSV`, `XML` and `JSON`; concurrency `Parallel` (default) and
 
 ### Requirement: Batch wire surface
 
-`POST /job/{id}/batch` SHALL add a batch whose payload content type matches the job's (`text/csv`, `application/xml` or `application/json`) and answer its `batchInfo`: `id`, `jobId`, `state`, `createdDate`, `systemModstamp`, `numberRecordsProcessed`, `numberRecordsFailed`, `totalProcessingTime`, `apiActiveProcessingTime`, `apexProcessingTime` and `stateMessage` when failed. `GET /job/{id}/batch` SHALL list them in `batchInfoList` form. Batch states SHALL be `Queued`, `InProgress`, `Completed`, `Failed` and `Not Processed`. `GET .../request` SHALL return the payload as uploaded. A payload over 100 MB or over 10,000 records SHALL be refused.
+`POST /job/{id}/batch` SHALL add a batch whose payload content type matches the job's (`text/csv`, `application/xml` or `application/json`) and answer its `batchInfo`: `id`, `jobId`, `state`, `createdDate`, `systemModstamp`, `numberRecordsProcessed`, `numberRecordsFailed`, `totalProcessingTime`, `apiActiveProcessingTime`, `apexProcessingTime` and `stateMessage` when failed. `GET /job/{id}/batch` SHALL list them in `batchInfoList` form. Batch states SHALL be `Queued`, `InProgress`, `Completed`, `Failed` and `Not Processed`. `GET .../request` SHALL return the payload as uploaded. A payload over 10 MB (10,000,000 characters, counted in bytes) or over 10,000 records SHALL be refused.
 
 #### Scenario: Two batches
 

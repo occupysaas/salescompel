@@ -148,6 +148,17 @@ func writeAuthError(w http.ResponseWriter, r *http.Request, path string, err err
 	writeError(w, err)
 }
 
+// writePathError writes e in the shape of path's API family: a 1.0 fault under
+// /services/async/, the REST JSON error otherwise.
+func writePathError(w http.ResponseWriter, r *http.Request, path string, e error) {
+	if strings.HasPrefix(path, bulk1Prefix) {
+		status, code, msg := v1FaultOf(e)
+		writeV1Fault(w, r, status, code, msg)
+		return
+	}
+	writeError(w, e)
+}
+
 // v1Method writes the 405 of a wrong method, as the guide's HTTP status table
 // says.
 func v1Method(w http.ResponseWriter, r *http.Request, allowed ...string) bool {

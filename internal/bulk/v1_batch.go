@@ -3,6 +3,7 @@ package bulk
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/bulk/bulkstore"
 	"salescompel/internal/policy"
+	"salescompel/internal/recordid"
 )
 
 // Bulk API 1.0 (Plan 91): batches. Each batch is an ordinary 2.0 job row that
@@ -17,6 +19,11 @@ import (
 
 // V1MaxBatchRecords is the guide's most records in one batch.
 const V1MaxBatchRecords = 10000
+
+// V1MaxBatchBytes is the guide's most characters in one batch (10,000,000),
+// counted in bytes: that never admits more than the guide allows and bounds
+// the memory one request can hold.
+const V1MaxBatchBytes = 10000000
 
 // requestKey names the stored original payload of an XML or JSON batch (the
 // upload holds the converted CSV).
@@ -29,23 +36,19 @@ func requestKey(tenant, batch string) bulkstore.Key {
 // body is the SOQL text.
 func (s *Service) AddV1Batch(ctx context.Context, p policy.Principal, jobID, mediaType string, body []byte) (Job, error) {
 	var parent V1Job
-	var seq int
 	e := s.tenantTx(ctx, p.Tenant, func(tx pgx.Tx) error {
 		var e error
-		if parent, e = s.v1View(ctx, tx, p, jobID, true); e != nil {
-			return e
-		}
-		if parent.Job.State != StateOpen {
-			return fault(400, "InvalidJobState", "Job is not open")
-		}
-		if o, _ := parent.Job.v1(); o.Closed {
-			return fault(400, "InvalidJobState", "Job is not open")
-		}
-		seq = len(parent.Batches) + 1
-		return nil
+		parent, e = s.v1View(ctx, tx, p, jobID, false)
+		return e
 	})
 	if e != nil {
 		return Job{}, e
+	}
+	if parent.Job.State != StateOpen {
+		return Job{}, fault(400, "InvalidJobState", "Job is not open")
+	}
+	if o, _ := parent.Job.v1(); o.Closed {
+		return Job{}, fault(400, "InvalidJobState", "Job is not open")
 	}
 	ct := parent.ContentType()
 	want := map[string]string{V1CSV: "text/csv", V1XML: "application/xml", V1JSON: "application/json"}[ct]
@@ -74,8 +77,7 @@ func (s *Service) AddV1Batch(ctx context.Context, p policy.Principal, jobID, med
 			}
 		}
 	}
-	spec := JobSpec{APIVersion: DefaultAPIVersion, IDPrefix: "751",
-		Options: v1JSON(v1Options{Role: v1RoleBatch, Parent: jobID, Seq: seq, Hold: true})}
+	spec := JobSpec{APIVersion: DefaultAPIVersion, IDPrefix: "751"}
 	if parent.IsQuery() {
 		spec.Kind, spec.Query = KindQuery, soql
 		spec.Operation = "query"
@@ -87,7 +89,7 @@ func (s *Service) AddV1Batch(ctx context.Context, p policy.Principal, jobID, med
 		spec.ExternalIDField, spec.ContentType = parent.Job.ExternalIDField, "CSV"
 		spec.ColumnDelimiter, spec.LineEnding = "COMMA", lineEnding
 	}
-	child, e := s.Create(ctx, p, spec)
+	child, e := s.createV1Batch(ctx, p, jobID, spec)
 	if e != nil {
 		return Job{}, e
 	}
@@ -145,6 +147,58 @@ func (s *Service) AddV1Batch(ctx context.Context, p policy.Principal, jobID, med
 		return Job{}, e
 	}
 	return child, nil
+}
+
+// createV1Batch stores one batch of a 1.0 job. It locks the parent row while
+// it assigns the batch's sequence number and inserts it, so concurrent batches
+// cannot take the same seq, and a Close cannot complete the job between the
+// parent check and the insert. The parent's modstamp moves with the batch, so
+// housekeeping does not treat an active job as abandoned.
+func (s *Service) createV1Batch(ctx context.Context, p policy.Principal, parentID string, spec JobSpec) (Job, error) {
+	j, e := s.validate(ctx, p, spec)
+	if e != nil {
+		return Job{}, e
+	}
+	prefix := "750"
+	if spec.IDPrefix != "" {
+		prefix = spec.IDPrefix
+	}
+	if j.ID, e = recordid.New(prefix); e != nil {
+		return Job{}, e
+	}
+	initial := StateOpen
+	if j.Kind == KindQuery {
+		initial = StateUploadComplete
+	}
+	e = s.tenantTx(ctx, p.Tenant, func(tx pgx.Tx) error {
+		parent, e := s.v1View(ctx, tx, p, parentID, true)
+		if e != nil {
+			return e
+		}
+		if parent.Job.State != StateOpen {
+			return fault(400, "InvalidJobState", "Job is not open")
+		}
+		if o, _ := parent.Job.v1(); o.Closed {
+			return fault(400, "InvalidJobState", "Job is not open")
+		}
+		now := s.now()
+		if e := checkAllowance(ctx, tx, p.Tenant, j.Kind, now); e != nil {
+			var refusal *Error
+			if !errors.As(e, &refusal) {
+				return errUsageUnknown(e)
+			}
+			return e
+		}
+		if _, e := tx.Exec(ctx, "UPDATE sc_bulk.jobs SET system_modstamp=$3 WHERE tenant_id=$1 AND id=$2", p.Tenant, parentID, now); e != nil {
+			return e
+		}
+		j.Options = mergeOptions(j.Options, v1JSON(v1Options{Role: v1RoleBatch, Parent: parentID, Seq: len(parent.Batches) + 1, Hold: true}))
+		return transition(ctx, tx, &j, initial, now)
+	})
+	if e != nil {
+		return Job{}, e
+	}
+	return j, nil
 }
 
 // v1AbortBatch ends a child that a failed request created.

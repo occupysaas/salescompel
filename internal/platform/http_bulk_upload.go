@@ -23,6 +23,18 @@ func bulkUploadRoute(r *http.Request, path string) bool {
 // bulkBodyLimit leaves room for multipart framing over the upload limit.
 const bulkBodyLimit = bulk.MaxUploadBytes + 1<<20
 
+// requestBodyLimit is the largest body path may carry: 1 MiB by default, the
+// REST deploy limit, or the Bulk upload limit for a 2.0 upload or a 1.0 batch.
+func requestBodyLimit(r *http.Request, path string) int64 {
+	switch {
+	case strings.HasPrefix(path, deployRequestPath):
+		return restBodyLimit()
+	case bulkUploadRoute(r, path) || bulk1UploadRoute(r, path):
+		return bulkBodyLimit
+	}
+	return 1 << 20
+}
+
 // jobPartLimit bounds the job part of a multipart create, as readJobBody
 // bounds the body of a plain create.
 const jobPartLimit = 1 << 20

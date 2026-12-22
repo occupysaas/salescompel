@@ -227,3 +227,16 @@ func TestV1Errors(t *testing.T) {
 		t.Fatalf("old version: %d %s", w.Code, w.Body.String())
 	}
 }
+
+// A refusal before the 1.0 dispatcher still answers in the 1.0 fault shape.
+func TestV1RefusalsUseV1Faults(t *testing.T) {
+	f := newReadFixture(t)
+	f.profile("Minimum Access")
+	w := f.v1("GET", "job/750000000000001AAA", "", "")
+	if w.Code != 403 || !strings.Contains(w.Body.String(), "<exceptionCode>API_CURRENTLY_DISABLED</exceptionCode>") {
+		t.Fatalf("API disabled: %d %s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), `"errorCode"`) {
+		t.Fatalf("REST error on a 1.0 path: %s", w.Body.String())
+	}
+}

@@ -3,6 +3,7 @@ package platform
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -112,6 +113,18 @@ func TestV1CSVToXMLAndJSON(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0]["Name"] != "A & B" || rows[0]["Owner.Name"] != "O" {
 		t.Fatalf("json %s", j.String())
+	}
+}
+
+func TestV1BatchBodyLimit(t *testing.T) {
+	atLimit := strings.Repeat("a", bulk.V1MaxBatchBytes)
+	if body, e := readV1BatchBody(strings.NewReader(atLimit)); e != nil || len(body) != bulk.V1MaxBatchBytes {
+		t.Fatalf("at the limit: %d %v", len(body), e)
+	}
+	_, e := readV1BatchBody(strings.NewReader(atLimit + "a"))
+	be, ok := e.(*bulk.Error)
+	if !ok || be.Status != http.StatusRequestEntityTooLarge {
+		t.Fatalf("over the limit: %v", e)
 	}
 }
 

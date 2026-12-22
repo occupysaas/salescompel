@@ -79,7 +79,7 @@ func (s *Service) Housekeep(ctx context.Context, now time.Time) (HousekeepCounts
 type sweepRule struct {
 	where  string
 	cutoff time.Time
-	match  func(Job) bool
+	match  func(ctx context.Context, tx pgx.Tx, j Job) (bool, error)
 	act    func(ctx context.Context, s *Service, tx pgx.Tx, j *Job) error
 }
 
@@ -87,7 +87,25 @@ func abortSweep(now time.Time) sweepRule {
 	cutoff := now.Add(-OpenExpiry)
 	return sweepRule{
 		where: "state='Open' AND system_modstamp<$2", cutoff: cutoff,
-		match: func(j Job) bool { return j.State == StateOpen && j.SystemModstamp.Before(cutoff) },
+		match: func(ctx context.Context, tx pgx.Tx, j Job) (bool, error) {
+			if j.State != StateOpen || !j.SystemModstamp.Before(cutoff) {
+				return false, nil
+			}
+			// A 1.0 parent stays Open while its batches run (Plan 91), so an
+			// old modstamp alone does not make it abandoned: aborting it would
+			// drop its queued batches. A closed parent, or one with unfinished
+			// batches, is left to its worker and client.
+			if !j.isV1() {
+				return true, nil
+			}
+			if o, _ := j.v1(); o.Closed {
+				return false, nil
+			}
+			var left int
+			e := tx.QueryRow(ctx, `SELECT count(*) FROM sc_bulk.jobs WHERE tenant_id=$1 AND options->>'parent'=$2
+ AND state NOT IN ('JobComplete','Failed','Aborted')`, j.Tenant, j.ID).Scan(&left)
+			return left == 0, e
+		},
 		act: func(ctx context.Context, s *Service, tx pgx.Tx, j *Job) error {
 			if e := transition(ctx, tx, j, StateAborted, now); e != nil {
 				return e
@@ -124,7 +142,9 @@ func deleteSweep(now time.Time) sweepRule {
 	cutoff := now.Add(-Retention)
 	return sweepRule{
 		where: "state IN ('JobComplete','Failed','Aborted') AND finished_date<$2", cutoff: cutoff,
-		match: func(j Job) bool { return terminal(j.State) && j.FinishedDate != nil && j.FinishedDate.Before(cutoff) },
+		match: func(_ context.Context, _ pgx.Tx, j Job) (bool, error) {
+			return terminal(j.State) && j.FinishedDate != nil && j.FinishedDate.Before(cutoff), nil
+		},
 		act: func(ctx context.Context, s *Service, tx pgx.Tx, j *Job) error {
 			if j.isV1() {
 				if e := s.v1DeleteChildren(ctx, tx, j.Tenant, j.ID); e != nil {
@@ -196,7 +216,11 @@ func (s *Service) sweep(ctx context.Context, conn *pgxpool.Conn, tenant string, 
 			} else if e != nil {
 				return e
 			}
-			if !r.match(j) {
+			ok, e := r.match(ctx, tx, j)
+			if e != nil {
+				return e
+			}
+			if !ok {
 				return nil // changed since it was listed
 			}
 			acted = true

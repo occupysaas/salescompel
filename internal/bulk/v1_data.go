@@ -13,11 +13,16 @@ import (
 // JSON (an array of objects); the 2.0 engine reads CSV. V1ToCSV converts a
 // payload to that CSV and counts its records.
 
+// v1NullCell is the CSV cell of an explicit null: the 2.0 engine reads it as
+// "set the field to null" (D32-12), where an empty cell means "not set".
+const v1NullCell = "#N/A"
+
 // V1ToCSV converts a 1.0 batch payload to the CSV the 2.0 worker reads. For
 // CSV it keeps the bytes (and their line ending), and the worker checks the
 // rows. XML and JSON records become a header of the field names in
 // first-appearance order and one row each; a nested relationship value is
-// written as a JSON cell.
+// written as a JSON cell, and an explicit null (XML xsi:nil, JSON null) as
+// #N/A.
 func V1ToCSV(payload []byte, contentType string) ([]byte, string, int, error) {
 	switch contentType {
 	case V1CSV:
@@ -142,11 +147,25 @@ func v1XMLObject(d *xml.Decoder) ([]v1XMLField, error) {
 	}
 }
 
+// xsiNS is the XML Schema instance namespace of xsi:nil.
+const xsiNS = "http://www.w3.org/2001/XMLSchema-instance"
+
+// v1Nil reports whether start is an explicit XML null (xsi:nil="true").
+func v1Nil(start xml.StartElement) bool {
+	for _, a := range start.Attr {
+		if a.Name.Local == "nil" && (a.Name.Space == xsiNS || a.Name.Space == "xsi") && strings.EqualFold(a.Value, "true") {
+			return true
+		}
+	}
+	return false
+}
+
 // v1XMLValue reads one field: its text, or a JSON object when it has element
-// children (a relationship).
+// children (a relationship). An xsi:nil element is an explicit null.
 func v1XMLValue(d *xml.Decoder, start xml.StartElement) (string, error) {
 	var text strings.Builder
 	var children []v1XMLField
+	null := v1Nil(start)
 	for {
 		tok, e := d.Token()
 		if e != nil {
@@ -164,6 +183,9 @@ func v1XMLValue(d *xml.Decoder, start xml.StartElement) (string, error) {
 		case xml.EndElement:
 			if t.Name.Local != start.Name.Local {
 				continue
+			}
+			if null {
+				return v1NullCell, nil
 			}
 			if len(children) == 0 {
 				return strings.TrimSpace(text.String()), nil
@@ -229,7 +251,7 @@ func v1JSONRecords(payload []byte) ([]string, []map[string]string, error) {
 }
 
 // v1JSONCell renders one JSON value as a CSV cell: strings as they are,
-// numbers and booleans as text, null empty, objects and arrays as JSON.
+// numbers and booleans as text, null as #N/A, objects and arrays as JSON.
 func v1JSONCell(raw json.RawMessage) string {
 	var v any
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -239,7 +261,7 @@ func v1JSONCell(raw json.RawMessage) string {
 	}
 	switch x := v.(type) {
 	case nil:
-		return ""
+		return v1NullCell
 	case string:
 		return x
 	case json.Number:

@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -11,11 +12,25 @@ import (
 
 // Bulk API 1.0 (Plan 91): batch handlers.
 
+// readV1BatchBody reads a batch body, refusing more than the guide's
+// 10,000,000-character limit (counted in bytes).
+func readV1BatchBody(r io.Reader) ([]byte, error) {
+	body, e := io.ReadAll(io.LimitReader(r, bulk.V1MaxBatchBytes+1))
+	if e != nil {
+		return nil, uploadFault(e)
+	}
+	if len(body) > bulk.V1MaxBatchBytes {
+		return nil, v1Fault(http.StatusRequestEntityTooLarge, "ExceededQuota",
+			fmt.Sprintf("The batch exceeds the limit of %d characters", bulk.V1MaxBatchBytes))
+	}
+	return body, nil
+}
+
 func addV1Batch(svc *bulk.Service, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, jobID string, fail func(error)) {
 	mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	body, e := io.ReadAll(r.Body) // the upload limit is already on the body
+	body, e := readV1BatchBody(r.Body)
 	if e != nil {
-		fail(uploadFault(e))
+		fail(e)
 		return
 	}
 	j, e := svc.AddV1Batch(ctx, p, jobID, mt, body)

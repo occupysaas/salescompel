@@ -104,6 +104,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		// CLI joins its trailing-slash instance URL with absolute service paths.
 		// Preserve RawPath so encoded slashes inside external IDs remain data.
 		requestPath := "/" + strings.TrimLeft(r.URL.Path, "/")
+		fail := func(e error) { writePathError(w, r, requestPath, e) }
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
@@ -160,13 +161,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveSOAP(s, o, w, r)
 			return
 		}
-		limit := int64(1 << 20)
-		if strings.HasPrefix(requestPath, deployRequestPath) {
-			limit = restBodyLimit()
-		} else if bulkUploadRoute(r, requestPath) || bulk1UploadRoute(r, requestPath) {
-			limit = bulkBodyLimit
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, limit)
+		r.Body = http.MaxBytesReader(w, r.Body, requestBodyLimit(r, requestPath))
 		auth := r.Header.Get("Authorization")
 		token := ""
 		if strings.HasPrefix(auth, "Bearer ") {
@@ -178,7 +173,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			writeAuthError(w, r, requestPath, err)
 			return
 		}
-		if o.refuseUser(w, p, func(code, msg string) { writeError(w, problem(http.StatusTooManyRequests, code, msg)) }) {
+		if o.refuseUser(w, p, func(code, msg string) { fail(problem(http.StatusTooManyRequests, code, msg)) }) {
 			return
 		}
 		path := strings.TrimSuffix("/"+strings.TrimLeft(r.URL.EscapedPath(), "/"), "/")
@@ -187,7 +182,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			class = routeIdentity
 		}
 		if !scopeAllows(p, class) {
-			writeError(w, problem(403, "INSUFFICIENT_ACCESS", "Insufficient access"))
+			fail(problem(403, "INSUFFICIENT_ACCESS", "Insufficient access"))
 			return
 		}
 		if strings.HasPrefix(path, "/id/") {
@@ -198,11 +193,11 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			// Before the charge: a user without API access can't use up
 			// the tenant's allowance.
 			if e := requireAPIEnabled(p, r); e != nil {
-				writeError(w, e)
+				fail(e)
 				return
 			}
 			if refused := chargeRequests(ctx, s, p, w, 1); refused != nil {
-				writeError(w, refused)
+				fail(refused)
 				return
 			}
 		}

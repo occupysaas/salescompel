@@ -1,6 +1,7 @@
 package bulk
 
 import (
+	"sync"
 	"testing"
 )
 
@@ -86,6 +87,46 @@ func TestV1JobAggregatesAndIsolation(t *testing.T) {
 	}
 	if _, e := f.svc.GetV1(f.ctx, f.a, j.ID); e == nil {
 		t.Fatal("the deleted job is still there")
+	}
+}
+
+// Concurrent adds get distinct sequence numbers: the parent row is locked
+// while the batch is inserted.
+func TestV1BatchSeqIsUnique(t *testing.T) {
+	f := setup(t)
+	j := f.createV1(V1JobSpec{Operation: "insert", Object: "Account", ContentType: "CSV"})
+	const n = 8
+	errs := make(chan error, n)
+	var wg sync.WaitGroup
+	for range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, e := f.svc.AddV1Batch(f.ctx, f.a, j.ID, "text/csv", []byte("Name\nX\n"))
+			errs <- e
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for e := range errs {
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	v, e := f.svc.GetV1(f.ctx, f.a, j.ID)
+	if e != nil {
+		t.Fatal(e)
+	}
+	seen := map[int]bool{}
+	for _, b := range v.Batches {
+		o, ok := b.v1()
+		if !ok || seen[o.Seq] {
+			t.Fatalf("batch %s has seq %d", b.ID, o.Seq)
+		}
+		seen[o.Seq] = true
+	}
+	if len(seen) != n {
+		t.Fatalf("%d sequence numbers for %d batches", len(seen), n)
 	}
 }
 
