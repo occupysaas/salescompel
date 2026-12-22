@@ -67,6 +67,13 @@ call subflows and send email, and failed flow runs are listed in Setup and
 reported by email. Other core actions stay refused.
 [Decisions, gaps and tests](../compat/plan-71-subflows-actions.md).
 
+Plan 83 (delta extraction, track D) is implemented on branch
+`plan-83-delta-extraction` and awaits review. `extract --since` writes a
+delta bundle with the changed and deleted records, `--resume` continues an
+interrupted run, and the dry run reports a delta against its base. Plan 84
+([#146](https://github.com/occupysaas/salescompel/issues/146)) needs it to
+merge. [Decisions and gaps](../compat/plan-83-delta-extraction.md).
+
 Plan 87 (delete-triggered flows, independent in track G) is implemented on
 branch `plan-87-delete-triggered-flows` and awaits review. Active
 before-delete flows run in the `before-delete-flows` stage. No plan in the

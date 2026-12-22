@@ -53,6 +53,8 @@
     "email-template-not-sent", "email-template-partial", "email-template-supported", "email-folder-admins-only", "email-folder-supported",
     "value-rejected", "validation-rule-rejects-rows", "object-absent-empty", "field-absent", "system-field", "computed-value-dropped",
     "field-not-exported", "extractor-inaccessible", "file-orphan", "package-object", "value-unlisted",
-    "id-column-missing", "package-column"
+    "id-column-missing", "package-column",
+    "delta-bundle", "delta-object", "delta-object-full", "delta-deletions-incomplete", "delta-deletions-unlisted",
+    "delta-base-not-given", "delta-base-mismatch", "delta-base-is-delta", "delta-base-gap", "delta-columns-changed"
   ]
 }

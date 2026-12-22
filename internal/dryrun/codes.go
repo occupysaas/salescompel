@@ -66,9 +66,22 @@ var Codes = map[string]string{
 	"computed-value-dropped":   "The column holds a calculated value that is dropped.",
 	"field-not-exported":       "The metadata defines a field that the CSV file does not contain.",
 	"extractor-inaccessible":   "The extractor could not read this.",
-	"file-orphan":              "A binary file has no row that refers to it.",
-	"package-object":           "The object belongs to a package that does not run, which is already reported.",
-	"value-unlisted":           "Values that are not in the field's picklist but are allowed.",
-	"id-column-missing":        "The file has no Id column, so a load cannot tell whether a row was loaded before and skips its rows.",
-	"package-column":           "The column belongs to a package that does not run, which is already reported.",
+
+	// Delta bundles.
+	"delta-bundle":               "The bundle is a delta: it holds only what changed since an earlier extraction.",
+	"delta-object":               "What the delta changes in this object.",
+	"delta-object-full":          "The object has no modification stamp, so the delta holds all of its records.",
+	"delta-deletions-incomplete": "The source could not list every deletion of this object for the delta's window, so records deleted in the source may be missing from the delta.",
+	"delta-deletions-unlisted":   "The source does not list deletions for these objects:",
+	"delta-base-not-given":       "The delta was not compared with the bundle it continues. Pass --base <bundle> to compare.",
+	"delta-base-mismatch":        "The bundle given with --base is not one this delta can be compared with.",
+	"delta-base-is-delta":        "The bundle given with --base is itself a delta, so the records are not counted against it.",
+	"delta-base-gap":             "The base ends before the delta begins, so changes made in between are in neither.",
+	"delta-columns-changed":      "The object's fields changed since the base.",
+
+	"file-orphan":       "A binary file has no row that refers to it.",
+	"package-object":    "The object belongs to a package that does not run, which is already reported.",
+	"value-unlisted":    "Values that are not in the field's picklist but are allowed.",
+	"id-column-missing": "The file has no Id column, so a load cannot tell whether a row was loaded before and skips its rows.",
+	"package-column":    "The column belongs to a package that does not run, which is already reported.",
 }

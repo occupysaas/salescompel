@@ -99,6 +99,7 @@ func (s *Store) Export(ctx context.Context, o ExportOptions) (sum extract.Summar
 		return sum, err
 	}
 	o.Extract.SourceKind = "salescompel"
+	o.Extract.NoResume = true // export has no --resume: a failed run leaves nothing
 	if o.Extract.NoMetadata {
 		return extract.Run(ctx, c, o.Extract)
 	}

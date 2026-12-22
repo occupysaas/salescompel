@@ -32,7 +32,7 @@ func TestImportUsage(t *testing.T) {
 	} {
 		var out bytes.Buffer
 		code, err := importWith(context.Background(), canned(), args, &out)
-		if code != 1 || err == nil || !strings.HasPrefix(err.Error(), "usage: salescompel import dry-run --tenant <tenant> [--metadata <zip>] [--out <dir>] [--force] [--namespace <ns>] <input>...") {
+		if code != 1 || err == nil || !strings.HasPrefix(err.Error(), "usage: salescompel import dry-run --tenant <tenant> [--metadata <zip>] [--out <dir>] [--force] [--namespace <ns>] [--base <bundle>] <input>...") {
 			t.Fatalf("%v: code %d err %v", args, code, err)
 		}
 	}

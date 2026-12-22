@@ -16,8 +16,11 @@ import (
 	"salescompel/internal/extract"
 )
 
-const extractUsage = "usage: salescompel extract --out <dir> (--instance-url <url> | --sf-org <alias>) [--api-version 65.0] [--objects A,B] [--no-data] [--no-metadata] [--no-files] [--force]\n" +
+const extractUsage = "usage: salescompel extract --out <dir> (--instance-url <url> | --sf-org <alias>) [--api-version 65.0] [--objects A,B] [--no-data] [--no-metadata] [--no-files] [--since <time|bundle>] [--resume] [--force]\n" +
 	"The access token is read from SALESCOMPEL_SOURCE_TOKEN when --instance-url is used."
+
+// resumeHint follows the error of a run whose finished part was kept.
+const resumeHint = "The finished part is kept in %s. Run the same command with --resume to continue, or without it to start over."
 
 const connectHint = "could not connect to the source; check the instance URL and, for a private certificate, SSL_CERT_FILE"
 
@@ -78,8 +81,17 @@ func extractEntry(args []string, stdout, stderr io.Writer) (int, error) {
 	noMeta := fs.Bool("no-metadata", false, "skip metadata")
 	noFiles := fs.Bool("no-files", false, "skip files")
 	force := fs.Bool("force", false, "replace an existing output directory")
+	since := fs.String("since", "", "extract only what changed since this time or earlier bundle")
+	resume := fs.Bool("resume", false, "continue an interrupted run")
 	if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 || *out == "" || (*instance == "") == (*sfOrg == "") {
 		return 1, errors.New(extractUsage)
+	}
+	var delta *extract.Delta
+	if *since != "" {
+		var err error
+		if delta, err = extract.DeltaFrom(*since); err != nil {
+			return 1, err
+		}
 	}
 	cleanOut, err := extract.PrepareOut(*out, *force)
 	if err != nil {
@@ -107,20 +119,36 @@ func extractEntry(args []string, stdout, stderr io.Writer) (int, error) {
 	}
 	sum, err := extract.Run(ctx, c, extract.Options{
 		Out: cleanOut, Force: *force, Objects: only, NoData: *noData, NoMetadata: *noMeta, NoFiles: *noFiles,
-		APIVersion: *version, Now: time.Now(), Progress: stderr,
+		APIVersion: *version, Now: time.Now(), Progress: stderr, Delta: delta, Resume: *resume,
 	})
 	if err != nil {
-		if errors.Is(err, extract.ErrUnauthorized) {
-			return 1, errors.New(sessionExpiredHint)
+		var kept *extract.InterruptedError
+		interrupted := errors.As(err, &kept)
+		switch {
+		case errors.Is(err, extract.ErrUnauthorized):
+			err = errors.New(sessionExpiredHint)
+		case errors.Is(err, extract.ErrConnection):
+			err = fmt.Errorf("%w\n%s", err, connectHint)
 		}
-		if errors.Is(err, extract.ErrConnection) {
-			return 1, fmt.Errorf("%w\n%s", err, connectHint)
+		if interrupted {
+			err = fmt.Errorf("%w\n"+resumeHint, err, kept.Partial)
 		}
 		return 1, err
 	}
 	fmt.Fprintf(stdout, "Wrote %s: %d objects, %d rows, %d files, %d metadata components, %d inaccessible\n",
 		sum.Path, sum.Objects, sum.Rows, sum.Files, sum.Components, sum.Inaccessible)
+	if delta != nil {
+		fmt.Fprintf(stdout, "Delta since %s: %d deleted records listed.\n", delta.Since.Format(time.RFC3339), sum.Deleted)
+		if sum.DeletionGaps > 0 {
+			fmt.Fprintf(stdout, "Warning: the source could not list every deletion for %d objects, so records deleted there may be missing from this delta. "+
+				"The dry run names the objects; take a full extraction to be sure of them.\n", sum.DeletionGaps)
+		}
+	}
 	fmt.Fprintln(stdout, "The bundle holds what the signed-in user can see; use an administrator with View All Data for a full copy.")
+	if delta != nil && delta.Base != nil {
+		fmt.Fprintf(stdout, "Next: salescompel import dry-run --tenant <tenant> --base %s %s\n", *since, sum.Path)
+		return 0, nil
+	}
 	fmt.Fprintf(stdout, "Next: salescompel import dry-run --tenant <tenant> %s\n", sum.Path)
 	return 0, nil
 }
