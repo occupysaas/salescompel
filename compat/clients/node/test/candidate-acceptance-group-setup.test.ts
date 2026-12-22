@@ -100,7 +100,7 @@ test("browser group plus setup provisions journaled fixtures without schema asse
   );
 });
 
-test("OAuth evidence audit runs only when the oauth gate is in scope", async () => {
+test("OAuth evidence audit runs only when an OAuth worker gate is in scope", async () => {
   let calls = 0;
   const c = {} as GateContext;
   const report = newReport("a".repeat(24), "full");
@@ -117,7 +117,7 @@ test("OAuth evidence audit runs only when the oauth gate is in scope", async () 
       report,
       audit,
     );
-    assert.equal(calls - before, group === "api" ? 1 : 0);
+    assert.equal(calls - before, ["api", "data"].includes(group) ? 1 : 0);
   }
   for (const scope of ["full", "candidate-only"] as const) {
     const before = calls;

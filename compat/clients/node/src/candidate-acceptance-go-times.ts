@@ -53,12 +53,17 @@ export function mergeTimes(parts: Record<string, number>[]): GoTimes {
 export const timesPath = (report: string) =>
   join(dirname(report), `go-times-${basename(report)}`);
 
-/** Logs a `go test -json` stream's failures and slowest tests, and writes its
- * times beside the group's report. */
+/** Logs a `go test -json` stream's failures and slowest tests, and adds its
+ * times to the file beside the group's report. */
 export async function reportGo(report: string, text: string) {
   for (const line of [...goFailures(text), ...goSlowest(text)])
     console.error(line);
-  await writeFile(timesPath(report), JSON.stringify(goTestTimes(text)) + "\n");
+  const path = timesPath(report);
+  const earlier = await readFile(path, "utf8").then(JSON.parse, () => ({}));
+  await writeFile(
+    path,
+    JSON.stringify({ ...earlier, ...goTestTimes(text) }) + "\n",
+  );
 }
 
 // Usage: candidate-acceptance-go-times.ts <directory> <output>

@@ -7,18 +7,23 @@ const runtime = new WeakMap<
   GateContext,
   { records: string; identity: string }
 >();
-export async function bootstrapSchemaDatabase(c: GateContext) {
+/** Runs one compat/schemafixture action; its output stays in memory. */
+export async function schemaFixture(
+  c: GateContext,
+  action: string,
+  target: { database: string; runId: string },
+): Promise<string> {
   let output = "";
   const r = await runCommand(
     {
       executable: "go",
-      argv: ["run", "./compat/schemafixture", "bootstrap"],
+      argv: ["run", "./compat/schemafixture", action],
       cwd: ROOT,
       env: {
         ...c.env,
-        MIGRATION_DATABASE_URL: c.database,
+        MIGRATION_DATABASE_URL: target.database,
         CANDIDATE_DISPOSABLE: "yes",
-        CANDIDATE_RUN_ID: c.runId,
+        CANDIDATE_RUN_ID: target.runId,
       },
       privateOutput: (out) => {
         output = out;
@@ -28,7 +33,10 @@ export async function bootstrapSchemaDatabase(c: GateContext) {
     "bindings",
   );
   if (r.exitCode !== 0 || !r.complete) throw new Error("PREREQUISITE");
-  const urls = JSON.parse(output);
+  return output;
+}
+export async function bootstrapSchemaDatabase(c: GateContext) {
+  const urls = JSON.parse(await schemaFixture(c, "bootstrap", c));
   runtime.set(c, urls);
   Object.assign(c.env, {
     MIGRATION_DATABASE_URL: c.database,

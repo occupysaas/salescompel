@@ -34,7 +34,7 @@ func run(ctx context.Context) error {
 		return e
 	}
 	defer p.Close()
-	rrole, arole := "sc_r_"+id, "sc_a_"+id
+	rrole, arole, lane := "sc_r_"+id, "sc_a_"+id, "sc_lane_"+id
 	if len(os.Args) != 2 {
 		return errors.New("action required")
 	}
@@ -84,6 +84,20 @@ func run(ctx context.Context) error {
 			return e
 		}
 		return json.NewEncoder(os.Stdout).Encode(urls)
+	case "lane-create":
+		// A second database for the Go tests that run beside the first lane's.
+		u, e := url.Parse(os.Getenv("MIGRATION_DATABASE_URL"))
+		if e != nil {
+			return e
+		}
+		if _, e = p.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{lane}.Sanitize()); e != nil {
+			return e
+		}
+		u.Path = "/" + lane
+		return json.NewEncoder(os.Stdout).Encode(map[string]string{"url": u.String()})
+	case "lane-drop":
+		_, e := p.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{lane}.Sanitize()+" WITH (FORCE)")
+		return e
 	case "tenant-counts":
 		// Read-only row counts for the dry-run acceptance step.
 		tenant := os.Getenv("CANDIDATE_TENANT")

@@ -54,7 +54,7 @@ jobs:
     needs: [check, groups]
     if: needs.check.outputs.run == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (matrix.group == 'database' || startsWith(matrix.group, 'platform-')) && 130 || 45 }}
+    timeout-minutes: ${{ startsWith(matrix.group, 'go-') && 130 || 45 }}
     strategy:
       fail-fast: false
       matrix:
@@ -96,13 +96,8 @@ jobs:
       - name: Drop unused Microsoft apt source
         run: |
           grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null | xargs -0r sudo rm -f
-      - name: Install Chromium and apt dependencies
-        run: |
-          for i in 1 2; do
-            npm --prefix web exec -- playwright install --with-deps chromium && break
-            if [ "$i" = 2 ]; then exit 1; fi
-            sleep 30
-          done
+      - name: Install Chromium
+        run: scripts/ci-install-chromium.sh
       - run: |
           python -m venv compat/clients/python/.venv
           compat/clients/python/.venv/bin/pip install -r compat/clients/python/requirements.lock
@@ -144,6 +139,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/acceptance-reports"
           mapfile -d '' -t reports < <(find "$RUNNER_TEMP/acceptance-reports" -type f -name 'acceptance-*.json' -print0)
           scripts/check-candidate-acceptance.sh --combine --out "$RUNNER_TEMP/candidate-acceptance.json" "${reports[@]}"
+      - name: Summarize times
+        if: always()
+        continue-on-error: true
+        run: >-
+          compat/clients/node/node_modules/.bin/tsx
+          compat/clients/node/src/candidate-acceptance-summary.ts
+          "$RUNNER_TEMP/acceptance-reports" >> "$GITHUB_STEP_SUMMARY"
       - name: Retain sanitized acceptance summary
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -19,7 +19,7 @@ import {
   xmlDecode,
   zipEntry,
 } from "../src/candidate-validation-rules-steps.ts";
-import { laterOauthSteps } from "../src/candidate-acceptance-oauth-steps.ts";
+import { metadataFlowSteps } from "../src/candidate-acceptance-oauth-steps.ts";
 import { requiredCoverage } from "../src/candidate-acceptance-contract.ts";
 import { storedZip } from "../src/metadata-zip.ts";
 
@@ -28,8 +28,8 @@ const escaped = "Phone is &lt;b&gt;required&lt;/b&gt; &amp; &quot;P62&quot;";
 
 test("validation-rules/enforced is required oauth coverage after the metadata steps", () => {
   assert.deepEqual(validationRuleSteps, ["validation-rules/enforced"]);
-  const at = laterOauthSteps.indexOf("validation-rules/enforced");
-  assert.equal(laterOauthSteps[at - 1], "metadata/python-record-type");
+  const at = metadataFlowSteps.indexOf("validation-rules/enforced");
+  assert.equal(metadataFlowSteps[at - 1], "metadata/python-record-type");
   assert.ok(requiredCoverage.oauth.includes("validation-rules/enforced"));
   assert.deepEqual(MEMBERS, [
     "Contact.Compat_P62_Phone",

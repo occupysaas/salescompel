@@ -19,11 +19,11 @@ import { requiredCoverage } from "../src/candidate-acceptance-contract.ts";
 import { zipEntry } from "../src/candidate-validation-rules-steps.ts";
 import { packageXml } from "../src/metadata-zip.ts";
 
-test("formula/default-values is required oauth coverage after the formula field step", () => {
+test("formula/default-values is required flows coverage after the formula field step", () => {
   assert.deepEqual(formulaDefaultSteps, ["formula/default-values"]);
   const at = laterOauthSteps.indexOf("formula/default-values");
   assert.equal(laterOauthSteps[at - 1], "formula/jsforce-formula-field");
-  const required = requiredCoverage.oauth;
+  const required = requiredCoverage.data;
   const index = required.indexOf("formula/default-values");
   assert.equal(required[index - 1], "formula/jsforce-formula-field");
 });

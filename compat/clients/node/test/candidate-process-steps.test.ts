@@ -9,7 +9,7 @@ import {
   processNames,
   processSteps,
 } from "../src/candidate-process-steps.ts";
-import { laterOauthSteps } from "../src/candidate-acceptance-oauth-steps.ts";
+import { metadataFlowSteps } from "../src/candidate-acceptance-oauth-steps.ts";
 import { requiredCoverage } from "../src/candidate-acceptance-contract.ts";
 
 const RECORD = "006000000000001AAA";
@@ -17,8 +17,8 @@ const OTHER = "006000000000002AAA";
 
 test("process/rule is required oauth coverage after the workflow step", () => {
   assert.deepEqual(processSteps, ["process/rule"]);
-  const at = laterOauthSteps.indexOf("process/rule");
-  assert.equal(laterOauthSteps[at - 1], "workflow/rule");
+  const at = metadataFlowSteps.indexOf("process/rule");
+  assert.equal(metadataFlowSteps[at - 1], "workflow/rule");
   assert.ok(requiredCoverage.oauth.includes("process/rule"));
 });
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { platformGateOf } from "../src/candidate-acceptance-platform.ts";
+import { goGateOf } from "./go-gate-of.ts";
 import { runtimeEnvironment } from "../src/candidate-schema.ts";
 import {
   assessCoverage,
@@ -71,34 +71,34 @@ test("record server environment excludes owner and database-test credentials", (
 
 test("Go acceptance gates cannot omit or skip tenant-schema security proofs", () => {
   for (const [suite, id] of [
-    ["database", "TestFreshMigration"],
-    ["database", "TestLegacyAdoption"],
+    [goGateOf("TestFreshMigration"), "TestFreshMigration"],
+    [goGateOf("TestLegacyAdoption"), "TestLegacyAdoption"],
     [
-      platformGateOf("TestRuntimeRejectsStartupRoleMask"),
+      goGateOf("TestRuntimeRejectsStartupRoleMask"),
       "TestRuntimeRejectsStartupRoleMask",
     ],
     [
-      platformGateOf("TestRuntimeRejectsColumnSecretGrant"),
+      goGateOf("TestRuntimeRejectsColumnSecretGrant"),
       "TestRuntimeRejectsColumnSecretGrant",
     ],
     [
-      platformGateOf("TestRuntimeRejectsPrivilegedBuiltinRole"),
+      goGateOf("TestRuntimeRejectsPrivilegedBuiltinRole"),
       "TestRuntimeRejectsPrivilegedBuiltinRole",
     ],
     [
-      platformGateOf("TestOAuthRuntimeConfidentialIssuance"),
+      goGateOf("TestOAuthRuntimeConfidentialIssuance"),
       "TestOAuthRuntimeConfidentialIssuance",
     ],
     [
-      platformGateOf("TestRLSOmittedTenantPredicate"),
+      goGateOf("TestRLSOmittedTenantPredicate"),
       "TestRLSOmittedTenantPredicate",
     ],
-    ["database", "TestSchemaAtomicDDL"],
+    [goGateOf("TestSchemaAtomicDDL"), "TestSchemaAtomicDDL"],
     [
-      platformGateOf("TestDynamicCompatKeyIsOrdinaryText"),
+      goGateOf("TestDynamicCompatKeyIsOrdinaryText"),
       "TestDynamicCompatKeyIsOrdinaryText",
     ],
-    ["database", "TestTenantTxCleanup"],
+    [goGateOf("TestTenantTxCleanup"), "TestTenantTxCleanup"],
   ] as const) {
     const base = {
       schemaVersion: 1 as const,

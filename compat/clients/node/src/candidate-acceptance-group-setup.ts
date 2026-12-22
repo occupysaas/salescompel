@@ -25,8 +25,9 @@ export async function auditGroupEvidence(
   report: unknown,
   audit = verifyOAuthEvidence,
 ): Promise<void> {
-  if (includesGate(options.scope, options.group, "oauth"))
-    await audit(c, report);
+  const runs = (gate: GateID) =>
+    includesGate(options.scope, options.group, gate);
+  if (runs("oauth") || runs("data")) await audit(c, report);
 }
 
 /** Build the same assets in every group before the bindings callback hashes them. */

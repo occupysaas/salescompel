@@ -1,7 +1,9 @@
 package ciselect
 
 import (
+	"fmt"
 	"maps"
+	"math"
 	"path"
 	"regexp"
 	"slices"
@@ -10,6 +12,7 @@ import (
 
 type Selection struct {
 	Full                   bool
+	GoShards               int
 	GoPackages, Groups     []string
 	CoreRegex              map[string]string
 	SkipGo, SkipPlaywright string
@@ -20,6 +23,10 @@ type Inputs struct {
 	FullReason string
 	CoreTests  map[string][]string
 	Quarantine []Entry
+	// Shards is the full suite's number of Go shards, and Times holds each
+	// test's seconds by "<package> <Test>" (ci/go-test-times.json).
+	Shards int
+	Times  map[string]float64
 }
 type set map[string]bool
 
@@ -88,20 +95,13 @@ func Select(changed []string, graph map[string][]string, base Inputs) (Selection
 			continue
 		}
 		if server[pkg] {
-			// The built server serves the api, clients and browser suites.
-			for _, g := range []string{"api", "clients", "browser"} {
+			// The built server serves the api, clients, data and browser suites.
+			for _, g := range []string{"api", "clients", "data", "browser"} {
 				selected[g] = true
 			}
 		}
 		for _, p := range affected(pkg, reverse) {
 			packages[p] = true
-			if p == "salescompel/internal/platform" {
-				for _, g := range platformGroups {
-					selected[g] = true
-				}
-			} else {
-				selected["database"] = true
-			}
 			s.Reasons = append(s.Reasons, Reason{name, p})
 		}
 		for _, g := range selected.sorted() {
@@ -110,12 +110,42 @@ func Select(changed []string, graph map[string][]string, base Inputs) (Selection
 		}
 	}
 	if s.Full {
-		s.Groups = slices.Clone(allGroups)
+		s.GoShards = base.Shards
+		groups = set{}
+		for _, g := range otherGroups {
+			groups[g] = true
+		}
 	} else {
-		s.Groups = append(s.Groups, groups.sorted()...)
+		s.GoShards = goShards(packages, base)
 		s.GoPackages = append(s.GoPackages, packages.sorted()...)
 	}
+	for i := range s.GoShards {
+		groups[fmt.Sprintf("go-%d", i+1)] = true
+	}
+	s.Groups = append(s.Groups, groups.sorted()...)
 	return s, nil
+}
+
+// A shard runs two bins of 720 seconds at once (candidate-acceptance-go-times.ts).
+const shardSeconds = 2 * 720
+
+// A package missing from the times is new or has no tests.
+const unknownPackageSeconds = 10
+
+// goShards is how many shards the packages' tests fill.
+func goShards(packages set, in Inputs) int {
+	if len(packages) == 0 {
+		return 0
+	}
+	total, timed := 0.0, set{}
+	for key, seconds := range in.Times {
+		if pkg, _, _ := strings.Cut(key, " "); packages[pkg] {
+			total += seconds
+			timed[pkg] = true
+		}
+	}
+	total += float64(unknownPackageSeconds * (len(packages) - len(timed)))
+	return min(max(1, int(math.Ceil(total/shardSeconds))), in.Shards)
 }
 func owner(name string, graph map[string][]string) string {
 	for dir := path.Dir(name); ; dir = path.Dir(dir) {

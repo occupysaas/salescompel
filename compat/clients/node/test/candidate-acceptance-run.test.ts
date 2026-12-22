@@ -103,9 +103,8 @@ test("documented shell entry point works from repository root before any prerequ
   assert.equal(r.status, 2);
   assert.equal(JSON.parse(await readFile(out, "utf8")).outcome, "blocked");
 });
-test("database gate executes fresh tests twice instead of replaying the Go cache", async (t) => {
-  const { databaseTestArgs } =
-    await import("../src/candidate-acceptance-database.ts");
+test("a Go gate executes fresh tests twice instead of replaying the Go cache", async (t) => {
+  const { goTestArgs } = await import("../src/candidate-acceptance-go-run.ts");
   const { writeFile } = await import("node:fs/promises");
   const { execFileSync } = await import("node:child_process");
   const dir = await mkdtemp(join(tmpdir(), "p15-go-fresh-"));
@@ -116,7 +115,7 @@ test("database gate executes fresh tests twice instead of replaying the Go cache
     'package acceptancefresh\nimport("fmt";"testing";"time")\nfunc TestFresh(t *testing.T){fmt.Println("fresh",time.Now().UnixNano())}\n',
   );
   const run = () =>
-    execFileSync("go", databaseTestArgs(["."]), {
+    execFileSync("go", goTestArgs(["."], ["TestFresh"]), {
       cwd: dir,
       env: { ...process.env, GOTOOLCHAIN: "local", GOPROXY: "off" },
       encoding: "utf8",

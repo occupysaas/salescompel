@@ -122,17 +122,17 @@ Coverage: `databaseCoverageByPackage` and `platformCoverage` merge into `goCover
 
 ### Task 5: Split api
 
-**Files:** Modify `candidate-acceptance-{ids,groups,contract,oauth-steps,run}.ts`, `candidate-oauth.ts`, `candidate-oauth-worker.ts`, the schema, `internal/ciselect/rules.go` and `select.go` (`flows` wherever `api` is selected).
+**Files:** Modify `candidate-acceptance-{ids,groups,contract,oauth-steps,run}.ts`, `candidate-oauth.ts`, `candidate-oauth-worker.ts`, the schema, `internal/ciselect/rules.go` and `select.go` (`data` wherever `api` is selected).
 
 **Interfaces:**
-- Produces: gate and group `flows`. `runOAuthGate(c: GateContext, part: "oauth" | "flows"): Promise<ParsedResult>`
+- Produces: gate and group `data`. `runOAuthGate(c: GateContext, part: "oauth" | "data"): Promise<ParsedResult>`
 - Group `api` keeps `oauth`, `schema` and `restart`.
 
-`flows` requires `laterOauthSteps` without `limitSteps`. `limitSteps` stay in `oauth`, whose process restarts the server for them. If Task 1's times leave the two parts more than four minutes apart, move whole entries of `laterOauthFlows` until they are closer, keeping run order.
+`data` requires `laterOauthSteps` without `limitSteps`. `limitSteps` stay in `oauth`, whose process restarts the server for them. If Task 1's times leave the two parts more than four minutes apart, move whole entries of `laterOauthFlows` until they are closer, keeping run order.
 
-- [ ] **Step 1: Failing tests.** Required coverage of `oauth` plus `flows` equals the old `oauth` list with no overlap. `groupOf("flows") === "flows"`, `needsServer("flows")` is true and `includesGate("group", "flows", "restart")` is false. A Go selector test expects `flows` beside `api`.
+- [ ] **Step 1: Failing tests.** Required coverage of `oauth` plus `data` equals the old `oauth` list with no overlap. `groupOf("data") === "data"`, `needsServer("data")` is true and `includesGate("group", "data", "restart")` is false. A Go selector test expects `data` beside `api`.
 - [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement. Both parts provision users and log in. In `flows` those setup steps are checked but not recorded. `auditGroupEvidence` runs for both. Only `oauth` stores restart state.
+- [ ] **Step 3:** Implement. Both parts provision users and log in. In `data` those setup steps are checked but not recorded. `auditGroupEvidence` runs for both. Only `oauth` stores restart state.
 - [ ] **Step 4:** Offline check passes. Commit `ci: split the api client flows into two groups`.
 
 ### Task 6: Cache Chromium, show job times, open the pull request
@@ -183,7 +183,7 @@ Each brief gains `## Keeping tests fast` before `## How to start`, two to four l
 | 107, 110, 111, 113, 118, 120, 121 | Language cases use a fake host. Database tests cover only the boundary, sharing one tenant per file. |
 | 114, 115, 116, 117, 119 | A fake clock and local listeners, never real waits. One acceptance journey each. |
 | 122 | Limits are lowered through a seam. Real resource exhaustion runs only with `TIMING_TESTS=1`. |
-| 123 | Workloads run in their own acceptance group, selected by `internal/apex/**`, not inside `api` or `flows`. |
+| 123 | Workloads run in their own acceptance group, selected by `internal/apex/**`, not inside `api` or `data`. |
 | 88, 89, 90, 91, 92 | Envelope and CSV parsing without a database. Batch limits lowered through a seam. Data Loader gets its own group, because it needs a JVM. |
 | 93, 94, 95, 96, 97, 98 | Wait on a notification, not a sleep. Replay and retention use a fake clock. |
 | 99, 100, 101, 102, 103 | Response shapes compared against one seeded tenant per file. GraphQL parsing without a database. |

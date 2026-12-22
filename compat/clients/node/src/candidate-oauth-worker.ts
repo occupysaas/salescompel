@@ -15,20 +15,8 @@ import { ROOT } from "./versions.ts";
 import { stepResult } from "./candidate-acceptance-clients.ts";
 import { createFixture } from "./candidate-acceptance-fixtures.ts";
 import { redactOAuthEvidence } from "./candidate-oauth.ts";
-import { permissionFlows } from "./candidate-permissions.ts";
-import { sharingFlows } from "./candidate-sharing.ts";
-import { leadFlows } from "./candidate-leads.ts";
-import { reportsFlows } from "./candidate-reports.ts";
-import { searchFlows } from "./candidate-search.ts";
-import { opportunityFlows } from "./candidate-opportunities.ts";
-import { campaignFlows } from "./candidate-campaigns.ts";
-import { activityFlows } from "./candidate-activities.ts";
-import { emailFlows } from "./candidate-email.ts";
-import { quoteFlows } from "./candidate-quotes.ts";
+import { firstOauthFlows } from "./candidate-oauth-first-flows.ts";
 import { laterOauthFlows } from "./candidate-oauth-later-flows.ts";
-import { dailyAllowanceFlow } from "./candidate-limits.ts";
-import { productFlows } from "./candidate-products.ts";
-import { layoutFlows } from "./candidate-layouts.ts";
 import { createCandidateTrafficValidator } from "./candidate-openapi-traffic.ts";
 import {
   addSecret,
@@ -293,7 +281,7 @@ async function rawProtocolFlows(
   passed("http-contract");
 }
 
-async function main(c: GateContext) {
+async function main(c: GateContext, part: string) {
   setCandidateOrigin(c.url);
   const steps: string[] = [];
   for (const token of Object.values(c.tokens)) addSecret(token);
@@ -377,17 +365,6 @@ async function main(c: GateContext) {
       userinfoStatus: (token) => userinfoStatus(c, token),
       passed,
     });
-    await pythonSession(c, connection.accessToken!, passed);
-    // Raw public protocol exchanges are validated in memory, never serialized.
-    await rawProtocolFlows(c, {
-      app,
-      account,
-      password,
-      users,
-      redirect,
-      accessToken: connection.accessToken!,
-      passed,
-    });
     const flows = {
       admin: connection,
       password,
@@ -396,21 +373,26 @@ async function main(c: GateContext) {
       command,
       passed,
     };
-    const options = { ...flows, sfEnv, account, restricted: users.restricted };
-    const readOnly = await permissionFlows(c, options);
-    await leadFlows(c, flows, readOnly);
-    await sharingFlows(c, flows);
-    await layoutFlows(c, flows);
-    await opportunityFlows(c, { ...flows, sfEnv });
-    await campaignFlows(c, { ...flows, sfEnv });
-    await activityFlows(c, flows);
-    await emailFlows(c, { ...flows, sfEnv });
-    await quoteFlows(c, { ...flows, sfEnv });
-    await laterOauthFlows(c, { ...flows, sfEnv });
-    await dailyAllowanceFlow(c, passed);
-    await productFlows(c, { ...flows, sfEnv });
-    await searchFlows(c, { ...flows, sfEnv });
-    await reportsFlows(c, flows);
+    if (part !== "data") {
+      await pythonSession(c, connection.accessToken!, passed);
+      // Raw public protocol exchanges are validated in memory, never serialized.
+      await rawProtocolFlows(c, {
+        app,
+        account,
+        password,
+        users,
+        redirect,
+        accessToken: connection.accessToken!,
+        passed,
+      });
+      await firstOauthFlows(c, {
+        ...flows,
+        sfEnv,
+        account,
+        restricted: users.restricted,
+      });
+    }
+    if (part !== "oauth") await laterOauthFlows(c, { ...flows, sfEnv });
     await evidenceScan(c);
     const result = stepResult(c, "oauth", steps);
     if (
@@ -480,7 +462,7 @@ async function entry() {
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
   try {
-    process.stdout.write(JSON.stringify(await main(c)));
+    process.stdout.write(JSON.stringify(await main(c, process.argv[3])));
   } finally {
     await stopOwnedProcesses(c.processes);
     process.off("SIGINT", stop);
