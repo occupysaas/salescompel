@@ -177,14 +177,16 @@ with `overwrite` it is restored and updated. A record a previous delta
 deleted and Salesforce restored is restored without a conflict.
 
 If a parent deletion would take a child already kept in this run, the
-loader keeps the parent and lists `IsDeleted` in `Fields`. Otherwise,
+loader keeps the parent as `delta-conflict-kept`, even with
+`--on-conflict overwrite`, and lists `IsDeleted` in `Fields`. Otherwise,
 with `keep`, either of these children holds the deletion.
 
 - A mapped child edited since the loader last wrote that child.
 - An unmapped child created after the parent's first load and outside
   all load runs for the same tenant and source org. Later updates to the
-  parent do not change that cutoff. A local child created during a load
-  can be missed (G84-21).
+  parent do not change that cutoff. A run that stopped with an error
+  counts as running until it is resumed or abandoned. A local child
+  created during a load can be missed (G84-21).
 
 For these two cases, the report lists the parent as `delta-conflict-kept`.
 `Fields` names `IsDeleted` and each affected child object with its count,
@@ -198,7 +200,7 @@ edit whose values match the source is updated to Salesforce's
 last-modified stamps without a conflict.
 
 The loader tracks side writes such as line renames, standard price
-changes, children restored with a parent and recalculated totals. It
+changes and recalculated totals. It
 preserves earlier local edits as conflicts. Some side writes can cause
 false conflicts, and a concurrent edit to a quote or person contact can
 be missed (G84-22 and G84-23).
