@@ -15,6 +15,8 @@ import LoadingSpinner from '../app/LoadingSpinner.vue';
     <p class="hint">{{ t('setup.workflow.homeHint') }}</p>
     <p><RouterLink to="/setup/assignment-rules">{{ t('setup.assignmentRules.title') }}</RouterLink></p>
     <p class="hint">{{ t('setup.assignmentRules.homeHint') }}</p>
+    <p><RouterLink to="/setup/territories">{{ t('setup.territories.title') }}</RouterLink></p>
+    <p class="hint">{{ t('setup.territories.homeHint') }}</p>
     <p><RouterLink to="/setup/email-deliverability">{{ t('setup.emailDeliverability.title') }}</RouterLink></p>
     <p class="hint">{{ t('setup.emailDeliverability.homeHint') }}</p>
     <p>{{ t('setup.chooseObject') }}</p>

@@ -17,6 +17,7 @@ import {
 } from "./candidate-openapi-email-deliverability.ts";
 import { candidateFlowSource } from "./candidate-openapi-flows.ts";
 import { candidateAssignmentRuleSource } from "./candidate-openapi-assignment-rules.ts";
+import { candidateTerritorySource } from "./candidate-openapi-territories.ts";
 import { candidateWorkflowRuleSource } from "./candidate-openapi-workflow-rules.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
@@ -172,6 +173,7 @@ export function operationPolicy(
     candidateDefaultValueSource(path, id) ||
     candidateFlowSource(path, id) ||
     candidateAssignmentRuleSource(path, id) ||
+    candidateTerritorySource(path, id) ||
     candidateWorkflowRuleSource(path, id) ||
     (path === leadConvertOperation[0] && id === leadConvertOperation[2]) ||
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])

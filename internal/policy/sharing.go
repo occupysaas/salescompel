@@ -16,6 +16,22 @@ import (
 type Sharing struct {
 	// owd maps a lower-cased object name to its stored internal access.
 	owd map[string]string
+	// territories is set when the tenant has an active territory model, so
+	// the access predicate reads territory assignments (Plan 82, D82-04).
+	territories bool
+}
+
+// Territories reports whether territory assignments can give access.
+func (s *Sharing) Territories() bool { return s != nil && s.territories }
+
+// WithTerritories returns a copy of s that reads territory assignments
+// (tests).
+func (s *Sharing) WithTerritories() *Sharing {
+	out := &Sharing{territories: true}
+	if s != nil {
+		out.owd = s.owd
+	}
+	return out
 }
 
 // LoadSharing reads the tenant's org-wide default settings.
@@ -31,6 +47,10 @@ func LoadSharing(ctx context.Context, q Querier, tenant string) (*Sharing, error
 		out.owd[strings.ToLower(name)] = access
 		return nil
 	})
+	if e != nil {
+		return nil, e
+	}
+	e = q.QueryRow(ctx, "SELECT EXISTS(SELECT FROM sc_setup.territory2_models WHERE tenant_id=$1 AND state='Active')", tenant).Scan(&out.territories)
 	return out, e
 }
 

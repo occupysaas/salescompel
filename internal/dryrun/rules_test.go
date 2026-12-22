@@ -207,3 +207,26 @@ func TestEveryCodeHasMessageAndDoc(t *testing.T) {
 		}
 	}
 }
+
+// Plan 82 (D82-13): territory metadata the deploy applies is supported; a
+// rule declared active that is stored inactive is reported.
+func TestTerritoryMetadataClassified(t *testing.T) {
+	applied := func(kind, name string, ms ...mdapi.DeployMessage) metadeploy.Checked {
+		return metadeploy.Checked{Component: mdapi.Component{Type: kind, FullName: name, FileName: "territory2Models/" + name}, Outcome: metadeploy.OutcomeApplied, Messages: ms}
+	}
+	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{
+		applied("Territory2Model", "FY27"), applied("Territory2", "FY27.West"), applied("Territory2Rule", "FY27.Good"),
+		applied("Territory2Rule", "FY27.Bad", mdapi.DeployMessage{Success: true, ProblemType: "Warning", Problem: "The rule was stored inactive: rule Bad: field \"X__c\" can't be used in a territory assignment rule."}),
+	}}, nil, "", nil)
+	if len(v.Items) != 4 {
+		t.Fatalf("%+v", v.Items)
+	}
+	for _, it := range v.Items[:3] {
+		if it.Classification != Supported || it.Code != "" {
+			t.Fatalf("%+v", it)
+		}
+	}
+	if it := v.Items[3]; it.Classification != StoredNotEnforced || it.Severity != Warning || it.Code != "territory-rule-inactive" || it.Message != Codes[it.Code] {
+		t.Fatalf("%+v", it)
+	}
+}

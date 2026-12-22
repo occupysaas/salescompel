@@ -15,6 +15,7 @@ const (
 	LevelRead Level = iota
 	LevelEdit
 	LevelDelete
+	LevelOwner // Manual shares and transfers require ownership even with territory All.
 )
 
 // SharingClause returns a SQL boolean admitting the rows of alias (a row of
@@ -28,14 +29,21 @@ func SharingClause(p *policy.Principal, alias string, obj metadata.Object, level
 		return "FALSE"
 	}
 	s := &sharer{p: p, addArg: addArg}
+	if level == LevelOwner {
+		// Keep the delete path's parent and ownership rules, excluding
+		// territory grants at every step, including a controlling parent.
+		s.ownerOnly = true
+		level = LevelDelete
+	}
 	return s.clause(alias, obj, level, 0)
 }
 
 type sharer struct {
-	p      *policy.Principal
-	addArg func(any) int
-	user   string
-	tenant string
+	ownerOnly bool
+	p         *policy.Principal
+	addArg    func(any) int
+	user      string
+	tenant    string
 }
 
 func (s *sharer) userParam() string {
@@ -145,6 +153,12 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 		}
 		return s.parent(alias, pgx.Identifier{f.Column}.Sanitize(), po, level, depth)
 	}
+	if metadata.IsTerritoryObject(obj.Name) {
+		return s.territoryObject(alias, obj, depth)
+	}
+	if obj.Name == "Group" {
+		return s.territoryGroup(alias)
+	}
 	if obj.Name == "EmailTemplate" {
 		return s.emailTemplateClause(alias, obj, level) // Plan 79, D79-08
 	}
@@ -184,11 +198,16 @@ func (s *sharer) clause(alias string, obj metadata.Object, level Level, depth in
 	if strings.EqualFold(obj.Name, "Account") && level == LevelRead {
 		terms = append(terms, s.implicitParent(alias))
 	}
+	if strings.EqualFold(obj.Name, "Account") {
+		terms = append(terms, s.territory(alias, "id", "account_access_level", level)...)
+	}
 	if strings.EqualFold(obj.Name, "Contact") {
 		terms = append(terms, s.accountChild(alias, obj, "contact_access_for_account_owner", "contact_access_level", "contact_access_level", level)...)
+		terms = append(terms, s.territory(alias, column(obj, "AccountId"), "contact_access_level", level)...)
 	}
 	if strings.EqualFold(obj.Name, "Opportunity") {
 		terms = append(terms, s.accountChild(alias, obj, "opportunity_access_for_account_owner", "opportunity_access_level", "opportunity_access_level", level)...)
+		terms = append(terms, s.territory(alias, column(obj, "AccountId"), "opportunity_access_level", level)...)
 	}
 	return "(" + strings.Join(terms, " OR ") + ")"
 }
@@ -205,6 +224,74 @@ func (s *sharer) terms(alias string, obj metadata.Object, level Level) []string 
 		"EXISTS(SELECT 1 FROM sc_sharing.owner_rules ru JOIN sc_sharing.user_groups src ON src.tenant_id=ru.tenant_id AND src.group_id=ru.source_group_id AND src.user_id="+alias+".owner_id"+
 			" WHERE ru.tenant_id="+alias+".tenant_id AND ru.object_id=$"+itoa(s.addArg(obj.ID))+" AND ru.access_level IN "+levels(level)+" AND ru.target_group_id IN "+s.principals(alias)+")")
 	return out
+}
+
+// territory gives access through the territories of the active model
+// (Plan 82, D82-04): the account in column col of alias is assigned to a
+// territory the caller is in, or to one below it, and the territory's level
+// for the object covers level. Only an account level of All covers Delete.
+// The caller's principals hold those territory IDs; without an active model
+// there is no term.
+func (s *sharer) territory(alias, col, levelColumn string, level Level) []string {
+	if s.ownerOnly || !s.p.Sharing.Territories() || col == "" {
+		return nil
+	}
+	in := levels(level)
+	switch {
+	case levelColumn != "account_access_level" && level == LevelDelete:
+		return nil
+	case levelColumn == "account_access_level" && level == LevelDelete:
+		in = "('All')"
+	case levelColumn == "account_access_level" && level == LevelEdit:
+		in = "('Edit','All')"
+	case levelColumn == "account_access_level":
+		in = "('Read','Edit','All')"
+	}
+	return []string{"EXISTS(SELECT 1 FROM sc_setup.object_territory2_associations ta JOIN sc_setup.territory2 tt ON tt.tenant_id=ta.tenant_id AND tt.id=ta.territory2_id" +
+		" WHERE ta.tenant_id=" + alias + ".tenant_id AND ta.object_id=" + alias + "." + col + " AND tt." + levelColumn + " IN " + in + " AND ta.territory2_id IN " + s.principals(alias) + ")"}
+}
+
+// territoryObject limits what a user without Manage Users or View All Data
+// reads of the territory objects (Plan 82, D82-11): only the active model
+// and what belongs to it, and an account assignment only when they can read
+// the account. Territory types belong to no model and are always readable.
+func (s *sharer) territoryObject(alias string, obj metadata.Object, depth int) string {
+	if sys := s.p.Perms.System(); sys.ManageUsers || sys.ViewAllData || sys.ModifyAllData {
+		return ""
+	}
+	const active = "EXISTS(SELECT 1 FROM sc_setup.territory2_models am WHERE am.tenant_id=%s.tenant_id AND am.id=%s AND am.state='Active')"
+	model := func(id string) string { return strings.ReplaceAll(strings.Replace(active, "%s", alias, 1), "%s", id) }
+	territory := func(col string) string {
+		return "EXISTS(SELECT 1 FROM sc_setup.territory2 at JOIN sc_setup.territory2_models am ON am.tenant_id=at.tenant_id AND am.id=at.territory2_model_id AND am.state='Active'" +
+			" WHERE at.tenant_id=" + alias + ".tenant_id AND at.id=" + alias + "." + col + ")"
+	}
+	rule := "EXISTS(SELECT 1 FROM sc_setup.object_territory2_assignment_rules ar JOIN sc_setup.territory2_models am ON am.tenant_id=ar.tenant_id AND am.id=ar.territory2_model_id AND am.state='Active'" +
+		" WHERE ar.tenant_id=" + alias + ".tenant_id AND ar.id=" + alias + ".rule_id)"
+	switch strings.ToLower(obj.Name) {
+	case "territory2type":
+		return ""
+	case "territory2model":
+		return alias + ".state='Active'"
+	case "territory2", "objectterritory2assignmentrule":
+		return model(alias + ".territory2_model_id")
+	case "userterritory2association":
+		return territory("territory2_id")
+	case "objectterritory2assignmentruleitem":
+		return rule
+	case "ruleterritory2association":
+		return "(" + rule + " AND " + territory("territory2_id") + ")"
+	case "objectterritory2association":
+		account, ok := s.object("Account")
+		if !ok || !s.p.Perms.Object("Account").Read {
+			return "FALSE"
+		}
+		out := territory("territory2_id")
+		if readable := s.parent(alias, "object_id", account, LevelRead, depth); readable != "" {
+			out = "(" + out + " AND " + readable + ")"
+		}
+		return out
+	}
+	return "FALSE"
 }
 
 // ForecastReadable reports whether the principal may see sums of opportunity
@@ -260,6 +347,17 @@ func (s *sharer) forecastObject(alias string, obj metadata.Object) string {
 		return mine("owner_id")
 	}
 	return "FALSE"
+}
+
+// territoryGroup hides the groups of territories outside the active model
+// from the users territoryObject limits, so a group's name doesn't show a
+// territory that Territory2 hides (D82-11). Other groups are unaffected.
+func (s *sharer) territoryGroup(alias string) string {
+	if sys := s.p.Perms.System(); sys.ManageUsers || sys.ViewAllData || sys.ModifyAllData {
+		return ""
+	}
+	return "(" + alias + ".territory2_id IS NULL OR EXISTS(SELECT 1 FROM sc_setup.territory2 at JOIN sc_setup.territory2_models am ON am.tenant_id=at.tenant_id AND am.id=at.territory2_model_id AND am.state='Active'" +
+		" WHERE at.tenant_id=" + alias + ".tenant_id AND at.id=" + alias + ".territory2_id))"
 }
 
 // parent admits alias when its parent row (column col of alias) is
