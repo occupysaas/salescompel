@@ -113,6 +113,11 @@ func (rl *refLoad) commit(ctx context.Context, rows []sourceRow, final bool) err
 				return fmt.Errorf("row %d: %w", r.n, err)
 			}
 			counts.add(o, warns)
+			// A failed pass-2 update replaces the row's pass-1 updated or
+			// restored outcome (same row_no) so it shows as failed, as in a
+			// full load. The outcome and the checkpoint commit together, so
+			// a resume never meets the row again; update counts come from
+			// the step counts, not from row_outcomes.
 			if o.Kind == kindFailed {
 				outs = append(outs, o)
 			}

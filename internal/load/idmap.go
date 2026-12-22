@@ -161,7 +161,8 @@ func (m IDMap) atRow(n int64) *IDMap {
 }
 
 // LookupTouched finds a mapping this run inserted, updated or restored.
-// Updates and restores leave the original run_id on the mapping.
+// Updates and restores leave the original run_id on the mapping; inserts
+// by an abandoned run this run takes over count (ownRunsSQL).
 func (m *IDMap) LookupTouched(ctx context.Context, tx pgx.Tx, sourceID, object string) (target string, ok bool, err error) {
 	id, valid := normalizeID(sourceID)
 	if !valid {
@@ -169,7 +170,7 @@ func (m *IDMap) LookupTouched(ctx context.Context, tx pgx.Tx, sourceID, object s
 	}
 	query := `SELECT m.target_id FROM sc_load.id_map m
 		WHERE m.tenant_id=$1 AND m.source_org=$2 AND m.source_id=$3 AND m.object=$4
-		AND (m.run_id=$5 OR EXISTS (SELECT FROM sc_load.row_outcomes o
+		AND (m.run_id IN ` + ownRunsSQL("$1", "$5") + ` OR EXISTS (SELECT FROM sc_load.row_outcomes o
 			WHERE o.tenant_id=m.tenant_id AND o.run_id=$5 AND o.object=m.object
 			AND o.source_id=m.source_id AND o.outcome IN ($6,$7)`
 	args := []any{m.tenant, m.sourceOrg, id, object, m.runID, kindUpdated, kindRestored}
