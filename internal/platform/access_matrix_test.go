@@ -100,6 +100,12 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 					// the rows are limited to records they can read.
 					want = [4]bool{true}
 				}
+				if sub.api && !sub.admin && metadata.IsTerritoryObject(obj.Name) {
+					// Plan 82 (D82-11): every API user reads the territory
+					// objects; the access predicate limits the rows to the
+					// active model. Writing needs a setup permission.
+					want = [4]bool{true}
+				}
 				if sub.api && !sub.admin && metadata.IsForecastObject(obj.Name) {
 					// Plan 81 (D81-07, D81-08): every API user reads the
 					// forecast objects and writes adjustments; the access

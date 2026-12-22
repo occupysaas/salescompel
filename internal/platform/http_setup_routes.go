@@ -24,5 +24,6 @@ func setupRoutes(o Options) map[string]candidateRoute {
 		"formulaFields":   serveFormulaFields,
 		"flowFailures":    serveFlowFailures,
 		"flowErrorEmail":  serveFlowErrorEmail,
+		"territories":     serveTerritories,
 	}
 }

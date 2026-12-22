@@ -36,6 +36,12 @@ func TestSetupObjectsMatchSpec(t *testing.T) {
 		"AssignmentRule": {"01Q", false, false, false},
 		// Plan 35: record types are read-only through the API.
 		"RecordType": {"012", false, false, false},
+		// Plan 82: territory objects. An account assignment is created and
+		// deleted, never updated.
+		"Territory2Model": {"0MA", true, true, true}, "Territory2Type": {"0M5", true, true, true}, "Territory2": {"0MI", true, true, true},
+		"UserTerritory2Association": {"0R0", true, true, true}, "ObjectTerritory2Association": {"0R1", true, false, true},
+		"ObjectTerritory2AssignmentRule": {"0OH", true, true, true}, "ObjectTerritory2AssignmentRuleItem": {"0OL", true, true, true},
+		"RuleTerritory2Association": {"0OK", true, true, true},
 		// Plan 79: templates arrive through the Metadata API only.
 		"EmailTemplate": {"00X", false, false, false},
 	}
@@ -55,7 +61,8 @@ func TestSetupObjectsMatchSpec(t *testing.T) {
 			}
 		}
 	}
-	children := map[string][]string{"User": {"PermissionSetAssignments"}, "PermissionSet": {"Assignments", "ObjectPerms", "FieldPerms"}}
+	children := map[string][]string{"User": {"PermissionSetAssignments", "UserTerritory2Associations"}, "PermissionSet": {"Assignments", "ObjectPerms", "FieldPerms"},
+		"Account": {"ObjectTerritory2Associations"}, "Territory2": {"ChildTerritories", "RuleTerritory2Associations"}, "Territory2Model": {"Territory2s"}}
 	for parent, names := range children {
 		for _, n := range names {
 			if _, _, e := snap.ChildRelationship(parent, n); e != nil {

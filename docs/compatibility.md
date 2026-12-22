@@ -125,10 +125,19 @@ report names every blocker for your data and metadata.
 - Only some permissions are enforced. The rest are stored and grant
   nothing. Permission set groups, muting and licenses aren't modeled
   (G33-02, G33-03, [record](compat/plan-33-users-profiles-permissions.md)).
-- Sharing: no queues, teams, territories, restriction rules or
+- Sharing: no queues, teams, restriction rules or
   criteria-based sharing rules, and custom objects have no manual shares.
   Where SalesCompel can't evaluate access, it denies it (G34-05, G34-11,
   G34-15, [record](compat/plan-34-sharing.md)).
+- Territories (Enterprise Territory Management): members of an active territory
+  and their role managers reach its accounts, and those of the territories
+  below it, with the territory's levels for accounts, opportunities and
+  contacts. Account assignment rules run on save and on demand, on
+  Account's own fields only. Rules with comma lists are stored inactive.
+  Imported placements become manual. Leads and opportunities have no territory,
+  there are no forecasts by territory, activation is immediate, and the app
+  doesn't edit the hierarchy. None of this was observed on an org (G82-01
+  to G82-18, [record](compat/plan-82-territories.md#gaps)).
 - A user created through the API has no password and gets no welcome email;
   an administrator sets the password with `salescompel user set-password`
   (G33-01, G33-11).
@@ -372,8 +381,9 @@ restrictions are the exception, and the first item below.
 - **Sign-in restrictions:** login IP ranges, login hours, login flows and
   session settings. Users can sign in more broadly than in Salesforce
   ([`login-restriction-not-enforced`](migration/dry-run-codes.md#login-restriction-not-enforced)).
-- **Imported sharing:** sharing rules, roles, groups and territories from an
-  import. Users see fewer records until you set up SalesCompel's own
+- **Imported sharing:** sharing rules, roles, groups and territories of the
+  original territory management from an import. Enterprise Territory
+  Management is loaded and, once its model is activated, enforced. Users see fewer records until you set up SalesCompel's own
   ([`security-not-enforced`](migration/dry-run-codes.md#security-not-enforced)).
 - **Permissions** that aren't enforced, such as tab settings and Apex
   access (G33-02,
