@@ -43,9 +43,9 @@ func UsageFor(ctx context.Context, tx pgx.Tx, tenant string, now time.Time) (Usa
 // jobsUsed is UsageFor without the storage.
 func jobsUsed(ctx context.Context, tx pgx.Tx, tenant string, now time.Time) (u Usage, e error) {
 	e = tx.QueryRow(ctx, `SELECT
- (SELECT count(*) FROM sc_bulk.jobs WHERE tenant_id=$1 AND kind='query' AND created_date>$2),
+ (SELECT count(*) FROM sc_bulk.jobs WHERE tenant_id=$1 AND kind='query' AND created_date>$2 AND coalesce(options->>'role','')<>'job'),
  (SELECT coalesce(sum(greatest(1,(records_processed+$3-1)/$3)),0) FROM sc_bulk.jobs j
-   WHERE tenant_id=$1 AND kind='ingest' AND state<>'Open' AND system_modstamp>$2
+   WHERE tenant_id=$1 AND kind='ingest' AND state<>'Open' AND system_modstamp>$2 AND coalesce(options->>'role','')<>'job'
     AND (state<>'Aborted' OR EXISTS(SELECT 1 FROM sc_bulk.files f WHERE f.tenant_id=j.tenant_id AND f.job_id=j.id AND f.name='upload')))`,
 		tenant, now.Add(-UsageWindow), int64(RowsPerBatch)).Scan(&u.QueryJobs, &u.Batches)
 	return u, e

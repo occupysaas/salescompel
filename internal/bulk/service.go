@@ -80,7 +80,14 @@ func (s *Service) Create(ctx context.Context, p policy.Principal, spec JobSpec) 
 	if e != nil {
 		return Job{}, e
 	}
-	if j.ID, e = newJobID(); e != nil {
+	if len(spec.Options) > 0 {
+		j.Options = mergeOptions(spec.Options, j.Options)
+	}
+	prefix := "750"
+	if spec.IDPrefix != "" {
+		prefix = spec.IDPrefix
+	}
+	if j.ID, e = recordid.New(prefix); e != nil {
 		return Job{}, e
 	}
 	initial := StateOpen
@@ -107,6 +114,12 @@ func (s *Service) Create(ctx context.Context, p policy.Principal, spec JobSpec) 
 // ingest job that has its upload, Aborted stops a job that has not finished.
 // Every other target is refused with Salesforce's text.
 func (s *Service) SetState(ctx context.Context, p policy.Principal, kind Kind, id string, to State) (Job, error) {
+	return s.setState(ctx, p, kind, id, to, true)
+}
+
+// setState is SetState; v2 false lets the Bulk API 1.0 facade reach its rows
+// (Plan 91).
+func (s *Service) setState(ctx context.Context, p policy.Principal, kind Kind, id string, to State, v2 bool) (Job, error) {
 	switch to {
 	case StateOpen, StateUploadComplete, StateInProgress, StateJobComplete, StateFailed, StateAborted:
 	default:
@@ -115,7 +128,12 @@ func (s *Service) SetState(ctx context.Context, p policy.Principal, kind Kind, i
 	var j Job
 	e := s.tenantTx(ctx, p.Tenant, func(tx pgx.Tx) error {
 		var e error
-		if j, e = s.load(ctx, tx, p, kind, id, true); e != nil {
+		if v2 {
+			j, e = s.load(ctx, tx, p, kind, id, true)
+		} else {
+			j, e = s.loadAny(ctx, tx, p, kind, id, true)
+		}
+		if e != nil {
 			return e
 		}
 		switch {
@@ -165,8 +183,22 @@ func (s *Service) Delete(ctx context.Context, p policy.Principal, kind Kind, id 
 	})
 }
 
-// load reads a job of kind that p may see (D32-05), or NOT_FOUND.
+// load reads a job of kind that p may see (D32-05), or NOT_FOUND. Bulk API
+// 2.0 paths never see a Bulk API 1.0 row (Plan 91).
 func (s *Service) load(ctx context.Context, tx pgx.Tx, p policy.Principal, kind Kind, id string, lock bool) (Job, error) {
+	j, e := s.loadAny(ctx, tx, p, kind, id, lock)
+	if e != nil {
+		return Job{}, e
+	}
+	if j.isV1() {
+		return Job{}, errUnknownJob()
+	}
+	return j, nil
+}
+
+// loadAny is load without the API-family rule: the 1.0 handlers and the
+// worker use it.
+func (s *Service) loadAny(ctx context.Context, tx pgx.Tx, p policy.Principal, kind Kind, id string, lock bool) (Job, error) {
 	j, e := loadJob(ctx, tx, p.Tenant, id, lock)
 	if e != nil {
 		return Job{}, e

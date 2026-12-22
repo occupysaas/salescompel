@@ -13635,8 +13635,392 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/async/65.0/job:
+    post:
+      operationId: candidateBulk1JobCreate
+      x-source: ["https://resources.docs.salesforce.com/216/latest/en-us/sfdc/pdf/api_asynch.pdf"]
+      description: "Bulk API 1.0: creates a job (Open) from an XML or JSON jobInfo. Operations: insert, update, upsert, delete, hardDelete, query, queryall. Content types: CSV, XML (the default), JSON."
+      requestBody:
+        required: true
+        content:
+          text/xml:
+            schema:
+              type: string
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Bulk1JobInfoRequest"
+      responses:
+        "200":
+          description: JobInfo
+          content:
+            text/xml:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bulk1JobInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/async/65.0/job/{jobId}:
+    get:
+      operationId: candidateBulk1JobGet
+      x-source: ["https://resources.docs.salesforce.com/216/latest/en-us/sfdc/pdf/api_asynch.pdf"]
+      description: "Bulk API 1.0: one job with its batch counters."
+      parameters:
+        - $ref: "#/components/parameters/Bulk1JobId"
+      responses:
+        "200":
+          description: JobInfo
+          content:
+            text/xml:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bulk1JobInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    post:
+      operationId: candidateBulk1JobUpdate
+      x-source: ["https://resources.docs.salesforce.com/216/latest/en-us/sfdc/pdf/api_asynch.pdf"]
+      description: "Bulk API 1.0: closes (Closed) or aborts (Aborted) the job."
+      parameters:
+        - $ref: "#/components/parameters/Bulk1JobId"
+      requestBody:
+        required: true
+        content:
+          text/xml:
+            schema:
+              type: string
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Bulk1StateRequest"
+      responses:
+        "200":
+          description: JobInfo
+          content:
+            text/xml:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bulk1JobInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    delete:
+      operationId: candidateBulk1JobDelete
+      x-source: ["https://resources.docs.salesforce.com/216/latest/en-us/sfdc/pdf/api_asynch.pdf"]
+      description: "Bulk API 1.0, an extension of the guide: deletes a terminal job and its batches."
+      parameters:
+        - $ref: "#/components/parameters/Bulk1JobId"
+      responses:
+        "204":
+          description: Deleted
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/async/65.0/job/{jobId}/batch:
+    get:
+      operationId: candidateBulk1BatchList
+      x-source: ["https://resources.docs.salesforce.com/216/latest/en-us/sfdc/pdf/api_asynch.pdf"]
+      description: "Bulk API 1.0: every batch of the job as BatchInfoList."
+      parameters:
+        - $ref: "#/components/parameters/Bulk1JobId"
+      responses:
+        "200":
+          description: BatchInfoList
+          content:
+            text/xml:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bulk1BatchInfoList"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    post:
+      operationId: candidateBulk1BatchCreate
+      x-source: ["https://resources.docs.salesforce.com/216/latest/en-us/sfdc/pdf/api_asynch.pdf"]
+      description: "Bulk API 1.0: adds a batch. The payload matches the job's content type: CSV rows, XML sObjects or a JSON array (for a query job, the SOQL text)."
+      parameters:
+        - $ref: "#/components/parameters/Bulk1JobId"
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+          text/xml:
+            schema:
+              type: string
+      responses:
+        "201":
+          description: BatchInfo
+          content:
+            text/xml:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bulk1BatchInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/async/65.0/job/{jobId}/batch/{batchId}:
+    get:
+      operationId: candidateBulk1BatchGet
+      x-source: ["https://resources.docs.salesforce.com/216/latest/en-us/sfdc/pdf/api_asynch.pdf"]
+      description: "Bulk API 1.0: one batch's state, counts and times."
+      parameters:
+        - $ref: "#/components/parameters/Bulk1JobId"
+        - $ref: "#/components/parameters/Bulk1BatchId"
+      responses:
+        "200":
+          description: BatchInfo
+          content:
+            text/xml:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bulk1BatchInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/async/65.0/job/{jobId}/batch/{batchId}/request:
+    get:
+      operationId: candidateBulk1BatchRequest
+      x-source: ["https://resources.docs.salesforce.com/216/latest/en-us/sfdc/pdf/api_asynch.pdf"]
+      description: "Bulk API 1.0: the batch payload as uploaded (the SOQL text for a query batch)."
+      parameters:
+        - $ref: "#/components/parameters/Bulk1JobId"
+        - $ref: "#/components/parameters/Bulk1BatchId"
+      responses:
+        "200":
+          description: The request
+          content:
+            text/csv:
+              schema:
+                type: string
+            text/xml:
+              schema:
+                type: string
+            application/json:
+              schema:
+                {}
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/async/65.0/job/{jobId}/batch/{batchId}/result:
+    get:
+      operationId: candidateBulk1BatchResult
+      x-source: ["https://resources.docs.salesforce.com/216/latest/en-us/sfdc/pdf/api_asynch.pdf"]
+      description: "Bulk API 1.0: a finished batch's results. An ingest batch answers one result per record (CSV Id/Success/Created/Error, XML results or a JSON array); a query batch answers the result-list of its pages."
+      parameters:
+        - $ref: "#/components/parameters/Bulk1JobId"
+        - $ref: "#/components/parameters/Bulk1BatchId"
+      responses:
+        "200":
+          description: Results
+          content:
+            text/csv:
+              schema:
+                type: string
+            text/xml:
+              schema:
+                type: string
+            application/json:
+              schema:
+                {}
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/async/65.0/job/{jobId}/batch/{batchId}/result/{resultId}:
+    get:
+      operationId: candidateBulk1BatchResultOne
+      x-source: ["https://resources.docs.salesforce.com/216/latest/en-us/sfdc/pdf/api_asynch.pdf"]
+      description: "Bulk API 1.0: one result. For a query batch the resultId is a page number and the answer is that page's data; for an ingest batch it is a row number and the answer is that record's result."
+      parameters:
+        - $ref: "#/components/parameters/Bulk1JobId"
+        - $ref: "#/components/parameters/Bulk1BatchId"
+        - name: resultId
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: One result
+          content:
+            text/csv:
+              schema:
+                type: string
+            text/xml:
+              schema:
+                type: string
+            application/json:
+              schema:
+                {}
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
 components:
   parameters:
+    Bulk1JobId:
+      name: jobId
+      in: path
+      required: true
+      style: simple
+      explode: false
+      description: "A Bulk API 1.0 job id (18 characters, 750 prefix)."
+      schema:
+        type: string
+        minLength: 1
+    Bulk1BatchId:
+      name: batchId
+      in: path
+      required: true
+      style: simple
+      explode: false
+      description: "A Bulk API 1.0 batch id (18 characters, 751 prefix)."
+      schema:
+        type: string
+        minLength: 1
     IfNoneMatch:
       name: If-None-Match
       in: header
@@ -13717,6 +14101,114 @@ components:
             api: Data API
             id: Identity
   schemas:
+    Bulk1JobInfoRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        operation:
+          type: string
+        object:
+          type: string
+        externalIdFieldName:
+          type: string
+        assignmentRuleId:
+          type: string
+        contentType:
+          type: string
+        concurrencyMode:
+          type: string
+        state:
+          type: string
+    Bulk1StateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        state:
+          type: string
+    Bulk1JobInfo:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        operation:
+          type: string
+        object:
+          type: string
+        assignmentRuleId:
+          type: string
+        createdById:
+          type: string
+        createdDate:
+          type: string
+        systemModstamp:
+          type: string
+        state:
+          type: string
+        concurrencyMode:
+          type: string
+        contentType:
+          type: string
+        externalIdFieldName:
+          type: string
+        numberBatchesQueued:
+          type: integer
+        numberBatchesInProgress:
+          type: integer
+        numberBatchesCompleted:
+          type: integer
+        numberBatchesFailed:
+          type: integer
+        numberBatchesTotal:
+          type: integer
+        numberRecordsProcessed:
+          type: integer
+        numberRetries:
+          type: integer
+        apiVersion:
+          type: number
+        numberRecordsFailed:
+          type: integer
+        totalProcessingTime:
+          type: integer
+        apiActiveProcessingTime:
+          type: integer
+        apexProcessingTime:
+          type: integer
+    Bulk1BatchInfo:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        jobId:
+          type: string
+        state:
+          type: string
+        stateMessage:
+          type: string
+        createdDate:
+          type: string
+        systemModstamp:
+          type: string
+        numberRecordsProcessed:
+          type: integer
+        numberRecordsFailed:
+          type: integer
+        totalProcessingTime:
+          type: integer
+        apiActiveProcessingTime:
+          type: integer
+        apexProcessingTime:
+          type: integer
+    Bulk1BatchInfoList:
+      type: object
+      additionalProperties: false
+      properties:
+        batchInfo:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bulk1BatchInfo"
     FormulaFieldCreate:
       type: object
       properties:

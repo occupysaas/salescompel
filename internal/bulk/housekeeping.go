@@ -89,8 +89,34 @@ func abortSweep(now time.Time) sweepRule {
 		where: "state='Open' AND system_modstamp<$2", cutoff: cutoff,
 		match: func(j Job) bool { return j.State == StateOpen && j.SystemModstamp.Before(cutoff) },
 		act: func(ctx context.Context, s *Service, tx pgx.Tx, j *Job) error {
-			return transition(ctx, tx, j, StateAborted, now)
+			if e := transition(ctx, tx, j, StateAborted, now); e != nil {
+				return e
+			}
+			// A 1.0 job's queued batches go with it (Plan 91). Locked rows are
+			// skipped; the retention sweep removes any that are left.
+			return s.v1AbortChildren(ctx, tx, j.Tenant, j.ID, now)
 		},
+	}
+}
+
+// v1AbortChildren stops a 1.0 job's batches that have not started.
+func (s *Service) v1AbortChildren(ctx context.Context, tx pgx.Tx, tenant, parent string, now time.Time) error {
+	for {
+		var id string
+		e := tx.QueryRow(ctx, `SELECT id FROM sc_bulk.jobs WHERE tenant_id=$1 AND options->>'parent'=$2
+ AND state IN ('Open','UploadComplete') ORDER BY created_date,id LIMIT 1 FOR UPDATE SKIP LOCKED`, tenant, parent).Scan(&id)
+		if errors.Is(e, pgx.ErrNoRows) {
+			return nil
+		} else if e != nil {
+			return e
+		}
+		j, e := loadJob(ctx, tx, tenant, id, false)
+		if e != nil {
+			return e
+		}
+		if e := transition(ctx, tx, &j, StateAborted, now); e != nil {
+			return e
+		}
 	}
 }
 
@@ -100,6 +126,11 @@ func deleteSweep(now time.Time) sweepRule {
 		where: "state IN ('JobComplete','Failed','Aborted') AND finished_date<$2", cutoff: cutoff,
 		match: func(j Job) bool { return terminal(j.State) && j.FinishedDate != nil && j.FinishedDate.Before(cutoff) },
 		act: func(ctx context.Context, s *Service, tx pgx.Tx, j *Job) error {
+			if j.isV1() {
+				if e := s.v1DeleteChildren(ctx, tx, j.Tenant, j.ID); e != nil {
+					return e
+				}
+			}
 			if e := s.Files.DeleteJob(ctx, tx, j.Tenant, j.ID); e != nil {
 				return e
 			}
@@ -111,6 +142,32 @@ func deleteSweep(now time.Time) sweepRule {
 			return e
 		},
 	}
+}
+
+// v1DeleteChildren removes the batches of a 1.0 job and their files when the
+// job is swept after retention. A row a worker holds is skipped.
+func (s *Service) v1DeleteChildren(ctx context.Context, tx pgx.Tx, tenant, parent string) error {
+	rows, e := tx.Query(ctx, `SELECT id FROM sc_bulk.jobs WHERE tenant_id=$1 AND options->>'parent'=$2
+ ORDER BY created_date,id FOR UPDATE SKIP LOCKED`, tenant, parent)
+	if e != nil {
+		return e
+	}
+	ids, e := pgx.CollectRows(rows, pgx.RowTo[string])
+	if e != nil {
+		return e
+	}
+	for _, id := range ids {
+		if e := s.Files.DeleteJob(ctx, tx, tenant, id); e != nil {
+			return e
+		}
+		if _, e := tx.Exec(ctx, "DELETE FROM sc_bulk.job_events WHERE tenant_id=$1 AND job_id=$2", tenant, id); e != nil {
+			return e
+		}
+		if _, e := tx.Exec(ctx, "DELETE FROM sc_bulk.jobs WHERE tenant_id=$1 AND id=$2", tenant, id); e != nil {
+			return e
+		}
+	}
+	return nil
 }
 
 // sweep applies r to tenant's matching jobs, one transaction per job on

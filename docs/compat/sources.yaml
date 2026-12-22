@@ -134,6 +134,12 @@ sources:
     version: version-sensitive; pin to reference org
     claim: Bulk API 2.0 ingest/query job lifecycle, results and hard delete
     extraction: not-extracted
+  - id: bulk-1
+    url: https://resources.docs.salesforce.com/216/latest/en-us/sfdc/pdf/api_asynch.pdf
+    accessedAt: 2026-12-22
+    version: Bulk API Developer Guide, 216 (version-sensitive)
+    claim: Bulk API 1.0 jobs, batches, requests, results, bulk query, JobInfo/BatchInfo fields and headers
+    extraction: documentation-reviewed
   - id: soap
     url: https://developer.salesforce.com/docs/platform/api/guide/
     accessedAt: 2026-10-15

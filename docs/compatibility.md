@@ -38,8 +38,8 @@ report names every blocker for your data and metadata.
 - **Service, contract and order objects.** Case, Contract, Order, Asset
   and the objects around them aren't modeled. Their data is reported as
   `object-absent` by the dry run.
-- **Other APIs.** The Reports and Dashboards REST API (`/analytics`), Bulk
-  API 1.0 and the SOAP async API, and API versions other than 65.0
+- **Other APIs.** The Reports and Dashboards REST API (`/analytics`), the
+  SOAP async API, and API versions other than 65.0
   (G43-01, G32-16, G32-28; records
   [43](compat/plan-43-reports-dashboards.md) and
   [32](compat/plan-32-bulk-api.md)).
@@ -70,6 +70,12 @@ report names every blocker for your data and metadata.
   indexed standard fields such as `Contact.Email` aren't upsert keys
   (G32-22, G32-24). JSforce 3.11's `bulk2.query` mangles results longer
   than one page (G32-30). See the [record](compat/plan-32-bulk-api.md).
+- Bulk API 1.0: PK chunking, binary attachments (`ZIP_*` payloads), the batch
+  retry, line-ending and PK-chunking headers, and job listing aren't served;
+  only API version 65.0 answers. Batches run on the 2.0 engine, so a
+  batch's 10,000-record ceiling is the one enforced, and a 1.0 job's batches
+  count toward the same daily Bulk limits. See the
+  [record](compat/plan-91-bulk-api-1.md).
 - Composite Batch refuses binary parts, and subrequests other than the core
   record and query calls answer 404 (G51-03, G51-04,
   [record](compat/plan-51-composite-graph-batch.md)).
@@ -440,11 +446,12 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   ([record](compat/plan-26-oauth-login.md)).
 - **Records and queries:** REST CRUD and upsert, SOQL with relationships,
   aggregates and paging, SOSL, the recycle bin, Composite, sObject
-  Collections, Tree, Graph and Batch, and Bulk API 2.0
+  Collections, Tree, Graph and Batch, and Bulk API 2.0 and 1.0
   ([SOQL](compat/plan-29-soql-engine.md),
   [lifecycle](compat/plan-30-record-lifecycle.md),
   [Collections](compat/plan-31-composite-collections.md),
   [Bulk](compat/plan-32-bulk-api.md),
+  [Bulk 1.0](compat/plan-91-bulk-api-1.md),
   [Graph and Batch](compat/plan-51-composite-graph-batch.md),
   [Tree](compat/plan-56-composite-tree.md)).
 - **Custom data:** custom objects and fields of the common types

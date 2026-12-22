@@ -1,5 +1,6 @@
 import { analyticsOperations } from "./candidate-openapi-reports.ts";
 import { bulkOperations } from "./candidate-openapi-bulk.ts";
+import { bulk1Operations } from "./candidate-openapi-bulk1.ts";
 import { compositeGraphOperations } from "./candidate-openapi-composite-graph.ts";
 import { fileOperations } from "./candidate-openapi-files.ts";
 import { lifecycleOperations } from "./candidate-openapi-lifecycle.ts";
@@ -34,6 +35,9 @@ export const candidateOperations: readonly (readonly [
   ],
   ...layoutOperations,
   ...bulkOperations.map(
+    ([p, m, id, statuses]) => [p, m, id, statuses] as const,
+  ),
+  ...bulk1Operations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),
   ...fileOperations.map(

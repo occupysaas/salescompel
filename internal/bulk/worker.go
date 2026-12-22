@@ -129,10 +129,16 @@ func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
 	if e != nil || j == nil {
 		return false, e
 	}
+	// A 1.0 batch that ended releases the next serial batch, even when the
+	// worker is stopping: the promotion is its own short transaction.
+	promote := func() { w.Service.v1AfterRun(context.WithoutCancel(ctx), *j) }
 	if j.State == StateFailed {
-		return true, nil // the reclaim limit ended it
+		promote() // the reclaim limit ended it
+		return true, nil
 	}
-	return true, w.process(ctx, j)
+	e = w.process(ctx, j)
+	promote()
+	return true, e
 }
 
 // claim picks the next job, rotating across tenants after the last one
@@ -195,7 +201,7 @@ func (w *Worker) claimIn(ctx context.Context, tenant string, idleOnly bool) (*Jo
 		}
 		var id string
 		e := tx.QueryRow(ctx, `SELECT id FROM sc_bulk.jobs WHERE tenant_id=$1 AND state IN ('UploadComplete','InProgress')
- AND (claimed_by IS NULL OR lease_until IS NULL OR lease_until<$2) ORDER BY created_date,id LIMIT 1 FOR UPDATE SKIP LOCKED`, tenant, now).Scan(&id)
+ AND (claimed_by IS NULL OR lease_until IS NULL OR lease_until<$2) AND coalesce(options->>'hold','false')<>'true' ORDER BY created_date,id LIMIT 1 FOR UPDATE SKIP LOCKED`, tenant, now).Scan(&id)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return nil
 		} else if e != nil {
