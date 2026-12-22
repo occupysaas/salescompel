@@ -195,6 +195,10 @@ func lineItemAfter(ctx context.Context, db database, p Principal, _, id string, 
 			return err
 		}
 	}
+	return updateOpportunityTotals(ctx, db, p, opportunity)
+}
+
+func updateOpportunityTotals(ctx context.Context, db database, p Principal, opportunity string) error {
 	if deferDerived(ctx, p, "Opportunity", opportunity) {
 		return nil
 	}
@@ -205,7 +209,7 @@ func lineItemBeforeDelete(ctx context.Context, db database, p Principal, id stri
 	if _, err := lockLineItem(ctx, db, p, id); err != nil {
 		return err
 	}
-	if ctx.Value(mirroringKey{}) != nil {
+	if p.Load || ctx.Value(mirroringKey{}) != nil {
 		return nil
 	}
 	var opportunity string
@@ -220,7 +224,7 @@ func lineItemAfterDelete(ctx context.Context, db database, p Principal, _ string
 		return nil
 	}
 	opportunity, _ := before["OpportunityId"].(string)
-	return rollUpOpportunity(ctx, db, p, opportunity)
+	return updateOpportunityTotals(ctx, db, p, opportunity)
 }
 
 // rollUpOpportunity writes what an opportunity takes from its line items. The

@@ -219,7 +219,9 @@ func TestCancelDuringBodyReturnsContextError(t *testing.T) {
 	}
 }
 
-func TestBadPagingIsInaccessible(t *testing.T) {
+// A broken paging chain may be the source's passing fault: it stops the
+// object instead of marking it inaccessible, so a resume reads it again.
+func TestBadPagingStops(t *testing.T) {
 	cases := map[string]func(w http.ResponseWriter, r *http.Request){
 		"empty next": func(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, `{"done":false,"records":[]}`)
@@ -235,7 +237,8 @@ func TestBadPagingIsInaccessible(t *testing.T) {
 			f.handle("GET /services/data/v65.0/query/", h)
 			c, w, _ := dataEnv(t, f)
 			res, err := ExtractObject(context.Background(), c, w, acct, "")
-			if err != nil || res.Inaccessible == nil || res.Inaccessible.Reason != "BAD_RESPONSE" {
+			var ae *APIError
+			if !errors.As(err, &ae) || ae.Code != "BAD_RESPONSE" || res.Inaccessible != nil {
 				t.Fatalf("%+v %v", res, err)
 			}
 		})

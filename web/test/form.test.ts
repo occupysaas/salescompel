@@ -174,6 +174,46 @@ test('form modal: a failed save shows the sentence for its error code', async t 
   assert.equal(code, undefined);
 });
 
+test('form modal: a duplicate alert lists the records and Save anyway sends the record again', async t => {
+  const { root, router, form, type, settle } = await mountForm(t, '/o/Account /o/Account/new', { object: 'Account' });
+  const headers: string[] = [];
+  const fetchForm = globalThis.fetch;
+  const found = (allowSave: boolean) => [{ errorCode: 'DUPLICATES_DETECTED', message: 'Use one of these records?', duplicateResult: { allowSave, errorMessage: 'Use one of these records?',
+    matchResults: [{ entityType: 'Account', matchRecords: [{ record: { attributes: { type: 'Account' }, Id: '001000000000001AAA', Name: 'Existing' } }] }] } }];
+  let allow = true;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (init?.method !== 'POST') return fetchForm(input, init);
+    const header = (init.headers as Record<string, string>)['Sforce-Duplicate-Rule-Header']!;
+    headers.push(header);
+    return header.startsWith('allowSave=true') ? Response.json({ id: '001000000000002AAA' }) : Response.json(found(allow), { status: 400 });
+  }) as typeof fetch;
+  const dialog = () => root.find('dialog')[2]!;
+  const buttons = () => dialog().find('footer')[0]!.find('button');
+  await type('Existing');
+  // Go back keeps the form and saves nothing.
+  const first = form.props.onSubmit({ preventDefault() {} }); await settle();
+  assert.equal(dialog().open, true);
+  assert.deepEqual(dialog().find('p').map(p => p.text || p.find('bdi')[0]?.text), ['Use one of these records?', 'form.duplicatesHint']);
+  const link = dialog().find('a')[0]!;
+  assert.equal(link.props.href, '/r/Account/001000000000001AAA'); assert.equal(link.props.target, '_blank'); assert.equal(link.find('bdi')[0]!.text, 'Existing');
+  assert.deepEqual(buttons().map(b => b.text), ['form.duplicatesBack', 'form.saveAnyway']);
+  await buttons()[0]!.props.onClick(); await first; await settle();
+  assert.deepEqual(headers, ['allowSave=false; includeRecordDetails=true']);
+  assert.equal(router.currentRoute.value.fullPath, '/o/Account/new');
+  // A blocking rule offers no way to save.
+  allow = false;
+  const blocked = form.props.onSubmit({ preventDefault() {} }); await settle();
+  assert.deepEqual(buttons().map(b => b.text), ['form.duplicatesBack']);
+  assert.equal(dialog().find('p').at(-1)!.text, 'form.duplicatesBlocked');
+  await buttons()[0]!.props.onClick(); await blocked; await settle();
+  // Save anyway accepts the alert.
+  allow = true;
+  const second = form.props.onSubmit({ preventDefault() {} }); await settle();
+  await buttons()[1]!.props.onClick(); await second; await settle();
+  assert.equal(headers.at(-1), 'allowSave=true; includeRecordDetails=true');
+  assert.equal(router.currentRoute.value.fullPath, '/r/Account/001000000000002AAA');
+});
+
 test('form modal: an unknown error code shows the generic message with the code isolated', async t => {
   const { modal, form, type, settle } = await mountForm(t, '/o/Account /o/Account/new', { object: 'Account' }, [], 'BRAND_NEW_CODE');
   await type('Created');
@@ -237,4 +277,19 @@ for (const action of ['task', 'call', 'event']) test(`saving a new ${action} ref
     assert.equal(router.currentRoute.value.path, detail);
     assert.equal(subject().length, 1);
   });
+});
+
+test('record suggestions search the described name field beyond the first page with literal input', async () => {
+  const queries = await setup(url => {
+    if (url.endsWith('/Ticket__c/describe')) return Response.json({
+      name: 'Ticket__c', fields: [field('Subject__c', { nameField: true })],
+    });
+    if (url.includes('FROM Ticket__c WHERE')) {
+      queries.push(url);
+      return Response.json({ records: [{ Id: id, Subject__c: 'Ticket title' }] });
+    }
+  });
+  const { lookupOptions } = await import('../src/records/lookup-options.ts');
+  assert.deepEqual(await lookupOptions('Ticket__c', String.raw`O'Neil_50%\x`), [{ id, name: 'Ticket title' }]);
+  assert.ok(queries[0]?.endsWith(String.raw`SELECT Id,Subject__c FROM Ticket__c WHERE Subject__c LIKE '%O\'Neil\_50\%\\x%' ORDER BY Subject__c LIMIT 25`));
 });

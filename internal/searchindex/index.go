@@ -78,6 +78,16 @@ func put(ctx context.Context, db DB, tenant string, o Object, id string, f Field
 	_, e := db.Exec(ctx, `INSERT INTO sc_search.field_terms(tenant_id,object_id,record_id,field_id,field_class,terms) VALUES($1,$2,$3,$4,$5,to_tsvector('simple',$6))`, tenant, o.ID, id, f.ID, string(f.Class), Document(f.Class, value))
 	return e
 }
+
+// Person Contacts are searchable only through their Account. The physical
+// flag exists even when the tenant has not enabled person accounts.
+func (o Object) searchableRowSQL() string {
+	if o.TableSQL == (pgx.Identifier{"public", "contacts"}).Sanitize() {
+		return "NOT is_person_account"
+	}
+	return "TRUE"
+}
+
 func SyncRecord(ctx context.Context, db DB, tenant string, o Object, id string) error {
 	cols := make([]string, len(o.Fields))
 	dest := make([]any, len(o.Fields))
@@ -86,13 +96,19 @@ func SyncRecord(ctx context.Context, db DB, tenant string, o Object, id string) 
 		cols[i] = "coalesce(" + pgx.Identifier{f.Column}.Sanitize() + "::text,'')"
 		dest[i] = &values[i]
 	}
+	searchable := true
 	if len(cols) > 0 {
+		cols = append(cols, o.searchableRowSQL())
+		dest = append(dest, &searchable)
 		if e := db.QueryRow(ctx, "SELECT "+strings.Join(cols, ",")+" FROM "+o.TableSQL+" WHERE tenant_id=$1 AND id=$2", tenant, id).Scan(dest...); e != nil {
 			return e
 		}
 	}
 	if e := Remove(ctx, db, tenant, []string{id}); e != nil {
 		return e
+	}
+	if !searchable {
+		return nil
 	}
 	for i, f := range o.Fields {
 		if e := put(ctx, db, tenant, o, id, f, values[i]); e != nil {
@@ -113,7 +129,7 @@ func IndexField(ctx context.Context, db DB, tenant string, o Object, f Field) er
 	}
 	after := ""
 	for {
-		rows, e := db.Query(ctx, "SELECT id,coalesce("+pgx.Identifier{f.Column}.Sanitize()+"::text,'') FROM "+o.TableSQL+" WHERE tenant_id=$1 AND id>$2 ORDER BY id LIMIT 1000", tenant, after)
+		rows, e := db.Query(ctx, "SELECT id,coalesce("+pgx.Identifier{f.Column}.Sanitize()+"::text,'') FROM "+o.TableSQL+" WHERE tenant_id=$1 AND id>$2 AND "+o.searchableRowSQL()+" ORDER BY id LIMIT 1000", tenant, after)
 		if e != nil {
 			return e
 		}

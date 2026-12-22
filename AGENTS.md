@@ -42,9 +42,10 @@ Show every item with one status, using the rules in
   maintainer.
 
 Independent items ignore the track rule and don't count toward it: Plans 31,
-51 and 56 (`track:w`), every `track:c`, `track:h` and `track:o` item, Plans 61,
-62 and 63 (`track:f`), Plans 66, 71, 86 and 87 (`track:g`), and Plan 47 (which is
-labeled `track:d`, like 44–46).
+51 and 56 (`track:w`), every `track:c`, `track:h`, `track:i` and `track:o` item, Plans 61,
+62 and 63 (`track:f`), Plans 66, 71, 86 and 87 (`track:g`), Plans 90 and 91
+(`track:l`), Plans 94–98 (`track:v`), Plans 107 and 112–123 (`track:x`), and Plan 47 (which is labeled `track:d`,
+like 44–46).
 
 Then ask which item to work on. List the free items first.
 

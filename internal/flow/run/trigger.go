@@ -35,6 +35,9 @@ func RunRecord(ctx context.Context, a *records.Automation, q formula.Querier, g 
 	if r.limited {
 		return nil, &records.LimitError{Message: limitMessage}
 	}
+	if i.custom != nil {
+		return nil, i.custom
+	}
 	if faults := i.result.Errors; len(faults) > 0 {
 		return nil, &FlowError{Code: "CANNOT_EXECUTE_FLOW_TRIGGER", Message: faults[0].Message, Element: faults[0].Element, ElementKind: faults[0].ElementKind}
 	}

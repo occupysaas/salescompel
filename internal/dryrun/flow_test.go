@@ -119,8 +119,7 @@ func TestDryRunAcceptedFlowsNotInactive(t *testing.T) {
 func TestDryRunRefusedFlowStillInactive(t *testing.T) {
 	registerForTest(t)
 	for name, xml := range map[string]string{
-		"screen":       activeFlow("Flow", ""),
-		"beforeDelete": activeFlow("AutoLaunchedFlow", "RecordBeforeDelete"),
+		"screen": activeFlow("Flow", ""),
 	} {
 		v := flowCheck(t, "F", xml, map[string][]byte{"flows/F.flow": []byte(xml)})
 		if len(v.Items) != 1 || v.Items[0].Code != "flow-inactive" || !strings.Contains(v.Items[0].Message, "It can't run: ") {
@@ -142,6 +141,33 @@ func TestDryRunScheduledFlowsNotInactive(t *testing.T) {
 		if len(v.Items) != 1 || v.Items[0].Classification != Supported {
 			t.Fatal(v.Items)
 		}
+	}
+}
+
+// A Custom Error in a record-triggered flow is accepted; elsewhere the flow stays inactive.
+func TestDryRunCustomErrorFlowsNotInactive(t *testing.T) {
+	registerForTest(t)
+	flow.Register("customErrors")
+	t.Cleanup(func() { flow.Unregister("customErrors") })
+	const toStop = "<start><connector><targetReference>Stop</targetReference></connector>"
+	const element = "<customErrors><name>Stop</name><customErrorMessages><errorMessage>No</errorMessage></customErrorMessages></customErrors></Flow>"
+	for _, trig := range []string{"RecordBeforeSave", "RecordAfterSave"} {
+		xml := strings.Replace(strings.Replace(activeFlow("AutoLaunchedFlow", trig), "<start>", toStop, 1), "</Flow>", element, 1)
+		v := flowCheck(t, "F", xml, map[string][]byte{"flows/F.flow": []byte(xml)})
+		for _, it := range v.Items {
+			if it.Code == "flow-inactive" {
+				t.Fatalf("%s: %+v", trig, it)
+			}
+		}
+		if len(v.Items) != 1 || v.Items[0].Classification != Supported {
+			t.Fatalf("%s: %+v", trig, v.Items)
+		}
+	}
+	xml := `<Flow xmlns="http://soap.sforce.com/2006/04/metadata"><label>F</label><status>Active</status>` +
+		`<processType>AutoLaunchedFlow</processType>` + toStop + `</start>` + element
+	v := flowCheck(t, "F", xml, map[string][]byte{"flows/F.flow": []byte(xml)})
+	if len(v.Items) != 1 || v.Items[0].Code != "flow-inactive" || !strings.Contains(v.Items[0].Message, "It can't run: ") {
+		t.Fatalf("autolaunched: %+v", v.Items)
 	}
 }
 
@@ -217,5 +243,23 @@ func TestDryRunSubflowReasonsCounted(t *testing.T) {
 	want := Codes["flow-inactive"] + " A (Subflow) - The flow Gone doesn't exist. B (Subflow) - The flow Gone doesn't exist. C (Subflow) - The flow Gone doesn't exist. And 1 more."
 	if len(v.Items) != 1 || v.Items[0].Message != want {
 		t.Fatalf("%+v\nwant %q", v.Items, want)
+	}
+}
+
+// An active before-delete flow that the checker accepts is not reported as
+// inactive; one the checker refuses still is.
+func TestDryRunDeleteFlows(t *testing.T) {
+	registerForTest(t)
+	flow.RegisterType("AutoLaunchedFlow", "RecordBeforeDelete")
+	t.Cleanup(func() { flow.UnregisterType("AutoLaunchedFlow", "RecordBeforeDelete") })
+	accepted := strings.Replace(activeFlow("AutoLaunchedFlow", "RecordBeforeDelete"), "<recordTriggerType>Create</recordTriggerType>", "<recordTriggerType>Delete</recordTriggerType>", 1)
+	v := flowCheck(t, "F", accepted, map[string][]byte{"flows/F.flow": []byte(accepted)})
+	if len(v.Items) != 1 || v.Items[0].Classification != Supported {
+		t.Fatalf("%+v", v.Items)
+	}
+	refused := activeFlow("AutoLaunchedFlow", "RecordBeforeDelete") // a save event on a delete flow
+	v = flowCheck(t, "F", refused, map[string][]byte{"flows/F.flow": []byte(refused)})
+	if len(v.Items) != 1 || v.Items[0].Code != "flow-inactive" || !strings.Contains(v.Items[0].Message, "It can't run: ") {
+		t.Fatalf("%+v", v.Items)
 	}
 }

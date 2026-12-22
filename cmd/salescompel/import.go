@@ -18,7 +18,7 @@ import (
 	"salescompel/internal/platform"
 )
 
-const importUsage = "usage: salescompel import dry-run --tenant <tenant> [--metadata <zip>] [--out <dir>] [--force] [--namespace <ns>] <input>..."
+const importUsage = "usage: salescompel import dry-run --tenant <tenant> [--metadata <zip>] [--out <dir>] [--force] [--namespace <ns>] [--base <bundle>] <input>..."
 
 // exitError carries a process exit code out of dispatch.
 type exitError struct{ code int }
@@ -46,12 +46,13 @@ func parseImport(args []string) (importArgs, error) {
 	force := fs.Bool("force", false, "overwrite an existing report")
 	namespace := fs.String("namespace", "", "package namespace")
 	maxEntry := fs.Int64("max-entry-size", bundle.DefaultLimits.MaxEntry, "largest data entry in bytes")
+	base := fs.String("base", "", "the bundle a delta continues")
 	if err := fs.Parse(args[2:]); err != nil || *tenant == "" || fs.NArg() == 0 || *maxEntry <= 0 {
 		return a, errors.New(importUsage)
 	}
 	limits := bundle.DefaultLimits
 	limits.MaxEntry = *maxEntry
-	a.opts = platform.DryRunOptions{Tenant: *tenant, Inputs: fs.Args(), Metadata: *metadataPath, Namespace: *namespace, Limits: limits}
+	a.opts = platform.DryRunOptions{Tenant: *tenant, Inputs: fs.Args(), Metadata: *metadataPath, Namespace: *namespace, Limits: limits, Base: *base}
 	a.out, a.force = *outDir, *force
 	return a, nil
 }

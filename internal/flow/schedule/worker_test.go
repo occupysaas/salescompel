@@ -80,6 +80,9 @@ func (f *fixture) Within(ctx context.Context, tenant, user string, fn func(*reco
 	return f.bind(ctx, f.w.Pool, tenant, user, fn)
 }
 func (f *fixture) bind(ctx context.Context, pool *pgxpool.Pool, tenant, user string, fn func(*records.Tx) error) error {
+	return bindUser(ctx, pool, tenant, user, pool == f.pool, fn)
+}
+func bindUser(ctx context.Context, pool *pgxpool.Pool, tenant, user string, admin bool, fn func(*records.Tx) error) error {
 	ex, e := policy.ForAPI(policy.Principal{Tenant: tenant, User: user}, "65.0")
 	if e != nil {
 		return e
@@ -103,7 +106,7 @@ func (f *fixture) bind(ctx context.Context, pool *pgxpool.Pool, tenant, user str
 		if e != nil {
 			return e
 		}
-		if pool == f.pool {
+		if admin {
 			p.Perms = policytest.Admin()
 		}
 		resolved, e := policy.ForAPI(p, "65.0")

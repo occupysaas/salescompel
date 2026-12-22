@@ -59,7 +59,10 @@ export const test = base.extend<{ fixtureJournal: void }>({
             object !== process.env.CANDIDATE_FIELD_TYPES_OBJECT
           ) {
             const data = req.postDataJSON();
-            const name = data[view ? "label" : object === "Contact" ? "LastName" : "Name"];
+            // A person account (Plan 78) has no Name in its body: it is made from First and Last Name.
+            const name =
+              data[view ? "label" : object === "Contact" ? "LastName" : "Name"] ??
+              (object === "Account" ? [data.FirstName, data.LastName].filter(Boolean).join(" ") : undefined);
             const e: FixtureEvent = {
               schemaVersion: 1,
               runId: process.env.CANDIDATE_RUN_ID!,

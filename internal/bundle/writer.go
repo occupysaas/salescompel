@@ -24,6 +24,8 @@ type Writer struct {
 	files map[string]ManifestFile
 	claim map[string]bool
 	tmpN  int
+	// resumed is set by ResumeWriter: Close then drops binaries no row uses.
+	resumed bool
 }
 
 // NewWriter creates dir (0700) with metadata/, data/ and files/. It fails if
@@ -38,7 +40,7 @@ func NewWriter(dir string, src ManifestSource, now time.Time) (*Writer, error) {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return nil, err
 	}
-	for _, d := range []string{"", "metadata", "data", "files"} {
+	for _, d := range []string{"", "metadata", "data", "files", "deleted"} {
 		if err := os.MkdirAll(filepath.Join(dir, d), 0o700); err != nil {
 			return nil, err
 		}
@@ -57,7 +59,7 @@ func (w *Writer) Dir() string { return w.dir }
 
 func checkRel(rel string) error {
 	if rel == "" || path.IsAbs(rel) || strings.Contains(rel, `\`) || path.Clean(rel) != rel || !inBundleFolder(rel) {
-		return fmt.Errorf("bundle path %q must be a clean relative path under metadata/, data/ or files/", rel)
+		return fmt.Errorf("bundle path %q must be a clean relative path under metadata/, data/, files/ or deleted/", rel)
 	}
 	return nil
 }
@@ -192,6 +194,14 @@ func (w *Writer) SetSource(src ManifestSource) {
 	w.mu.Unlock()
 }
 
+// Update changes the manifest's optional keys (CoveredUntil, Delta) before
+// Close.
+func (w *Writer) Update(change func(*Manifest)) {
+	w.mu.Lock()
+	change(&w.m)
+	w.mu.Unlock()
+}
+
 // Inaccessible records something the extractor could not read.
 func (w *Writer) Inaccessible(e InaccessibleEntry) {
 	w.mu.Lock()
@@ -208,6 +218,9 @@ func (w *Writer) Close() error {
 		w.m.Files = append(w.m.Files, f)
 	}
 	slices.SortFunc(w.m.Files, func(a, b ManifestFile) int { return strings.Compare(a.Path, b.Path) })
+	if err := w.tidy(); err != nil {
+		return err
+	}
 	b, err := json.MarshalIndent(w.m, "", "  ")
 	if err != nil {
 		return err

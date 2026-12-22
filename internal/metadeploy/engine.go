@@ -27,12 +27,16 @@ type Snapshot struct {
 	storedElements map[string][]string
 	// flows holds what validate knows of each flow (lower-case name), and
 	// flowDefinitions the flows whose definition this deploy carries.
+	launchDeps      map[string][]string
+	plans           *flowPlans
 	flows           map[string]*flowState
 	deployingFlows  map[string]bool
 	flowDefinitions map[string]bool
 	// computed holds the bundle's formula and Summary fields, keyed by lower
 	// case "object.field", so a roll-up's check does not depend on order.
 	computed map[string]bool
+	// email holds the email folders and templates this deploy validated.
+	email *emailState
 }
 type Step struct {
 	Apply func(context.Context, pgx.Tx) (changed, created bool, err error)
@@ -71,7 +75,11 @@ func init() {
 	RegisterApplier("Flow", validator(flowVersion))
 	RegisterApplier("FlowDefinition", validator(flowDefinition))
 	RegisterApplier("AssignmentRules", validator(assignmentRules))
+	RegisterApplier("EmailFolder", validator(emailFolder))
+	RegisterApplier("EmailTemplateFolder", validator(emailFolder))
+	RegisterApplier("EmailTemplate", validator(emailTemplate))
 	RegisterApplier("Workflow", validator(workflowRules))
+	RegisterApplier("ApprovalProcess", validator(approvalProcess))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {
 	return mdapi.DeployMessage{FullName: c.FullName, FileName: c.FileName, ComponentType: c.Type, Success: true}
@@ -90,6 +98,7 @@ type operation struct {
 	index        int
 	deletion     bool
 	storedObject bool
+	launches     string // the process whose launches apply has to check
 	xml          string
 }
 
@@ -113,7 +122,9 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 			failures = append(failures, m)
 		}
 	}
-	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6, "Flow": 7, "FlowDefinition": 8}
+	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6, "Flow": 7, "FlowDefinition": 8,
+		// A template's folder comes first: it may be in the same deploy.
+		"EmailFolder": 9, "EmailTemplateFolder": 9, "EmailTemplate": 10}
 	rank := func(c mdapi.Component) int {
 		// A roll-up comes after the other custom fields: its detail's fields
 		// may be in the same bundle.

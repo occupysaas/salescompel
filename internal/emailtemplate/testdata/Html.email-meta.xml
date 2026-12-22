@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EmailTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <attachments>
+        <content>bm90ZXMgZm9yIHRoZSBtZWV0aW5n</content>
+        <name>agenda.txt</name>
+    </attachments>
+    <available>false</available>
+    <description>Order confirmation with a styled body.</description>
+    <encodingKey>ISO-8859-1</encodingKey>
+    <letterhead>PlainBlue</letterhead>
+    <name>Order note</name>
+    <style>freeForm</style>
+    <subject>About your order</subject>
+    <textOnly>Dear {!Contact.FirstName, customer}, your order note reads: {!Contact.Description}</textOnly>
+    <type>html</type>
+</EmailTemplate>

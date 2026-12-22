@@ -66,6 +66,9 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 		out.Kind, out.Code, out.Fields = kind, code, fields
 		return out, nil, nil
 	}
+	if fl.l.delta.Rerun && !fl.delta.kept[r.n] {
+		return end(kindUnchanged, "")
+	}
 	if s.idCol < 0 {
 		return end(kindSkipped, codeIDColumnMissing)
 	}
@@ -76,22 +79,41 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 	if !ok {
 		return end(kindFailed, "MALFORMED_ID", "Id")
 	}
-	if _, _, found, err := b.ids.Lookup(ctx, tx, key); err != nil || found {
-		out.Kind = kindAlready
+	target, object, mapped, err := b.ids.Lookup(ctx, tx, key)
+	if err != nil {
 		return out, nil, err
 	}
-	data, warns, fault, err := b.build(ctx, r.cells)
+	out.Kind = kindLoaded
+	var current map[string]any
+	var st records.Stamps
+	if mapped {
+		if fl.delta == nil {
+			return end(kindAlready, "")
+		}
+		if object != fl.object {
+			return end(kindFailed, "INVALID_CROSS_REFERENCE_KEY", "Id")
+		}
+		current, st, err = fl.delta.current(ctx, b, target, &out)
+		if err != nil {
+			return out, nil, err
+		}
+	}
+	update := out.Kind != kindLoaded
+	cols := s.cols
+	if update {
+		cols = fl.delta.cols
+	}
+	data, warns, fault, err := b.buildCells(ctx, r.cells, cols, update)
 	if err != nil {
 		return out, nil, err
 	}
 	if fault != nil {
 		return end(kindFailed, fault.Code, fault.Fields...)
 	}
-	var body *countingReader
-	var size int64
+	// VersionData and the document and parent lookups are create-only.
 	var newDoc, docTarget string
-	switch fl.object {
-	case "Attachment":
+	switch {
+	case !update && fl.object == "Attachment":
 		parent, found, err := fl.target(ctx, b, fl.lookupCell(r.cells, "ParentId"))
 		if err != nil {
 			return out, nil, err
@@ -100,7 +122,7 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 			return end(kindSkipped, codeUnresolved, "ParentId")
 		}
 		data["ParentId"] = parent
-	case "ContentDocumentLink":
+	case !update && fl.object == "ContentDocumentLink":
 		doc, found, err := fl.documentTarget(ctx, b, fl.lookupCell(r.cells, "ContentDocumentId"))
 		if err != nil {
 			return out, nil, err
@@ -127,7 +149,7 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return out, nil, err
 		}
-	case "ContentVersion":
+	case !update && fl.object == "ContentVersion":
 		if v := fl.lookupCell(r.cells, "FirstPublishLocationId"); v != "" {
 			target, found, err := fl.target(ctx, b, v)
 			if err != nil {
@@ -143,50 +165,87 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 			return out, nil, err
 		}
 	}
-	if fl.object != "ContentDocumentLink" {
-		e, want, ok := fl.binary(r.cells)
-		url := strings.TrimSpace(cell(r.cells, fl.urlCol))
-		switch {
-		case ok:
-			rc, err := e.Open()
-			if err != nil {
-				return end(kindFailed, codeFileCorrupt)
-			}
-			defer rc.Close()
-			body, size = &countingReader{r: rc}, e.Size
-			field := "Body"
-			if fl.object == "ContentVersion" {
-				field = "VersionData"
-			}
-			data[field] = records.Blob{Reader: body, SHA256: want}
-		case fl.object == "ContentVersion" && url != "":
-			// A link: no binary is expected.
-		default:
+	needBody := fl.object == "Attachment" || fl.object == "ContentVersion" && !update
+	var entry bundle.Entry
+	var hash string
+	if needBody {
+		entry, hash, ok = fl.binary(r.cells)
+		if !ok && (fl.object != "ContentVersion" || strings.TrimSpace(cell(r.cells, fl.urlCol)) == "") {
 			return end(kindFailed, codeFileMissing)
 		}
+		needBody = ok && (!update || current["Body"] != hash)
 	}
-	id, reason, err := chooseID(ctx, tx, s.object, source)
-	if err != nil {
-		return out, nil, err
+	if out.Kind == kindRestored {
+		if err := fl.l.decideRestore(ctx, b, st, &out); err != nil || out.Kind != kindRestored {
+			return out, nil, err
+		}
 	}
-	if reason != "" {
-		warns = append(warns, warning{codeIDRemapped, reason})
-	} else {
-		data["Id"] = id
+	if out.Kind == kindUpdated {
+		want, err := fl.delta.compareValues(ctx, b, r, current, data)
+		if err != nil {
+			return out, nil, err
+		}
+		if fl.object == "Attachment" {
+			want["Body"] = hash
+		}
+		if err := fl.l.decideUpdate(ctx, b, st, current, want, &out); err != nil || out.Kind != kindUpdated {
+			return out, nil, err
+		}
+	}
+	var body *countingReader
+	if needBody {
+		rc, err := entry.Open()
+		if err != nil {
+			return end(kindFailed, codeFileCorrupt)
+		}
+		defer rc.Close()
+		body = &countingReader{r: rc}
+		field := "Body"
+		if fl.object == "ContentVersion" {
+			field = "VersionData"
+		}
+		data[field] = records.Blob{Reader: body, SHA256: hash}
+	}
+	if !mapped {
+		id, reason, err := chooseID(ctx, tx, s.object, source)
+		if err != nil {
+			return out, nil, err
+		}
+		if reason != "" {
+			warns = append(warns, warning{codeIDRemapped, reason})
+		} else {
+			data["Id"] = id
+		}
+	} else if !update {
+		data["Id"] = target
 	}
 	if _, err = tx.Exec(ctx, "SAVEPOINT load_row"); err != nil {
 		return out, nil, err
 	}
-	target, err := ops.Create(ctx, s.object.Name, data)
-	if err == nil && body != nil && body.n != size {
+	if update {
+		if out.Kind == kindRestored {
+			err = restoreTarget(ctx, ops, target)
+		}
+		if err == nil {
+			err = ops.Update(ctx, s.object.Name, target, data)
+		}
+	} else {
+		target, err = ops.Create(ctx, s.object.Name, data)
+	}
+	if err == nil && body != nil && body.n != entry.Size {
 		err = files.ErrHashMismatch // the stream ended short of the entry's size
 	}
 	if err == nil {
 		if newDoc != "" {
 			err = b.ids.Put(ctx, tx, newDoc, "ContentDocument", docTarget)
 		}
-		if err == nil {
+		if err == nil && !mapped {
 			err = b.ids.Put(ctx, tx, key, s.object.Name, target)
+		} else if err == nil && !update {
+			err = b.markReinserted(ctx, target)
+		}
+		if err == nil {
+			err = touchWritten(ctx, tx, b.ids, ops, target)
 		}
 		if err != nil {
 			return out, nil, errors.Join(err, rollbackRow(ctx, tx))
@@ -194,7 +253,6 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 		if _, err = tx.Exec(ctx, "RELEASE SAVEPOINT load_row"); err != nil {
 			return out, nil, err
 		}
-		out.Kind = kindLoaded
 		return out, warns, nil
 	}
 	if re := rollbackRow(ctx, tx); re != nil {

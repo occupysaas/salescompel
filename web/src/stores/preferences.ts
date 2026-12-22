@@ -6,22 +6,22 @@ import {
   readPreference,
   writePreference,
 } from "../preferences-core";
-import { GROUPS_KEY, SIDEBAR_KEY, readCollapsed, readCollapsedGroups } from "../app/sidebar";
+import { GROUPS_KEY, SIDEBAR_KEY, readCollapsed, readExpandedGroups } from "../app/sidebar";
 export type Theme = "system" | "light" | "dark";
 export const usePreferencesStore = defineStore("preferences", () => {
   const theme = ref<Theme>("light");
   const locale = language;
   const sidebarCollapsed = ref(false);
-  const collapsedGroups = ref<string[]>([]);
+  const expandedGroups = ref<string[]>([]);
   function setSidebarCollapsed(value: boolean) {
     sidebarCollapsed.value = value;
     writePreference(browserStorage(), SIDEBAR_KEY, value ? "collapsed" : "");
   }
   function toggleGroup(key: string) {
-    collapsedGroups.value = collapsedGroups.value.includes(key)
-      ? collapsedGroups.value.filter((k) => k !== key)
-      : [...collapsedGroups.value, key];
-    writePreference(browserStorage(), GROUPS_KEY, JSON.stringify(collapsedGroups.value));
+    expandedGroups.value = expandedGroups.value.includes(key)
+      ? expandedGroups.value.filter((k) => k !== key)
+      : [...expandedGroups.value, key];
+    writePreference(browserStorage(), GROUPS_KEY, JSON.stringify(expandedGroups.value));
   }
   function setTheme(value: Theme) {
     theme.value = value;
@@ -34,7 +34,7 @@ export const usePreferencesStore = defineStore("preferences", () => {
   }
   async function initialize() {
     sidebarCollapsed.value = readCollapsed(browserStorage());
-    collapsedGroups.value = readCollapsedGroups(browserStorage());
+    expandedGroups.value = readExpandedGroups(browserStorage());
     setTheme(
       readPreference(
         browserStorage(),
@@ -52,5 +52,5 @@ export const usePreferencesStore = defineStore("preferences", () => {
       ),
     );
   }
-  return { theme, locale, sidebarCollapsed, collapsedGroups, setSidebarCollapsed, toggleGroup, setTheme, setLocale, initialize };
+  return { theme, locale, sidebarCollapsed, expandedGroups, setSidebarCollapsed, toggleGroup, setTheme, setLocale, initialize };
 });

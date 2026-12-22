@@ -25,6 +25,9 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 		}
 		return nil
 	}
+	if k.kind == "process" {
+		return w.runProcess(ctx, tenant, token, k, items)
+	}
 	var path *flow.ScheduledPath
 	o := run.Origin{DefinitionID: k.definition, Source: "scheduled-path"}
 	var user string
@@ -65,50 +68,54 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 	if e != nil || path == nil {
 		return e
 	}
+	return w.runPath(ctx, tenant, token, user, k, path, o, items)
+}
+
+// runPath runs the items in batches, each in one transaction with the removal
+// or retry of its items.
+func (w *Worker) runPath(ctx context.Context, tenant, token, user string, k pathKey, path *flow.ScheduledPath, o run.Origin, items []item) error {
 	for chunk := range slices.Chunk(items, path.BatchSize) {
-		e = w.scoped(ctx, tenant, func(tx pgx.Tx) error { return w.renewLease(ctx, tx, tenant, token) })
+		e := w.scoped(ctx, tenant, func(tx pgx.Tx) error { return w.renewLease(ctx, tx, tenant, token) })
 		if e != nil {
 			return e
 		}
-		e = w.Records.Within(ctx, tenant, user, func(tx *records.Tx) error {
+		e = w.runPathChunk(ctx, tenant, token, user, k, path, o, chunk)
+		if e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+// Retry a stale source snapshot in a new transaction, without charging an
+// interview attempt or a lease reclaim. Leave other path kinds unchanged.
+func (w *Worker) runPathChunk(ctx context.Context, tenant, token, user string, k pathKey, path *flow.ScheduledPath, o run.Origin, chunk []item) error {
+	for reruns := 0; ; reruns++ {
+		e := w.Records.Within(ctx, tenant, user, func(tx *records.Tx) error {
 			ctx, a := tx.Automation(ctx)
 			db := a.FlowTx()
-			locked, e := ownedIDs(ctx, db, tenant, token, chunk)
+			own := ownedItems
+			if k.kind == "process" {
+				own = ownedProcessItems
+			}
+			live, recs, e := own(ctx, a, tenant, token, path.Graph.Trigger.Object, chunk)
 			if e != nil {
 				return e
-			}
-			owned := make(map[string]bool, len(locked))
-			for _, id := range locked {
-				owned[id] = true
-			}
-			var recs []map[string]any
-			o.RecordIDs = nil
-			var live []item
-			active := map[string]bool{}
-			for _, it := range chunk {
-				if !owned[it.id] {
-					continue
-				}
-				rec, e := a.StoredRecord(ctx, path.Graph.Trigger.Object, it.record)
-				var api *records.APIError
-				if errors.As(e, &api) && api.Status == 404 || rec["IsDeleted"] == true {
-					if e := deleteItem(ctx, db, tenant, it.id); e != nil {
-						return e
-					}
-					continue
-				}
-				if e != nil {
-					return e
-				}
-				recs = append(recs, rec)
-				o.RecordIDs = append(o.RecordIDs, it.record)
-				live = append(live, it)
-				active[it.record] = true
 			}
 			if len(live) == 0 {
 				return nil
 			}
-			if path.Async {
+			o.RecordIDs = nil
+			active := map[string]bool{}
+			for _, it := range live {
+				o.RecordIDs = append(o.RecordIDs, it.record)
+				active[it.record] = true
+			}
+			switch {
+			case k.kind == "process":
+				ctx = records.WithProcessSources(ctx, path.Graph.Trigger.Object, recs)
+				ctx = records.WithRunningProcess(records.WithProcessSaves(ctx), k.definition, k.path, active)
+			case path.Async:
 				ctx = records.WithRunningAsync(ctx, k.definition, active)
 			}
 			results, e := run.RunScheduled(ctx, tx, path.Graph, o, recs, w.now())
@@ -128,15 +135,70 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 			}
 			return nil
 		})
-		if e != nil {
+		if k.kind != "process" || !errors.Is(e, records.ErrProcessSourceChanged) {
 			return e
+		}
+		if reruns == 3 {
+			return w.scoped(ctx, tenant, func(tx pgx.Tx) error {
+				return deferProcessChunk(ctx, tx, tenant, token, chunk, w.now())
+			})
+		}
+	}
+}
+
+func deferProcessChunk(ctx context.Context, tx pgx.Tx, tenant, token string, chunk []item, now time.Time) error {
+	ids, err := lockProcessItems(ctx, tx, tenant, token, chunk)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := setPending(ctx, tx, tenant, id, "due_at=$3,updated_at=$4", now.Add(5*time.Second), now); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
+// ownedItems locks the chunk's items and reads their records. It deletes an
+// item whose record is gone.
+func ownedItems(ctx context.Context, a *records.Automation, tenant, token, object string, chunk []item) (live []item, recs []map[string]any, err error) {
+	locked, err := ownedIDs(ctx, a.FlowTx(), tenant, token, chunk)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, it := range chunk {
+		if !slices.Contains(locked, it.id) {
+			continue
+		}
+		rec, err := storedRecord(ctx, a, object, it.record)
+		if err != nil {
+			return nil, nil, err
+		}
+		if rec == nil {
+			if err := deleteItem(ctx, a.FlowTx(), tenant, it.id); err != nil {
+				return nil, nil, err
+			}
+			continue
+		}
+		live, recs = append(live, it), append(recs, rec)
+	}
+	return live, recs, nil
+}
+
+// storedRecord is nil for a deleted record.
+func storedRecord(ctx context.Context, a *records.Automation, object, id string) (map[string]any, error) {
+	rec, err := a.StoredRecord(ctx, object, id)
+	var api *records.APIError
+	if errors.As(err, &api) && api.Status == 404 || rec["IsDeleted"] == true {
+		return nil, nil
+	}
+	return rec, err
+}
+
+// renewLease passes over an item that a save holds: waiting for the save would
+// keep the other items locked, and later saves would pass over those.
 func (w *Worker) renewLease(ctx context.Context, tx pgx.Tx, tenant, token string) error {
-	_, err := tx.Exec(ctx, "UPDATE sc_flow.scheduled_items SET lease_until=$3 WHERE tenant_id=$1 AND lease_owner=$2", tenant, token, w.now().Add(w.leaseDuration()))
+	_, err := tx.Exec(ctx, "UPDATE sc_flow.scheduled_items SET lease_until=$3 WHERE tenant_id=$1 AND id IN (SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND lease_owner=$2 FOR UPDATE SKIP LOCKED)", tenant, token, w.now().Add(w.leaseDuration()))
 	return err
 }
 
@@ -200,6 +262,11 @@ func deleteItem(ctx context.Context, tx pgx.Tx, tenant, id string) error {
 	return e
 }
 func failItem(ctx context.Context, tx pgx.Tx, tenant string, it item, fault run.Error, now time.Time) error {
+	if it.kind == "workflow" || it.kind == "process" {
+		if removed, err := dropReplaced(ctx, tx, tenant, it.id); err != nil || removed {
+			return err
+		}
+	}
 	msg := fault.StatusCode + ": " + fault.Message
 	if it.attempts >= 5 {
 		_, e := tx.Exec(ctx, `UPDATE sc_flow.scheduled_items SET state='failed',last_error=$3,lease_owner=NULL,lease_until=NULL,updated_at=$4 WHERE tenant_id=$1 AND id=$2`, tenant, it.id, msg, now)

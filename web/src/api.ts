@@ -12,6 +12,8 @@ export class ApiError extends Error {
   retryAfter?: number;
   /** Formula problems from candidate/validationRules and candidate/formulaFields ({message, problems} bodies). */
   problems?: { message: string; line: number; col: number }[];
+  /** The records a save duplicates, on DUPLICATES_DETECTED. */
+  duplicates?: DuplicateWarning;
   /** Why the support check refused a flow version, from a candidate/flows activation's 409 FLOW_NOT_SUPPORTED body. */
   flowReport?: { supported: boolean; reasons: { element: string; name: string; code: string; message: string }[] };
   /** Why the support check refused an assignment rule, from a candidate/assignmentRules activation's 409 ASSIGNMENT_RULE_NOT_SUPPORTED body. */
@@ -28,6 +30,27 @@ export class ApiError extends Error {
   }
 }
 export interface AssignmentReason { rule: string; entry: number; code: string; message: string }
+/** What a duplicate rule found: its message, whether the save may go on, and the existing records. */
+export interface DuplicateWarning {
+  message: string;
+  allowSave: boolean;
+  records: { id: string; object: string; name: string }[];
+}
+/** Reads the duplicateResult member of a DUPLICATES_DETECTED error. */
+export function duplicateWarning(result: unknown): DuplicateWarning | undefined {
+  if (!result || typeof result !== 'object') return undefined;
+  const r = result as { allowSave?: unknown; errorMessage?: unknown; matchResults?: unknown };
+  const records: DuplicateWarning['records'] = [];
+  for (const match of Array.isArray(r.matchResults) ? r.matchResults : []) {
+    for (const found of Array.isArray(match?.matchRecords) ? match.matchRecords : []) {
+      const record = found?.record;
+      if (typeof record?.Id !== 'string' || records.some(known => known.id === record.Id)) continue;
+      const object = typeof record.attributes?.type === 'string' ? record.attributes.type : String(match.entityType ?? '');
+      records.push({ id: record.Id, object, name: typeof record.Name === 'string' && record.Name ? record.Name : record.Id });
+    }
+  }
+  return { message: typeof r.errorMessage === 'string' ? r.errorMessage : '', allowSave: r.allowSave === true, records };
+}
 function throttled(refusal: ThrottledError): ApiError {
   const error = new ApiError(429, "REQUEST_LIMIT_EXCEEDED");
   error.retryAfter = refusal.retryAfter;
@@ -134,6 +157,7 @@ export async function api<T>(
         let flowReport: ApiError['flowReport'];
         let workflowReport: ApiError['workflowReport'];
         let assignmentReport: ApiError['assignmentReport'];
+        let duplicates: ApiError['duplicates'];
         let screenRun: ScreenRun | undefined;
         let screenFields: FieldError[] | undefined;
         try {
@@ -150,6 +174,7 @@ export async function api<T>(
               screenFields = errors.fields;
             }
           }
+          if (errors?.[0]?.errorCode === 'DUPLICATES_DETECTED') duplicates = duplicateWarning(errors[0].duplicateResult);
           // Validation rule and formula field saves answer a formula error with {message, problems}.
           if (/^candidate\/(?:validationRules|formulaFields)(?:\/|\?|$)/.test(path) && errors && !Array.isArray(errors) && typeof errors.message === 'string') {
             code = 'INVALID_FORMULA'; reportMessage = errors.message;
@@ -172,7 +197,7 @@ export async function api<T>(
             if (typeof errors.report?.runs === 'boolean' && Array.isArray(errors.report.reasons) && Array.isArray(errors.report.warnings)) assignmentReport = errors.report;
           }
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
-          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules|formulaFields|flows|flowFailures|workflowRules|flowErrorEmail)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
+          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules|formulaFields|flows|flowFailures|workflowRules|flowErrorEmail|emailDeliverability|listEmails)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
           // A refused email send answers with action results; the sender sees the first reason.
           const action = path === 'actions/standard/emailSimple' && Array.isArray(errors) ? errors[0]?.errors?.[0] : undefined;
           if (typeof action?.message === 'string') { reportMessage = action.message; if (typeof action.statusCode === 'string') code = action.statusCode; }
@@ -192,6 +217,7 @@ export async function api<T>(
         if (flowReport) error.flowReport = flowReport;
         if (workflowReport) error.workflowReport = workflowReport;
         if (assignmentReport) error.assignmentReport = assignmentReport;
+        if (duplicates) error.duplicates = duplicates;
         throw error;
       }
       return response.status === 204 ? undefined as T : parseBody(await response.text()) as T;

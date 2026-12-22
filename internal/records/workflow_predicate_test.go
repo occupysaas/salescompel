@@ -54,7 +54,7 @@ func TestWorkflowPredicateValues(t *testing.T) {
 		{fieldtype.DateTime, "'2030-01-02 05:00Z'::timestamptz", "greaterThan", "TODAY", true},
 	} {
 		f := Field{Name: "F", Filterable: true, Nillable: true, Precision: 8, Options: metadata.Options{Kind: tc.kind}}
-		p, args, err := workflowPredicate(Object{}, tc.col, f, assignment.Criterion{Operation: tc.op, Value: tc.value}, nil, now, loc)
+		p, args, err := workflowPredicate("", Object{}, tc.col, f, assignment.Criterion{Operation: tc.op, Value: tc.value}, nil, now, loc)
 		if err != nil {
 			t.Fatal(tc, err)
 		}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"salescompel/internal/duplicates"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +24,18 @@ func convertAs(t *testing.T, f writeFixture, user string, req records.ConvertReq
 }
 func conversionLead(t *testing.T, f writeFixture, user string) string {
 	t.Helper()
-	return mustCreate(t, f, user, "Lead", map[string]any{"Salutation": "Dr.", "FirstName": "Lee", "LastName": "Turner", "Company": "Example", "Title": "Director", "Email": "lee@example.com", "Phone": "555-0100", "Website": "https://example.com", "Industry": "Technology", "AnnualRevenue": json.Number("1000"), "NumberOfEmployees": json.Number("10"), "Street": "1 Example St", "City": "Example City", "State": "CA", "PostalCode": "90001", "Country": "US", "Description": "Lead notes", "LeadSource": "Partner"})
+	// A test may create this lead again after converting it; the standard
+	// duplicate rule would alert on the contact it became, so accept that.
+	var id string
+	err := as(t, f, user, func(s *Store, p Principal) (e error) {
+		ctx := duplicates.WithOptions(context.Background(), duplicates.Options{AllowSave: true})
+		id, e = s.recordTx(p).Create(ctx, "Lead", map[string]any{"Salutation": "Dr.", "FirstName": "Lee", "LastName": "Turner", "Company": "Example", "Title": "Director", "Email": "lee@example.com", "Phone": "555-0100", "Website": "https://example.com", "Industry": "Technology", "AnnualRevenue": json.Number("1000"), "NumberOfEmployees": json.Number("10"), "Street": "1 Example St", "City": "Example City", "State": "CA", "PostalCode": "90001", "Country": "US", "Description": "Lead notes", "LeadSource": "Partner"})
+		return e
+	})
+	if err != nil {
+		t.Fatalf("create Lead as %s: %v", user, err)
+	}
+	return id
 }
 func conversionRow(t *testing.T, f writeFixture, object, id string) map[string]any {
 	t.Helper()

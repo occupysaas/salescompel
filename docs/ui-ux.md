@@ -4,6 +4,30 @@ These rules apply to everything in `web/src`. Follow them in new work. When
 you find a screen that drifts from them, bring it into line (see "Current
 state" at the end).
 
+## Navigation
+
+- Start sidebar sections collapsed. Remember expanded sections in this
+  browser and always reveal the section containing the current page.
+  Opening a page does not change the saved preference.
+- Use an arrow pointing into a vertical bar to hide the desktop sidebar.
+  Mirror it in right-to-left layouts. Remember sidebar visibility separately
+  and move focus to the control that reverses the action.
+- On narrow screens, close the drawer on navigation or Escape. Escape
+  returns focus to the menu button.
+
+## Record IDs and autocomplete
+
+- When a person needs to supply a record ID, offer autocomplete by name
+  wherever permitted. Apply this to filters as well as forms. Show names
+  alongside IDs so people can distinguish records with the same name.
+  Submit the chosen ID and keep direct ID entry available.
+- Reuse the record lookup controls in `FieldInput.vue`. Resolve the target
+  from field metadata. For multiple targets, let the person choose the
+  object type. Respect permissions and any constraints such as price book.
+- Keep the field labeled and keyboard accessible. Show loading progress
+  and clear stale suggestions when the target changes. If suggestions
+  cannot load, keep the entered ID intact.
+
 ## Modals
 
 ### What opens in a modal

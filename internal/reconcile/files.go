@@ -16,7 +16,7 @@ import (
 )
 
 func (c *objectCheck) file(ctx context.Context, ops *records.Tx, r inputRow, live map[string]any) (bool, error) {
-	entry, want, ok := load.SourceBinary(c.in, c.obj.Name, c.header, r.cells)
+	entry, want, ok := load.SourceBinary(c.source.Input, c.obj.Name, c.header, r.cells)
 	if !ok {
 		return !(c.obj.Name == "ContentVersion" && fieldCell(c.header, r.cells, "ContentUrl") != ""), nil
 	}

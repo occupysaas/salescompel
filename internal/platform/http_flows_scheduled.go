@@ -10,18 +10,19 @@ import (
 )
 
 // scheduledListLimit is how many items the list returns: failed items first,
-// so the limit never hides them, then newest due first.
+// so the limit never hides them, then newest due first, and last the actions
+// that wait for a date.
 const scheduledListLimit = 200
 
 type scheduledItemView struct {
-	ID       string    `json:"id"`
-	Kind     string    `json:"kind"`
-	Path     string    `json:"path"`
-	RecordID string    `json:"recordId"`
-	DueAt    time.Time `json:"dueAt"`
-	State    string    `json:"state"`
-	Attempts int       `json:"attempts"`
-	Error    string    `json:"error"`
+	ID       string     `json:"id"`
+	Kind     string     `json:"kind"`
+	Path     string     `json:"path"`
+	RecordID string     `json:"recordId"`
+	DueAt    *time.Time `json:"dueAt"` // null for a process's action whose date is blank
+	State    string     `json:"state"`
+	Attempts int        `json:"attempts"`
+	Error    string     `json:"error"`
 }
 
 // flowDefinitionID is the id of a flow in tx, or a 404 for an unknown flow.
@@ -77,7 +78,7 @@ func listScheduledItems(ctx context.Context, tx pgx.Tx, tenant, apiName string) 
 		return nil, err
 	}
 	rows, err := tx.Query(ctx, `SELECT id,kind,path_name,coalesce(record_id,''),due_at,state,attempts,coalesce(last_error,'')
- FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND definition_id=$2 ORDER BY state='failed' DESC,due_at DESC,id DESC LIMIT $3`, tenant, def, scheduledListLimit)
+ FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND definition_id=$2 ORDER BY state='failed' DESC,due_at DESC NULLS LAST,id DESC LIMIT $3`, tenant, def, scheduledListLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +89,9 @@ func listScheduledItems(ctx context.Context, tx pgx.Tx, tenant, apiName string) 
 		if err := rows.Scan(&v.ID, &v.Kind, &v.Path, &v.RecordID, &v.DueAt, &v.State, &v.Attempts, &v.Error); err != nil {
 			return nil, err
 		}
-		v.DueAt = v.DueAt.UTC()
+		if v.DueAt != nil {
+			*v.DueAt = v.DueAt.UTC()
+		}
 		items = append(items, v)
 	}
 	return items, rows.Err()

@@ -1,0 +1,25 @@
+// The setup automation plans' operations, by plan: Plan 73 workflow rules,
+// Plan 76 Lead assignment rules, Plan 75 approval processes.
+import {
+  plan73Expected,
+  plan73Sources,
+} from "./candidate-openapi-inventory-plan73.ts";
+import {
+  plan75Expected,
+  plan75Sources,
+} from "./candidate-openapi-inventory-plan75.ts";
+import {
+  plan76Expected,
+  plan76Sources,
+} from "./candidate-openapi-inventory-plan76.ts";
+
+export const setupExpected = [
+  ...plan76Expected,
+  ...plan73Expected,
+  ...plan75Expected,
+];
+export const setupSources: Record<string, string> = {
+  ...plan73Sources,
+  ...plan76Sources,
+  ...plan75Sources,
+};

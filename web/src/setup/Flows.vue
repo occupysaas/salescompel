@@ -2,7 +2,7 @@
 // Setup → Flows: every stored flow with its type and its active and latest version. A flow opens in a full-page modal.
 import { reactive, onBeforeUnmount } from 'vue';
 import { t } from '../i18n';
-import { FlowListState } from './flow-state.ts';
+import { FlowListState, flowType } from './flow-state.ts';
 import { onModalClosed } from '../app/route-modal.ts';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 import RequestError from '../app/RequestError.vue';
@@ -32,7 +32,7 @@ onBeforeUnmount(() => state.cancel());
         <tbody><tr v-for="flow in state.flows" :key="flow.apiName">
           <th scope="row"><RouterLink :to="`/setup/flows/${encodeURIComponent(flow.apiName)}`"><bdi>{{ flow.label || flow.apiName }}</bdi></RouterLink></th>
           <td><bdi dir="ltr">{{ flow.apiName }}</bdi></td>
-          <td><bdi>{{ flow.processType }}</bdi><template v-if="flow.triggerType">{{ ' · ' }}<bdi>{{ flow.triggerType }}</bdi></template></td>
+          <td><bdi>{{ flowType(flow.processType, t) }}</bdi><template v-if="flow.triggerType">{{ ' · ' }}<bdi>{{ flow.triggerType }}</bdi></template></td>
           <td>{{ flow.activeVersion ?? t('setup.flows.none') }}</td>
           <td>{{ flow.latestVersion }}</td>
         </tr></tbody>

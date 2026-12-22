@@ -18,6 +18,7 @@
     {"id": "14", "title": "M10 tracks: Service Cloud and others", "plans": null}
   ],
   "codes": {
+    "person-accounts-disabled": "4",
     "formula-not-live": "1",
     "rollup-not-live": "1",
     "validation-rule-unsupported": "1",
@@ -48,9 +49,12 @@
     "path-unsafe", "path-duplicate", "size-limit", "archive-corrupt", "encoding-not-utf8", "csv-malformed",
     "manifest-invalid", "hash-mismatch", "file-missing", "file-unlisted", "folder-unknown", "input-empty",
     "object-split-mismatch", "metadata-invalid", "metadata-missing",
-    "flow-stored", "automation-stored", "object-calculated", "assignment-users-missing", "assignment-email-not-sent", "workflow-action-not-run", "presentation-stored", "asset-stored", "config-stored", "settings-stored",
+    "flow-stored", "automation-stored", "object-calculated", "assignment-users-missing", "assignment-email-not-sent", "workflow-action-not-run", "approval-users-missing", "approval-action-not-run", "approval-approver-unsupported", "approval-submitter-unsupported", "presentation-stored", "asset-stored", "config-stored", "settings-stored",
+    "email-template-not-sent", "email-template-partial", "email-template-supported", "email-folder-admins-only", "email-folder-supported",
     "value-rejected", "validation-rule-rejects-rows", "object-absent-empty", "field-absent", "system-field", "computed-value-dropped",
     "field-not-exported", "extractor-inaccessible", "file-orphan", "package-object", "value-unlisted",
-    "id-column-missing", "package-column"
+    "id-column-missing", "package-column",
+    "delta-bundle", "delta-object", "delta-object-full", "delta-deletions-incomplete", "delta-deletions-unlisted",
+    "delta-base-not-given", "delta-base-mismatch", "delta-base-is-delta", "delta-base-gap", "delta-columns-changed"
   ]
 }

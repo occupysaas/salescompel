@@ -19,7 +19,7 @@ const (
 )
 
 // loadReferences runs the references phase (spec "Dependency order, cycles
-// and polymorphic references"): pass 2 sets the lookups pass 1 left null, one
+// and polymorphic references"): pass 2 applies the lookups pass 1 deferred, one
 // load-mode update per row that loaded, in chunks that commit their updates,
 // counts and checkpoint together. A rerun resumes each step after its
 // checkpoint; a completed phase isn't run again.
@@ -50,6 +50,7 @@ func (l *Loader) loadReferences(ctx context.Context) error {
 
 // refLoad is one references step in progress.
 type refLoad struct {
+	personCol  int
 	l          *Loader
 	object     string
 	cols       []Column
@@ -72,6 +73,7 @@ func (l *Loader) referenceObject(ctx context.Context, cat metadata.Snapshot, ste
 		return err
 	}
 	rl := &refLoad{l: l, object: o.Name, idCol: -1, checkpoint: checkpoint, counts: counts}
+	rl.personCol = colIndex(header, "IsPersonAccount")
 	deferred := map[string]bool{}
 	for _, d := range step.Deferred {
 		deferred[d] = true
@@ -111,6 +113,11 @@ func (rl *refLoad) commit(ctx context.Context, rows []sourceRow, final bool) err
 				return fmt.Errorf("row %d: %w", r.n, err)
 			}
 			counts.add(o, warns)
+			// A failed pass-2 update replaces the row's pass-1 updated or
+			// restored outcome (same row_no) so it shows as failed, as in a
+			// full load. The outcome and the checkpoint commit together, so
+			// a resume never meets the row again; update counts come from
+			// the step counts, not from row_outcomes.
 			if o.Kind == kindFailed {
 				outs = append(outs, o)
 			}
@@ -133,8 +140,8 @@ func (rl *refLoad) commit(ctx context.Context, rows []sourceRow, final bool) err
 // row sets one loaded row's deferred lookups. Every row gets a kind, so the
 // pass's counts add up to its input rows: loaded (set, or nothing to set),
 // already loaded (an earlier run's row, left alone), or skipped not-loaded
-// (pass 1 failed or skipped it, and reports why). A cell that doesn't
-// resolve stays null, as pass 1 left it, and is counted.
+// (pass 1 failed or skipped it, and reports why). An unresolved lookup
+// is counted and left null, clearing any previous value in a delta.
 func (rl *refLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBuilder, r sourceRow) (Outcome, []warning, error) {
 	source := strings.TrimSpace(cell(r.cells, rl.idCol))
 	out := Outcome{Row: r.n, SourceID: source}
@@ -143,7 +150,12 @@ func (rl *refLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBu
 	if !ok {
 		return out, nil, nil
 	}
-	target, found, err := b.ids.LookupRun(ctx, tx, key, rl.object)
+	delta := rl.l.isDelta()
+	lookup := b.ids.LookupRun
+	if delta {
+		lookup = b.ids.atRow(r.n).LookupTouched
+	}
+	target, found, err := lookup(ctx, tx, key, rl.object)
 	if err != nil {
 		return out, nil, err
 	}
@@ -157,9 +169,17 @@ func (rl *refLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBu
 		return out, nil, nil
 	}
 	out.Kind, out.Code = kindLoaded, ""
+	if rl.object == "Contact" && personRow(r.cells, rl.personCol) {
+		out.Kind = kindAlready
+		return out, nil, nil
+	}
 	data := map[string]any{}
 	var warns []warning
 	for _, c := range rl.cols {
+		// An insert starts null, but a delta can replace an existing link.
+		if delta {
+			data[c.Field.Name] = nil
+		}
 		v := cell(r.cells, c.Index)
 		if v == "" {
 			continue
@@ -182,6 +202,9 @@ func (rl *refLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBu
 	}
 	err = ops.Update(ctx, rl.object, target, data)
 	if err == nil {
+		if err := touchWritten(ctx, tx, b.ids, ops, target); err != nil {
+			return out, nil, err
+		}
 		if _, err = tx.Exec(ctx, "RELEASE SAVEPOINT load_row"); err != nil {
 			return out, nil, err
 		}

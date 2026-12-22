@@ -35,8 +35,8 @@ type Result struct {
 // resuming an unfinished run of the same input from its first incomplete
 // phase. dry runs the dry run; deploy deploys a metadata ZIP. The reports
 // are rewritten in Options.Out after every phase. Exit is 0 or 4 for a
-// complete load, 2 or 3 when the dry run refuses, 5 for another input's
-// unfinished run, and 1 otherwise.
+// complete load, 0 for a duplicate delta, 2 or 3 for a refusal, 5 for
+// another input's unfinished run, and 1 otherwise.
 func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Report, error), deploy func(context.Context, []byte) error) (Result, error) {
 	res := Result{Exit: 1}
 	if l.in == nil {
@@ -83,13 +83,36 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 		res.Exit = 5
 		return res, ErrOtherRun
 	}
+	if pending != nil && l.isDelta() {
+		// The chain was checked when the run opened; a resume keeps its policy.
+		l.delta, err = l.resumedChain(ctx, pending)
+	} else {
+		l.delta, err = l.checkChain(ctx)
+	}
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrDeltaAlreadyLoaded):
+			res.Exit = 0
+		case errors.Is(err, ErrDeltaOutOfOrder), errors.Is(err, ErrDeltaNeedsBaseRun):
+			res.Exit = 3
+		}
+		return res, err
+	}
+	// A duplicate writes nothing, even when the previous report still exists.
+	if l.opts.CheckReport != nil {
+		if err := l.opts.CheckReport(); err != nil {
+			return res, err
+		}
+	}
 	var report *dryrun.Report
 	if pending == nil || !pending.Done("dry-run") {
 		if report, res.Exit, err = l.gate(ctx, dry); err != nil {
 			return res, err
 		}
 	}
-	run, err := openRunLocked(ctx, l.db, l.opts.Tenant, hash, org, l.actor.username, l.opts)
+	opts := l.opts
+	opts.BaseRun, opts.retryOf = l.delta.BaseRun, l.delta.RetryOf
+	run, err := openRunLocked(ctx, l.db, opts.Tenant, hash, org, l.actor.username, opts, l.in)
 	if errors.Is(err, ErrOtherRun) {
 		res.Exit = 5
 	}
@@ -128,6 +151,7 @@ func (l *Loader) phases(ctx context.Context, report *dryrun.Report, dry func(con
 		{"users", l.loadUsers},
 		{"records", l.loadRecords},
 		{phaseReferences, l.loadReferences},
+		{phaseDeletions, l.loadDeletions},
 		{phaseFiles, l.loadFiles},
 		{phaseDerived, l.runDerived},
 		{"complete", func(ctx context.Context) error {

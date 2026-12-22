@@ -7,8 +7,10 @@ import { listViewOperations } from "./candidate-openapi-listviews.ts";
 import { validationRuleOperations } from "./candidate-openapi-validation-rules.ts";
 import { rollupOperations } from "./candidate-openapi-rollups.ts";
 import { defaultValueOperations } from "./candidate-openapi-default-values.ts";
+import { deliverabilityOperations } from "./candidate-openapi-email-deliverability.ts";
 import { flowOperations } from "./candidate-openapi-flows.ts";
 import { assignmentRuleOperations } from "./candidate-openapi-assignment-rules.ts";
+import { approvalOperations } from "./candidate-openapi-approvals.ts";
 import { workflowRuleOperations } from "./candidate-openapi-workflow-rules.ts";
 import {
   layoutOperations,
@@ -51,7 +53,9 @@ export const candidateOperations: readonly (readonly [
   ...rollupOperations,
   ...defaultValueOperations,
   ...flowOperations,
+  ...deliverabilityOperations,
   ...assignmentRuleOperations,
+  ...approvalOperations,
   ...workflowRuleOperations,
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
@@ -398,12 +402,14 @@ export const candidateOperations: readonly (readonly [
       ["204"],
     ] as const,
   ]),
-  // Plan 38 system-written history and fixed stages expose reads only.
+  // Plan 38 system-written history and fixed stages expose reads only, as
+  // do Plan 79's email templates (written by Metadata API deploys).
   ...[
     "OpportunityHistory",
     "OpportunityStage",
     "LeadStatus",
     "AssignmentRule",
+    "EmailTemplate",
   ].flatMap((o) => [
     [
       base + `/sobjects/${o}/describe`,

@@ -98,11 +98,19 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 	field := func(col, code, msg string, class Class, sev Severity) {
 		items = append(items, Item{Area: "data", Type: "Field", Name: name + "." + col, Path: path, Classification: class, Severity: sev, Code: code, Message: msg})
 	}
+	personIndex := -1
 	cols := make([]column, len(header))
 	inHeader := map[string]bool{}
 	for i, h := range header {
 		cols[i].name = h
-		inHeader[strings.ToLower(h)] = true
+		lower := strings.ToLower(h)
+		inHeader[lower] = true
+		if key == "account" && lower == "ispersonaccount" {
+			personIndex = i
+		}
+		if !t.Catalog.PersonAccounts && personColumn(key, lower) {
+			continue
+		}
 		code, class, sev, rule := resolveColumn(in, t, obj, inCatalog, metaFields, name, h)
 		cols[i].rule = rule
 		if code != "" {
@@ -128,9 +136,15 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 		}
 	}
 
-	rows := 0
+	rows, people := 0, 0
 	problems, _ := o.Rows(func(n int, rec []string) error {
 		rows = n
+		if personIndex >= 0 && personIndex < len(rec) {
+			v := strings.TrimSpace(rec[personIndex])
+			if v == "1" || strings.EqualFold(v, "true") {
+				people++
+			}
+		}
 		for i := range cols {
 			s := cols[i].stat
 			if s == nil || i >= len(rec) {
@@ -158,6 +172,17 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 		// values are not judged.
 		return append(items, ProblemItems(problems)...)
 	}
+	if people > 0 {
+		it := Item{Area: "data", Type: "PersonAccount", Name: name, Path: path, Rows: &people, Classification: Supported, Severity: Info, Message: "These Account rows are person accounts."}
+		if !t.Catalog.PersonAccounts {
+			it.Classification, it.Severity, it.Code = Absent, Blocker, "person-accounts-disabled"
+			it.Message = Codes[it.Code]
+			if tenant := t.Catalog.Tenant; tenant != "" {
+				it.Message = strings.Replace(it.Message, "<tenant>", tenant, 1)
+			}
+		}
+		items = append(items, it)
+	}
 	for _, c := range cols {
 		if c.stat == nil {
 			continue
@@ -172,6 +197,23 @@ func classifyObject(in *bundle.Input, t Target, o *bundle.ObjectFile, metadataGi
 		}
 	}
 	return items
+}
+
+// When disabled, report the feature once instead of each missing mirror.
+func personColumn(object, field string) bool {
+	switch object {
+	case "contact":
+		return field == "ispersonaccount"
+	case "recordtype":
+		return field == "ispersontype"
+	case "account":
+		switch field {
+		case "ispersonaccount", "firstname", "lastname", "salutation":
+			return true
+		}
+		return strings.HasSuffix(field, "__pc") || (strings.HasPrefix(field, "person") && !strings.Contains(field, "__"))
+	}
+	return false
 }
 
 func countRows(o *bundle.ObjectFile) (int, []bundle.Problem) {

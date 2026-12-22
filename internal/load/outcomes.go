@@ -4,39 +4,55 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/bundle"
 	"salescompel/internal/records"
 )
 
 // Outcome kinds.
 const (
-	kindLoaded  = "loaded"
-	kindAlready = "already-loaded"
-	kindSkipped = "skipped"
-	kindFailed  = "failed"
+	kindLoaded    = "loaded"
+	kindUpdated   = "updated"
+	kindUnchanged = "unchanged"
+	kindRestored  = "restored"
+	kindDeleted   = "deleted"
+	kindAlready   = "already-loaded"
+	kindSkipped   = "skipped"
+	kindFailed    = "failed"
 )
 
 // Load warning codes this phase adds to the shared list (constraints,
 // "Codes"). owner-no-read is the load-mode owner relaxation's warning.
 const (
-	codeIDRemapped       = "id-remapped"
-	codePrefixNotAdopted = "prefix-not-adopted"
-	codeUnresolved       = "reference-unresolved"
-	codeIDColumnMissing  = "id-column-missing"
-	codeSourceDeleted    = "source-deleted"
-	codeOwnerNoRead      = "owner-no-read"
+	codeIDRemapped           = "id-remapped"
+	codePrefixNotAdopted     = "prefix-not-adopted"
+	codeUnresolved           = "reference-unresolved"
+	codeIDColumnMissing      = "id-column-missing"
+	codeSourceDeleted        = "source-deleted"
+	codeOwnerNoRead          = "owner-no-read"
+	codeConflictKept         = "delta-conflict-kept"
+	codeConflictOverwritten  = "delta-conflict-overwritten"
+	codeDeleteNotLoaded      = "delete-not-loaded"
+	codeDeleteAlreadyDeleted = "delete-already-deleted"
+	codeMaybeDeleted         = "delta-maybe-deleted"
+	codeDeletionsIncomplete  = "delta-deletions-incomplete"
+	codeDeleteInvalidTarget  = "delta-delete-invalid-target"
+	codeUserNotUpdated       = "delta-user-not-updated"
 )
 
 // firstRowsKept is how many row numbers a warning lists.
 const firstRowsKept = 5
 
-// Outcome is what happened to one input row. Failed and skipped rows are
-// stored in sc_load.row_outcomes; the rest only count.
+// Outcome is what happened to one input row. Failures and skips feed the
+// error report. Updates and restores identify rows for the references pass.
 type Outcome struct {
 	Row                  int64
 	SourceID, Kind, Code string
 	Fields               []string
+	TargetID             string
+	EditedAt             *time.Time
 }
 
 // StepCounts is a records step's tally, stored as sc_load.steps.counts and
@@ -51,6 +67,10 @@ type Outcome struct {
 type StepCounts struct {
 	InputRows        int64              `json:"inputRows"`
 	Loaded           int64              `json:"loaded"`
+	Updated          int64              `json:"updated,omitempty"`
+	Unchanged        int64              `json:"unchanged,omitempty"`
+	Restored         int64              `json:"restored,omitempty"`
+	Deleted          int64              `json:"deleted,omitempty"`
 	Already          int64              `json:"alreadyLoaded"`
 	Skipped          map[string]int64   `json:"skipped"`
 	Failed           map[string]int64   `json:"failed"`
@@ -62,6 +82,9 @@ type StepCounts struct {
 	PrefixNotAdopted string             `json:"prefixNotAdopted,omitempty"`
 	IgnoredColumns   []string           `json:"ignoredColumns"`
 	Derived          []DerivedParent    `json:"derived"`
+
+	PendingCascades int64                `json:"pendingCascades,omitempty"`
+	DeletionGaps    []bundle.DeletionGap `json:"deletionGaps,omitempty"`
 }
 
 // DerivedParent is a parent whose derived values the derived phase
@@ -113,6 +136,7 @@ func (c StepCounts) clone() StepCounts {
 	}
 	out.Derived = append([]DerivedParent{}, c.Derived...)
 	out.IgnoredColumns = append([]string{}, c.IgnoredColumns...)
+	out.DeletionGaps = append([]bundle.DeletionGap(nil), c.DeletionGaps...)
 	return out
 }
 
@@ -130,6 +154,16 @@ func (c *StepCounts) add(o Outcome, warns []warning) {
 	switch o.Kind {
 	case kindLoaded:
 		c.Loaded++
+	case kindUpdated:
+		c.Updated++
+	case kindDeleted:
+		c.Deleted++
+	case kindPendingCascade:
+		c.PendingCascades++
+	case kindUnchanged:
+		c.Unchanged++
+	case kindRestored:
+		c.Restored++
 	case kindAlready:
 		c.Already++
 	case kindSkipped:
@@ -137,7 +171,19 @@ func (c *StepCounts) add(o Outcome, warns []warning) {
 	case kindFailed:
 		c.Failed[o.Code]++
 	}
+	if o.Code == codeConflictOverwritten {
+		c.Warnings[o.Code]++
+		c.firstRow(o.Code, o.Row)
+	}
+	personWarned := false
 	for _, w := range warns {
+		if w.code == codeDiffers {
+			c.firstRow(w.code+":"+w.detail, o.Row)
+			if personWarned {
+				continue
+			}
+			personWarned = true
+		}
 		switch w.code {
 		case codeIDRemapped:
 			c.Remapped[w.detail]++
@@ -195,8 +241,7 @@ func (l *Loader) readStepAt(ctx context.Context, phase string, pass int, object 
 	return checkpoint, counts, done, found, err
 }
 
-// saveStep writes the step's checkpoint and counts, and the chunk's failed
-// and skipped rows, in the chunk's transaction.
+// saveStep writes the step's checkpoint, counts and row outcomes in the chunk's transaction.
 func (l *Loader) saveStep(ctx context.Context, tx pgx.Tx, object string, checkpoint int64, counts StepCounts, done bool, outs []Outcome) error {
 	return l.saveStepAt(ctx, tx, "records", 1, object, checkpoint, counts, done, outs)
 }
@@ -213,16 +258,20 @@ func (l *Loader) saveStepAt(ctx context.Context, tx pgx.Tx, phase string, pass i
 		return err
 	}
 	for _, o := range outs {
-		if o.Kind != kindFailed && o.Kind != kindSkipped {
+		switch o.Kind {
+		case kindFailed, kindSkipped, kindUpdated, kindRestored, kindDeleted, kindPendingCascade:
+		default:
 			continue
 		}
 		var source any
 		if id, ok := normalizeID(o.SourceID); ok {
 			source = id
 		}
-		if _, err = tx.Exec(ctx, `INSERT INTO sc_load.row_outcomes(run_id,tenant_id,object,row_no,source_id,outcome,code,fields) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
-			ON CONFLICT(run_id,object,row_no) DO UPDATE SET source_id=excluded.source_id,outcome=excluded.outcome,code=excluded.code,fields=excluded.fields`,
-			l.run.ID, l.run.Tenant, object, o.Row, source, o.Kind, o.Code, o.Fields); err != nil {
+		if _, err = tx.Exec(ctx, `INSERT INTO sc_load.row_outcomes(run_id,tenant_id,object,row_no,source_id,outcome,code,fields,target_id,edited_at)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,''),$10)
+			ON CONFLICT(run_id,object,row_no) DO UPDATE SET source_id=excluded.source_id,outcome=excluded.outcome,
+			code=excluded.code,fields=excluded.fields,target_id=excluded.target_id,edited_at=excluded.edited_at`,
+			l.run.ID, l.run.Tenant, object, o.Row, source, o.Kind, o.Code, o.Fields, o.TargetID, o.EditedAt); err != nil {
 			return err
 		}
 	}
@@ -236,10 +285,10 @@ type RowOutcome struct {
 	Fields                  []string
 }
 
-// EachOutcome visits recorded outcomes for an object in source row order.
+// EachOutcome visits failed and skipped rows for reconciliation in source row order.
 func EachOutcome(ctx context.Context, tx pgx.Tx, runIDs []string, object string, fn func(RowOutcome) error) error {
 	rows, err := tx.Query(ctx, `SELECT row_no,COALESCE(source_id,''),outcome,code,fields
- FROM sc_load.row_outcomes WHERE run_id=ANY($1) AND object=$2 ORDER BY row_no,run_id`, runIDs, object)
+ FROM sc_load.row_outcomes WHERE run_id=ANY($1) AND object=$2 AND outcome IN ('failed','skipped') ORDER BY row_no,run_id`, runIDs, object)
 	if err != nil {
 		return err
 	}

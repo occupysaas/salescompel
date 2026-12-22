@@ -1,3 +1,7 @@
+import {
+  approvalSource,
+  candidateApprovalOperation,
+} from "./candidate-openapi-approvals.ts";
 import { candidateAnalyticsSource } from "./candidate-openapi-reports.ts";
 import { candidateListViewSource } from "./candidate-openapi-listviews.ts";
 import { filePolicy } from "./candidate-openapi-files.ts";
@@ -7,6 +11,10 @@ import { lifecyclePolicy } from "./candidate-openapi-lifecycle.ts";
 import { candidateValidationRuleSource } from "./candidate-openapi-validation-rules.ts";
 import { candidateRollupSource } from "./candidate-openapi-rollups.ts";
 import { candidateDefaultValueSource } from "./candidate-openapi-default-values.ts";
+import {
+  deliverabilitySource,
+  isDeliverabilityOperation,
+} from "./candidate-openapi-email-deliverability.ts";
 import { candidateFlowSource } from "./candidate-openapi-flows.ts";
 import { candidateAssignmentRuleSource } from "./candidate-openapi-assignment-rules.ts";
 import { candidateWorkflowRuleSource } from "./candidate-openapi-workflow-rules.ts";
@@ -169,6 +177,10 @@ export function operationPolicy(
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])
   ) {
     if (source !== "candidate") throw 0;
+  } else if (isDeliverabilityOperation(path, id)) {
+    if (source !== deliverabilitySource) throw 0;
+  } else if (candidateApprovalOperation(path, id)) {
+    if (source !== approvalSource) throw 0;
   } else if (path.startsWith("/services/data/v65.0/actions/custom")) {
     if (source !== "docs/compat/plan-67-flow-runtime.md") throw 0;
   } else if (

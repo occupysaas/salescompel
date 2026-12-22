@@ -11,12 +11,23 @@ import (
 // returned: those can quote the rejected value.
 var codeMessages = map[string]string{
 	// Load codes.
+	codeDeleteNotLoaded:      "No loaded record matched the deletion.",
+	codeDeleteAlreadyDeleted: "The record is already absent or in the recycle bin.",
+	codeDeleteInvalidTarget:  "The mapped record does not belong to this object or cannot go to the recycle bin.",
+	codeUserNotUpdated:       "The mapped user differs from the source and was left unchanged. Review the user in Setup.",
+	codeMaybeDeleted:         "The record is missing from a full copy. Check it before deleting it.",
+	codeDeletionsIncomplete:  "The source could not list all deletions for this object.",
+	codeConflictKept:         "The record changed in SalesCompel. The local edit was kept.",
+	codeConflictOverwritten:  "The delta overwrote a SalesCompel edit.",
 	codeIDRemapped:           "The record got a new ID because the source ID could not be kept.",
 	codePrefixNotAdopted:     "The object kept its own key prefix, so source IDs could not be kept.",
 	codeUnresolved:           "A reference names a record that was not loaded.",
 	codeIDColumnMissing:      "The file has no Id column, so its rows cannot be loaded once only.",
 	codeSourceDeleted:        "The row was deleted in the source.",
 	"forecast-type-unmapped": "A forecast type has no match (only opportunity revenue is forecast); its quotas and adjustments are not loaded.",
+	codeMerged:               "The source Contact maps to the Contact created with its person account.",
+	codeDiffers:              "The listed Contact values differ from the Account or have no Account mirror. The Account values were kept.",
+	codeMissingAccount:       "AccountId does not map to a loaded person account.",
 	"user-placeholder":       "An owner or audit column names a user missing from User.csv; an inactive placeholder user was created.",
 	"user-skipped":           "The users file skips this user; its records belong to the acting user.",
 	"profile-mapped":         "A source profile has no match; users get the acting user's profile.",
@@ -84,6 +95,9 @@ func renderMarkdown(r Report) string {
 	if len(r.AcceptedBlockers) > 0 {
 		p("- Accepted blockers: %s\n", joinCounts(r.AcceptedBlockers))
 	}
+	if r.Delta != nil {
+		renderDelta(&b, r.Delta)
+	}
 
 	p("\n## Failures\n\n")
 	failures := 0
@@ -119,9 +133,21 @@ func renderMarkdown(r Report) string {
 		}
 	}
 
-	p("\n## Counts\n\n| Object | Phase | Input rows | Loaded | Already loaded | Skipped | Failed |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+	p("\n## Counts\n\n| Object | Phase | Input rows | Loaded | Already loaded | Skipped | Failed |")
+	if r.Delta != nil {
+		p(" Updated | Restored | Unchanged | Deleted | Pending cascades |")
+	}
+	p("\n| --- | --- | --- | --- | --- | --- | --- |")
+	if r.Delta != nil {
+		p(" --- | --- | --- | --- | --- |")
+	}
+	p("\n")
 	for _, o := range r.Objects {
-		p("| %s | %s | %d | %d | %d | %s | %s |\n", o.Object, passName(o), o.InputRows, o.Loaded, o.Already, countCell(o.Skipped), countCell(o.Failed))
+		p("| %s | %s | %d | %d | %d | %s | %s |", o.Object, passName(o), o.InputRows, o.Loaded, o.Already, countCell(o.Skipped), countCell(o.Failed))
+		if r.Delta != nil {
+			p(" %d | %d | %d | %d | %d |", o.Updated, o.Restored, o.Unchanged, o.Deleted, o.PendingCascades)
+		}
+		p("\n")
 	}
 	p("\nUsers: %d created, %d placeholders, %d matched, %d already loaded, %d skipped.\n",
 		r.Users.Created, r.Users.Placeholders, r.Users.Matched, r.Users.Already, r.Users.Skipped)
@@ -133,6 +159,31 @@ func renderMarkdown(r Report) string {
 		}
 	}
 	return b.String()
+}
+
+func renderDelta(b *strings.Builder, d *DeltaSummary) {
+	p := func(format string, a ...any) { fmt.Fprintf(b, format, a...) }
+	p("\n## Delta\n\n- Since: %s\n- Covered until: %s\n- Base run: %s\n", d.Since, d.CoveredUntil, d.BaseRun)
+	if d.RetryOf != "" {
+		p("- Retry of: %s\n", d.RetryOf)
+	}
+	p("- Updated: %d, inserted: %d, restored: %d, unchanged: %d, deleted: %d\n", d.Updated, d.Inserted, d.Restored, d.Unchanged, d.Deleted)
+	p("- %s: %d, %s: %d\n", codeDeleteNotLoaded, d.DeleteNotLoaded, codeDeleteAlreadyDeleted, d.DeleteAlreadyDeleted)
+	p("- Conflicts kept: %d, overwritten: %d (included in updates and deletions)\n", d.ConflictsKept, d.ConflictsOverwritten)
+	p("- %s: %d, deletion gaps: %d\n", codeMaybeDeleted, d.MaybeDeleted, len(d.DeletionGaps))
+	for _, gap := range d.DeletionGaps {
+		p("  - %s: %s (%s)", gap.Object, codeDeletionsIncomplete, gap.Reason)
+		if gap.AvailableFrom != "" {
+			p(", available from %s", gap.AvailableFrom)
+		}
+		p("\n")
+	}
+	if len(d.Conflicts) > 0 {
+		p("\n| Object | Source ID | Target ID | Edited at | Fields | Outcome | File |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+		for _, c := range d.Conflicts {
+			p("| %s | %s | %s | %s | %s | %s | %s |\n", c.Object, c.SourceID, c.TargetID, c.EditedAt, strings.Join(c.Fields, ", "), c.Code, c.File)
+		}
+	}
 }
 
 // renderWarnings writes the warning lines and returns how many it wrote.
@@ -168,6 +219,13 @@ func renderWarnings(b *strings.Builder, r Report) int {
 				continue
 			}
 			p("- %s: %d × %s: %s%s\n", name, o.Warnings[code], code, message(code), rowsNote(o.FirstRows[code]))
+			if code == codeDiffers {
+				for _, key := range sortedKeys(o.FirstRows) {
+					if field, ok := strings.CutPrefix(key, code+":"); ok {
+						p("  - %s.%s%s\n", o.Object, field, rowsNote(o.FirstRows[key]))
+					}
+				}
+			}
 		}
 		for _, code := range sortedKeys(o.Skipped) {
 			if !blockerSkips[code] && code != codeNotLoaded {

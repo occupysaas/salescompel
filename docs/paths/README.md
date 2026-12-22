@@ -2,7 +2,7 @@
 
 Several people work on SalesCompel at once. This page splits the rest of the
 [first-release roadmap](../superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
-(Plans 30–50), the optional Plans 51–59, the declarative-logic Plans 60–77 and the sales and cutover Plans 78–85 into items you can claim, so two people never build the same
+(Plans 30–50), the optional Plans 51–59, the declarative-logic Plans 60–77 the sales and cutover Plans 78–85 the integration Plans 88–105 and the Apex Plans 106–123 into items you can claim, so two people never build the same
 thing or start something before what it needs has merged.
 
 Each item has a one-page brief in this folder and an open GitHub issue labeled
@@ -10,6 +10,48 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 [2026-11-14-salescompel-parallel-paths-design.md](../superpowers/specs/2026-11-14-salescompel-parallel-paths-design.md).
 
 ## Free today
+
+Plans 106–123 (roadmap §5 item 6, Apex) were added on 2026-12-21 by maintainer decision, as track X, ahead of the first release, which they never hold up. Plan 106 (the parser and runtime architecture) needs nothing open; the core runs 106 → 108 → 109 → 110 → 111, and the other Apex plans fan out from it. Plan 19's experiment is the starting point. Voting closed for item 6. [Design](../superpowers/specs/2026-12-21-apex-paths-design.md).
+
+Plans 88–105 (roadmap §5 items 7–9: SOAP, Bulk API 1.0 and Data Loader; the event bus, Pub/Sub, Change Data Capture, Streaming and outbound messages; UI API, GraphQL, the Reports API, Chatter and Connect, Named Credentials and External Services) were added on 2026-12-21 by maintainer decision, ahead of the first release, which they never hold up. They form three new tracks, L, V and I. Plans 88, 91, 93, 98, 99, 102, 103 and 104 need nothing open and can start in parallel. Voting closed for items 7–9. [Design](../superpowers/specs/2026-12-21-integration-paths-design.md).
+
+Plan 86 (Custom Error elements in record-triggered flows, independent in track
+G) merged on 2026-12-21 ([#183](https://github.com/occupysaas/salescompel/pull/183),
+closing [#158](https://github.com/occupysaas/salescompel/issues/158)). Before-save
+and after-save flows that hold the element now activate, and the element fails
+the record with its messages. Before-delete flows still refuse it. No plan in
+the Needs table needs it.
+[Decisions, gaps and tests](../compat/plan-86-flow-custom-errors.md).
+
+Plan 74 (Process Builder, independent in track H) is implemented on branch
+`plan-74-process-builder` and awaits review. Active processes run on saves,
+launch flows and queue scheduled actions, and a process that can't run says
+why. It closes [#122](https://github.com/occupysaas/salescompel/issues/122)
+when it merges.
+[Decisions, gaps and tests](../compat/plan-74-process-builder.md).
+
+Plan 78 (Person Accounts, track C) is in progress on branch
+`plan-78-person-accounts`. A PR will follow
+([#140](https://github.com/occupysaas/salescompel/issues/140)). It adds
+tenant enablement, linked Contacts, lead conversion, migration and app support.
+[Decisions and gaps](../compat/plan-78-person-accounts.md).
+
+Plan 79 (email templates and attachments, track C) is implemented on branch
+`plan-79-email-templates`, awaiting review and CI
+([#141](https://github.com/occupysaas/salescompel/issues/141)). Classic email
+templates deploy through the Metadata API and merge as the sender in
+`emailSimple` and the app's email dialog, and emails carry file attachments.
+It frees nothing new until it merges: Plan 80 needs it merged and #141 closed.
+[Decisions and gaps](../compat/plan-79-email-templates.md).
+
+Plan 80 (email deliverability and list email, track C) is implemented on
+branch `plan-80-email-deliverability` and awaits review. Each org has an
+email access level that every message passes, bounces mark the logged email
+and the Contact or Lead, and a user sends one template to up to 200 people
+chosen in a list view. It closes
+[#142](https://github.com/occupysaas/salescompel/issues/142) when it merges
+and frees nothing new.
+[Decisions, gaps and tests](../compat/plan-80-email-deliverability.md).
 
 Plan 72 (screen flows, independent in track H) merged on 2026-12-19
 ([#176](https://github.com/occupysaas/salescompel/pull/176), closing
@@ -39,6 +81,23 @@ Plan 81 (Collaborative forecasting, track C) is implemented on branch
 observe and with a design the maintainer has not reviewed yet.
 [Design](../superpowers/specs/2026-12-20-plan-81-forecasting-design.md),
 [decisions and gaps](../compat/plan-81-forecasting.md).
+Plan 83 (delta extraction, track D) merged on 2026-12-22
+([#172](https://github.com/occupysaas/salescompel/pull/172)).
+`extract --since` writes a delta bundle with the changed and deleted records,
+`--resume` continues an interrupted run, and the dry run reports a delta
+against its base. [Decisions and gaps](../compat/plan-83-delta-extraction.md).
+
+Plan 84 (delta load, track D) is in review on branch `plan-84-delta-load`
+([#146](https://github.com/occupysaas/salescompel/issues/146)).
+`import load` applies a delta to the tenant that holds its base, keeps local
+edits by default and sends deletions to the recycle bin. `import reconcile
+--base` checks the combined result.
+[Decisions, gaps and tests](../compat/plan-84-delta-load.md).
+
+Plan 87 (delete-triggered flows, independent in track G) is implemented on
+branch `plan-87-delete-triggered-flows` and awaits review. Active
+before-delete flows run in the `before-delete-flows` stage. No plan in the
+Needs table needs it. [Decisions and gaps](../compat/plan-87-delete-triggered-flows.md).
 
 Plan 76 (Lead assignment rules, track H) merged on 2026-12-18
 ([#162](https://github.com/occupysaas/salescompel/pull/162), closing
@@ -160,6 +219,15 @@ and retrieve with numbered versions and show their real state in Setup →
 Flows, `FlowDefinitionView`, `FlowVersionView` and the dry run.
 [Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
 
+Plan 75 (approval processes, independent in track H) is implemented on
+branch `plan-75-approval-processes` and awaits review. Deployed approval
+processes that SalesCompel can run accept requests through REST
+`process/approvals`, lock their records, run their field updates and tasks,
+and show in the app's Approval History panel and Home's Items to Approve. No
+plan in the Needs table needs it, so it frees nothing; it closes
+[#123](https://github.com/occupysaas/salescompel/issues/123) when it merges.
+[Decisions, gaps and tests](../compat/plan-75-approval-processes.md).
+
 Plan 76 (Lead assignment rules, independent in track H) is implemented on
 branch `plan-76-lead-assignment-rules` and awaits review. A deployed Lead
 rule that SalesCompel can run activates and sets the owner after the after
@@ -169,6 +237,11 @@ Assignment rules shows and switches the active rule. No plan in the Needs
 table needs it, so it frees nothing; it closes
 [#124](https://github.com/occupysaas/salescompel/issues/124) when it merges.
 [Decisions, gaps and tests](../compat/plan-76-lead-assignment-rules.md).
+
+Plan 77 (duplicate and matching rules, independent in track H) is implemented
+on branch `plan-77-duplicate-rules` and awaits review. Duplicate rules run on
+create and edit, with the standard account, contact and lead rules active in
+every tenant. [Decisions and gaps](../compat/plan-77-duplicate-rules.md).
 
 Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
 ([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of
@@ -230,6 +303,10 @@ except for items marked *independent*.
 | F — Formulas | Plan 60 Formula engine → Plan 64 Default values, globals and remaining functions; Plans 61 Formula fields, 62 Validation rules and 63 Roll-up summary fields (independent) | `internal/formula`, field reads, write-path validation, roll-ups |
 | G — Order of execution and Flow | Plan 65 Order of execution → Plan 67 Flow runtime → Plan 68 Before-save flows → Plan 69 After-save flows → Plan 70 Scheduled flows; Plans 66 Flow storage, 71 Subflows and actions, 86 Flow custom errors and 87 Delete-triggered flows (independent) | the save pipeline in `internal/records`, `internal/flow` |
 | H — Other automation (each item independent) | Plan 72 Screen flows; Plan 73 Workflow Rules; Plan 74 Process Builder; Plan 75 Approval processes; Plan 76 Lead assignment rules; Plan 77 Duplicate and matching rules | varies; see each brief |
+| L — SOAP and Data Loader | Plan 88 SOAP login, describe and queries → Plan 89 SOAP writes → Plan 92 Data Loader; Plans 90 Enterprise WSDL and 91 Bulk API 1.0 (independent) | SOAP endpoints, `/services/async`, `compat/clients/` |
+| V — Events | Plan 93 Event bus and platform events; then Plans 94 Pub/Sub API, 95 Change Data Capture, 96 Streaming API, 97 Event-triggered automation and 98 Outbound messages (independent) | `internal/events`, the write path's outbox, delivery protocols |
+| I — Integration surfaces (each item independent) | Plan 99 UI API records; Plan 100 UI API lists; Plan 101 GraphQL; Plan 102 Reports API; Plan 103 Chatter and Connect; Plan 104 Named Credentials and callouts; Plan 105 External Services | varies; see each brief |
+| X — Apex | Plan 106 Parser and architecture → Plan 108 Type checking → Plan 109 Execution core → Plan 110 SOQL, SOSL and DML → Plan 111 Triggers; Plans 107 and 112–123 (independent) | `internal/apex`, the save pipeline, Tooling API |
 | O — Optional (each item independent) | Plan 54 Multi-currency; Plan 55 Complete translations; Plan 58 Recently viewed; Plan 59 Localized error messages in the app | varies; see each brief |
 
 | Plan | Track | Needs | Brief | Issue |
@@ -292,12 +369,48 @@ except for items marked *independent*.
 | 85 Cutover rehearsal | D | 84 | [brief](plan-85-cutover-rehearsal.md) | [#147](https://github.com/occupysaas/salescompel/issues/147) |
 | 86 Custom Error elements in record-triggered flows | G (independent) | 69 | [brief](plan-86-flow-custom-errors.md) | [#158](https://github.com/occupysaas/salescompel/issues/158) |
 | 87 Delete-triggered flows | G (independent) | 69 | [brief](plan-87-delete-triggered-flows.md) | [#159](https://github.com/occupysaas/salescompel/issues/159) |
+| 88 SOAP login, describe and queries | L | — | [brief](plan-88-soap-login-describe-query.md) | [#184](https://github.com/occupysaas/salescompel/issues/184) |
+| 89 SOAP writes | L | 88 | [brief](plan-89-soap-writes.md) | [#185](https://github.com/occupysaas/salescompel/issues/185) |
+| 90 Enterprise WSDL and endpoint | L (independent) | 89 | [brief](plan-90-enterprise-wsdl.md) | [#186](https://github.com/occupysaas/salescompel/issues/186) |
+| 91 Bulk API 1.0 | L (independent) | — | [brief](plan-91-bulk-api-1.md) | [#187](https://github.com/occupysaas/salescompel/issues/187) |
+| 92 Data Loader as an acceptance client | L | 89, 91 | [brief](plan-92-data-loader.md) | [#188](https://github.com/occupysaas/salescompel/issues/188) |
+| 93 Event bus and platform events | V | — | [brief](plan-93-event-bus-platform-events.md) | [#189](https://github.com/occupysaas/salescompel/issues/189) |
+| 94 Pub/Sub API | V (independent) | 93 | [brief](plan-94-pubsub-api.md) | [#190](https://github.com/occupysaas/salescompel/issues/190) |
+| 95 Change Data Capture | V (independent) | 93 | [brief](plan-95-change-data-capture.md) | [#191](https://github.com/occupysaas/salescompel/issues/191) |
+| 96 Streaming API (CometD) | V (independent) | 93 | [brief](plan-96-streaming-api.md) | [#192](https://github.com/occupysaas/salescompel/issues/192) |
+| 97 Platform-event-triggered flows and processes | V (independent) | 93 | [brief](plan-97-event-triggered-automation.md) | [#193](https://github.com/occupysaas/salescompel/issues/193) |
+| 98 Outbound messages | V (independent) | — | [brief](plan-98-outbound-messages.md) | [#194](https://github.com/occupysaas/salescompel/issues/194) |
+| 99 UI API object info and records | I (independent) | — | [brief](plan-99-ui-api-records.md) | [#195](https://github.com/occupysaas/salescompel/issues/195) |
+| 100 UI API lists, related lists and lookups | I (independent) | 99 | [brief](plan-100-ui-api-lists.md) | [#196](https://github.com/occupysaas/salescompel/issues/196) |
+| 101 GraphQL API | I (independent) | 99 | [brief](plan-101-graphql-api.md) | [#197](https://github.com/occupysaas/salescompel/issues/197) |
+| 102 Reports and Dashboards REST API | I (independent) | — | [brief](plan-102-reports-api.md) | [#198](https://github.com/occupysaas/salescompel/issues/198) |
+| 103 Chatter feeds and Connect REST | I (independent) | — | [brief](plan-103-chatter-connect.md) | [#199](https://github.com/occupysaas/salescompel/issues/199) |
+| 104 Named and External Credentials and HTTP callouts | I (independent) | — | [brief](plan-104-named-credentials-callouts.md) | [#200](https://github.com/occupysaas/salescompel/issues/200) |
+| 105 External Services | I (independent) | 104 | [brief](plan-105-external-services.md) | [#201](https://github.com/occupysaas/salescompel/issues/201) |
+| 106 Apex parser and runtime architecture | X | — | [brief](plan-106-apex-parser.md) | [#202](https://github.com/occupysaas/salescompel/issues/202) |
+| 107 Apex classes and triggers: storage and deploy | X (independent) | 106 | [brief](plan-107-apex-storage-deploy.md) | [#203](https://github.com/occupysaas/salescompel/issues/203) |
+| 108 Apex type checking and symbol resolution | X | 106 | [brief](plan-108-apex-type-checker.md) | [#204](https://github.com/occupysaas/salescompel/issues/204) |
+| 109 Apex execution core | X | 108 | [brief](plan-109-apex-interpreter.md) | [#205](https://github.com/occupysaas/salescompel/issues/205) |
+| 110 SOQL, SOSL and DML in Apex | X | 109 | [brief](plan-110-apex-database.md) | [#206](https://github.com/occupysaas/salescompel/issues/206) |
+| 111 Apex triggers in the order of execution | X | 110 | [brief](plan-111-apex-triggers.md) | [#207](https://github.com/occupysaas/salescompel/issues/207) |
+| 112 Apex standard library: core classes | X (independent) | 109 | [brief](plan-112-apex-system-library.md) | [#208](https://github.com/occupysaas/salescompel/issues/208) |
+| 113 Dynamic Apex, Schema and JSON | X (independent) | 110 | [brief](plan-113-apex-dynamic-json.md) | [#209](https://github.com/occupysaas/salescompel/issues/209) |
+| 114 Apex tests and code coverage | X (independent) | 110 | [brief](plan-114-apex-tests.md) | [#210](https://github.com/occupysaas/salescompel/issues/210) |
+| 115 Anonymous Apex and debug logs | X (independent) | 110 | [brief](plan-115-apex-anonymous-logs.md) | [#211](https://github.com/occupysaas/salescompel/issues/211) |
+| 116 Asynchronous Apex | X (independent) | 110 | [brief](plan-116-apex-async.md) | [#212](https://github.com/occupysaas/salescompel/issues/212) |
+| 117 Apex REST and SOAP web services | X (independent) | 110 | [brief](plan-117-apex-web-services.md) | [#213](https://github.com/occupysaas/salescompel/issues/213) |
+| 118 Invocable Apex and Apex actions | X (independent) | 110 | [brief](plan-118-apex-invocable.md) | [#214](https://github.com/occupysaas/salescompel/issues/214) |
+| 119 Apex callouts | X (independent) | 110, 104 | [brief](plan-119-apex-callouts.md) | [#215](https://github.com/occupysaas/salescompel/issues/215) |
+| 120 Email from Apex | X (independent) | 110 | [brief](plan-120-apex-email.md) | [#216](https://github.com/occupysaas/salescompel/issues/216) |
+| 121 Platform events in Apex | X (independent) | 111, 93 | [brief](plan-121-apex-platform-events.md) | [#217](https://github.com/occupysaas/salescompel/issues/217) |
+| 122 Apex resource limits and isolation | X (independent) | 109 | [brief](plan-122-apex-isolation.md) | [#218](https://github.com/occupysaas/salescompel/issues/218) |
+| 123 Open-source Apex as acceptance workloads | X (independent) | 114 | [brief](plan-123-apex-acceptance-workloads.md) | [#219](https://github.com/occupysaas/salescompel/issues/219) |
 
 Plans 25–29 have merged, so a dependency on them is already met.
 
 Plans 51–59 are optional: the roadmap's "if ready, never waited for" items
 (§4), and Plans 56–59 close gaps recorded by merged plans. They merge whenever they are ready and never hold up the first release.
-Plans 60–77 are roadmap §5 items 1–3, scheduled early by maintainer decision on 2026-12-12, and Plans 78–85 are items 4 and 5, scheduled on 2026-12-15. Like the optional plans, they never hold up the first release. Apex and the rest of §5 come after it.
+Plans 60–77 are roadmap §5 items 1–3, scheduled early by maintainer decision on 2026-12-12, and Plans 78–85 are items 4 and 5, scheduled on 2026-12-15, Plans 88–105 are items 7–9 and Plans 106–123 are item 6 (Apex), all scheduled on 2026-12-21. Like the optional plans, they never hold up the first release. Items 10 onward come after it.
 
 ## Claiming
 
@@ -334,8 +447,8 @@ An item is **free** when all of these hold:
 - no other item in its track is claimed or claim requested
 - it is not `maintainer-only`, unless the maintainer is the one asking
 
-Independent items (Plans 31, 51 and 56, every track C, H and O item, Plans
-61, 62, 63, 66, 71, 86 and 87, and Plan 47) ignore the track
+Independent items (Plans 31, 51 and 56, every track C, H, I and O item, Plans
+61, 62, 63, 66, 71, 86 and 87, Plans 90 and 91, Plans 94–98, Plans 107 and 112–123, and Plan 47) ignore the track
 rule, and they don't count toward it. A claimed Plan 47 does not block 44, 45
 or 46.
 

@@ -176,7 +176,8 @@ func SetupObjects() []Object {
 	}
 	objects = append(objects, forecastSetupObjects()...)
 	objects = append(objects, sharingObjects()...)
-	objects = append(objects, opportunityStageObject(), leadStatusObject(), assignmentRuleObject(), recordTypeObject())
+	objects = append(objects, opportunityStageObject(), leadStatusObject(), assignmentRuleObject(), recordTypeObject(), emailTemplateObject())
+	objects = append(objects, approvalSetupObjects()...)
 	for i := range objects {
 		objects[i].Standard, objects[i].Schema, objects[i].Queryable = true, SetupSchema, true
 		for j := range objects[i].Fields {

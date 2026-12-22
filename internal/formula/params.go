@@ -40,19 +40,66 @@ type param struct {
 	typ  Type
 }
 
+func (o Options) displayParam(name string) string {
+	if o.DisplayParam != nil {
+		return o.DisplayParam(name)
+	}
+	return name
+}
+
+// RewriteFlowReferences rewrites merge tokens and reports implicit prior-record reads by write functions.
+func RewriteFlowReferences(src string, rewrite func(string) string) (string, bool, *Problem) {
+	l := lexer{rest: src, pos: Pos{1, 1}, flow: true}
+	var b strings.Builder
+	remaining := src
+	var usesPrior, writeName bool
+	for {
+		t := l.next()
+		switch t.kind {
+		case end:
+			if b.Len() == 0 {
+				return src, usesPrior, nil
+			}
+			b.WriteString(remaining)
+			return b.String(), usesPrior, nil
+		case invalid:
+			p := parser{tok: t}
+			p.syntax("")
+			return src, false, &p.problems[0]
+		case punctuation:
+			if writeName && t.text == "(" {
+				usesPrior = true
+			}
+		case mergeReference:
+			ref := rewrite(t.text)
+			if ref != t.text {
+				consumed := remaining[:len(remaining)-len(l.rest)]
+				begin := strings.LastIndex(consumed, "{!")
+				b.WriteString(consumed[:begin])
+				b.WriteString("{!" + ref + "}")
+				remaining = l.rest
+			}
+		}
+		writeName = t.kind == identifier && isWriteFunction(strings.ToUpper(t.text))
+	}
+}
+
+// UnsupportedPath is the problem for a relationship path that Params doesn't declare.
+func UnsupportedPath(ref string) string { return "Relationship path " + ref + " is unsupported" }
+
 func (f *frame) bindParam(x *mergeField, t *typedNode) {
 	name := strings.ToLower(x.name)
 	typ, ok := f.opts.Params[name]
-	if strings.Count(name, ".") > 1 {
-		f.fail(x.Pos(), CodeUnsupportedFieldType, "Relationship path %s is unsupported", x.name)
+	if !ok && strings.Count(name, ".") > 1 {
+		f.fail(x.Pos(), CodeUnsupportedFieldType, "%s", UnsupportedPath(f.opts.displayParam(x.name)))
 		return
 	}
 	if !ok {
-		f.fail(x.Pos(), CodeUnknownField, "Unknown flow reference %s", x.name)
+		f.fail(x.Pos(), CodeUnknownField, "Unknown flow reference %s", f.opts.displayParam(x.name))
 		return
 	}
 	if typ < TNumber || typ > TDateTime {
-		f.fail(x.Pos(), CodeUnsupportedFieldType, "Flow reference %s requires a scalar value", x.name)
+		f.fail(x.Pos(), CodeUnsupportedFieldType, "Flow reference %s requires a scalar value", f.opts.displayParam(x.name))
 		return
 	}
 	t.typ = typ

@@ -33,13 +33,15 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	identityWrite := map[string]bool{"oauth_requests": true, "oauth_codes": true, "oauth_refresh_tokens": true, "oauth_access_tokens": true, "oauth_jwt_ids": true}
 	setupTables := map[string]bool{"users": true, "profiles": true, "permission_sets": true, "object_permissions": true, "field_permissions": true, "permission_set_assignments": true, "revisions": true,
 		"layouts": true, "layout_assignments": true, "opportunity_stages": true, "lead_statuses": true, "user_roles": true, "groups": true, "group_members": true,
-		"api_usage": true, "bin_purged": true, "currency_types": true, "email_usage": true, "assignment_rules": true, "assignment_rule_entries": true,
+		"api_usage": true, "bin_purged": true, "currency_types": true, "email_usage": true, "assignment_rules": true, "assignment_rule_entries": true, "email_folders": true, "email_templates": true,
 		"workflow_rules": true, "workflow_time_triggers": true, "workflow_action_refs": true, "workflow_actions": true}
 	// Metadata writes run in the owner worker. The runtime can enqueue jobs.
 	metadataRead := map[string]bool{"metadata_jobs": true, "metadata_components": true, "metadata_remainders": false, "record_types": true, "record_type_visibilities": true, "rollup_jobs": true}
 	sharingTables := map[string]bool{"object_settings": true, "shares": true, "owner_rules": true, "user_groups": true, "user_principals": true}
 	// Plan 81: forecast types, quotas and manager adjustments.
 	setupTables["forecasting_types"], setupTables["forecasting_quotas"], setupTables["forecasting_adjustments"] = true, true, true
+	// Plan 75: approval definitions (written by deploys) and requests (written by the runtime).
+	setupTables["approval_processes"], setupTables["process_instance_rows"], setupTables["process_instance_step_rows"], setupTables["process_instance_workitem_rows"] = true, true, true, true
 	for rows.Next() {
 		var schema, table string
 		var rls, force, closed, invoker bool
@@ -54,8 +56,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		bin := schema == "sc_bin" && (recordTables[table] || table == "opportunity_history" || custom)
 		// Bulk API, file-body and flow tables (Plans 32, 45, 71) take the record tables' rules too.
 		record := (schema == "public" && recordTables[table]) || (schema == "sc_records" && custom) || bin || schema == "sc_bulk" || schema == "sc_files" || schema == "sc_flow"
-		// Data-load state (Plan 45) is the operator's alone: tenant-scoped,
-		// and no runtime login has any right on it.
+		// The old-ID lookup below is the only runtime access to load state.
 		loadState := schema == "sc_load"
 		history := schema == "public" && table == "opportunity_history"
 		meta := schema == "sc_catalog" && catalog[table]
@@ -76,6 +77,8 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		organization := schema == "sc_setup" && (table == "organization" || table == "account_shares" || table == "contact_shares" || table == "opportunity_shares")
 		// Plan 81: periods and the calculated forecast items, as views.
 		organization = organization || schema == "sc_setup" && (table == "periods" || table == "forecasting_items")
+		// Plan 75: the approval objects SOQL reads are views as well.
+		organization = organization || schema == "sc_setup" && (table == "process_definitions" || table == "process_instances" || table == "process_instance_steps" || table == "process_instance_workitems" || table == "process_instance_history")
 		if organization && !invoker {
 			return false, nil
 		}
@@ -84,8 +87,8 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 			if metadataTable {
 				want[0], want[1] = readMetadata, table == "metadata_jobs"
 			} else if schema == "sc_setup" && (table == "layouts" || table == "layout_assignments" || table == "opportunity_stages" || table == "lead_statuses" ||
-				table == "assignment_rules" || table == "assignment_rule_entries" || (setupTables[table] && strings.HasPrefix(table, "workflow_"))) {
-				// Assignment rules (Plan 76) change only in the owner's metadata
+				table == "assignment_rules" || table == "assignment_rule_entries" || table == "email_folders" || table == "email_templates" || table == "approval_processes" || (setupTables[table] && strings.HasPrefix(table, "workflow_"))) {
+				// Assignment rules (Plan 76) and email templates (Plan 79) and approval processes (Plan 75) change only in the owner's metadata
 				// transactions; the runtime reads them.
 				want[0] = true
 			} else if schema == "sc_setup" && table == "currency_types" {
@@ -132,8 +135,12 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		if tenantID && strings.Join(readable, ",") != "id" {
 			return false, nil
 		}
+		idMap := group == "salescompel_records" && loadState && table == "id_map"
+		if idMap && strings.Join(readable, ",") != "tenant_id,source_id,target_id,loaded_at" {
+			return false, nil
+		}
 		for i, wantIndex := range []int{0, 1, 2, 5} {
-			if !want[wantIndex] && columns[i] && !(appLockColumn && wantIndex == 2) && !(identityUser && wantIndex == 0) && !(tenantID && wantIndex == 0) {
+			if !want[wantIndex] && columns[i] && !(appLockColumn && wantIndex == 2) && !((identityUser || tenantID || idMap) && wantIndex == 0) {
 				return false, nil
 			}
 		}

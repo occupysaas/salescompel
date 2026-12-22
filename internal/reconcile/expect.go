@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/bulk"
+	"salescompel/internal/fieldtype"
 	"salescompel/internal/load"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
@@ -21,16 +22,30 @@ type Expected struct {
 }
 
 type Expecter struct {
-	object, actor, mode string
-	mapper              Mapper
-	columns             []load.Column
-	id, unit            int
-	ignored             []string
+	object, actor, mode, tenant string
+	mapper                      Mapper
+	columns                     []load.Column
+	id, unit, person            int
+	mirrored                    map[string]bool
+	personAccount               map[string]bool
+	ignored                     []string
 }
 
 func NewExpecter(cat metadata.Snapshot, o metadata.Object, header []string, m Mapper, actorID string, mode string) *Expecter {
 	cols, id, deleted, _ := load.WrittenColumns(o, header)
-	e := &Expecter{object: o.Name, actor: actorID, mode: mode, mapper: m, id: id, unit: -1}
+	e := &Expecter{tenant: cat.Tenant, object: o.Name, actor: actorID, mode: mode, mapper: m, id: id, unit: -1, person: -1}
+	if mode == "load" && cat.PersonAccounts && o.Name == "Contact" {
+		e.mirrored = map[string]bool{"AccountId": true, "IsPersonAccount": true}
+		for _, pair := range metadata.PersonFieldMap(cat) {
+			e.mirrored[pair.Contact] = true
+		}
+	}
+	if mode == "load" && cat.PersonAccounts && o.Name == "Account" {
+		e.personAccount = map[string]bool{}
+		for _, pair := range metadata.PersonFieldMap(cat) {
+			e.personAccount[pair.Account] = true
+		}
+	}
 	written := map[int]bool{}
 	for _, c := range cols {
 		written[c.Index] = true
@@ -49,7 +64,9 @@ func NewExpecter(cat metadata.Snapshot, o metadata.Object, header []string, m Ma
 			e.ignored = append(e.ignored, name)
 			continue
 		}
-		if mode == "load" && !written[i] && !derivedField(o.Name, f.Name) && !(o.Name == "CampaignMember" && f.Name == "FirstRespondedDate") {
+		if mode == "load" && f.Name == "IsPersonAccount" && (o.Name == "Account" || o.Name == "Contact") {
+			e.person = i
+		} else if mode == "load" && !written[i] && !derivedField(o.Name, f.Name) && !(o.Name == "CampaignMember" && f.Name == "FirstRespondedDate") {
 			if i != deleted {
 				e.ignored = append(e.ignored, f.Name)
 			}
@@ -114,10 +131,37 @@ func (e *Expecter) Expect(ctx context.Context, tx pgx.Tx, cells []string) (Expec
 			}
 		}
 	}
+	person := truth(strings.TrimSpace(rowCell(cells, e.person)))
 	for _, c := range e.columns {
 		f := c.Field
 		v := rowCell(cells, c.Index)
 		if e.mode == "load" {
+			// The hook generates the Contact, including its own audit fields.
+			if person && (e.mirrored != nil && !e.mirrored[f.Name] || e.object == "Account" && f.Name == "Name") {
+				if e.mirrored != nil && v != "" && load.PersonContactData(f.Name) {
+					r.Rules[f.Name] = CodeLoadGap
+				}
+				r.NotCompared = append(r.NotCompared, f.Name)
+				continue
+			}
+			if person && e.object == "Account" && f.Name == "RecordTypeId" {
+				mapped, _, _, _, err := e.mapper.Map(ctx, tx, v)
+				if err != nil {
+					return Expected{}, err
+				}
+				typ, err := load.PersonRecordType(ctx, tx, e.tenant, mapped)
+				if err != nil {
+					return Expected{}, err
+				}
+				r.Values[f.Name] = typ
+				continue
+			}
+			// A business Account stores no person checkbox: its write drops a
+			// false one (records.personAccountBefore), so the row reads empty.
+			if !person && e.personAccount[f.Name] && f.Kind() == fieldtype.Checkbox && !truth(strings.TrimSpace(v)) {
+				r.Values[f.Name] = ""
+				continue
+			}
 			if e.object == "CampaignMember" && f.Name == "FirstRespondedDate" {
 				r.Rules[f.Name] = CodeLoadGap
 				r.NotCompared = append(r.NotCompared, f.Name)
@@ -130,6 +174,14 @@ func (e *Expecter) Expect(ctx context.Context, tx pgx.Tx, cells []string) (Expec
 			if len(f.ReferenceTo) > 0 || isUserField(f.Name) {
 				if err := e.reference(ctx, tx, &r, f, v); err != nil {
 					return Expected{}, err
+				}
+				// A business Account without a mapped type gets the load actor's default.
+				if e.object == "Account" && e.person >= 0 && f.Name == "RecordTypeId" && r.Values[f.Name] == "" {
+					_, def, err := records.AvailableRecordTypes(ctx, tx, e.tenant, e.actor, e.object)
+					if err != nil {
+						return Expected{}, err
+					}
+					r.Values[f.Name] = def
 				}
 				continue
 			}

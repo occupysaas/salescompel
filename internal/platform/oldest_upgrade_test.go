@@ -15,13 +15,15 @@ import (
 	"salescompel/internal/migration"
 )
 
-// tenantIDs maps the generated ids of one tenant that other rows refer to.
+// tenantIDs maps the generated ids of one tenant that other rows refer to, and
+// its bounce key, which is random (Plan 80, D80-08).
 const tenantIDs = `
 SELECT id,'object '||api_name FROM sc_catalog.objects WHERE tenant_id=$1
 UNION ALL SELECT f.id,'field '||o.api_name||'.'||f.api_name FROM sc_catalog.fields f JOIN sc_catalog.objects o ON o.tenant_id=f.tenant_id AND o.id=f.object_id WHERE f.tenant_id=$1
 UNION ALL SELECT id,'profile '||name FROM sc_setup.profiles WHERE tenant_id=$1
 UNION ALL SELECT s.id,'permission set '||coalesce(p.name,s.name) FROM sc_setup.permission_sets s LEFT JOIN sc_setup.profiles p ON p.tenant_id=s.tenant_id AND p.id=s.profile_id WHERE s.tenant_id=$1
-UNION ALL SELECT id,'price book '||name FROM pricebooks WHERE tenant_id=$1`
+UNION ALL SELECT id,'price book '||name FROM pricebooks WHERE tenant_id=$1
+UNION ALL SELECT bounce_key,'bounce key' FROM sc_flow.email_settings WHERE tenant_id=$1`
 
 // comparableRows returns every row a tenant has, by table, without what
 // differs by construction: tenant_id, a row's own id and timestamps. An id

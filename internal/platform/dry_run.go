@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,6 +24,7 @@ type DryRunOptions struct {
 	Tenant          string
 	Inputs          []string
 	Metadata        string // path or ""
+	Base            string // the bundle a delta continues, or ""
 	Namespace       string // default: the bundle manifest's source namespace
 	Limits          bundle.Limits
 	Version, Commit string
@@ -42,6 +44,16 @@ func (s *Store) DryRun(ctx context.Context, o DryRunOptions) (dryrun.Report, err
 	defer in.Close()
 	if in.Kind == bundle.KindBundle && o.Metadata != "" {
 		return dryrun.Report{}, errors.New("a bundle carries its own metadata; drop --metadata")
+	}
+	var base *bundle.Input
+	if o.Base != "" {
+		if in.Manifest == nil || in.Manifest.Delta == nil {
+			return dryrun.Report{}, errors.New("--base names the bundle a delta continues; this input is not a delta bundle")
+		}
+		if base, err = bundle.Open([]string{o.Base}, o.Limits); err != nil {
+			return dryrun.Report{}, err
+		}
+		defer base.Close()
 	}
 	data := in.Metadata
 	invalid := ""
@@ -84,7 +96,12 @@ func (s *Store) DryRun(ctx context.Context, o DryRunOptions) (dryrun.Report, err
 	items = append(items, dryrun.ClassifyData(in, dryrun.Target{Catalog: snap, Meta: view}, metadataGiven)...)
 	items = append(items, dryrun.ClassifyFiles(in)...)
 	items = append(items, dryrun.ProblemItems(in.Problems)...)
-	return dryrun.Build(items, dryrun.Meta{Now: o.Now, Version: o.Version, Commit: o.Commit, Tenant: o.Tenant, Inputs: in.Sources, MetadataGiven: metadataGiven}), nil
+	items = append(items, dryrun.ClassifyDelta(in, base)...)
+	inputs := in.Sources
+	if base != nil {
+		inputs = append(slices.Clone(inputs), base.Sources...)
+	}
+	return dryrun.Build(items, dryrun.Meta{Now: o.Now, Version: o.Version, Commit: o.Commit, Tenant: o.Tenant, Inputs: inputs, MetadataGiven: metadataGiven}), nil
 }
 
 // dryRunRead loads the catalog and checks the metadata in the caller’s read-only transaction.

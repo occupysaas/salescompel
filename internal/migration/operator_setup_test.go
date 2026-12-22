@@ -14,9 +14,9 @@ import (
 	"salescompel/internal/migration/legacy"
 )
 
-// TestFreshOperatorSetup exercises the documented non-superuser migration login.
-func TestFreshOperatorSetup(t *testing.T) {
-	admin := testPool(t)
+// operatorPool uses the documented non-superuser migration login.
+func operatorPool(t *testing.T, admin *pgxpool.Pool) *pgxpool.Pool {
+	t.Helper()
 	ctx := context.Background()
 	operator := fmt.Sprintf("migration_operator_%d", time.Now().UnixNano())
 	role := pgx.Identifier{operator}.Sanitize()
@@ -55,7 +55,7 @@ func TestFreshOperatorSetup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	var sessionUser, currentUser string
 	if err := pool.QueryRow(ctx, "SELECT session_user, current_user").Scan(&sessionUser, &currentUser); err != nil {
 		t.Fatal(err)
@@ -63,6 +63,13 @@ func TestFreshOperatorSetup(t *testing.T) {
 	if sessionUser != operator || currentUser != "salescompel_owner" {
 		t.Fatalf("unexpected roles: session=%s current=%s", sessionUser, currentUser)
 	}
+	return pool
+}
+
+func TestFreshOperatorSetup(t *testing.T) {
+	admin := testPool(t)
+	pool := operatorPool(t, admin)
+	ctx := context.Background()
 	if err := Up(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +80,7 @@ func TestFreshOperatorSetup(t *testing.T) {
 		t.Fatalf("repeat migration: %v", err)
 	}
 	var unsafe bool
-	err = admin.QueryRow(ctx, `SELECT
+	err := admin.QueryRow(ctx, `SELECT
 		has_schema_privilege('salescompel_records', 'public', 'CREATE') OR
 		has_schema_privilege('salescompel_identity', 'public', 'CREATE') OR
 		EXISTS(SELECT FROM unnest(ARRAY['salescompel_records','salescompel_identity']) AS role_name,
