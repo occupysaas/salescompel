@@ -173,7 +173,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: acceptance-${{ matrix.group }}
-          path: ${{ runner.temp }}/acceptance-${{ matrix.group }}.json
+          path: |
+            ${{ runner.temp }}/acceptance-${{ matrix.group }}.json
+            ${{ runner.temp }}/go-times-acceptance-${{ matrix.group }}.json
           if-no-files-found: warn
   gate:
     if: always()

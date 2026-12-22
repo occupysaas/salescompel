@@ -115,7 +115,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-${{ matrix.group }}
-          path: ${{ runner.temp }}/acceptance-${{ matrix.group }}.json
+          path: |
+            ${{ runner.temp }}/acceptance-${{ matrix.group }}.json
+            ${{ runner.temp }}/go-times-acceptance-${{ matrix.group }}.json
           if-no-files-found: warn
   combine:
     needs: [check, acceptance]

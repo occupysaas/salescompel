@@ -4,7 +4,7 @@ import {
 } from "./candidate-acceptance-selection.ts";
 import { candidateNodeTestArgs } from "./candidate-acceptance-names.ts";
 import { playwrightFailures } from "./candidate-acceptance-browser-failures.ts";
-import { goFailures, goSlowest } from "./candidate-acceptance-go-failures.ts";
+import { reportGo } from "./candidate-acceptance-go-times.ts";
 import { platformGates } from "./candidate-acceptance-platform.ts";
 import { includesGate, needsServer } from "./candidate-acceptance-groups.ts";
 import {
@@ -255,11 +255,7 @@ export async function runAcceptance(
       if (kind === "playwright")
         for (const line of playwrightFailures(await readFile(path, "utf8")))
           console.error(line);
-      if (kind === "go") {
-        const text = await readFile(path, "utf8");
-        for (const line of [...goFailures(text), ...goSlowest(text)])
-          console.error(line);
-      }
+      if (kind === "go") await reportGo(ctx.out, await readFile(path, "utf8"));
       const result = await readGateResult(
         kind,
         path,

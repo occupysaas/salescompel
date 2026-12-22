@@ -104,7 +104,7 @@ test("platform matrix comes from the select job", () => {
   assert.equal(upload.with?.name, "acceptance-${{ matrix.group }}");
   assert.equal(
     upload.with?.path,
-    "${{ runner.temp }}/acceptance-${{ matrix.group }}.json",
+    "${{ runner.temp }}/acceptance-${{ matrix.group }}.json\n${{ runner.temp }}/go-times-acceptance-${{ matrix.group }}.json\n",
   );
   const gate = platform.jobs.gate;
   assert.equal(gate.if, "always()");

@@ -297,10 +297,15 @@ async function main(c: GateContext) {
   setCandidateOrigin(c.url);
   const steps: string[] = [];
   for (const token of Object.values(c.tokens)) addSecret(token);
+  let last = Date.now();
   const passed = (id: string, group: boolean | string = false) => {
     const step = (group === true ? "permissions" : group || "oauth") + "/" + id;
     steps.push(step);
-    console.error("OAuth passed: " + step);
+    const now = Date.now();
+    console.error(
+      `OAuth passed: ${step} +${((now - last) / 1000).toFixed(1)}s`,
+    );
+    last = now;
   };
   const command = ownerCommand(c);
   const password = createPassword();

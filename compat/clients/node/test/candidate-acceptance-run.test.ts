@@ -83,7 +83,7 @@ test("CI invokes each acceptance group once and preserves its failure without se
   assert.equal(upload.if, "always()");
   assert.equal(
     upload.with.path,
-    "${{ runner.temp }}/acceptance-${{ matrix.group }}.json",
+    "${{ runner.temp }}/acceptance-${{ matrix.group }}.json\n${{ runner.temp }}/go-times-acceptance-${{ matrix.group }}.json\n",
   );
 });
 test("documented shell entry point works from repository root before any prerequisites", async (t) => {
