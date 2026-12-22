@@ -44,6 +44,13 @@ func InputHash(in *bundle.Input, metadataPath string) (string, error) {
 		}
 	}
 	var entries []bundle.Entry
+	// The delta window, full copies and gaps affect a resume even without data rows.
+	if in.Manifest != nil && in.Manifest.Delta != nil {
+		line("delta-manifest", "manifest.json", 0, in.ManifestSHA256)
+		for _, o := range in.Deleted {
+			entries = append(entries, o.Parts...)
+		}
+	}
 	for _, o := range in.Objects {
 		entries = append(entries, o.Parts...)
 	}

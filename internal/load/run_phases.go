@@ -146,6 +146,7 @@ func (l *Loader) phases(ctx context.Context, report *dryrun.Report, dry func(con
 		{"users", l.loadUsers},
 		{"records", l.loadRecords},
 		{phaseReferences, l.loadReferences},
+		{phaseDeletions, l.loadDeletions},
 		{phaseFiles, l.loadFiles},
 		{phaseDerived, l.runDerived},
 		{"complete", func(ctx context.Context) error {

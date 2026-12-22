@@ -38,7 +38,7 @@ var (
 )
 
 // Phases are a run's phases in order (spec "Run lifecycle and resume").
-var Phases = []string{"dry-run", "metadata", "users", "records", "references", "files", "derived", "complete"}
+var Phases = []string{"dry-run", "metadata", "users", "records", "references", phaseDeletions, "files", "derived", "complete"}
 
 // loadLockClass is the first key of the tenant's session advisory lock; the
 // second is hashtext(tenant).

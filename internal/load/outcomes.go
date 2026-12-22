@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/bundle"
 	"salescompel/internal/records"
 )
 
@@ -64,6 +65,7 @@ type StepCounts struct {
 	Updated          int64              `json:"updated,omitempty"`
 	Unchanged        int64              `json:"unchanged,omitempty"`
 	Restored         int64              `json:"restored,omitempty"`
+	Deleted          int64              `json:"deleted,omitempty"`
 	Already          int64              `json:"alreadyLoaded"`
 	Skipped          map[string]int64   `json:"skipped"`
 	Failed           map[string]int64   `json:"failed"`
@@ -75,6 +77,9 @@ type StepCounts struct {
 	PrefixNotAdopted string             `json:"prefixNotAdopted,omitempty"`
 	IgnoredColumns   []string           `json:"ignoredColumns"`
 	Derived          []DerivedParent    `json:"derived"`
+
+	PendingCascades int64                `json:"pendingCascades,omitempty"`
+	DeletionGaps    []bundle.DeletionGap `json:"deletionGaps,omitempty"`
 }
 
 // DerivedParent is a parent whose derived values the derived phase
@@ -126,6 +131,7 @@ func (c StepCounts) clone() StepCounts {
 	}
 	out.Derived = append([]DerivedParent{}, c.Derived...)
 	out.IgnoredColumns = append([]string{}, c.IgnoredColumns...)
+	out.DeletionGaps = append([]bundle.DeletionGap(nil), c.DeletionGaps...)
 	return out
 }
 
@@ -145,10 +151,10 @@ func (c *StepCounts) add(o Outcome, warns []warning) {
 		c.Loaded++
 	case kindUpdated:
 		c.Updated++
-		if o.Code == codeConflictOverwritten {
-			c.Warnings[o.Code]++
-			c.firstRow(o.Code, o.Row)
-		}
+	case kindDeleted:
+		c.Deleted++
+	case kindPendingCascade:
+		c.PendingCascades++
 	case kindUnchanged:
 		c.Unchanged++
 	case kindRestored:
@@ -159,6 +165,10 @@ func (c *StepCounts) add(o Outcome, warns []warning) {
 		c.Skipped[o.Code]++
 	case kindFailed:
 		c.Failed[o.Code]++
+	}
+	if o.Code == codeConflictOverwritten {
+		c.Warnings[o.Code]++
+		c.firstRow(o.Code, o.Row)
 	}
 	personWarned := false
 	for _, w := range warns {
@@ -243,7 +253,9 @@ func (l *Loader) saveStepAt(ctx context.Context, tx pgx.Tx, phase string, pass i
 		return err
 	}
 	for _, o := range outs {
-		if o.Kind != kindFailed && o.Kind != kindSkipped && o.Kind != kindUpdated && o.Kind != kindRestored {
+		switch o.Kind {
+		case kindFailed, kindSkipped, kindUpdated, kindRestored, kindDeleted, kindPendingCascade:
+		default:
 			continue
 		}
 		var source any

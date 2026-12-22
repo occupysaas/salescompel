@@ -19,7 +19,7 @@ const (
 )
 
 // runDerived runs the derived phase (spec "Side effects"): the parents the
-// records and references steps recorded in their counts have their derived
+// records, references and deletions steps recorded in their counts have their derived
 // values (campaign totals, opportunity and quote line totals) recomputed
 // once each, in chunks of 200 that commit with their checkpoint. A rerun
 // resumes after the checkpoint; a completed phase isn't run again.
@@ -114,14 +114,14 @@ func (l *Loader) touchDerived(ctx context.Context, tx pgx.Tx, object string, ids
 	return l.idMap().Touch(ctx, tx, written...)
 }
 
-// derivedParents is every parent a records or references chunk of this run,
+// derivedParents is every parent a records, references or deletions chunk of this run,
 // or of an abandoned run it takes over (ownRunsSQL), recorded, each once,
 // ordered by object then ID so a rerun walks the same list.
 func (l *Loader) derivedParents(ctx context.Context) ([]DerivedParent, error) {
 	var out []DerivedParent
 	err := withTenant(ctx, l.db, l.run.Tenant, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT DISTINCT e->>'object', e->>'id' FROM sc_load.steps s, jsonb_array_elements(s.counts->'derived') e
-			WHERE s.tenant_id=$1 AND s.run_id IN `+ownRunsSQL("$1", "$2")+` AND s.phase IN ('records','references') ORDER BY 1,2`, l.run.Tenant, l.run.ID)
+			WHERE s.tenant_id=$1 AND s.run_id IN `+ownRunsSQL("$1", "$2")+` AND s.phase IN ('records','references','deletions') ORDER BY 1,2`, l.run.Tenant, l.run.ID)
 		if err != nil {
 			return err
 		}

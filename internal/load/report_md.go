@@ -11,6 +11,10 @@ import (
 // returned: those can quote the rejected value.
 var codeMessages = map[string]string{
 	// Load codes.
+	codeDeleteNotLoaded:      "No loaded record matched the deletion.",
+	codeDeleteAlreadyDeleted: "The record is already absent or in the recycle bin.",
+	codeMaybeDeleted:         "The record is missing from a full copy. Check it before deleting it.",
+	codeDeletionsIncomplete:  "The source could not list all deletions for this object.",
 	codeConflictKept:         "The record changed in SalesCompel. The local edit was kept.",
 	codeConflictOverwritten:  "The delta overwrote a SalesCompel edit.",
 	codeIDRemapped:           "The record got a new ID because the source ID could not be kept.",

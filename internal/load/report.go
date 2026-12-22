@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/bundle"
 )
 
 // Report is load-report.json (spec "Reports"): the run, its phases, and
@@ -49,7 +50,7 @@ type PhaseState struct {
 }
 
 // ObjectCounts is one object in one phase and pass. Loaded, Already, Skipped,
-// Failed, Updated, Unchanged and Restored add up to InputRows. In pass 2 (references) loaded
+// Failed, Updated, Unchanged, Deleted and Restored add up to InputRows. In pass 2 (references) loaded
 // means the row's deferred lookups were set or it had none, already loaded
 // means an earlier run loaded the row, and not-loaded skips rows pass 1
 // didn't load (pass 1 reports why).
@@ -62,6 +63,7 @@ type ObjectCounts struct {
 	Updated          int64              `json:"updated,omitempty"`
 	Unchanged        int64              `json:"unchanged,omitempty"`
 	Restored         int64              `json:"restored,omitempty"`
+	Deleted          int64              `json:"deleted,omitempty"`
 	Already          int64              `json:"alreadyLoaded"`
 	Skipped          map[string]int64   `json:"skipped"`
 	Failed           map[string]int64   `json:"failed"`
@@ -72,6 +74,8 @@ type ObjectCounts struct {
 	FirstRows        map[string][]int64 `json:"firstRows"`
 	IgnoredColumns   []string           `json:"ignoredColumns"`
 	PrefixNotAdopted string             `json:"prefixNotAdopted,omitempty"`
+
+	DeletionGaps []bundle.DeletionGap `json:"deletionGaps,omitempty"`
 }
 
 // UserReport is the users phase. CreatedUsers lists every created and
@@ -129,7 +133,7 @@ func newObjectCounts(phase string, pass int, object string) ObjectCounts {
 func objectCounts(phase string, pass int, object string, c StepCounts) ObjectCounts {
 	c.ensure()
 	return ObjectCounts{Object: object, Phase: phase, Pass: pass, InputRows: c.InputRows, Loaded: c.Loaded, Already: c.Already,
-		Updated: c.Updated, Unchanged: c.Unchanged, Restored: c.Restored,
+		Updated: c.Updated, Unchanged: c.Unchanged, Restored: c.Restored, Deleted: c.Deleted, DeletionGaps: c.DeletionGaps,
 		Skipped: c.Skipped, Failed: c.Failed, Remapped: c.Remapped, Unresolved: c.Unresolved, Deferred: c.Deferred,
 		Warnings: c.Warnings, FirstRows: c.FirstRows, IgnoredColumns: c.IgnoredColumns, PrefixNotAdopted: c.PrefixNotAdopted}
 }
@@ -145,9 +149,12 @@ func (r *Report) object(phase string, pass int, object string) *ObjectCounts {
 }
 
 // ExitCode is the exit code of a complete load: 0, or 4 when a row failed
-// or was skipped for a reason that loses its data.
+// or was skipped for a reason that loses its data, or deletions may be missing.
 func (r Report) ExitCode() int {
 	for _, o := range r.Objects {
+		if o.Warnings[codeDeletionsIncomplete] > 0 || o.Warnings[codeMaybeDeleted] > 0 {
+			return 4
+		}
 		for code, n := range o.Skipped {
 			if n > 0 && blockerSkips[code] {
 				return 4
@@ -164,7 +171,7 @@ func (r Report) ExitCode() int {
 
 // countPhases are the phases whose steps count input rows per object; the
 // users step and the derived phase's checkpoint step are bookkeeping.
-var countPhases = []string{"records", phaseReferences, phaseFiles}
+var countPhases = []string{"records", phaseReferences, phaseDeletions, phaseFiles}
 
 // BuildReport reads run's report from the database.
 func BuildReport(ctx context.Context, db DB, run *Run) (Report, error) {
@@ -277,7 +284,7 @@ func (r *Report) readSteps(ctx context.Context, tx pgx.Tx, run *Run) (created []
 		return a.Object < b.Object
 	})
 	return created, tx.QueryRow(ctx, `SELECT count(*) FROM (SELECT DISTINCT e->>'object', e->>'id' FROM sc_load.steps s, jsonb_array_elements(s.counts->'derived') e
-		WHERE s.tenant_id=$1 AND s.run_id IN `+ownRunsSQL("$1", "$2")+` AND s.phase IN ('records','references')) d`, run.Tenant, run.ID).Scan(&r.Derived.Deferred)
+		WHERE s.tenant_id=$1 AND s.run_id IN `+ownRunsSQL("$1", "$2")+` AND s.phase IN ('records','references','deletions')) d`, run.Tenant, run.ID).Scan(&r.Derived.Deferred)
 }
 
 // readCreatedUsers lists the created users with their source IDs, in the
