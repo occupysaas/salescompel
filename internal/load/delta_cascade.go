@@ -3,6 +3,7 @@ package load
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -27,7 +28,9 @@ func (s *deleteStep) cascadeParents(ctx context.Context, files map[string]*bundl
 			if file == nil {
 				continue
 			}
-			s.parentCols = append(s.parentCols, pgx.Identifier{f.Column}.Sanitize())
+			if col := (pgx.Identifier{f.Column}).Sanitize(); !slices.Contains(s.parentCols, col) {
+				s.parentCols = append(s.parentCols, col)
+			}
 			if seen[name] {
 				continue
 			}

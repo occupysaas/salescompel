@@ -89,7 +89,7 @@ files or a SalesCompel bundle.
 | `--abandon` | Abandon the unfinished run. |
 
 The load runs in phases: `dry-run`, `metadata`, `users`, `records`,
-`references`, `files`, `derived`, `complete`.
+`references`, `deletions`, `files`, `derived`, `complete`.
 
 1. **dry-run.** The same checks as `import dry-run`, written to
    `<out>/dry-run/`. Blockers stop the load unless `--accept-blockers`; invalid

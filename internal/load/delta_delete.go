@@ -245,6 +245,8 @@ func (s *deleteStep) deleteRow(ctx context.Context, tx pgx.Tx, ops *records.Tx, 
 		return err
 	}
 	if out.Code == codeConflictKept {
+		// The rolled-back delete's DeferredTouches still reach the step counts;
+		// the derived phase may recompute a parent needlessly, which is idempotent.
 		return rollbackRow(ctx, tx)
 	}
 	if err := ids.Touch(ctx, tx, target); err != nil {
@@ -259,6 +261,10 @@ func (s *deleteStep) deleteRow(ctx context.Context, tx pgx.Tx, ops *records.Tx, 
 // supply a deletion file. Replace the gap count on resume instead of adding.
 func (l *Loader) deletionWarnings(ctx context.Context) error {
 	d := l.in.Manifest.Delta
+	cat, err := l.loadCatalog(ctx)
+	if err != nil {
+		return err
+	}
 	gaps := map[string][]bundle.DeletionGap{}
 	for _, name := range d.FullObjects {
 		gaps[name] = nil
@@ -277,7 +283,11 @@ func (l *Loader) deletionWarnings(ctx context.Context) error {
 		}
 		var missing []Outcome
 		if slices.Contains(d.FullObjects, name) && c.Warnings[codeMaybeDeleted] == 0 {
-			missing, err = l.missingFromCopy(ctx, name, checkpoint)
+			o, oerr := cat.Object(name)
+			if oerr != nil || o.Table == "" {
+				o = metadata.Object{Name: name}
+			}
+			missing, err = l.missingFromCopy(ctx, o, checkpoint)
 			if err != nil {
 				return err
 			}
@@ -296,7 +306,14 @@ func (l *Loader) deletionWarnings(ctx context.Context) error {
 	return nil
 }
 
-func (l *Loader) missingFromCopy(ctx context.Context, name string, checkpoint int64) ([]Outcome, error) {
+// missingFromCopy lists mapped records that are still live in the tenant but
+// absent from a full copy. id_map rows outlive a delete, so records already in
+// the bin or purged must not count, or every later delta would exit 4.
+func (l *Loader) missingFromCopy(ctx context.Context, o metadata.Object, checkpoint int64) ([]Outcome, error) {
+	name := o.Name
+	if o.Table == "" {
+		return nil, nil
+	}
 	var present []string
 	if file := objectFile(l.in, name); file != nil {
 		if err := eachRow(file, func(_ int, row map[string]string) error {
@@ -313,6 +330,7 @@ func (l *Loader) missingFromCopy(ctx context.Context, name string, checkpoint in
 		rows, err := tx.Query(ctx, `SELECT source_id FROM sc_load.id_map
 			WHERE tenant_id=$1 AND source_org=$2 AND object=$3
 			AND NOT EXISTS(SELECT FROM unnest($4::text[]) id WHERE id=source_id::text)
+			AND EXISTS(SELECT FROM `+o.TableSQL()+` t WHERE t.tenant_id=$1 AND t.id=target_id)
 			ORDER BY source_id`, l.run.Tenant, l.run.SourceOrg, name, present)
 		if err != nil {
 			return err

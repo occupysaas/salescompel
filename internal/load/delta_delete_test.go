@@ -149,6 +149,26 @@ func TestDeltaMaybeDeleted(t *testing.T) {
 	}
 }
 
+func TestDeltaMaybeDeletedOnlyLiveRecords(t *testing.T) {
+	full := func(d *bundle.ManifestDelta) { d.FullObjects = []string{"Account"} }
+	t.Run("deleted in the tenant", func(t *testing.T) {
+		tt := newTestTenant(t)
+		base := tt.loadedBase(map[string]string{"Account": deleteAccounts})
+		tt.exec("DELETE FROM public.accounts WHERE tenant_id=$1 AND id=$2", tt.tenant, sfID(deleteB))
+		in := deltaInput(t, base, chainData("First"), nil, full)
+		tt.runDelta(in, Options{}, 0)
+	})
+	t.Run("deleted by this delta", func(t *testing.T) {
+		tt := newTestTenant(t)
+		base := tt.loadedBase(map[string]string{"Account": deleteAccounts})
+		in := deltaInput(t, base, chainData("First"), map[string]string{"Account": deletedCSV(deleteB)}, full)
+		l := tt.runDelta(in, Options{}, 0)
+		if tt.count("SELECT count(*) FROM sc_load.row_outcomes WHERE tenant_id=$1 AND run_id=$2 AND code='delta-maybe-deleted'", l.run.ID) != 0 {
+			t.Error("a record deleted in this run was listed as maybe deleted")
+		}
+	})
+}
+
 func TestDeltaDeletionGapsReported(t *testing.T) {
 	tt := newTestTenant(t)
 	base := tt.loadedBase(chainData("First"))
@@ -174,6 +194,16 @@ func (s stopAfterDelete) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// stopAfterRecords cancels at the boundary, after references and before deletions.
+type stopAfterRecords struct{ cancel context.CancelFunc }
+
+func (s stopAfterRecords) Write(p []byte) (int, error) {
+	if strings.HasPrefix(string(p), "phase references done") {
+		s.cancel()
+	}
+	return len(p), nil
+}
+
 func TestDeltaResumeAcrossDeletions(t *testing.T) {
 	run := func(stop bool) []ObjectCounts {
 		tt := newTestTenant(t)
@@ -190,6 +220,32 @@ func TestDeltaResumeAcrossDeletions(t *testing.T) {
 			id = res.Run.ID
 		}
 		res := tt.mustRun(tt.runLoader(in, Options{Chunk: 1}))
+		if res.Exit != 0 || stop && res.Run.ID != id || tt.count("SELECT count(*) FROM sc_bin.accounts WHERE tenant_id=$1") != 2 || tt.count("SELECT count(*) FROM sc_load.row_outcomes WHERE tenant_id=$1 AND run_id=$2 AND outcome='deleted'", res.Run.ID) != 2 {
+			t.Fatalf("incomplete run %+v", res.Report.Objects)
+		}
+		return res.Report.Objects
+	}
+	if got, want := run(true), run(false); !reflect.DeepEqual(got, want) {
+		t.Fatalf("resumed %+v, uninterrupted %+v", got, want)
+	}
+}
+
+func TestDeltaResumeAtDeletionsBoundary(t *testing.T) {
+	run := func(stop bool) []ObjectCounts {
+		tt := newTestTenant(t)
+		base := tt.loadedBase(map[string]string{"Account": deleteAccounts})
+		in := deltaInput(t, base, nil, map[string]string{"Account": deletedCSV(deleteA, deleteB)}, nil)
+		var id string
+		if stop {
+			ctx, cancel := context.WithCancel(tt.ctx)
+			defer cancel()
+			res, err := tt.runLoader(in, Options{Progress: stopAfterRecords{cancel}}).Run(ctx, readyDry, noDeploy)
+			if !errors.Is(err, context.Canceled) || tt.count("SELECT count(*) FROM sc_bin.accounts WHERE tenant_id=$1") != 0 {
+				t.Fatalf("wanted cancellation before any delete, got %v", err)
+			}
+			id = res.Run.ID
+		}
+		res := tt.mustRun(tt.runLoader(in, Options{}))
 		if res.Exit != 0 || stop && res.Run.ID != id || tt.count("SELECT count(*) FROM sc_bin.accounts WHERE tenant_id=$1") != 2 || tt.count("SELECT count(*) FROM sc_load.row_outcomes WHERE tenant_id=$1 AND run_id=$2 AND outcome='deleted'", res.Run.ID) != 2 {
 			t.Fatalf("incomplete run %+v", res.Report.Objects)
 		}
