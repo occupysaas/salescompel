@@ -75,8 +75,8 @@ files or a SalesCompel bundle.
 | `--skip-metadata` | Do not deploy metadata. |
 | `--users` | A user mapping file (below). |
 | `--source-org` | The source org ID, the first part of the key that remembers loaded rows. Default: the manifest's `source.orgId`, then the `Id` of the single `Organization.csv` row, then `unknown` (warned). |
-| `--on-conflict keep\|overwrite` | Keep local edits by default. See [Loading a delta](#loading-a-delta) before choosing `overwrite`. |
-| `--base-run <run id>` | Identify the last completed load when a delta or its base lacks a manifest hash. |
+| `--on-conflict keep\|overwrite` | Keep local edits by default. See [Loading a delta](#loading-a-delta) before choosing `overwrite`. A full bundle ignores it with a warning. |
+| `--base-run <run id>` | Identify the last completed load when a delta or its base lacks a manifest hash. A full bundle ignores it with a warning. |
 | `--validation-rules` | `skip` (default) or `run`. `skip` loads rows without running validation rules. `run` enforces the active rules the engine accepts and lists the rows they refuse in the report. Check the dry run's [`validation-rule-rejects-rows`](dry-run-codes.md#validation-rule-rejects-rows) items first. |
 | `--accept-blockers` | Load although the dry run found blockers. Without it a blocked dry run exits 2. |
 | `--out` | The report folder. Default `./load-report`. |
@@ -154,7 +154,9 @@ that last completed load. It cannot override a known mismatch.
 
 An already loaded delta prints “The delta is already loaded.” and exits 0
 without changing the tenant or report. The exception is a retry of kept
-conflicts on the latest delta. For an unfinished run, resume with the same
+conflicts on the latest delta. That retry reports the delta's deletion gaps
+and possible deletions again, so a retry of a delta with any of them still
+exits 4. Failed rows of a delta are not retried (G84-18). For an unfinished run, resume with the same
 command. A different input exits 5 until you finish or abandon that run.
 
 ### Review changes and conflicts
@@ -163,7 +165,10 @@ A delta supplies whole rows. An empty cell clears a writable field. A row
 that matches the tenant is `unchanged`, even during the extract's overlap.
 For a differing row or a deletion, the loader checks whether the target's
 `SystemModstamp` is later than the stamp from its last load write. Any
-later write counts, including a roll-up recalculation.
+later write counts, including a roll-up recalculation. Records loaded before
+this check existed take the finish time of the run that completed them. A
+record with no stamp (one of an unfinished run, or of an abandoned run no
+later load completed) is never checked: the delta overwrites it.
 
 With the default `--on-conflict keep`, the local record stays in place and
 the run exits 4. Review `conflicts/<Object>.csv` before proceeding. Its

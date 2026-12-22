@@ -132,7 +132,7 @@ adding a dated note below it.
 | # | Decision |
 | --- | --- |
 | D45-01 | CLI only (`salescompel import load`), no web page to run a load. |
-| D45-02 | Source IDs become SalesCompel record IDs when the prefix matches and the ID is free; custom objects adopt the source prefix when they have no records; otherwise IDs are remapped and reported. Old-ID translation for remapped rows is a gap. |
+| D45-02 | Source IDs become SalesCompel record IDs when the prefix matches and the ID is free; custom objects adopt the source prefix when they have no records; otherwise IDs are remapped and reported. Old-ID translation for remapped rows is a gap. **2026-12-22.** [Plan 84](plan-84-delta-load.md#decisions) (D84-10): a record GET for the old ID returns 404 naming the new ID when the object matches. |
 | D45-03 | A full load rerun skips already-loaded rows. **2026-12-22.** [Plan 84](plan-84-delta-load.md#decisions) applies changes from a delta and keeps local edits by default. |
 | D45-04 | Objects without a source `Id` column are refused, since they can't be made idempotent. |
 | D45-05 | Unmatched source users are created inactive with no login; matched by username, then unique email; a mapping file overrides. Queues as owners map to the `--as` user. |
