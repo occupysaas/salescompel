@@ -19,9 +19,15 @@ import (
 // Record locking statements while executing them against the real detail.
 type approvalLockTrace struct {
 	pgx.Tx
-	locks []string
+	locks   []string
+	queries []string
+	root    *approvalLockTrace
 }
 
+func (d *approvalLockTrace) Begin(ctx context.Context) (pgx.Tx, error) {
+	tx, err := d.Tx.Begin(ctx)
+	return &approvalLockTrace{Tx: tx, root: d}, err
+}
 func (d *approvalLockTrace) Exec(ctx context.Context, q string, args ...any) (pgconn.CommandTag, error) {
 	d.trace(q, args)
 	return d.Tx.Exec(ctx, q, args...)
@@ -37,6 +43,11 @@ func (d *approvalLockTrace) Query(ctx context.Context, q string, args ...any) (p
 
 // trace keeps a locking statement with its arguments.
 func (d *approvalLockTrace) trace(q string, args []any) {
+	if d.root != nil {
+		d.root.trace(q, args)
+		return
+	}
+	d.queries = append(d.queries, q)
 	if strings.Contains(q, "FOR UPDATE") || strings.Contains(q, "FOR NO KEY UPDATE") {
 		d.locks = append(d.locks, q+" "+fmt.Sprint(args...))
 	}
@@ -59,10 +70,12 @@ func TestApprovalMasterOrder(t *testing.T) {
 				t.Fatal(err)
 			}
 		} else {
-			first = "process_instance_rows"
 			s := deleteState{saveState: newSaveState(db, r.p, "delete", "Rd__c", id, nil, maskFull)}
 			if err := s.deleteAccess(ctx); err != nil {
 				t.Fatal(err)
+			}
+			if n := strings.Count(strings.Join(db.queries, " "), "FROM sc_setup.process_instance_rows"); n != 1 {
+				t.Errorf("pending checks: %d", n)
 			}
 		}
 		if len(db.locks) < 2 || !strings.Contains(db.locks[0], first) || !strings.Contains(strings.Join(db.locks[1:], " "), detail.TableSQL()) {
@@ -132,18 +145,31 @@ func TestApprovalActionMasterOrder(t *testing.T) {
 	})
 	id := r.detailRow("Rd__c", m, nil)
 	run := func(req ApprovalRequest) (res ApprovalResult) {
+		trace := &approvalLockTrace{}
 		r.lockRace([2]string{"Rg__c", g}, [][2]string{{"Rm__c", m}, {"Rd__c", id}}, func(ctx context.Context, db database) error {
 			ctx = BeginUnit(ctx)
-			tx := &Tx{db: db.(pgx.Tx), principal: r.p, catalog: *r.p.Catalog}
+			trace.Tx = db.(pgx.Tx)
+			tx := &Tx{db: trace, principal: r.p, catalog: *r.p.Catalog}
 			var err error
 			if res, err = tx.ProcessApproval(ctx, req, time.Now()); err != nil {
 				return err
 			}
 			return tx.EndUnit(ctx)
 		})
+		if req.ActionType == "Approve" {
+			instance := slices.IndexFunc(trace.locks, func(q string) bool { return strings.Contains(q, "FROM sc_setup.process_instance_rows") })
+			master := slices.IndexFunc(trace.locks, func(q string) bool {
+				return strings.Contains(q, r.object("Rg__c").TableSQL()) || strings.Contains(q, r.object("Rm__c").TableSQL())
+			})
+			if instance < 0 || master <= instance {
+				t.Errorf("answer locks: %v", trace.locks)
+			}
+		} else if n := strings.Count(strings.Join(trace.queries, " "), "type='ApprovalProcess'"); n != 1 {
+			t.Errorf("process reads: %d", n)
+		}
 		return res
 	}
-	res := run(ApprovalRequest{ActionType: "Submit", ContextID: id})
+	res := run(ApprovalRequest{ActionType: "Submit", Process: "desk", ContextID: id})
 	if res.InstanceStatus != "Pending" || len(res.NewWorkitemIDs) != 1 {
 		t.Fatalf("%+v", res)
 	}
@@ -167,6 +193,36 @@ func TestApprovalActionMasterOrder(t *testing.T) {
 	}
 	db.Rollback(r.ctx)
 
+	// Starting one level higher must still lock m before id.
+	db = &approvalLockTrace{Tx: hierarchyLockTx(r.binDB)}
+
+	s = deleteState{saveState: newSaveState(db, r.p, "delete", "Rg__c", g, nil, maskFull)}
+	if err := s.deleteAccess(UnitContext(r.ctx, db)); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(db.locks, func(q string) bool {
+		return strings.Contains(q, "process_instance_rows") && strings.Contains(q, "ORDER BY u.n FOR UPDATE") && strings.Contains(q, strings.Join([]string{g, m, id}, " "))
+	}) {
+		t.Errorf("cascade locks: %v", db.locks)
+	}
+	if n := strings.Count(strings.Join(db.queries, " "), "SELECT id FROM "+r.object("Rd__c").TableSQL()); n != 1 {
+		t.Errorf("detail previews: %d", n)
+	}
+	db.Rollback(r.ctx)
+
+	db = &approvalLockTrace{Tx: hierarchyLockTx(r.binDB)}
+
+	if _, err := db.Exec(r.ctx, "UPDATE sc_setup.process_instance_workitem_rows SET step_index=99 WHERE tenant_id=$1 AND id=$2", r.p.Tenant, res.NewWorkitemIDs[0]); err != nil {
+		t.Fatal(err)
+	}
+	tx := &Tx{db: db, principal: r.p, catalog: *r.p.Catalog}
+	if _, err := tx.ProcessApproval(BeginUnit(r.ctx), ApprovalRequest{ActionType: "Approve", ContextID: res.NewWorkitemIDs[0]}, time.Now()); err == nil || !strings.Contains(err.Error(), "process changed") {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.Join(db.locks, " "), parent) {
+		t.Errorf("invalid step locked master")
+	}
+	db.Rollback(r.ctx)
 	res = run(ApprovalRequest{ActionType: "Approve", ContextID: res.NewWorkitemIDs[0]})
 	if res.InstanceStatus != "Approved" {
 		t.Fatalf("%+v", res)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -219,21 +220,21 @@ func (a *approvalRun) submit(ctx context.Context, r ApprovalRequest) error {
 	if err != nil {
 		return err
 	}
-	var candidates []approval.Process
+	candidates := active
 	if r.Process != "" {
-		p, err := approval.ByName(ctx, a.db(), a.object.Name, r.Process)
-		if errors.Is(err, approval.ErrNotFound) || err == nil && !p.Active {
+		id, err := recordid.Normalize(approval.Prefix, r.Process)
+		i := slices.IndexFunc(active, func(p approval.Process) bool {
+			if err == nil {
+				return p.ID == id
+			}
+			return strings.EqualFold(p.Name, r.Process)
+		})
+		if i < 0 {
 			return errNoApplicableProcess()
 		}
-		if err != nil {
-			return err
-		}
-		candidates = []approval.Process{p}
-	} else {
-		if r.SkipEntryCriteria {
-			return invalid("INVALID_OPERATION", "skipEntryCriteria needs processDefinitionNameOrId.")
-		}
-		candidates = active
+		candidates = active[i : i+1]
+	} else if r.SkipEntryCriteria {
+		return invalid("INVALID_OPERATION", "skipEntryCriteria needs processDefinitionNameOrId.")
 	}
 	found := false
 	for _, p := range candidates {
@@ -304,23 +305,23 @@ func (a *approvalRun) answer(ctx context.Context, r ApprovalRequest) error {
 	if a.process, err = approval.ByID(ctx, a.db(), def); err != nil {
 		return err
 	}
-	// After the instance, as a submit does before the record.
-	if err = a.lockMasters(ctx, []approval.Process{a.process}); err != nil {
-		return err
-	}
 	admin := a.caller.Perms.System().ModifyAllData || a.caller.Perms.Bypass(a.object.Name, true)
 	a.status, a.entered = "Pending", true
 	if r.ActionType == "Removed" {
 		if !admin && !(a.process.AllowRecall && submitter == a.caller.User) {
 			return errInsufficientAccess
 		}
-		return a.recall(ctx, r.Comments)
-	}
-	if actor != a.caller.User && !a.caller.Perms.System().ModifyAllData {
+	} else if actor != a.caller.User && !a.caller.Perms.System().ModifyAllData {
 		return errInsufficientAccess
-	}
-	if index < 0 || index >= len(a.process.Steps) {
+	} else if index < 0 || index >= len(a.process.Steps) {
 		return invalid("INVALID_OPERATION", "The approval process changed since the request was submitted.")
+	}
+	// After the instance, as a submit does before the record.
+	if err = a.lockMasters(ctx, []approval.Process{a.process}); err != nil {
+		return err
+	}
+	if r.ActionType == "Removed" {
+		return a.recall(ctx, r.Comments)
 	}
 	st := a.process.Steps[index]
 	started, err := a.workitemStart(ctx, id)
