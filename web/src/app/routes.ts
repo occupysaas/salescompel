@@ -31,6 +31,8 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'r/:object/:id/edit', component: components.recordForm ?? {}, props: true, meta: form },
       { path: 'r/:object/:id/related/:relationship', component: components.relatedListPage ?? {}, props: true },
       { path: 'paused-flows', component: components.pausedFlows ?? {} },
+      { path: 'list-emails', component: components.listEmails ?? {} },
+      { path: 'list-emails/:id', component: components.listEmailDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
       { path: 'flow/:name', component: components.flowRun ?? {}, props: true, meta: form },
       { path: 'flow-run/:id', component: components.flowRun ?? {}, props: true, meta: form },
       { path: 'setup', component: components.setupHome ?? {} },
