@@ -4,9 +4,18 @@ export interface Language {
   direction: string;
   fallback: string | null;
 }
+export function matchLanguage(languages: Language[], code: string): Language | undefined {
+  if (!code) return undefined;
+  const tag = code.replaceAll("_", "-").toLowerCase();
+  const exact = languages.find(l => l.code.toLowerCase() === code.toLowerCase() || l.bcp47.toLowerCase() === tag);
+  if (exact) return exact;
+  const base = tag.split("-")[0];
+  return languages.find(l => l.bcp47.split("-")[0] === base || l.code === base);
+}
+
 export function resolveLanguage(languages: Language[], code: string): Language {
   const lang =
-    languages.find((l) => l.code === code) ??
+    matchLanguage(languages, code) ??
     languages.find((l) => l.code === "en_US");
   if (!lang) throw new Error("English fallback missing");
   return lang;
