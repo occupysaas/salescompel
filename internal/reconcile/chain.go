@@ -84,22 +84,23 @@ func openChain(bases []string, delta string, lim bundle.Limits) (*chainInput, er
 }
 
 // A refusal or kept conflict belongs to the bundle that supplied the row.
-// Row numbers alone repeat across the chain.
+// Row numbers alone repeat across the chain. Walk back from the final run:
+// find each earlier layer by its manifest hash, or else by the baseRun the
+// next layer's load recorded (a base loaded before Plan 84 has no hash). A
+// layer with no run gives exit 5 instead of dropping its outcomes silently.
 func (s *comparison) selectRuns(ctx context.Context) error {
-	for _, l := range s.in.layers {
+	next := s.run.ID
+	for i := len(s.in.layers) - 1; i >= 0; i-- {
+		l := s.in.layers[i]
 		l.runID = s.run.ID
 		if l.Input != s.in.final {
-			err := s.temp.QueryRow(ctx, `SELECT id FROM sc_load.runs WHERE tenant_id=$1 AND source_org=$2
-				AND state='complete' AND options->>'manifestSha256'=$3 AND finished_at<=$4
-				ORDER BY finished_at DESC,id DESC LIMIT 1`, s.run.Tenant, s.run.SourceOrg, l.ManifestSHA256, s.report.ReferenceTime).Scan(&l.runID)
-			if errors.Is(err, pgx.ErrNoRows) {
-				l.runID = ""
-				continue
-			}
+			id, err := s.earlierRun(ctx, l, next)
 			if err != nil {
 				return err
 			}
+			l.runID = id
 		}
+		next = l.runID
 		var err error
 		l.own, err = load.OwnRunIDs(ctx, s.temp, &load.Run{Tenant: s.run.Tenant, ID: l.runID})
 		if err != nil {
@@ -107,6 +108,22 @@ func (s *comparison) selectRuns(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func (s *comparison) earlierRun(ctx context.Context, l *layer, next string) (string, error) {
+	var id string
+	err := s.temp.QueryRow(ctx, `SELECT id FROM sc_load.runs WHERE tenant_id=$1 AND source_org=$2
+		AND state='complete' AND options->>'manifestSha256'=$3 AND finished_at<=$4
+		ORDER BY finished_at DESC,id DESC LIMIT 1`, s.run.Tenant, s.run.SourceOrg, l.ManifestSHA256, s.report.ReferenceTime).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = s.temp.QueryRow(ctx, `SELECT b.id FROM sc_load.runs r JOIN sc_load.runs b
+			ON b.tenant_id=r.tenant_id AND b.id=r.options->>'baseRun'
+			WHERE r.tenant_id=$1 AND r.id=$2 AND b.source_org=$3 AND b.state='complete'`, s.run.Tenant, next, s.run.SourceOrg).Scan(&id)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("%w: no completed load for the bundle created %s", ErrNothingToCompare, l.Manifest.CreatedAt)
+	}
+	return id, err
 }
 
 type objectPart struct {

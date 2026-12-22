@@ -67,6 +67,13 @@ ORDER BY source_id LIMIT $5`, c.o.Tenant, c.run.SourceOrg, c.obj.Name, after, c.
 	}
 }
 
+func (c *objectCheck) runSourceOrg() string {
+	if c.run == nil {
+		return ""
+	}
+	return c.run.SourceOrg
+}
+
 // A chain describes all live targets of each compared object. Scanning the
 // ID map alone would miss records created in the tenant between loads.
 func (c *objectCheck) reverseLive(ctx context.Context) error {
@@ -90,7 +97,12 @@ func (c *objectCheck) reverseLive(ctx context.Context) error {
 				}
 				ids = append(ids, id)
 			}
-			rows, err := c.temp.Query(ctx, "SELECT id FROM unnest($1::text[]) id WHERE NOT EXISTS(SELECT FROM reconcile_seen s WHERE s.id=id.id)", ids)
+			// The id_map scan of a full reconcile never sees another source
+			// org's records, so skip them here too
+			// (export mode has no load run and keeps every live record).
+			rows, err := c.temp.Query(ctx, `SELECT id FROM unnest($1::text[]) id WHERE NOT EXISTS(SELECT FROM reconcile_seen s WHERE s.id=id.id)
+				AND ($4='' OR NOT EXISTS(SELECT FROM sc_load.id_map m WHERE m.tenant_id=$2 AND m.object=$3 AND m.target_id=id.id AND m.source_org<>$4))`,
+				ids, c.o.Tenant, c.obj.Name, c.runSourceOrg())
 			if err != nil {
 				return err
 			}

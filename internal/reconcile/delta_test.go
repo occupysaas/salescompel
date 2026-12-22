@@ -1,7 +1,12 @@
 package reconcile
 
 import (
+	"context"
+	"errors"
 	"io"
+	"path/filepath"
+	"salescompel/internal/dryrun"
+	"salescompel/internal/load"
 	"strings"
 	"testing"
 	"time"
@@ -208,6 +213,69 @@ func TestReconcileChainEarlierConflict(t *testing.T) {
 	o.Out = t.TempDir()
 	r = tt.check(o, 4)
 	if a := r.result("Account"); a.Codes[CodeValueDiffers] != 1 || r.Unexplained != 1 || r.Explained != 1 {
+		t.Fatal(r)
+	}
+}
+
+func (tt *testTenant) loadAfter(path, baseRun string) load.Result {
+	tt.t.Helper()
+	opts := load.Options{Tenant: tt.tenant, Inputs: []string{path}, UsersFile: filepath.Join(fixtures, "users.csv"), AcceptBlockers: true, Out: tt.t.TempDir(), BaseRun: baseRun}
+	res, err := load.New(tt.pool, testBinder{tt.pool}, opts).Run(tt.ctx, func(context.Context) (dryrun.Report, error) { return dryrun.Report{Verdict: "ready"}, nil }, nil)
+	if err != nil {
+		tt.t.Fatal(err)
+	}
+	return res
+}
+
+// A base loaded before Plan 84 has no manifestSha256. The delta's baseRun
+// still leads to it, so its failed rows stay explained.
+func TestReconcileChainLegacyBase(t *testing.T) {
+	tt := newTestTenant(t)
+	base := reconcileBundle(t, "", baseRows+"001000000000Dc5,\n", "")
+	delta := reconcileBundle(t, base, updateA, "")
+	first := tt.loadFixture(base)
+	tt.exec("UPDATE sc_load.runs SET options=options-'manifestSha256' WHERE tenant_id=$1 AND id=$2", tt.tenant, first.Run.ID)
+	if res := tt.loadAfter(delta, first.Run.ID); res.Exit != 0 {
+		t.Fatalf("delta load exit %d", res.Exit)
+	}
+	o := Options{Tenant: tt.tenant, Inputs: []string{delta}, Bases: []string{base}, Out: t.TempDir()}
+	if r := tt.check(o, 0); r.Unexplained != 0 || r.Explained == 0 {
+		t.Fatal(r)
+	}
+
+	// With no hash and no baseRun the layer has no run: nothing to compare.
+	tt.exec("UPDATE sc_load.runs SET options=options-'baseRun' WHERE tenant_id=$1 AND options ? 'baseRun'", tt.tenant)
+	o.Out = t.TempDir()
+	if res, err := New(tt.pool, testBinder{tt.pool}, o).Run(tt.ctx); res.Exit != 5 || !errors.Is(err, ErrNothingToCompare) {
+		t.Fatalf("exit %d error %v", res.Exit, err)
+	}
+}
+
+// The full-bundle reverse check reads only this source org's ID map, so a
+// record another source org loaded into the tenant is not an extra. The
+// chain's live scan must agree.
+func TestReconcileChainOtherSourceOrg(t *testing.T) {
+	tt := newTestTenant(t)
+	base := reconcileBundle(t, "", baseRows, "")
+	delta := reconcileBundle(t, base, updateA, deleteB)
+	tt.deltaLoad(base, 0)
+	tt.deltaLoad(delta, 0)
+	var other string
+	tt.changeAccount(func(ops *records.Tx) error {
+		var err error
+		other, err = ops.Create(tt.ctx, "Account", map[string]any{"Name": "Other org"})
+		return err
+	})
+	var run string
+	tt.inTx(func(tx pgx.Tx) {
+		if err := tx.QueryRow(tt.ctx, "SELECT id FROM sc_load.runs WHERE tenant_id=$1 LIMIT 1", tt.tenant).Scan(&run); err != nil {
+			t.Fatal(err)
+		}
+	})
+	tt.exec(`INSERT INTO sc_load.id_map(tenant_id,source_org,source_id,object,target_id,run_id,written_at)
+		VALUES($1,'00D000000000099','001000000000Dc9','Account',$2,$3,now())`, tt.tenant, other, run)
+	o := Options{Tenant: tt.tenant, Inputs: []string{delta}, Bases: []string{base}, Out: t.TempDir()}
+	if r := tt.check(o, 0); r.result("Account").Extras != 0 {
 		t.Fatal(r)
 	}
 }

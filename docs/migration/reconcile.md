@@ -48,7 +48,11 @@ Each delta must name the preceding manifest's SHA-256. A missing or
 mismatched link gives exit 3. For each object the latest row for an ID
 wins. A deletion removes the row until a later delta restores it. The
 reverse check also finds live records added by hand in the compared
-objects. These appear as `record-not-exported` and give exit 4.
+objects. These appear as `record-not-exported` and give exit 4. Records
+that another source org loaded into the tenant are not reported, as in a
+full reconcile. A base loaded before delta loads existed is found through
+the `--base-run` that the next delta recorded. If a layer has no completed
+load, the command gives exit 5.
 
 Row numbers refer to the original CSV in the bundle that supplied the
 row. Deletion checks use the row in `deleted/<Object>.csv` and do not
