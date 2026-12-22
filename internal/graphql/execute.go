@@ -20,9 +20,20 @@ type Context struct {
 // @include are honored, and fields with the same response key merge. The API
 // layer uses it to read the selections under a field from its resolver.
 func (c *Context) CollectFields(selections []Selection, typeName string) ([]*CollectedField, error) {
-	ex := &executor{ctx: c, fragments: c.Fragments, usedFrags: map[string]bool{}}
+	ex := newExecutor(c, c.Fragments)
 	return ex.collectFieldsNamed(typeName, selections)
 }
+
+// newExecutor starts one execution state.
+func newExecutor(ctx *Context, fragments map[string]*FragmentDefinition) *executor {
+	return &executor{ctx: ctx, fragments: fragments, usedFrags: map[string]bool{},
+		fragFields: map[string][]*CollectedField{}, limit: gqlMaxCollectedNodes}
+}
+
+// gqlMaxCollectedNodes bounds one flattened selection set. Field collection
+// runs again for every object instance in a page, so this ceiling is per call,
+// not per request.
+const gqlMaxCollectedNodes = 10000
 
 type executor struct {
 	ctx       *Context
@@ -30,6 +41,15 @@ type executor struct {
 	errors    []*Error
 	path      []any
 	usedFrags map[string]bool
+	// fragFields memoizes a fragment's flattened fields per type.
+	fragFields map[string][]*CollectedField
+	// nodes counts the selections and merged fields of the current collect
+	// call; limit is its ceiling (gqlMaxCollectedNodes unless a test lowers it).
+	nodes int
+	limit int
+	// cycleHit records that a fragment on the current path was skipped. A
+	// memo built during such a walk can be incomplete, so the memo is dropped.
+	cycleHit bool
 }
 
 // Execute runs one operation of doc. operationName picks it when the document
@@ -40,7 +60,7 @@ func Execute(ctx context.Context, schema *Schema, doc *Document, operationName s
 	if err != nil {
 		return &Response{Errors: []*Error{{Message: err.Error()}}}
 	}
-	ex := &executor{ctx: &Context{Context: ctx, Schema: schema, Fragments: doc.Fragments}, fragments: doc.Fragments, usedFrags: map[string]bool{}}
+	ex := newExecutor(&Context{Context: ctx, Schema: schema, Fragments: doc.Fragments}, doc.Fragments)
 	vars, err := ex.coerceVariables(op, variables)
 	if err != nil {
 		return &Response{Errors: []*Error{{Message: err.Error()}}}
@@ -49,12 +69,19 @@ func Execute(ctx context.Context, schema *Schema, doc *Document, operationName s
 	if op.Type != Query {
 		return &Response{Errors: []*Error{{Message: fmt.Sprintf("%s operations are not supported", op.Type)}}}
 	}
-	if verr := validateSelections(schema, schema.Query, op.Selections, doc, map[string]bool{}); verr != nil {
+	if verr := validateSelections(schema, schema.Query, op.Selections, doc); verr != nil {
 		return &Response{Errors: []*Error{verr}}
 	}
 	data, err := ex.executeSelectionSet(schema.Query, nil, op.Selections)
-	if err != nil && data == nil {
-		data = nil
+	if err != nil && len(ex.errors) == 0 {
+		// A failure before any field ran (collecting the root selection set):
+		// report it instead of answering with neither data nor errors.
+		e := &Error{Message: err.Error()}
+		var coded Coded
+		if errors.As(err, &coded) {
+			e.Extensions = coded.Extensions()
+		}
+		ex.errors = append(ex.errors, e)
 	}
 	return &Response{Data: data, Errors: ex.errors}
 }
@@ -148,70 +175,121 @@ func (ex *executor) collectFields(object *Object, selections []Selection) ([]*Co
 // expanded when their type condition applies, @skip and @include are honored,
 // and fields with the same response key merge their sub-selections.
 func (ex *executor) collectFieldsNamed(typeName string, selections []Selection) ([]*CollectedField, error) {
+	ex.nodes, ex.cycleHit = 0, false
+	fields, err := ex.flatten(typeName, selections)
+	if ex.cycleHit {
+		// A memo built while a fragment was skipped may be incomplete.
+		ex.fragFields = map[string][]*CollectedField{}
+	}
+	return fields, err
+}
+
+// charge counts one expanded selection or merged field against the call's
+// ceiling, so a pathological document fails instead of running forever.
+func (ex *executor) charge() error {
+	ex.nodes++
+	if ex.nodes > ex.limit {
+		return &codedError{message: "The query is too complex", ext: map[string]any{"code": "QUERY_TOO_COMPLEX"}}
+	}
+	return nil
+}
+
+// flatten returns the collected fields of one selection list. A fragment's
+// result is memoized per type: spreading it again merges the memo instead of
+// walking its selections again.
+func (ex *executor) flatten(typeName string, selections []Selection) ([]*CollectedField, error) {
 	var out []*CollectedField
 	index := map[string]*CollectedField{}
-	add := func(f *Field) {
-		key := f.ResponseKey()
-		if existing, ok := index[key]; ok {
-			existing.Selections = append(existing.Selections, f.Selections...)
-			return
-		}
-		cf := &CollectedField{Key: key, Field: f, Selections: append([]Selection(nil), f.Selections...)}
-		index[key] = cf
-		out = append(out, cf)
-	}
-	var walk func([]Selection) error
-	walk = func(sels []Selection) error {
-		for _, sel := range sels {
-			switch x := sel.(type) {
-			case *Field:
-				skip, err := ex.skip(x.Directives)
-				if err != nil {
-					return err
-				}
-				if !skip {
-					add(x)
-				}
-			case *InlineFragment:
-				if !ex.typeConditionApplies(typeName, x.TypeCondition) {
-					continue
-				}
-				skip, err := ex.skip(x.Directives)
-				if err != nil {
-					return err
-				}
-				if !skip {
-					if err := walk(x.Selections); err != nil {
-						return err
-					}
-				}
-			case *FragmentSpread:
-				frag, ok := ex.fragments[x.Name]
-				if !ok {
-					return fmt.Errorf("unknown fragment %q", x.Name)
-				}
-				if !ex.typeConditionApplies(typeName, frag.TypeCondition) {
-					continue
-				}
-				skip, err := ex.skip(x.Directives)
-				if err != nil {
-					return err
-				}
-				if skip || ex.usedFrags[x.Name] {
-					continue
-				}
-				ex.usedFrags[x.Name] = true
-				err = walk(frag.Selections)
-				delete(ex.usedFrags, x.Name)
-				if err != nil {
-					return err
-				}
+	merge := func(fields []*CollectedField) error {
+		for _, cf := range fields {
+			if err := ex.charge(); err != nil {
+				return err
 			}
+			if existing, ok := index[cf.Key]; ok {
+				existing.Selections = append(existing.Selections, cf.Selections...)
+				continue
+			}
+			merged := &CollectedField{Key: cf.Key, Field: cf.Field, Selections: append([]Selection(nil), cf.Selections...)}
+			index[cf.Key] = merged
+			out = append(out, merged)
 		}
 		return nil
 	}
-	err := walk(selections)
-	return out, err
+	add := func(f *Field) error {
+		return merge([]*CollectedField{{Key: f.ResponseKey(), Field: f, Selections: f.Selections}})
+	}
+	for _, sel := range selections {
+		if err := ex.charge(); err != nil {
+			return nil, err
+		}
+		switch x := sel.(type) {
+		case *Field:
+			skip, err := ex.skip(x.Directives)
+			if err != nil {
+				return nil, err
+			}
+			if !skip {
+				if err := add(x); err != nil {
+					return nil, err
+				}
+			}
+		case *InlineFragment:
+			if !ex.typeConditionApplies(typeName, x.TypeCondition) {
+				continue
+			}
+			skip, err := ex.skip(x.Directives)
+			if err != nil {
+				return nil, err
+			}
+			if skip {
+				continue
+			}
+			fields, err := ex.flatten(typeName, x.Selections)
+			if err != nil {
+				return nil, err
+			}
+			if err := merge(fields); err != nil {
+				return nil, err
+			}
+		case *FragmentSpread:
+			frag, ok := ex.fragments[x.Name]
+			if !ok {
+				return nil, fmt.Errorf("unknown fragment %q", x.Name)
+			}
+			if !ex.typeConditionApplies(typeName, frag.TypeCondition) {
+				continue
+			}
+			skip, err := ex.skip(x.Directives)
+			if err != nil {
+				return nil, err
+			}
+			if skip {
+				continue
+			}
+			if ex.usedFrags[x.Name] {
+				ex.cycleHit = true
+				continue
+			}
+			key := typeName + "\x00" + x.Name
+			if fields, ok := ex.fragFields[key]; ok {
+				if err := merge(fields); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			ex.usedFrags[x.Name] = true
+			fields, err := ex.flatten(typeName, frag.Selections)
+			delete(ex.usedFrags, x.Name)
+			if err != nil {
+				return nil, err
+			}
+			ex.fragFields[key] = fields
+			if err := merge(fields); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
 }
 
 func (ex *executor) typeConditionApplies(typeName, condition string) bool {
@@ -371,77 +449,12 @@ func (ex *executor) fieldError(f *Field, err error) *Error {
 	return e
 }
 
-// validateSelections is the light static validation the executor needs:
-// known fields, leaf/object selection shapes and known fragments. It runs
-// before execution so a bad document never half-runs.
-func validateSelections(schema *Schema, object *Object, selections []Selection, doc *Document, seen map[string]bool) *Error {
-	for _, sel := range selections {
-		switch x := sel.(type) {
-		case *Field:
-			if x.Name == "__typename" {
-				continue
-			}
-			def := object.Field(x.Name)
-			if def == nil {
-				return errorAt(x.Pos, fmt.Sprintf("the field %q does not exist on %s", x.Name, object.Name()))
-			}
-			if def.Type.namedType() != nil {
-				if _, isScalar := def.Type.namedType().(*Scalar); isScalar {
-					if len(x.Selections) > 0 {
-						return errorAt(x.Pos, fmt.Sprintf("the field %q is a leaf and has no sub-fields", x.Name))
-					}
-					continue
-				}
-				if _, isEnum := def.Type.namedType().(*Enum); isEnum {
-					if len(x.Selections) > 0 {
-						return errorAt(x.Pos, fmt.Sprintf("the field %q is a leaf and has no sub-fields", x.Name))
-					}
-					continue
-				}
-			}
-			if len(x.Selections) == 0 {
-				return errorAt(x.Pos, fmt.Sprintf("the field %q needs a selection set", x.Name))
-			}
-			if child, ok := def.Type.namedType().(*Object); ok {
-				if err := validateSelections(schema, child, x.Selections, doc, seen); err != nil {
-					return err
-				}
-			}
-		case *InlineFragment:
-			target := object
-			if x.TypeCondition != "" {
-				t, ok := schema.Type(x.TypeCondition).(*Object)
-				if !ok {
-					return errorAt(x.Pos, fmt.Sprintf("unknown type %q", x.TypeCondition))
-				}
-				target = t
-			}
-			if err := validateSelections(schema, target, x.Selections, doc, seen); err != nil {
-				return err
-			}
-		case *FragmentSpread:
-			frag, ok := doc.Fragments[x.Name]
-			if !ok {
-				return errorAt(x.Pos, fmt.Sprintf("unknown fragment %q", x.Name))
-			}
-			if seen[x.Name] {
-				return errorAt(x.Pos, fmt.Sprintf("fragment %q spreads itself", x.Name))
-			}
-			target := object
-			if frag.TypeCondition != "" {
-				t, ok := schema.Type(frag.TypeCondition).(*Object)
-				if !ok {
-					return errorAt(frag.Pos, fmt.Sprintf("unknown type %q", frag.TypeCondition))
-				}
-				target = t
-			}
-			seen[x.Name] = true
-			err := validateSelections(schema, target, frag.Selections, doc, seen)
-			delete(seen, x.Name)
-			if err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+// codedError is an engine error carrying GraphQL extensions such as a
+// Salesforce error code; the executor copies them into the response error.
+type codedError struct {
+	message string
+	ext     map[string]any
 }
+
+func (e *codedError) Error() string              { return e.message }
+func (e *codedError) Extensions() map[string]any { return e.ext }

@@ -3,6 +3,8 @@ package graphql
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -120,6 +122,73 @@ func TestExecuteFragmentsAndDirectives(t *testing.T) {
 	}
 	if _, ok := user["name"]; ok {
 		t.Fatalf("name must be skipped: %v", user)
+	}
+}
+
+// fragmentChain is a document whose fragment F0 spreads F1 twice, F1 spreads
+// F2 twice, and so on: exponential to expand without memoization.
+func fragmentChain(levels int) string {
+	var q strings.Builder
+	q.WriteString(`{ user(id: "1") { ...F0 } }`)
+	for i := 0; i < levels; i++ {
+		fmt.Fprintf(&q, " fragment F%d on User { id ...F%d ...F%d }", i, i+1, i+1)
+	}
+	fmt.Fprintf(&q, " fragment F%d on User { name }", levels)
+	return q.String()
+}
+
+func TestExecuteFragmentChain(t *testing.T) {
+	out := run(t, testSchema(), fragmentChain(20), nil)
+	if out["errors"] != nil {
+		t.Fatalf("errors: %v", out["errors"])
+	}
+	user := out["data"].(map[string]any)["user"].(map[string]any)
+	if user["id"] != "1" || user["name"] != "Ada" {
+		t.Fatalf("user: %v", user)
+	}
+}
+
+// A lowered ceiling proves the walk is memoized: without it, the chain's
+// expansion passes 100 nodes at the first few levels.
+func TestValidationMemoizesFragments(t *testing.T) {
+	schema := testSchema()
+	doc, err := Parse(fragmentChain(20))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := &validator{schema: schema, doc: doc, seen: map[string]bool{}, done: map[string]bool{}, limit: 100}
+	if e := v.selections(schema.Query, doc.Operations[0].Selections); e != nil {
+		t.Fatalf("a repeated fragment must be validated once per type: %v", e)
+	}
+	v = &validator{schema: schema, doc: doc, seen: map[string]bool{}, done: map[string]bool{}, limit: 3}
+	e := v.selections(schema.Query, doc.Operations[0].Selections)
+	if e == nil || e.Extensions["code"] != "QUERY_TOO_COMPLEX" {
+		t.Fatalf("budget error: %v", e)
+	}
+}
+
+func TestCollectFieldsMemoizesFragments(t *testing.T) {
+	schema := testSchema()
+	doc, err := Parse(fragmentChain(20))
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := schema.Type("User").(*Object)
+	ex := newExecutor(&Context{Context: context.Background(), Schema: schema, Fragments: doc.Fragments}, doc.Fragments)
+	ex.limit = 1000
+	fields, err := ex.collectFields(user, doc.Operations[0].Selections[0].(*Field).Selections)
+	if err != nil {
+		t.Fatalf("a repeated fragment must be flattened once per type: %v", err)
+	}
+	if len(fields) != 2 || fields[0].Key != "id" || fields[1].Key != "name" {
+		t.Fatalf("fields: %+v", fields)
+	}
+	small := newExecutor(ex.ctx, doc.Fragments)
+	small.limit = 3
+	_, err = small.collectFields(user, doc.Operations[0].Selections[0].(*Field).Selections)
+	var coded Coded
+	if !errors.As(err, &coded) || coded.Extensions()["code"] != "QUERY_TOO_COMPLEX" {
+		t.Fatalf("budget error: %v", err)
 	}
 }
 

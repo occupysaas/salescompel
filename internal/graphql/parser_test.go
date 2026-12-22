@@ -134,6 +134,20 @@ func TestGraphQLParseErrors(t *testing.T) {
 	}
 }
 
+func TestParseNestingLimit(t *testing.T) {
+	parseOK(t, strings.Repeat("{ f ", 10)+strings.Repeat("}", 10))
+	for _, src := range []string{
+		strings.Repeat("{ f ", maxNesting+1) + strings.Repeat("}", maxNesting+1),
+		"{ f(a: " + strings.Repeat("[", maxNesting+1),
+		"query Q($v: " + strings.Repeat("[", maxNesting+1) + " { f }",
+	} {
+		if _, err := Parse(src); err == nil || !strings.Contains(err.Error(), "nests") {
+			t.Errorf("expected a nesting error, got %v", err)
+		}
+	}
+	parseOK(t, "{ f(a: "+strings.Repeat("[", 10)+strings.Repeat("]", 10)+") }")
+}
+
 func TestParsePositions(t *testing.T) {
 	_, err := Parse("{\n  nope\n")
 	if err == nil {

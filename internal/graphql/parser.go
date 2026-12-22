@@ -12,10 +12,27 @@ func Parse(src string) (*Document, error) {
 	return p.document()
 }
 
+// maxNesting bounds how deeply a document may nest selection sets, values and
+// type references. The executor caps field depth at five, so a few dozen
+// levels only refuses pathological documents, never a real query.
+const maxNesting = 64
+
 type parser struct {
-	lex *lexer
-	tok token
+	lex   *lexer
+	tok   token
+	depth int
 }
+
+// enter counts one nesting level and refuses a document past the limit.
+func (p *parser) enter() error {
+	p.depth++
+	if p.depth > maxNesting {
+		return p.errorf("the document nests more than %d levels deep", maxNesting)
+	}
+	return nil
+}
+
+func (p *parser) leave() { p.depth-- }
 
 func (p *parser) advance() error {
 	t, err := p.lex.next()
@@ -152,6 +169,10 @@ func (p *parser) variableDefinitions() ([]*VariableDefinition, error) {
 }
 
 func (p *parser) typeNode() (*TypeNode, error) {
+	if err := p.enter(); err != nil {
+		return nil, err
+	}
+	defer p.leave()
 	n := &TypeNode{}
 	if p.atPunct("[") {
 		if err := p.advance(); err != nil {
@@ -215,6 +236,10 @@ func (p *parser) fragment() (*FragmentDefinition, error) {
 }
 
 func (p *parser) selectionSet() ([]Selection, error) {
+	if err := p.enter(); err != nil {
+		return nil, err
+	}
+	defer p.leave()
 	if err := p.expectPunct("{"); err != nil {
 		return nil, err
 	}
@@ -351,6 +376,10 @@ func (p *parser) directives() ([]*Directive, error) {
 // value parses one input value. constant forbids variables (variable
 // defaults and fragment-level constants).
 func (p *parser) value(constant bool) (Value, error) {
+	if err := p.enter(); err != nil {
+		return nil, err
+	}
+	defer p.leave()
 	t := p.tok
 	switch t.kind {
 	case tokPunct:
