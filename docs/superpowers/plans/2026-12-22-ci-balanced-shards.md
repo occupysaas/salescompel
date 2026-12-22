@@ -18,6 +18,7 @@
 - Bin target: 720 seconds. Lanes per job: 2. Default weight of an unlisted test: 3 seconds.
 - No source file over 500 lines. Commits signed off. `npm --prefix compat/clients/node run check` passes before each push.
 - No full Go suite, acceptance or Playwright run on the local machine.
+- The branch already contains `plan-82-territories` (#174, at `434a7adc`), by maintainer request, so its tests are timed and sharded from the start. #174 reaches `main` first, through its own review and `gate`. Merge its branch again if it moves. Don't open PR 1 before #174 has merged.
 - Work in `/mnt/nvme2/code/salescompel-ci-shards`, never the shared checkout.
 
 ## Review Focus
@@ -187,8 +188,10 @@ Each brief gains `## Keeping tests fast` before `## How to start`, two to four l
 | 93, 94, 95, 96, 97, 98 | Wait on a notification, not a sleep. Replay and retention use a fake clock. |
 | 99, 100, 101, 102, 103 | Response shapes compared against one seeded tenant per file. GraphQL parsing without a database. |
 | 104, 105 | Local HTTP listeners. Schema parsing without a database. |
-| 82, 85 | Territory rules in memory. The cutover rehearsal reuses one loaded tenant for all its checks. |
+| 85 | The cutover rehearsal reuses one loaded tenant for all its checks. |
+
+Plan 82 is already built, so it gets a fix instead of advice. Look up its tests (`TestTerritory*`, `TestDeployTerritories`, `TestLoadTerritories`) in `ci/go-test-times.json`. Where cases each build their own tenant, share one through subtests and keep every assertion. Update the test list in `docs/superpowers/plans/2026-12-19-plan-82-territories.md` and `docs/compat/plan-82-territories.md` to match, and correct its "awaits review" note in `docs/paths/README.md` once #174 has merged.
 
 - [ ] **Step 1:** Read each brief and write its section from the table, adjusted to its own scope.
 - [ ] **Step 2:** `for f in <briefs>; do grep -c '^## Keeping tests fast' $f; done` prints 1 for each.
-- [ ] **Step 3:** Commit `docs: keep tests fast in the open plans`, push and open the pull request. Issues link to the briefs, so they need no edits.
+- [ ] **Step 3:** Commit `docs: keep tests fast in the open plans`, push and open the pull request. The Plan 82 test changes are their own commit, after `go test -race` passes for the touched packages. Issues link to the briefs, so they need no edits.
