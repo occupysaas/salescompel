@@ -117,7 +117,7 @@ test("native event adapters require terminal evidence and preserve failures and 
     parseGateEvents(
       "go",
       JSON.stringify({ Action: "run", Package: "p", Test: "T" }),
-      "database",
+      "go-1",
     ),
   );
   assert.throws(() => parseGateEvents("playwright", "{}", "preview"));

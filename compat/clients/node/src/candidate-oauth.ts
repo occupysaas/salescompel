@@ -54,7 +54,21 @@ const restartState = new WeakMap<
   { refresh: string; client: string; secret: string; account: string }
 >();
 
-export async function runOAuthGate(c: GateContext): Promise<ParsedResult> {
+type OAuthPart = "oauth" | "data";
+const bothParts = new WeakMap<GateContext, ParsedResult>();
+
+/**
+ * Runs the client flows of one gate. With both, one worker runs the flows of
+ * the two gates against the same users and app, and the data gate then takes
+ * its steps from that run.
+ */
+export async function runOAuthGate(
+  c: GateContext,
+  part: OAuthPart,
+  both = false,
+): Promise<ParsedResult> {
+  const earlier = bothParts.get(c);
+  if (part === "data" && earlier) return earlier;
   const input = join(c.scratch, "oauth-context.json");
   await writeFile(input, JSON.stringify({ ...c, processes: undefined }), {
     mode: 0o600,
@@ -65,7 +79,13 @@ export async function runOAuthGate(c: GateContext): Promise<ParsedResult> {
     const r = await runCommand(
       {
         executable: process.execPath,
-        argv: ["--import", "tsx", "src/candidate-oauth-worker.ts", input],
+        argv: [
+          "--import",
+          "tsx",
+          "src/candidate-oauth-worker.ts",
+          input,
+          both ? "all" : part,
+        ],
         cwd: join(ROOT, "compat/clients/node"),
         env: c.env,
         privateOutput: (stdout, stderr) => {
@@ -95,20 +115,26 @@ export async function runOAuthGate(c: GateContext): Promise<ParsedResult> {
     } catch {
       throw new Error("RESULT");
     }
-    restartState.set(c, data.restart);
+    if (part === "oauth") restartState.set(c, data.restart);
     evidenceSecrets.set(c, data.secrets);
     // These restart the candidate, which only this process owns.
     const restarted = [
-      await standaloneWorkerStep(c),
-      ...(await throttleSteps(c)),
+      ...(both || part === "data" ? [await standaloneWorkerStep(c)] : []),
+      ...(both || part === "oauth" ? await throttleSteps(c) : []),
     ];
-    return {
+    const tests = [
+      ...data.result.tests,
+      ...restarted.map((id) => ({ id, outcome: "passed" as const })),
+    ];
+    // The step lists import the client flows, which import this module.
+    const { partSteps } = await import("./candidate-acceptance-oauth-steps.ts");
+    const resultOf = (suite: OAuthPart): ParsedResult => ({
       ...data.result,
-      tests: [
-        ...data.result.tests,
-        ...restarted.map((id) => ({ id, outcome: "passed" as const })),
-      ],
-    };
+      suite,
+      tests: partSteps(tests, suite),
+    });
+    if (both) bothParts.set(c, resultOf("data"));
+    return resultOf(part);
   } finally {
     await rm(input, { force: true });
   }
@@ -194,7 +220,7 @@ export async function verifyOAuthEvidence(
   for (const name of await readdir(c.scratch)) {
     if (
       name.startsWith("command-") ||
-      /^(cli|oauth|restart)-result\.json(?:\.binding\.json)?$/.test(name)
+      /^(cli|oauth|data|restart)-result\.json(?:\.binding\.json)?$/.test(name)
     )
       check(await readFile(join(c.scratch, name), "utf8"));
   }

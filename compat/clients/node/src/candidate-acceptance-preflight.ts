@@ -1,4 +1,4 @@
-import { acceptanceBudgetMS } from "./candidate-acceptance-database.ts";
+import { acceptanceBudgetMS } from "./candidate-acceptance-go-run.ts";
 import type { GroupID } from "./candidate-acceptance-groups.ts";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";

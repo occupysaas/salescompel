@@ -19,17 +19,17 @@ import { resolve, dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { Ajv } from "ajv";
 import { ROOT } from "./versions.ts";
-import { laterOauthSteps } from "./candidate-acceptance-oauth-steps.ts";
-import { DEFAULTS_STEP } from "./candidate-limits-steps.ts";
 import {
-  databaseCoverage,
-  platformCoverage,
-} from "./candidate-acceptance-database-coverage.ts";
+  laterOauthSteps,
+  metadataFlowSteps,
+} from "./candidate-acceptance-oauth-steps.ts";
+import { DEFAULTS_STEP, limitSteps } from "./candidate-limits-steps.ts";
+import { goCoverage } from "./candidate-acceptance-go-coverage.ts";
 import {
-  isPlatformGate,
-  platformGateOf,
-  type PlatformGate,
-} from "./candidate-acceptance-platform.ts";
+  goGates,
+  isGoGate,
+  type GoGate,
+} from "./candidate-acceptance-go-shards.ts";
 import { candidateNames } from "./candidate-acceptance-names.ts";
 export { candidateNames };
 export {
@@ -47,15 +47,12 @@ export interface ParsedResult {
   exitCode: number | null;
   tests: { id: string; outcome: "passed" | "failed" | "skipped" }[];
 }
-const platformCoverageOf = (gate: PlatformGate) =>
-  platformCoverage.filter((name) => platformGateOf(name) === gate);
 export const requiredCoverage: Record<GateID, readonly string[]> = {
   bindings: ["bindings/source", "bindings/tools", "bindings/artifacts"],
-  database: databaseCoverage,
-  "platform-1": platformCoverageOf("platform-1"),
-  "platform-2": platformCoverageOf("platform-2"),
-  "platform-3": platformCoverageOf("platform-3"),
-  "platform-4": platformCoverageOf("platform-4"),
+  ...(Object.fromEntries(goGates.map((g) => [g, goCoverage(g)])) as Record<
+    GoGate,
+    string[]
+  >),
   lab: [
     "core.test.ts::configuration blocks missing credentials/version/ack and unsafe endpoint",
     "preflight.test.ts::repository validates offline with explicit observation coverage",
@@ -147,7 +144,8 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "quotes/jsforce-lines",
     "quotes/cli-sync",
     "quotes/python-mirror",
-    ...laterOauthSteps,
+    ...metadataFlowSteps,
+    ...limitSteps,
     "search/admin",
     "search/restricted",
     "search/security",
@@ -159,6 +157,7 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "reports/folders",
     "reports/broken-filter",
   ],
+  data: laterOauthSteps,
   schema: [
     "schema/provision",
     "schema/jsforce-discover",
@@ -263,7 +262,7 @@ export function assessCoverage(
     allowed =
       id === "lab"
         ? candidateNames
-        : isPlatformGate(id)
+        : isGoGate(id)
           ? ["TestSearchPerformance", "TestReportPerformance"]
           : [],
     seen = new Set<string>();
@@ -271,7 +270,7 @@ export function assessCoverage(
     r.complete &&
     r.exitCode === 0 &&
     r.suite === id &&
-    (r.tests.length > 0 || (isPlatformGate(id) && expected.length === 0));
+    (r.tests.length > 0 || (isGoGate(id) && expected.length === 0));
   for (const t of r.tests) {
     if (seen.has(t.id) || !["passed", "failed", "skipped"].includes(t.outcome))
       valid = false;

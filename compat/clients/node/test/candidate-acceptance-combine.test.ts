@@ -260,7 +260,7 @@ test("combine CLI publishes passed, failed and blocked reports with correct exit
     let inputs = allGroups();
     if (outcome === "blocked") inputs = inputs.slice(1);
     if (outcome === "failed") {
-      inputs[0].gates.find((g) => g.id === "database")!.outcome = "failed";
+      inputs[0].gates.find((g) => g.id === "go-1")!.outcome = "failed";
       inputs[0] = aggregateReport(inputs[0]);
     }
     const files = inputs.map((_, i) => join(dir, `${outcome}-${i}.json`));
@@ -409,16 +409,13 @@ test("combine CLI explains rejections without exposing untrusted values", async 
 
 test("empty preflight bindings cannot promote passed gates into full acceptance", () => {
   const inputs = allGroups();
-  inputs[0].bindings = newReport("a".repeat(24), "group", "database").bindings;
+  inputs[0].bindings = newReport("a".repeat(24), "group", "go-1").bindings;
   inputs[0] = aggregateReport(inputs[0]);
   assert.equal(inputs[0].outcome, "blocked");
   const combined = combineGroupReports(inputs);
   assert.equal(combined.outcome, "blocked");
   assert.equal(combined.acceptanceEligible, false);
-  assert.equal(
-    combined.gates.find((g) => g.id === "database")!.outcome,
-    "blocked",
-  );
+  assert.equal(combined.gates.find((g) => g.id === "go-1")!.outcome, "blocked");
   assert.deepEqual(combined.bindings, inputs[1].bindings);
   validateAcceptanceReport(combined);
 });

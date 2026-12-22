@@ -22,7 +22,7 @@ import {
   flowViews,
   type Sf,
 } from "../src/candidate-flow-steps.ts";
-import { laterOauthSteps } from "../src/candidate-acceptance-oauth-steps.ts";
+import { metadataFlowSteps } from "../src/candidate-acceptance-oauth-steps.ts";
 import { requiredCoverage } from "../src/candidate-acceptance-contract.ts";
 
 type Row = Record<string, any>;
@@ -43,9 +43,12 @@ test("flows/* are required oauth coverage after the roll-up step", () => {
     "flows/failure-log",
     "flows/screen-run",
   ]);
-  const at = laterOauthSteps.indexOf("flows/versions-roundtrip");
-  assert.equal(laterOauthSteps[at - 1], "rollup-summary/calculated");
-  assert.deepEqual(laterOauthSteps.slice(at, at + flowSteps.length), flowSteps);
+  const at = metadataFlowSteps.indexOf("flows/versions-roundtrip");
+  assert.equal(metadataFlowSteps[at - 1], "rollup-summary/calculated");
+  assert.deepEqual(
+    metadataFlowSteps.slice(at, at + flowSteps.length),
+    flowSteps,
+  );
   for (const step of flowSteps)
     assert.ok(requiredCoverage.oauth.includes(step), step);
 });

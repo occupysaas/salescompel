@@ -9,7 +9,7 @@ import {
   workflowNames,
   workflowSteps,
 } from "../src/candidate-workflow-steps.ts";
-import { laterOauthSteps } from "../src/candidate-acceptance-oauth-steps.ts";
+import { metadataFlowSteps } from "../src/candidate-acceptance-oauth-steps.ts";
 import { requiredCoverage } from "../src/candidate-acceptance-contract.ts";
 
 const RECORD = "006000000000001AAA";
@@ -18,8 +18,8 @@ const CREATED = "2026-12-19T10:00:00.000+0000";
 
 test("workflow/rule is required oauth coverage after the assignment steps", () => {
   assert.deepEqual(workflowSteps, ["workflow/rule"]);
-  const at = laterOauthSteps.indexOf("workflow/rule");
-  assert.equal(laterOauthSteps[at - 1], "assignment/queue-warning");
+  const at = metadataFlowSteps.indexOf("workflow/rule");
+  assert.equal(metadataFlowSteps[at - 1], "assignment/queue-warning");
   assert.ok(requiredCoverage.oauth.includes("workflow/rule"));
 });
 

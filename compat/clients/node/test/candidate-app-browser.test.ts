@@ -38,10 +38,9 @@ test("application acceptance requires every locale, security check and accessibi
   assert.ok(!requiredCoverage.web.some((id) => id.startsWith("preview-store")));
 });
 
-test("acceptance database tests serialize packages", async () => {
-  const { databaseTestArgs } =
-    await import("../src/candidate-acceptance-database.ts");
-  const args = databaseTestArgs(["."]);
+test("acceptance Go tests serialize packages", async () => {
+  const { goTestArgs } = await import("../src/candidate-acceptance-go-run.ts");
+  const args = goTestArgs(["."], ["TestFresh"]);
   assert.equal(args[args.indexOf("-p") + 1], "1");
 });
 

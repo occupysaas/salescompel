@@ -108,7 +108,7 @@ jobs:
     needs: select
     if: ${{ fromJSON(needs.select.outputs.selection).Groups[0] != null }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (matrix.group == 'database' || startsWith(matrix.group, 'platform-')) && 130 || 45 }}
+    timeout-minutes: ${{ startsWith(matrix.group, 'go-') && 130 || 45 }}
     strategy:
       fail-fast: false
       matrix:
@@ -128,6 +128,7 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:local-test-only@127.0.0.1:5432/salescompel?sslmode=disable
       CANDIDATE_DISPOSABLE: 'yes'
       SC_GO_PACKAGES: ${{ !fromJSON(needs.select.outputs.selection).Full && join(fromJSON(needs.select.outputs.selection).GoPackages, ' ') || '' }}
+      SC_GO_SHARDS: ${{ fromJSON(needs.select.outputs.selection).GoShards || '' }}
       SC_GO_SKIP: ${{ fromJSON(needs.select.outputs.selection).SkipGo }}
       SC_PLAYWRIGHT_SKIP: ${{ fromJSON(needs.select.outputs.selection).SkipPlaywright }}
     steps:
@@ -154,13 +155,13 @@ jobs:
       - name: Drop unused Microsoft apt source
         run: |
           grep -rlZ packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null | xargs -0r sudo rm -f
-      - name: Install Chromium and apt dependencies
-        run: |
-          for i in 1 2; do
-            npm --prefix web exec -- playwright install --with-deps chromium && break
-            if [ "$i" = 2 ]; then exit 1; fi
-            sleep 30
-          done
+      - name: Cache Chromium
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - name: Install Chromium
+        run: scripts/ci-install-chromium.sh
       - run: |
           python -m venv compat/clients/python/.venv
           compat/clients/python/.venv/bin/pip install -r compat/clients/python/requirements.lock
@@ -173,7 +174,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: acceptance-${{ matrix.group }}
-          path: ${{ runner.temp }}/acceptance-${{ matrix.group }}.json
+          path: |
+            ${{ runner.temp }}/acceptance-${{ matrix.group }}.json
+            ${{ runner.temp }}/go-times-acceptance-${{ matrix.group }}.json
           if-no-files-found: warn
   gate:
     if: always()
