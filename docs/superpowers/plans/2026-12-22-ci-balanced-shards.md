@@ -10,6 +10,13 @@
 
 **Spec:** [2026-12-22-ci-balanced-shards-design.md](../specs/2026-12-22-ci-balanced-shards-design.md)
 
+**Changed while building:** a lane aims for 450 seconds on a fast runner, not
+720, because two lanes on one CI runner take 1.3 to 2.1 times as long. An
+unlisted test is hashed, with no default weight. A package without times counts
+10 seconds. The times files are named `go-times-acceptance-<group>.json`. The
+metadata flows stay in `oauth`. Plan 82's tests keep their own tenants, because
+sharing one saved no time.
+
 ## Global Constraints
 
 - No test, required coverage or `-race` run is dropped. Every listed test belongs to exactly one bin and must report a result.

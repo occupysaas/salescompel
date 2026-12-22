@@ -102,7 +102,7 @@ func TestGoShardsFollowSelectedTime(t *testing.T) {
 		shards int
 	}{
 		{"a/x.go", 1},    // 100 seconds
-		{"b/x.go", 3},    // 3,100 seconds, 1,440 a shard
+		{"b/x.go", 4},    // 3,100 seconds, 900 a shard
 		{"c/x.go", 5},    // never more than the full suite's count
 		{"docs/x.md", 0}, // nothing to run
 		{"web/src/x.ts", 0},

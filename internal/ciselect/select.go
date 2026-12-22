@@ -126,8 +126,8 @@ func Select(changed []string, graph map[string][]string, base Inputs) (Selection
 	return s, nil
 }
 
-// A shard runs two bins of 720 seconds at once (candidate-acceptance-go-times.ts).
-const shardSeconds = 2 * 720
+// A shard runs two bins of 450 seconds at once (candidate-acceptance-go-times.ts).
+const shardSeconds = 2 * 450
 
 // A package missing from the times is new or has no tests.
 const unknownPackageSeconds = 10

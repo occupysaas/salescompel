@@ -28,15 +28,18 @@ Nightly run 51089345017 and pull request run 51124048260, 2026-12-22:
 
 1. **Balanced Go shards.** `database` and `platform-*` become `go-1` to
    `go-N`. A checked-in timings file gives each top-level test a weight. A
-   test missing from it gets a default weight, so new tests need no
-   entry. Tests are packed by weight, aiming for 12 minutes a job, and N
-   follows from the total. Every listed test belongs to exactly one shard and
+   test missing from it is placed by a hash of its name, so new tests need
+   no entry. Tests are packed by weight, aiming for 10 to 15 minutes of
+   testing a job, and N follows from the total. Refreshing the file corrects
+   for each runner's speed, because runners differ by a factor of two. Every listed test belongs to exactly one shard and
    must report a result. Each job runs two test processes, each with its own
    database.
 2. **api in two.** Two groups, each with its own server and database. The
-   restart checks stay with the OAuth and schema state they verify. Chromium
-   comes from a cache in every group, because preflight launches it and the
-   combined report compares its version. apt runs only if the launch fails.
+   restart checks stay with the OAuth and schema state they verify. Every
+   group needs Chromium, because preflight launches it and the combined
+   report compares its version. apt, the slow part, runs only if the launch
+   fails. Later pushes to a pull request take the browser from a cache. The
+   nightly run uses no caches.
 3. **Catalog load.** `LoadSnapshot` reads all fields in one query, with the
    same result and errors.
 4. **Open plans.** AGENTS.md gains guidance on keeping tests fast, and each

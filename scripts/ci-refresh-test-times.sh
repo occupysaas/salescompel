@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Rewrites ci/go-test-times.json from a green run that ran every Go test (a
-# full suite, or a platform run with full-ci). Usage:
+# Rewrites ci/go-test-times.json from a green run that ran every Go group (a
+# full suite, or a platform run with full-ci). The times are corrected for each
+# runner's speed, using the times already in the file. Usage:
 #   scripts/ci-refresh-test-times.sh <run-id>
 set -euo pipefail
 cd "$(dirname "$0")/.."

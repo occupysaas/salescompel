@@ -5,9 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   assessCoverage,
-  validateAcceptanceReport,
   newReport,
-  aggregateReport,
   requiredCoverage,
 } from "../src/candidate-acceptance-contract.ts";
 
@@ -203,18 +201,11 @@ test("top-level Go test names are unique across packages", async () => {
   assert.deepEqual(repeats, []);
 });
 
-test("every required Go test has a recorded time", () => {
-  const missing = Object.entries(goCoverageByPackage).flatMap(([pkg, names]) =>
-    names.map((n) => `${pkg} ${n}`).filter((key) => !(key in goTimes.tests)),
-  );
-  assert.deepEqual(missing, []);
-});
-
 const platform = "salescompel/internal/platform";
 const soql = "salescompel/internal/soql";
 const listing: Record<string, string[]> = {
   [platform]: Array.from({ length: 400 }, (_, i) => `TestFake${i}`),
-  [soql]: ["TestSoqlA", "TestSoqlB", "ExampleSoql", "FuzzSoql"],
+  [soql]: ["TestSoqlA", "TestSoqlÜber", "ExampleSoql", "FuzzSoql"],
   "salescompel/internal/brandnew": ["TestBrandNew"],
   "salescompel/internal/empty": [],
 };

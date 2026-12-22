@@ -63,7 +63,7 @@ export function listedTests(text: string): { pkg: string; name: string }[] {
   const out: { pkg: string; name: string }[] = [];
   let names: string[] = [];
   for (const line of text.split("\n")) {
-    if (/^(Test|Example|Fuzz)\w*$/.test(line)) names.push(line);
+    if (/^(Test|Example|Fuzz)[\p{L}\p{N}_]*$/u.test(line)) names.push(line);
     const pkg = line.match(/^ok\s+(\S+)/)?.[1];
     if (!pkg) continue;
     out.push(...names.map((name) => ({ pkg, name })));
