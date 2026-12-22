@@ -85,7 +85,7 @@ async function save(asCopy = false) { const id = await state.save(asCopy, asCopy
           <h2>{{ t('analytics.filters') }}</h2>
           <template v-for="(row, index) in state.definition.filters" :key="index">
             <p v-if="state.isHidden(row.field)">{{ t('analytics.hiddenField') }}</p>
-            <FilterRow v-else :model-value="row" :fields="[]" :selected-field="field(row.field) ? filterField(field(row.field)!) : undefined" :index="index" :disabled="locked" @update:model-value="state.updateFilter(index, $event)" @remove="state.removePart('filters', index)" />
+            <FilterRow v-else :object="state.definition.object" :model-value="row" :fields="[]" :selected-field="field(row.field) ? filterField(field(row.field)!) : undefined" :index="index" :disabled="locked" @update:model-value="state.updateFilter(index, $event)" @remove="state.removePart('filters', index)" />
           </template>
           <FieldPicker v-model="filter" :fields="state.fields" :label="t('analytics.filter')" :disabled="!state.canAddFilter" />
           <button type="button" :disabled="!state.canAddFilter || !filter" @click="state.addFilter(filter)">{{ t('analytics.addFilter') }}</button>

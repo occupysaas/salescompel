@@ -43,16 +43,26 @@ func generate(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.FilePropert
 	if isFlowType(p.Type) {
 		return flowContent(ctx, tx, p)
 	}
+	if p.Type == "EmailTemplate" {
+		return emailContent(ctx, tx, tenant, p)
+	}
 	if isLeadRules(p.Type, p.FullName) {
 		return assignmentContent(ctx, tx, tenant, p)
 	}
 	var raw []byte
-	err := tx.QueryRow(ctx, "select content from sc_setup.metadata_components where tenant_id=$1 and type=$2 and full_name=$3", tenant, p.Type, p.FullName).Scan(&raw)
-	if err == nil && childTags[p.Type] == "" {
-		return raw, nil
+	kinds := []string{p.Type}
+	if p.Type == "MatchingRule" || p.Type == "MatchingRules" {
+		kinds = matchingTypes // one file per object, under either name
 	}
+	err := tx.QueryRow(ctx, "select content from sc_setup.metadata_components where tenant_id=$1 and type=any($2) and full_name=$3 order by modified_at desc limit 1", tenant, kinds, p.FullName).Scan(&raw)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
+	}
+	if content, ok, e := ruleContent(p.Type, p.FullName, raw); ok || e != nil {
+		return content, e
+	}
+	if err == nil && childTags[p.Type] == "" {
+		return raw, nil
 	}
 	kind, name := p.Type, p.FullName
 	if childTags[kind] != "" {

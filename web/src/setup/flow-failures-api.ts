@@ -4,7 +4,7 @@ import { api } from '../api.ts';
 import type { Request } from './flows-api.ts';
 
 /** What started the interview; email-delivery is an email of the flow that could not be sent. */
-export const SOURCES = ['api', 'before-save', 'after-save', 'scheduled-path', 'schedule', 'screen', 'email-delivery'] as const;
+export const SOURCES = ['api', 'before-save', 'after-save', 'before-delete', 'scheduled-path', 'schedule', 'screen', 'email-delivery'] as const;
 /** What became of the error email; '' when none was queued. */
 export const EMAIL_STATUSES = ['', 'queued', 'off', 'no-recipient', 'capped'] as const;
 

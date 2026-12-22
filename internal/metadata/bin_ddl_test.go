@@ -124,7 +124,12 @@ func TestBinTablesMatchLive(t *testing.T) {
 		if foreign != 0 || tenantKey != 1 || unique != 0 || checks != 0 || indexes != 2 || !rls || !force {
 			t.Fatalf("%s bin constraints: fk=%d tenant fk=%d unique=%d checks=%d indexes=%d rls=%v/%v", o.Name, foreign, tenantKey, unique, checks, indexes, rls, force)
 		}
-		if !reflect.DeepEqual(notNull, []string{"delete_root", "deleted_by_id", "deleted_date", "id", "tenant_id"}) {
+		wantNotNull := []string{"delete_root", "deleted_by_id", "deleted_date", "id", "tenant_id"}
+		if o.Name == "Account" || o.Name == "Contact" {
+			wantNotNull = append(wantNotNull, "is_person_account")
+			sort.Strings(wantNotNull)
+		}
+		if !reflect.DeepEqual(notNull, wantNotNull) {
 			t.Fatalf("%s bin NOT NULL columns %v", o.Name, notNull)
 		}
 		if e = OwnerTx(ctx, p, tenant, func(tx pgx.Tx) error {

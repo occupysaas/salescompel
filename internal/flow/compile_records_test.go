@@ -122,7 +122,7 @@ func TestActiveAndListActive(t *testing.T) {
 	registerTypeForTest(t, "Workflow", "")
 	for name, xml := range map[string]string{
 		"Triggered": "<Flow><processType>AutoLaunchedFlow</processType><start><object>Account</object><recordTriggerType>Update</recordTriggerType><triggerType>RecordAfterSave</triggerType></start></Flow>",
-		"Legacy":    "<Flow><processType>Workflow</processType><start/></Flow>",
+		"Legacy":    pbFile("onAllChanges", "current", "prior", pbStart, pbFirst, false),
 	} {
 		if _, _, err := AddVersion(ctx, tx, name, []byte(xml), "user"); err != nil {
 			t.Fatal(err)

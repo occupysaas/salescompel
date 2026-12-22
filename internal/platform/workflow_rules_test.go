@@ -426,3 +426,36 @@ func TestWorkflowTablesSafe(t *testing.T) {
 	}
 	store.Close()
 }
+
+func installReviewWorkflow(t *testing.T, f readFixture, obj, rule string) {
+	t.Helper()
+	ctx := t.Context()
+	set, err := workflow.Parse(obj, []byte(`<Workflow><fieldUpdates><fullName>Reviewed</fullName><field>Description</field><operation>Literal</operation><literalValue>Reviewed</literalValue></fieldUpdates>`+rule+`</Workflow>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = metadata.OwnerTx(ctx, f.s.pool, f.tenant, func(tx pgx.Tx) error {
+		if err := workflow.Merge(ctx, tx, set, f.user); err != nil {
+			return err
+		}
+		stored, err := workflow.Load(ctx, tx, obj)
+		if err != nil {
+			return err
+		}
+		return workflow.SetActive(ctx, tx, stored.Rules[0].ID, true)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOpportunityWorkflowRecordType(t *testing.T) {
+	f := newWriteFixture(t)
+	rt := rtFixture(t, f.readFixture, "Opportunity", true, true, false)
+	f.sqlAs("UPDATE sc_setup.record_types SET name='Renewal Deal' WHERE tenant_id=$1 AND id=$2", f.tenant, rt)
+	installReviewWorkflow(t, f.readFixture, "Opportunity", `<rules><fullName>Type</fullName><active>true</active><triggerType>onCreateOnly</triggerType><criteriaItems><field>Opportunity.RecordTypeId</field><operation>equals</operation><value>New Deal, renewal DEAL</value></criteriaItems><actions><type>FieldUpdate</type><name>Reviewed</name></actions></rules>`)
+	id := f.created("Opportunity", `{"Name":"Deal","StageName":"Prospecting","CloseDate":"2030-01-01","RecordTypeId":"`+rt+`"}`)
+	if got := f.one("SELECT Description FROM Opportunity WHERE Id='"+id+"'", "Description"); got != "Reviewed" {
+		t.Fatal(got)
+	}
+}

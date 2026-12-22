@@ -168,3 +168,22 @@ func TestEmailSimpleBatchAfterContextEnds(t *testing.T) {
 		t.Errorf("logged %d messages, want 1", m)
 	}
 }
+
+type uncertainRelay struct{}
+
+func (uncertainRelay) Enabled() bool { return true }
+func (uncertainRelay) Send(context.Context, mail.Message) error {
+	return errors.New("lost final reply")
+}
+func TestEmailSimpleUncertainKeepsLogAndCharge(t *testing.T) {
+	f := newEmailFixture(t)
+	in := basicEmail()
+	in.Log, in.RelatedID = true, f.account
+	now := time.Now()
+	if e := f.s.SendEmail(t.Context(), Principal{Tenant: f.tenant, User: f.user}, uncertainRelay{}, in, now); e != nil {
+		t.Fatal(e)
+	}
+	if m, _, k := f.counts(); m != 1 || k != 1 || f.emailUsed(now) != int64(len(in.To)) {
+		t.Fatal("uncertain delivery lost its log or charge")
+	}
+}

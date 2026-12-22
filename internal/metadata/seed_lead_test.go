@@ -24,9 +24,9 @@ func TestLeadSeed(t *testing.T) {
 	for _, f := range lead.Fields {
 		fields[f.Name] = f
 	}
-	// 28 Lead fields plus the six audit fields (Plan 30).
-	if len(fields) != 34 {
-		t.Fatalf("fields=%d want 34", len(fields))
+	// 31 Lead fields (three of them Plan 80's) plus the six audit fields (Plan 30).
+	if len(fields) != 37 {
+		t.Fatalf("fields=%d want 37", len(fields))
 	}
 	for _, tc := range []struct {
 		name, typ string
@@ -39,6 +39,7 @@ func TestLeadSeed(t *testing.T) {
 		{"State", "string", 80}, {"PostalCode", "string", 20}, {"Country", "string", 80}, {"Description", "textarea", 32000},
 		{"OwnerId", "reference", 18}, {"IsConverted", "boolean", 0}, {"ConvertedDate", "date", 0},
 		{"ConvertedAccountId", "reference", 18}, {"ConvertedContactId", "reference", 18}, {"ConvertedOpportunityId", "reference", 18}, {"Id", "id", 0},
+		{"HasOptedOutOfEmail", "boolean", 0}, {"EmailBouncedDate", "datetime", 0}, {"EmailBouncedReason", "string", 255},
 	} {
 		f, ok := fields[tc.name]
 		if !ok || f.Type != tc.typ || f.Length != tc.length {

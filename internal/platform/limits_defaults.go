@@ -63,7 +63,7 @@ var limitDefaults = []struct {
 	{"HourlyShortTermIdMapping", 100000},
 	{"HourlySyncReportRuns", 500},
 	{"HourlyTimeBasedWorkflow", 1000},
-	{"MassEmail", 10},
+	{"MassEmail", DefaultDailyMassEmails},
 	{"MaxContentDocumentsLimit", 30000000},
 	{"MonthlyEinsteinDiscoveryStoryCreation", 500},
 	{"Package2VersionCreates", 6},

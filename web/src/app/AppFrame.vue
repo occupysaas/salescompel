@@ -10,7 +10,7 @@ import LoadingSpinner from "./LoadingSpinner.vue";
 import "./app.css";
 import GlobalSearch from "../search/GlobalSearch.vue";
 import NavItem from "./NavItem.vue";
-import { navigation as inventory, liveNavigation, setupNavigation } from "./navigation";
+import { navigation as inventory, forecastNavigation, liveNavigation, setupNavigation } from "./navigation";
 import { setupAllowed, checkSetupAccess } from "../setup/setup-access";
 import { layers, pageRoute, detailRoute } from "./route-modal";
 import { isModal, type RouteLike } from "./modal-layers";
@@ -18,6 +18,7 @@ const route = useRoute(),
   router = useRouter();
 const navigation = computed(() => liveNavigation(inventory, objects.value));
 const setupItem = computed(() => setupNavigation(setupAllowed.value));
+const forecastItem = computed(() => forecastNavigation(objects.value));
 onMounted(() => { void checkSetupAccess(); });
 // The page stays mounted under any modal routes; modals render after it.
 const page = computed(() => (layers.value ? pageRoute.value : route));
@@ -136,7 +137,9 @@ async function logout() {
             aria-controls="app-nav"
             :aria-label="t('app.hideNavigation')"
             @click="setSidebar(true)"
-          >‹</button>
+          ><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4v16 M21 12H9 M15 6l-6 6 6 6" />
+          </svg></button>
         </div>
         <nav :aria-label="t('preview.navigation')" :aria-busy="catalogLoading">
           <LoadingSpinner v-if="catalogLoading" inline />
@@ -146,6 +149,7 @@ async function logout() {
               :key="item.key"
               :item="item"
             />
+            <NavItem v-if="forecastItem" :item="forecastItem" />
             <NavItem v-if="setupItem" :item="setupItem" />
           </ul>
         </nav>

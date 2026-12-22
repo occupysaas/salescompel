@@ -273,12 +273,66 @@ func manifest() []change {
 	}
 	sum38 := sha256.Sum256(sql38)
 	m = append(m, change{Entry{38, "flow interviews", hex.EncodeToString(sum38[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql38)); return err }})
-	sql39, err := sources.ReadFile("migrations/0039_territories.sql")
+	sql39, err := sources.ReadFile("migrations/0039_email_templates.sql")
+	if err != nil {
+		panic("migration: embedded 0039_email_templates.sql unreadable")
+	}
+	sum39 := sha256.Sum256(sql39)
+	m = append(m, change{Entry{39, "email templates", hex.EncodeToString(sum39[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, e := tx.Exec(ctx, string(sql39)); return e }})
+	sql40, err := sources.ReadFile("migrations/0040_flow_delete_source.sql")
 	if err != nil {
 		panic(err)
 	}
-	sum39 := sha256.Sum256(sql39)
-	m = append(m, change{Entry{39, "territories", hex.EncodeToString(sum39[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql39)); return err }})
+	sum40 := sha256.Sum256(sql40)
+	m = append(m, change{Entry{40, "flow delete source", hex.EncodeToString(sum40[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql40)); return err }})
+	sql41, err := sources.ReadFile("migrations/0041_flow_screen_source.sql")
+	if err != nil {
+		panic("migration: embedded 0041_flow_screen_source.sql unreadable")
+	}
+	sum41 := sha256.Sum256(sql41)
+	m = append(m, change{Entry{41, "flow screen source", hex.EncodeToString(sum41[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql41)); return err }})
+	sql42, err := sources.ReadFile("migrations/0042_process_items.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum42 := sha256.Sum256(sql42)
+	m = append(m, change{Entry{42, "process items", hex.EncodeToString(sum42[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql42)); return err }})
+	sql43, err := sources.ReadFile("migrations/0043_person_accounts.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum43 := sha256.Sum256(sql43)
+	m = append(m, change{Entry{43, "person accounts", hex.EncodeToString(sum43[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql43)); return err }})
+	sql44, err := sources.ReadFile("migrations/0044_approval_processes.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum44 := sha256.Sum256(sql44)
+	m = append(m, change{Entry{44, "approval processes", hex.EncodeToString(sum44[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql44)); return err }})
+	sql45, err := sources.ReadFile("migrations/0045_load_written_at.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum45 := sha256.Sum256(sql45)
+	m = append(m, change{Entry{45, "load written at", hex.EncodeToString(sum45[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql45)); return err }})
+	sql46, err := sources.ReadFile("migrations/0046_email_deliverability.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum46 := sha256.Sum256(sql46)
+	m = append(m, change{Entry{46, "email deliverability", hex.EncodeToString(sum46[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql46)); return err }})
+	sql47, err := sources.ReadFile("migrations/0047_forecasting.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum47 := sha256.Sum256(sql47)
+	m = append(m, change{Entry{47, "forecasting", hex.EncodeToString(sum47[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql47)); return err }})
+	sql48, err := sources.ReadFile("migrations/0048_territories.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum48 := sha256.Sum256(sql48)
+	m = append(m, change{Entry{48, "territories", hex.EncodeToString(sum48[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql48)); return err }})
 	return m
 
 }
@@ -311,15 +365,17 @@ func history(ctx context.Context, db interface {
 }
 
 // historicalChecksums lists pre-fix checksums for migrations whose SQL later
-// gained a guard skipping tenants without a catalog (#47). Databases that
-// already applied those versions keep passing CheckHead and Up without
-// rewriting sc_control.schema_migrations.
+// gained a guard skipping tenants without a catalog (#47) or, for 40, the
+// 'screen' source it had dropped. Databases that already applied those
+// versions keep passing CheckHead and Up without rewriting
+// sc_control.schema_migrations.
 var historicalChecksums = map[int64][]string{
 	7:  {"bdcc4cb24b54a61b64ce77bc36ed521427ab7300c4a436b3d54c4362d417fa8d"},
 	8:  {"0e3af41845e4f421a789ff34994c9bd44c6a88dfe84a13c12d9efb4302e8f935"},
 	10: {"59f09ce71f373809f37fcd1608feabbe7d2a8bb9e38cdeed13fa7eb3a60b1b21"},
 	11: {"f0dfabbe874322c22cededcb16abe13d62ce02e585141535aeb39408fafd0c1c"},
 	15: {"df2d454fc051b96ead56599eb5676c003362a2a1f49ae8ff415428990d84dc82"},
+	40: {"e9e2ead52272d92e3c4511c2d2246ed8dd0d3dabbeab038b71e2d7b3d9bb940c"},
 }
 
 func checksumMatches(version int64, recorded, current string) bool {

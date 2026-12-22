@@ -189,7 +189,7 @@ BEGIN
   SELECT o.api_name||' ('||o.prefix||')' INTO clash FROM sc_catalog.objects o
    WHERE o.tenant_id=tid AND o.prefix IN ('0MA','0M5','0MI','0R0','0R1','0OH','0OL','0OK') ORDER BY o.api_name LIMIT 1;
   IF FOUND THEN
-   RAISE EXCEPTION 'migration 37: tenant % has object % with a key prefix the territory objects need; change that object''s prefix first',tid,clash;
+   RAISE EXCEPTION 'migration 48: tenant % has object % with a key prefix the territory objects need; change that object''s prefix first',tid,clash;
   END IF;
   INSERT INTO sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix,searchable)
    VALUES(md5('object:'||tid||':Territory2Model'),tid,'Territory2Model','Territory Model','Territory Models',true,'sc_setup','territory2_models','0MA',false);

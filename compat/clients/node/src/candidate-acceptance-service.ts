@@ -10,6 +10,12 @@ import {
 import { candidateRequest } from "./candidate-acceptance-fixtures.ts";
 import { defaultsStep, serveFlags } from "./candidate-limits-steps.ts";
 import { startSmtpSink, type SmtpSink } from "./smtp-sink.ts";
+import { randomBytes } from "node:crypto";
+import {
+  ACCEPTANCE_BOUNCE_ADDRESS,
+  startPop3Stub,
+  type Pop3Stub,
+} from "./pop3-stub.ts";
 export type OwnedService = ReturnType<typeof spawnOwned>;
 export async function prepareCandidate(c: GateContext) {
   const run = async (executable: string, argv: string[], env = c.env) => {
@@ -140,9 +146,34 @@ export async function acceptanceSmtpSink(c: GateContext): Promise<SmtpSink> {
   }
   return sink;
 }
+// One POP3 stub per run is the bounce mailbox the candidate polls (Plan 80).
+// It outlives server restarts and stops with the sink. Steps drop delivery
+// reports into the directory in SALESCOMPEL_ACCEPTANCE_POP3_DIR; the password
+// is the run's own and goes only to the candidate.
+const mailboxes = new WeakMap<
+  GateContext,
+  { stub: Pop3Stub; password: string }
+>();
+export async function acceptanceBounceMailbox(c: GateContext) {
+  let box = mailboxes.get(c);
+  if (!box) {
+    const password = randomBytes(18).toString("hex");
+    const stub = await startPop3Stub({
+      user: "bounces",
+      password,
+      dir: join(c.scratch, "pop3"),
+    });
+    box = { stub, password };
+    mailboxes.set(c, box);
+    c.env.SALESCOMPEL_ACCEPTANCE_POP3_DIR = stub.dir;
+  }
+  return box;
+}
 export async function stopAcceptanceSmtpSink(c: GateContext) {
   await sinks.get(c)?.close();
   sinks.delete(c);
+  await mailboxes.get(c)?.stub.close();
+  mailboxes.delete(c);
 }
 /** Starts `serve` with its defaults and the run's sign-in budget, plus `flags`. */
 export async function startCandidate(
@@ -153,6 +184,7 @@ export async function startCandidate(
   await availablePort(c.port);
   const worker = startMetadataWorker(c);
   const sink = await acceptanceSmtpSink(c);
+  const mailbox = await acceptanceBounceMailbox(c);
   const owned = spawnOwned(
     {
       executable: c.binary,
@@ -171,7 +203,15 @@ export async function startCandidate(
         join(ROOT, "web/dist"),
       ],
       cwd: ROOT,
-      env: { ...recordRuntimeEnvironment(c), SALESCOMPEL_SMTP_URL: sink.url },
+      // With a bounce mailbox, tracked mail leaves with a one-time return
+      // address below ACCEPTANCE_BOUNCE_ADDRESS (D80-08, D80-09).
+      env: {
+        ...recordRuntimeEnvironment(c),
+        SALESCOMPEL_SMTP_URL: sink.url,
+        SALESCOMPEL_BOUNCE_ADDRESS: ACCEPTANCE_BOUNCE_ADDRESS,
+        SALESCOMPEL_BOUNCE_MAILBOX_URL: mailbox.stub.url,
+        SALESCOMPEL_BOUNCE_MAILBOX_PASSWORD: mailbox.password,
+      },
     },
     c.processes,
     "bindings",

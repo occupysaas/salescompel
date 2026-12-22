@@ -1,0 +1,2 @@
+<p>Hello {!Contact.FirstName},</p>
+<p>this acceptance note is about <b>{!Account.Name}</b>.</p>

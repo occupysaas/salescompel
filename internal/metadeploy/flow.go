@@ -23,6 +23,9 @@ type flowState struct {
 	versions map[int][]byte
 	active   int // 0: none
 	file     []byte
+	// waiting counts, by version, the scheduled actions of a process that
+	// haven't run. Such a version can't be deleted or replaced.
+	waiting map[int]int
 }
 
 func (st *flowState) has(n int) bool {
@@ -55,8 +58,15 @@ func (s *Snapshot) flowState(ctx context.Context, name string) (*flowState, erro
 	if d.ActiveVersion != nil {
 		st.active = *d.ActiveVersion
 	}
+	process := false
 	for _, v := range vs {
 		st.versions[v.Number] = v.Content
+		process = process || v.ProcessType == "Workflow"
+	}
+	if process {
+		if st.waiting, err = flow.WaitingVersions(ctx, s.Tx, name); err != nil {
+			return nil, err
+		}
 	}
 	if s.flows == nil {
 		s.flows = map[string]*flowState{}
@@ -125,32 +135,37 @@ func (s *Snapshot) activation(ctx context.Context, c mdapi.Component, name strin
 	if st.active == n {
 		return nil, false, nil
 	}
-	content, ok := st.versions[n]
-	if !ok {
+	if !st.has(n) {
 		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Flow %s: no such version %d; the active version is unchanged.", name, n))}, false, nil
 	}
-	g, r := flow.Compile(&s.Snapshot, content)
-	if r.Supported {
-		reasons, err := flow.CheckTargets(ctx, s.Tx, g, name, s.deployingFlows)
-		if err != nil {
-			return nil, false, err
-		}
-		if len(reasons) > 0 {
-			r = flow.Report{Reasons: reasons}
-		}
+	t, decided, err := s.plans.decision(c, name)
+	if err != nil {
+		return nil, false, err
 	}
-	if !r.Supported {
-		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Version %d of flow %s stays inactive. %s", n, name, summary(r)))}, false, nil
+	if !decided {
+		return nil, false, fmt.Errorf("flow %s: the activation of version %d wasn't planned", name, n)
+	}
+	if t.Problem != "" {
+		return []mdapi.DeployMessage{warning(c, fmt.Sprintf("Version %d of flow %s stays inactive. %s", n, name, summary(t.Reasons)))}, false, nil
+	}
+	if t.Graph.IsProcess() {
+		if deps := t.Graph.TargetNames(); len(deps) > 0 {
+			if s.launchDeps == nil {
+				s.launchDeps = map[string][]string{}
+			}
+			key := strings.ToLower(name)
+			s.launchDeps[key] = append(s.launchDeps[key], deps...)
+		}
 	}
 	st.active = n
 	return nil, true, nil
 }
 
 // summary lists the check's reasons, grouped by their message in order.
-func summary(r flow.Report) string {
+func summary(reasons []flow.Reason) string {
 	var order []string
 	parts := map[string][]string{}
-	for _, x := range r.Reasons {
+	for _, x := range reasons {
 		if _, ok := parts[x.Message]; !ok {
 			order = append(order, x.Message)
 			parts[x.Message] = []string{}
@@ -185,30 +200,28 @@ func flowVersion(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		return failure(c, err.Error())
 	}
 	content := s.Files[c.FileName]
-	latest, created := st.latest(), !st.exists
+	created := !st.exists
 	var write func(context.Context, pgx.Tx) error
-	switch {
-	case n == 0 && latest > 0 && bytes.Equal(st.versions[latest], content):
-		n = latest
-	case n == 0:
-		n = latest + 1
-		want := n
-		write = func(ctx context.Context, tx pgx.Tx) error {
-			got, _, err := flow.AddVersion(ctx, tx, base, content, s.User)
-			if err == nil && got != want {
-				err = fmt.Errorf("flow %s: stored version %d, validated %d", base, got, want)
+	bare := n == 0
+	n, replace, err := st.versionNumber(base, n, content)
+	if err != nil {
+		return failure(c, err.Error())
+	}
+	if replace {
+		if bare {
+			want := n
+			write = func(ctx context.Context, tx pgx.Tx) error {
+				got, _, err := flow.AddVersion(ctx, tx, base, content, s.User)
+				if err == nil && got != want {
+					err = fmt.Errorf("flow %s: stored version %d, validated %d", base, got, want)
+				}
+				return err
 			}
-			return err
-		}
-	case n != latest+1 && !st.has(n):
-		return failure(c, fmt.Sprintf("Version %d of flow %s can't be deployed: the next version number is %d.", n, base, latest+1))
-	case n != latest+1 && bytes.Equal(st.versions[n], content):
-	case n != latest+1 && st.active == n:
-		return failure(c, fmt.Sprintf("Version %d of flow %s is active and can't be replaced.", n, base))
-	default:
-		version := n
-		write = func(ctx context.Context, tx pgx.Tx) error {
-			return flow.PutVersion(ctx, tx, base, version, content, s.User)
+		} else {
+			version := n
+			write = func(ctx context.Context, tx pgx.Tx) error {
+				return waitingRefusal(ctx, tx, base, version, "replaced", flow.PutVersion(ctx, tx, base, version, content, s.User))
+			}
 		}
 	}
 	if write != nil {
@@ -229,7 +242,7 @@ func flowVersion(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 	}
 	version := n
 	return ms, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
-		changed, err := applyFlow(ctx, tx, base, write, activate, version, s.deployingFlows)
+		changed, err := applyFlow(ctx, tx, base, write, activate, version, s.trustedFlows())
 		return changed, created && changed, err
 	}}
 }
@@ -248,7 +261,7 @@ func applyFlow(ctx context.Context, tx pgx.Tx, name string, write func(context.C
 			return false, err
 		}
 		if !r.Supported {
-			return false, fmt.Errorf("version %d of flow %s can no longer be activated", n, name)
+			return false, fmt.Errorf("version %d of flow %s can no longer be activated. %s", n, name, summary(r.Reasons))
 		}
 		changed = true
 	}
@@ -297,7 +310,7 @@ func flowDefinition(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdap
 			}
 			changed = true
 		}
-		ch, err := applyFlow(ctx, tx, c.FullName, nil, activate, n, s.deployingFlows)
+		ch, err := applyFlow(ctx, tx, c.FullName, nil, activate, n, s.trustedFlows())
 		return changed || ch, created, err
 	}}
 }

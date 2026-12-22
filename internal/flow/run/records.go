@@ -161,7 +161,7 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 			original = r.scheduled[i.index]
 		}
 		var batch []records.BatchRow
-		selfUpdate := r.g.Trigger != nil && r.g.Trigger.AfterSave && op.Op == "update" && op.Input == "$Record"
+		selfUpdate := r.g.Trigger != nil && r.g.Trigger.Actions() && op.Op == "update" && op.Input == "$Record"
 		if op.Input != "" && !(selfUpdate && len(op.Assignments) > 0) {
 			v := refs[j]
 			count := 1
@@ -293,7 +293,7 @@ func (r *runner) write(g group, e *evaluation, obj metadata.Object, fields map[s
 				return
 			}
 			message := rowMessage(n, api, rows[k].Data, obj)
-			if r.scheduled == nil && r.g.Trigger != nil && r.g.Trigger.AfterSave && n.Fault == "" {
+			if r.scheduled == nil && r.g.Trigger != nil && r.g.Trigger.Actions() && n.Fault == "" {
 				r.err = &FlowError{Code: api.Code, Message: message, Element: i.element, ElementKind: i.elementKind}
 				return
 			}

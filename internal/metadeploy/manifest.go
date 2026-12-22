@@ -42,6 +42,19 @@ func (m members) includes(c mdapi.Component) bool {
 		model, _, _ := strings.Cut(c.FullName, ".")
 		return names[model+".*"]
 	}
+	// A folder may be listed beside its templates (D79-10).
+	if (c.Type == "EmailFolder" || c.Type == "EmailTemplateFolder") && m["EmailTemplate"][c.FullName] {
+		return true
+	}
+	if c.Type == "MatchingRule" || c.Type == "MatchingRules" {
+		for _, kind := range []string{"MatchingRule", "MatchingRules"} {
+			for name := range m[kind] {
+				if object, _, _ := strings.Cut(name, "."); name == "*" || object == c.FullName {
+					return true
+				}
+			}
+		}
+	}
 	if c.Parent != "" {
 		objects := m["CustomObject"]
 		return objects["*"] || objects[c.Parent] || names[c.Parent+".*"]

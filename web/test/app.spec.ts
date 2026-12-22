@@ -25,6 +25,7 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
       expect(nav!.x).toBeGreaterThan(main!.x + main!.width / 2);
     }
     await screenshots(page, `home-${locale}`);
+    await page.locator(".p-nav-top").first().click();
     // Invoices has no object behind it, so it stays a planned entry.
     const invoicesText = messagesFor(locale)['preview.nav.invoices'];
     const invoices = page.locator('nav ul.p-nav-children').first().getByRole('button').filter({ has: page.locator('span').filter({ hasText: new RegExp(`^${invoicesText}$`) }) }).first();
@@ -110,12 +111,14 @@ test('the sidebar can be hidden and shown, and the choice survives a reload', as
   await expect(hide).toBeFocused();
 });
 
-test('a collapsed group stays collapsed after a reload, and opens for its current page', async ({ page, users }) => {
+test('a group starts closed, remembers expansion, and opens for its current page', async ({ page, users }) => {
   await signIn(page, users.admin);
   const sales = page.locator('.p-nav-group').first();
+  await expect(sales).toHaveAttribute('aria-expanded', 'false');
+  await sales.click();
+  await page.reload();
   await expect(sales).toHaveAttribute('aria-expanded', 'true');
   await sales.click();
-  await expect(sales).toHaveAttribute('aria-expanded', 'false');
   await page.reload();
   await expect(page.locator('.p-nav-group').first()).toHaveAttribute('aria-expanded', 'false');
   await page.goto('/#/o/Lead');
@@ -157,6 +160,7 @@ for (const locale of ['en_US', 'iw']) {
     // Reach the Sales group and a real destination using Tab, without focus injection.
     await page.keyboard.press('Tab');
     await expect(page.locator('.p-nav-group').first()).toBeFocused();
+    await page.keyboard.press("Enter");
     const accounts = page.locator('nav a[href="#/o/Account"]').first();
     for (let tabs = 0; tabs < 12; tabs++) {
       if (await accounts.evaluate(element => element === document.activeElement)) break;
@@ -288,6 +292,7 @@ test('application works with blocked storage', async ({ browser, users }) => {
     await page.locator('header select').first().selectOption('iw');
     await expect(page.locator('html')).toHaveAttribute('lang', 'he');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.locator('.p-nav-top').first().click();
     await page.locator('nav a[href="#/o/Account"]').first().click();
     await expect(page).toHaveURL(/#\/o\/Account$/);
     await expect(page.locator('main h1')).toBeVisible();

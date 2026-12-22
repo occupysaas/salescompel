@@ -12,7 +12,9 @@ import (
 // Activate makes version n the running one, but only when the support check
 // passes at this moment. When it does not, nothing changes and the report
 // says why. This and Deactivate are the only writers of active_version. A
-// missing flow is ErrNoSuchFlow, a missing version ErrNoSuchVersion.
+// missing flow is ErrNoSuchFlow, a missing version ErrNoSuchVersion. A deploy
+// names the flows it is writing, which subflows may call unchecked. It checks
+// the launches of its processes with CheckActiveLaunches after its last write.
 func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int, deploying ...string) (Report, error) {
 	d, found, err := definition(ctx, tx, apiName, " FOR UPDATE")
 	if err != nil {
@@ -47,13 +49,15 @@ func Activate(ctx context.Context, tx pgx.Tx, apiName string, n int, deploying .
 	if !report.Supported {
 		return report, nil
 	}
-	names := make(map[string]bool, len(deploying))
-	for _, name := range deploying {
-		names[strings.ToLower(name)] = true
-	}
-	reasons, err := CheckTargets(ctx, tx, g, apiName, names)
-	if err != nil || len(reasons) > 0 {
-		return Report{Reasons: reasons}, err
+	if !g.IsProcess() || len(deploying) == 0 {
+		names := make(map[string]bool, len(deploying))
+		for _, name := range deploying {
+			names[strings.ToLower(name)] = true
+		}
+		reasons, err := checkStoredTargets(ctx, tx, &snap, g, apiName, names)
+		if err != nil || len(reasons) > 0 {
+			return Report{Reasons: reasons}, err
+		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE sc_catalog.flow_definitions SET active_version=$2 WHERE tenant_id=`+tenant+` AND id=$1`, d.ID, n)
 	return report, err

@@ -1,0 +1,506 @@
+[
+ {
+  "label": "deploy values",
+  "value": {
+   "status": "Succeeded",
+   "failures": [],
+   "message": null
+  }
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 2,
+   "totalSize": 2,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uKMbAAM"
+     },
+     "Id": "300i8000007uKMbAAM",
+     "DeveloperName": "P74_Act",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOwlxAAD"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uKMcAAM"
+     },
+     "Id": "300i8000007uKMcAAM",
+     "DeveloperName": "P74_Values",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOwlyAAD"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": null
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uKMcAAM",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 1
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uKMbAAM",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 1
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "activate",
+  "value": [
+   [
+    "P74_Values",
+    204,
+    null
+   ],
+   [
+    "P74_Act",
+    204,
+    null
+   ]
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74V one"
+  },
+  "status": 400,
+  "response": [
+   {
+    "message": "We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow</b><br>An unhandled fault has occurred while processing the flow.  Please contact your system administrator for more information. Error ID: 1132419818-1362103 (1285503973)",
+    "errorCode": "CANNOT_EXECUTE_FLOW_TRIGGER",
+    "fields": []
+   }
+  ]
+ },
+ {
+  "label": "create, blanks",
+  "value": [
+   400,
+   [
+    {
+     "message": "We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow</b><br>An unhandled fault has occurred while processing the flow.  Please contact your system administrator for more information. Error ID: 1132419818-1362103 (1285503973)",
+     "errorCode": "CANNOT_EXECUTE_FLOW_TRIGGER",
+     "fields": []
+    }
+   ]
+  ]
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/(400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow</b><br>An unhandled fault has occurred while processing the flow.  Please contact your system administrator for more information. Error ID: 1132419818-1362103 (1285503973)\", 'errorCode': 'CANNOT_EXECUTE_FLOW_TRIGGER', 'fields': []}])",
+  "body": {
+   "Amount": 1,
+   "NextStep": "mixed"
+  },
+  "status": 404,
+  "response": [
+   {
+    "errorCode": "NOT_FOUND",
+    "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+   }
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/(400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow</b><br>An unhandled fault has occurred while processing the flow.  Please contact your system administrator for more information. Error ID: 1132419818-1362103 (1285503973)\", 'errorCode': 'CANNOT_EXECUTE_FLOW_TRIGGER', 'fields': []}])?fields=Description",
+  "body": null,
+  "status": 404,
+  "response": [
+   {
+    "errorCode": "NOT_FOUND",
+    "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+   }
+  ]
+ },
+ {
+  "label": "edit Amount=1",
+  "value": [
+   [
+    404,
+    [
+     {
+      "errorCode": "NOT_FOUND",
+      "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+     }
+    ]
+   ],
+   [
+    {
+     "errorCode": "NOT_FOUND",
+     "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+    }
+   ]
+  ]
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/(400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow</b><br>An unhandled fault has occurred while processing the flow.  Please contact your system administrator for more information. Error ID: 1132419818-1362103 (1285503973)\", 'errorCode': 'CANNOT_EXECUTE_FLOW_TRIGGER', 'fields': []}])",
+  "body": {
+   "Amount": 7,
+   "NextStep": "MiXed"
+  },
+  "status": 404,
+  "response": [
+   {
+    "errorCode": "NOT_FOUND",
+    "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+   }
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/(400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow</b><br>An unhandled fault has occurred while processing the flow.  Please contact your system administrator for more information. Error ID: 1132419818-1362103 (1285503973)\", 'errorCode': 'CANNOT_EXECUTE_FLOW_TRIGGER', 'fields': []}])?fields=Description",
+  "body": null,
+  "status": 404,
+  "response": [
+   {
+    "errorCode": "NOT_FOUND",
+    "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+   }
+  ]
+ },
+ {
+  "label": "edit Amount=7, NextStep MiXed",
+  "value": [
+   [
+    404,
+    [
+     {
+      "errorCode": "NOT_FOUND",
+      "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+     }
+    ]
+   ],
+   [
+    {
+     "errorCode": "NOT_FOUND",
+     "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+    }
+   ]
+  ]
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/(400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow</b><br>An unhandled fault has occurred while processing the flow.  Please contact your system administrator for more information. Error ID: 1132419818-1362103 (1285503973)\", 'errorCode': 'CANNOT_EXECUTE_FLOW_TRIGGER', 'fields': []}])",
+  "body": {
+   "Amount": 7
+  },
+  "status": 404,
+  "response": [
+   {
+    "errorCode": "NOT_FOUND",
+    "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+   }
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/(400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow</b><br>An unhandled fault has occurred while processing the flow.  Please contact your system administrator for more information. Error ID: 1132419818-1362103 (1285503973)\", 'errorCode': 'CANNOT_EXECUTE_FLOW_TRIGGER', 'fields': []}])?fields=Description",
+  "body": null,
+  "status": 404,
+  "response": [
+   {
+    "errorCode": "NOT_FOUND",
+    "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+   }
+  ]
+ },
+ {
+  "label": "edit nothing new",
+  "value": [
+   [
+    404,
+    [
+     {
+      "errorCode": "NOT_FOUND",
+      "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+     }
+    ]
+   ],
+   [
+    {
+     "errorCode": "NOT_FOUND",
+     "message": "Provided external ID field does not exist or is not accessible: (400, [{'message': \"We can't save this record because the \u201cP74 Values\u201d process failed. Give your Salesforce admin these details. <b>An unhandled fault has occurred in this flow<"
+    }
+   ]
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74X fault",
+   "NextStep": "start"
+  },
+  "status": 400,
+  "response": [
+   {
+    "message": "We can't save this record because the \u201cP74 Act\u201d process failed. Give your Salesforce admin these details. This error occurred when the flow tried to create records: REQUIRED_FIELD_MISSING: Required fields are missing: [LastName]. You can look up ExceptionCode values in the SOAP API Developer Guide.",
+    "errorCode": "CANNOT_EXECUTE_FLOW_TRIGGER",
+    "fields": []
+   }
+  ]
+ },
+ {
+  "label": "P74X fault",
+  "value": [
+   400,
+   [
+    {
+     "message": "We can't save this record because the \u201cP74 Act\u201d process failed. Give your Salesforce admin these details. This error occurred when the flow tried to create records: REQUIRED_FIELD_MISSING: Required fields are missing: [LastName]. You can look up ExceptionCode values in the SOAP API Developer Guide.",
+     "errorCode": "CANNOT_EXECUTE_FLOW_TRIGGER",
+     "fields": []
+    }
+   ]
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74X parent",
+   "NextStep": "start"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003ieknAAA",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003ieknAAA?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003ieknAAA"
+   },
+   "NextStep": "after parent",
+   "Description": null,
+   "Id": "006i8000003ieknAAA"
+  }
+ },
+ {
+  "label": "P74X parent",
+  "value": {
+   "NextStep": "after parent",
+   "Description": null
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74X stale",
+   "NextStep": "start"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003iemPAAQ",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003iemPAAQ?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003iemPAAQ"
+   },
+   "NextStep": "one",
+   "Description": "saw start",
+   "Id": "006i8000003iemPAAQ"
+  }
+ },
+ {
+  "label": "P74X stale",
+  "value": {
+   "NextStep": "one",
+   "Description": "saw start"
+  }
+ },
+ {
+  "method": "POST",
+  "path": "sobjects/Opportunity",
+  "body": {
+   "StageName": "Prospecting",
+   "CloseDate": "2027-06-30",
+   "Name": "P74 none",
+   "NextStep": "start"
+  },
+  "status": 201,
+  "response": {
+   "id": "006i8000003iepdAAA",
+   "success": true,
+   "errors": []
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "sobjects/Opportunity/006i8000003iepdAAA",
+  "body": {
+   "Name": "P74X stale later"
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "GET",
+  "path": "sobjects/Opportunity/006i8000003iepdAAA?fields=NextStep,Description",
+  "body": null,
+  "status": 200,
+  "response": {
+   "attributes": {
+    "type": "Opportunity",
+    "url": "/services/data/v67.0/sobjects/Opportunity/006i8000003iepdAAA"
+   },
+   "NextStep": "start",
+   "Description": null,
+   "Id": "006i8000003iepdAAA"
+  }
+ },
+ {
+  "label": "onCreateOnly edited into criteria",
+  "value": [
+   "006i8000003iepdAAA",
+   "ok",
+   {
+    "NextStep": "start",
+    "Description": null
+   }
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "tooling/query?q=SELECT%20Id%2CDeveloperName%2CLatestVersion.VersionNumber%2CActiveVersionId%20FROM%20FlowDefinition%20WHERE%20DeveloperName%20LIKE%20%27P74%25%27",
+  "body": null,
+  "status": 200,
+  "response": {
+   "size": 2,
+   "totalSize": 2,
+   "done": true,
+   "queryLocator": null,
+   "entityTypeName": "FlowDefinition",
+   "records": [
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uKMbAAM"
+     },
+     "Id": "300i8000007uKMbAAM",
+     "DeveloperName": "P74_Act",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOwlxAAD"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EOwlxAAD"
+    },
+    {
+     "attributes": {
+      "type": "FlowDefinition",
+      "url": "/services/data/v67.0/tooling/sobjects/FlowDefinition/300i8000007uKMcAAM"
+     },
+     "Id": "300i8000007uKMcAAM",
+     "DeveloperName": "P74_Values",
+     "LatestVersion": {
+      "attributes": {
+       "type": "Flow",
+       "url": "/services/data/v67.0/tooling/sobjects/Flow/301i800000EOwlyAAD"
+      },
+      "VersionNumber": 1
+     },
+     "ActiveVersionId": "301i800000EOwlyAAD"
+    }
+   ]
+  }
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uKMcAAM",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "method": "PATCH",
+  "path": "tooling/sobjects/FlowDefinition/300i8000007uKMbAAM",
+  "body": {
+   "Metadata": {
+    "activeVersionNumber": 0
+   }
+  },
+  "status": 204,
+  "response": null
+ },
+ {
+  "label": "deactivate",
+  "value": [
+   [
+    "P74_Values",
+    204,
+    null
+   ],
+   [
+    "P74_Act",
+    204,
+    null
+   ]
+  ]
+ }
+]

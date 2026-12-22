@@ -135,7 +135,7 @@ func TestNormalModeStillRefusesAuditFields(t *testing.T) {
 	}
 	_, err = b.createAs(b.p, "Account", map[string]any{"Name": "Normal", "Id": "001LOAD00000002"})
 	wantCode(t, err, "INVALID_FIELD_FOR_INSERT_UPDATE")
-	// Load mode still refuses SystemModstamp, and every audit field on update.
+	// Load mode still refuses SystemModstamp, and creation fields on update.
 	_, err = b.createAs(b.loader(), "Account", map[string]any{"Name": "Stamp", "SystemModstamp": "2020-01-02T00:00:00.000Z"})
 	wantCode(t, err, "INVALID_FIELD_FOR_INSERT_UPDATE")
 	id := b.mustCreateAs(b.loader(), "Account", map[string]any{"Name": "Base"})

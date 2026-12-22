@@ -120,6 +120,10 @@ func (r *runner) reservationOK(g group, err error) bool {
 	if err == nil {
 		return true
 	}
+	if r.ctx.Value(processContextKey{}) != nil && g.node.Fault == "" {
+		r.err = err
+		return false
+	}
 	if g.node.Fault == "" || r.scheduledLimits {
 		r.limit(g.members[0])
 		return false
@@ -133,6 +137,11 @@ func (r *runner) reservationOK(g group, err error) bool {
 func (r *runner) recordError(g group, err error) {
 	var limit *records.LimitError
 	if errors.As(err, &limit) {
+		// A process can re-enter the save pipeline until it hits the save depth.
+		if r.g.IsProcess() || r.ctx.Value(processContextKey{}) != nil {
+			r.err = limit
+			return
+		}
 		r.limit(g.members[0])
 		return
 	}

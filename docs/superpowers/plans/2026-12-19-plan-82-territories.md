@@ -4,7 +4,7 @@
 
 **Goal:** Territory models, types, territories, user and account assignments and account assignment rules exist as Salesforce's `Territory2…` objects, and the territories of the active model give their users access to accounts, opportunities and contacts on every path.
 
-**Architecture:** Eight setup objects in `sc_setup` (migration `0039_territories.sql`, seeded by `internal/metadata`). `internal/records` writes them and rebuilds the sharing closure, which now holds each user's territories; `internal/soql`'s access predicate reads account assignments against it. Assignment rules are rendered by the roll-up filter builder and run on account saves and on demand. `internal/metadeploy` deploys the four territory metadata types into the tables; `internal/load` maps models, types and territories by name. The app gets Setup → Territories.
+**Architecture:** Eight setup objects in `sc_setup` (migration `0048_territories.sql`, seeded by `internal/metadata`). `internal/records` writes them and rebuilds the sharing closure, which now holds each user's territories; `internal/soql`'s access predicate reads account assignments against it. Assignment rules are rendered by the roll-up filter builder and run on account saves and on demand. `internal/metadeploy` deploys the four territory metadata types into the tables; `internal/load` maps models, types and territories by name. The app gets Setup → Territories.
 
 **Tech Stack:** Go, PostgreSQL 17, Vue 3 + TypeScript. No new dependency.
 
@@ -20,7 +20,7 @@
 
 ## Task 2: Objects and storage
 
-- [x] Migration `0039_territories.sql`: the eight tables, group columns, the `AccountShare` view, catalog rows for existing tenants.
+- [x] Migration `0048_territories.sql`: the eight tables, group columns, the `AccountShare` view, catalog rows for existing tenants.
 - [x] `internal/metadata/seed_territory.go`; group types and row causes; key prefixes.
 - [x] `internal/records/setup_write_territory.go`: the writes and their refusals (D82-02, D82-03, D82-05, D82-06).
 

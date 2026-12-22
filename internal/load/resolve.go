@@ -48,6 +48,9 @@ var systemColumns = map[string]bool{"SystemModstamp": true, "LastViewedDate": tr
 // stored fields a load-mode insert can't take (auto-numbers …) are listed
 // as ignored.
 func silentlyDropped(f metadata.Field) bool {
+	if f.Name == "IsPersonAccount" || f.Name == "PersonContactId" {
+		return true
+	}
 	return systemColumns[f.Name] || f.Calculated || f.Compound() || f.NameField && !f.AutoNumber && f.Kind() != fieldtype.AutoNumber
 }
 
@@ -154,21 +157,38 @@ type rowBuilder struct {
 // build resolves and converts one row's cells (spec "Resolving a reference
 // cell"). fault is the row's failure; warns are its warnings if it loads.
 func (b *rowBuilder) build(ctx context.Context, cells []string) (data map[string]any, warns []warning, fault *bulk.RowError, err error) {
+	return b.buildCells(ctx, cells, b.shape.cols, false)
+}
+
+func (b *rowBuilder) buildCells(ctx context.Context, cells []string, cols []Column, update bool) (data map[string]any, warns []warning, fault *bulk.RowError, err error) {
 	data = map[string]any{}
-	for _, c := range b.shape.late {
-		if cell(cells, c.Index) != "" {
-			warns = append(warns, warning{"deferred", c.Field.Name})
+	if !update {
+		for _, c := range b.shape.late {
+			if cell(cells, c.Index) != "" {
+				warns = append(warns, warning{"deferred", c.Field.Name})
+			}
 		}
 	}
-	for _, c := range b.shape.cols {
-		v := cell(cells, c.Index)
-		if v == "" {
+	for _, c := range cols {
+		if c.Index < 0 {
 			continue
 		}
+		v := cell(cells, c.Index)
 		if c.Index == b.shape.totalCol && cell(cells, b.shape.unitCol) != "" {
 			continue // TotalPrice is Quantity x UnitPrice; the service computes it
 		}
 		f := c.Field
+		if v == "" {
+			if update && !b.shape.deferred[f.Name] {
+				data[f.Name] = nil
+				if f.Type == "boolean" || f.Kind().DescribeType() == "boolean" {
+					// A checkbox has no null; false is what the store keeps,
+					// so a repeat compares equal.
+					data[f.Name] = false
+				}
+			}
+			continue
+		}
 		if len(f.ReferenceTo) == 0 {
 			value, set, fault := bulk.CellToValue(f, v, "insert")
 			if fault != nil {
@@ -202,6 +222,13 @@ func (b *rowBuilder) build(ctx context.Context, cells []string) (data map[string
 			}
 		case f.Nillable || ownerFields[f.Name]:
 			warns = append(warns, warning{codeUnresolved, f.Name})
+			if update {
+				if ownerFields[f.Name] {
+					data[f.Name] = b.actorID
+				} else {
+					data[f.Name] = nil
+				}
+			}
 		default:
 			return nil, nil, &bulk.RowError{Code: "INVALID_CROSS_REFERENCE_KEY", Message: "invalid cross reference id", Fields: []string{f.Name}}, nil
 		}

@@ -72,9 +72,9 @@ func (w *Worker) runWorkflowGuarded(ctx context.Context, tenant, token string, k
 		}
 		switch {
 		case out.Err != nil:
-			return failWorkflowItem(ctx, a.FlowTx(), tenant, it, workflowFault(out.Err.Code, out.Err.Message), now)
+			return failItem(ctx, a.FlowTx(), tenant, it, workflowFault(out.Err.Code, out.Err.Message), now)
 		case !out.Retime.IsZero():
-			if removed, err := dropReplacedWorkflow(ctx, a.FlowTx(), tenant, it.id); err != nil || removed {
+			if removed, err := dropReplaced(ctx, a.FlowTx(), tenant, it.id); err != nil || removed {
 				return err
 			}
 			return setPending(ctx, a.FlowTx(), tenant, it.id, "due_at=$3,attempts=0,reclaims=0,last_error=NULL,updated_at=$4", out.Retime, now)
@@ -110,21 +110,17 @@ func (w *Worker) workflowFailure(ctx context.Context, tx pgx.Tx, tenant, token s
 	if err != nil || len(ids) == 0 {
 		return err
 	}
-	return failWorkflowItem(ctx, tx, tenant, it, workflowFault("WORKFLOW_ERROR", msg), w.now())
+	return failItem(ctx, tx, tenant, it, workflowFault("WORKFLOW_ERROR", msg), w.now())
 }
 
-func failWorkflowItem(ctx context.Context, tx pgx.Tx, tenant string, it item, fault run.Error, now time.Time) error {
-	if removed, err := dropReplacedWorkflow(ctx, tx, tenant, it.id); err != nil || removed {
-		return err
-	}
-	return failItem(ctx, tx, tenant, it, fault, now)
-}
-
-// dropReplacedWorkflow deletes a claimed workflow item that a later save has
-// replaced. Flow items stay: each is its own interview.
-func dropReplacedWorkflow(ctx context.Context, tx pgx.Tx, tenant, id string) (bool, error) {
+// dropReplaced deletes a claimed workflow or process item that a later save has
+// replaced. Flow items stay: each is its own interview. A process item may also
+// be replaced by one that is already running, because a save that passes over a
+// locked item leaves both to be claimed (see records/process_queue.go).
+func dropReplaced(ctx context.Context, tx pgx.Tx, tenant, id string) (bool, error) {
 	tag, err := tx.Exec(ctx, `DELETE FROM sc_flow.scheduled_items old USING sc_flow.scheduled_items fresh
- WHERE old.tenant_id=$1 AND old.id=$2 AND old.kind='workflow' AND fresh.state='pending'
+ WHERE old.tenant_id=$1 AND old.id=$2
+ AND (old.kind='workflow' AND fresh.state='pending' OR old.kind='process' AND fresh.state IN ('pending','running') AND fresh.created_at>old.created_at)
  AND (old.tenant_id,old.kind,old.definition_id,old.path_name,old.record_id)=(fresh.tenant_id,fresh.kind,fresh.definition_id,fresh.path_name,fresh.record_id)`, tenant, id)
 	return tag.RowsAffected() != 0, err
 }

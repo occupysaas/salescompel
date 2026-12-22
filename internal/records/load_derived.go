@@ -44,8 +44,14 @@ func (t *Tx) RecomputeDerived(ctx context.Context, object string, ids []string) 
 	}
 	for len(pending) > 0 {
 		nested := &touchSet{}
-		inner := context.WithValue(ctx, touchKey{}, nested)
+		inner := t.withStamps(context.WithValue(ctx, touchKey{}, nested))
 		for _, group := range groupTouches(pending) {
+			// The load follows the parents it recomputes (load_stamps.go).
+			if o, err := t.catalog.Object(group.object); err == nil && o.Table != "" {
+				if err := noteStamps(inner, t.db, p, o.TableSQL(), "id=ANY($2)", group.ids); err != nil {
+					return err
+				}
+			}
 			if err := recomputeDerived(inner, t.db, p, group.object, group.ids); err != nil {
 				return err
 			}
@@ -110,7 +116,7 @@ func recomputeDerived(ctx context.Context, db database, p Principal, object stri
 func recomputeOwn(ctx context.Context, db database, p Principal, object string, ids []string) (ok bool, err error) {
 	switch object {
 	case "Campaign":
-		return true, recountCampaigns(ctx, db, p, ids...)
+		return true, recountCampaignsNow(ctx, db, p, ids...)
 	case "Opportunity":
 		for _, id := range ids {
 			// The lock lockOpportunity takes, keeping a missing row apart.

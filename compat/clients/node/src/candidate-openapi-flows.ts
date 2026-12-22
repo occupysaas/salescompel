@@ -1,6 +1,7 @@
 // Flow setup, failure logging and signed-in screen flow operations (candidate design).
 const base = "/services/data/v65.0/candidate/flows";
 const flow = base + "/{apiName}";
+const scheduled = flow + "/scheduled";
 const failures = "/services/data/v65.0/candidate/flowFailures";
 const errorEmail = "/services/data/v65.0/candidate/flowErrorEmail";
 const screens = "/services/data/v65.0/candidate/screenFlows";
@@ -16,6 +17,13 @@ export const flowOperations = [
     ["200", "409"],
   ],
   [flow + "/deactivate", "post", "candidateFlowsDeactivate", ["200"]],
+  [scheduled, "get", "candidateFlowsScheduledList", ["200"]],
+  [
+    scheduled + "/{itemId}",
+    "delete",
+    "candidateFlowsScheduledDelete",
+    ["204", "409"],
+  ],
   [screens, "get", "candidateScreenFlowsList", ["200"]],
   [
     screens + "/{name}/runs",

@@ -32,7 +32,9 @@ func maintainSchedules(ctx context.Context, tx pgx.Tx, tenant string, now time.T
 	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,70))", tenant); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `DELETE FROM sc_flow.scheduled_items i WHERE i.tenant_id=$1 AND i.kind='schedule'
+	_, err := tx.Exec(ctx, `WITH pruned AS (DELETE FROM sc_flow.process_cancellations c WHERE c.tenant_id=$1
+ AND NOT EXISTS (SELECT FROM sc_flow.scheduled_items i WHERE i.tenant_id=c.tenant_id AND i.id=c.item_id AND i.state IN ('pending','running')))
+ DELETE FROM sc_flow.scheduled_items i WHERE i.tenant_id=$1 AND i.kind='schedule'
  AND NOT EXISTS (SELECT 1`+activeSchedules+` AND (d.id,v.id)=(i.definition_id,i.version_id))`, tenant)
 	if err != nil {
 		return err

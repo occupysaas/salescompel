@@ -90,6 +90,7 @@ func (f *fixture) tenant(name string) string {
 	id := f.prefix + name
 	_, err := f.admin.Exec(f.t.Context(), "INSERT INTO tenants(id) VALUES($1)", id)
 	must(f.t, err)
+	f.level(id, "all")
 	_, err = f.admin.Exec(f.t.Context(), "INSERT INTO sc_catalog.flow_definitions(tenant_id,id,api_name) VALUES($1,$2,'Mailer')", id, defID)
 	must(f.t, err)
 	f.t.Cleanup(func() {

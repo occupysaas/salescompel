@@ -23,7 +23,7 @@ func (u *userPhase) naturalKeys() error {
 			return err
 		}
 	}
-	return nil
+	return u.forecastTypes()
 }
 
 // rows reads object's rows with a valid Id, in input order.

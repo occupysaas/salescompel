@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <customErrors>
+        <name>Stop</name><label>Stop</label><locationX>0</locationX><locationY>0</locationY>
+        <customErrorMessages>
+            <errorMessage>P86 after-save stop</errorMessage>
+            <isFieldError>false</isFieldError>
+        </customErrorMessages>
+    </customErrors>
+    <environments>Default</environments>
+    <formulas>
+        <name>TaskSubject</name>
+        <dataType>String</dataType>
+        <expression>&quot;P86 after &quot; &amp; {!$Record.Name}</expression>
+    </formulas>
+    <interviewLabel>P86 After Error {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P86 After Error</label>
+    <processType>AutoLaunchedFlow</processType>
+    <recordCreates>
+        <name>CreateTask</name><label>Create Task</label><locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>Stop</targetReference></connector>
+        <inputAssignments><field>WhatId</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments>
+        <inputAssignments><field>Subject</field><value><elementReference>TaskSubject</elementReference></value></inputAssignments>
+        <object>Task</object>
+    </recordCreates>
+    <status>Active</status>
+    <start>
+        <locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>CreateTask</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>StartsWith</operator><value><stringValue>P86 Stop</stringValue></value></filters>
+        <object>Opportunity</object>
+        <recordTriggerType>Create</recordTriggerType>
+        <triggerType>RecordAfterSave</triggerType>
+    </start>
+</Flow>

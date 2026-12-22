@@ -57,6 +57,9 @@ func triggerFailure(label string, err error) (limit error, fault *FlowError, ok 
 }
 
 func beforeSaveError(label string, err error) error {
+	if api, ok := customFailure(err); ok {
+		return api
+	}
 	limit, _, ok := triggerFailure(label, err)
 	switch {
 	case !ok:

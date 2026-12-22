@@ -6,9 +6,9 @@ switch your users over. Each step has its own page with every flag; this
 guide puts them in order.
 
 Before you start, read [Compatibility](compatibility.md). Apex, custom UI and
-some automation don't come across in the first release. Flows, Lead
-assignment rules and Workflow Rules run where SalesCompel supports what they
-use. The dry run tells you what your org would lose.
+some automation don't come across in the first release. Flows,
+processes (Process Builder), Lead assignment rules and Workflow Rules run
+where SalesCompel supports what they use. The dry run tells you what your org would lose.
 
 You need a running SalesCompel (see [Deployment](deployment.md)), a tenant
 with an administrator, and the operator connection in
@@ -71,10 +71,11 @@ and keeps audit values. Run it again to resume after a failure: rows
 already loaded are skipped. See [Loading data](migration/load.md) for the
 flags, the users mapping file and the report.
 
-Workflow rules don't run on loaded records, and delayed actions still pending
-in the source org don't come across. After the load, check Setup → Workflow
-rules: it shows which rules are active and what each can't run. Their delayed
-actions need a [scheduler worker](deployment.md#scheduler-workers).
+Workflow rules and processes don't run on loaded records, and their delayed or
+scheduled actions still pending in the source org don't come across. After the
+load, check Setup → Workflow rules, which shows which rules are active and
+what each can't run, and Setup → Flows, which does the same for processes.
+Delayed and scheduled actions need a [scheduler worker](deployment.md#scheduler-workers).
 
 ## 5. Reconcile
 

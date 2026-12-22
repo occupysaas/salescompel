@@ -23,7 +23,8 @@ var bundleDirs = map[string]string{"lwc": "LightningComponentBundle", "aura": "A
 // SplitCode takes the source-code components out of a metadata ZIP, because
 // mdapi.Split parses every file as XML. rest is a ZIP without them that
 // mdapi.ReadZip and mdapi.Split accept; code holds one component per content
-// and -meta.xml pair, and one per lwc or aura bundle folder. A remaining file
+// and -meta.xml pair, and one per lwc or aura bundle folder; an email template
+// the deploy would refuse carries the deploy's message (codeChecked). A remaining file
 // that is not XML becomes a component with an empty Type. package.xml in rest
 // is generated: one types entry per root element name, members *. The ZIP is read
 // with mdapi.DefaultLimits.
@@ -62,17 +63,17 @@ func SplitCode(data []byte) (rest []byte, code []mdapi.Component, err error) {
 			removed[name] = true
 			continue
 		}
-		fallback := codeDirs[dir]
-		if fallback == "" || strings.HasSuffix(name, "-meta.xml") {
-			continue
+	}
+	pairs, used := mdapi.ContentPairs(names, a.Files, codeDirs)
+	maps.Copy(removed, used)
+	folders, taken := emailFolders(names, a.Files, used), map[string]string{}
+	for _, p := range pairs {
+		c := component(codeDirs[p.Dir], p.FullName, p.Content, a.Files[p.Meta])
+		if p.Dir == "email" {
+			// The deploy checks a template against its bundle (Plan 79).
+			c = refuseEmailTemplate(c, p, a.Files, folders, taken)
 		}
-		meta, ok := a.Files[name+"-meta.xml"]
-		if !ok {
-			continue
-		}
-		removed[name], removed[name+"-meta.xml"] = true, true
-		full := strings.TrimSuffix(rel, path.Ext(rel))
-		code = append(code, component(fallback, full, name, meta))
+		code = append(code, c)
 	}
 	for _, key := range bundleOrder {
 		dir, bundle, _ := strings.Cut(key, "/")

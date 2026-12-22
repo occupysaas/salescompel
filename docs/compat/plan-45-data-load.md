@@ -132,8 +132,8 @@ adding a dated note below it.
 | # | Decision |
 | --- | --- |
 | D45-01 | CLI only (`salescompel import load`), no web page to run a load. |
-| D45-02 | Source IDs become SalesCompel record IDs when the prefix matches and the ID is free; custom objects adopt the source prefix when they have no records; otherwise IDs are remapped and reported. Old-ID translation for remapped rows is a gap. |
-| D45-03 | A rerun skips already-loaded rows; it never updates them (no deltas). |
+| D45-02 | Source IDs become SalesCompel record IDs when the prefix matches and the ID is free; custom objects adopt the source prefix when they have no records; otherwise IDs are remapped and reported. Old-ID translation for remapped rows is a gap. **2026-12-22.** [Plan 84](plan-84-delta-load.md#decisions) (D84-10): a record GET for the old ID returns 404 naming the new ID when the object matches. |
+| D45-03 | A full load rerun skips already-loaded rows. **2026-12-22.** [Plan 84](plan-84-delta-load.md#decisions) applies changes from a delta and keeps local edits by default. |
 | D45-04 | Objects without a source `Id` column are refused, since they can't be made idempotent. |
 | D45-05 | Unmatched source users are created inactive with no login; matched by username, then unique email; a mapping file overrides. Queues as owners map to the `--as` user. |
 | D45-06 | Audit fields come from the source ("Set Audit Fields" behavior); provenance lives in the ID map and run tables, not in extra record columns. |
@@ -207,7 +207,7 @@ Differences from the spec's initial table:
 | G45-02 | "Set Audit Fields upon Record Creation" not enabled in the reference org; accepted-field list and `SystemModstamp` behavior are documented, not observed | Enable the setting and permission in Setup, repeat the audit-field inserts |
 | G45-03 | No inactive user in the reference org; inactive-owner behavior with and without "Update Records with Inactive Owners" is documented, not observed | Deactivate a test user, enable the permission, repeat |
 | G45-04 | Multipart create of ContentVersion/Attachment not tried and not built | Observe the multipart request shape |
-| G45-05 | Old-ID translation for remapped rows | Plan 45 follow-up |
+| G45-05 | Old-ID translation for remapped rows | **2026-12-22.** Closed by [Plan 84](plan-84-delta-load.md#decisions) (D84-10). A record GET for the old ID returns 404 naming the new ID when the object matches. |
 | G45-06 | App upload and edit of files and notes; the app has a read-only related list | Follow-up plan |
 | G45-07 | `ContentNote` as a SOQL/REST view over SNOTE versions (observed in Salesforce, not built) | Follow-up |
 | G45-08 | Classic `Note` loading | Implemented in Plan 40, pending CI. See D45-24. |

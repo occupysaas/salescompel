@@ -11,6 +11,12 @@ func setupRoutes(o Options) map[string]candidateRoute {
 		"screenFlows": func(s *Store, p Principal, w http.ResponseWriter, r *http.Request, parts []string) {
 			serveScreenFlows(s, p, w, r, parts, o.now())
 		},
+		"emailDeliverability": func(s *Store, p Principal, w http.ResponseWriter, r *http.Request, parts []string) {
+			serveEmailDeliverability(s, p, w, r, parts, o.BounceMailbox)
+		},
+		"listEmails": func(s *Store, p Principal, w http.ResponseWriter, r *http.Request, parts []string) {
+			serveListEmails(s, p, w, r, parts, o)
+		},
 		"validationRules": serveValidationRules,
 		"flows":           serveFlows,
 		"assignmentRules": serveAssignmentRules,

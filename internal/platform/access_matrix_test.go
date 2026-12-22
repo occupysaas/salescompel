@@ -85,7 +85,7 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 				want := sub.objects[obj.Name]
 				if sub.admin {
 					want = [4]bool{true, true, true, true}
-				} else if sub.api && (obj.Name == "User" || obj.Name == "Organization" || obj.Name == "OpportunityStage" || obj.Name == "RecordType" || obj.Name == "LeadStatus" || metadata.IsSharingSetupObject(obj.Name)) {
+				} else if sub.api && (obj.Name == "User" || obj.Name == "Organization" || obj.Name == "OpportunityStage" || obj.Name == "RecordType" || obj.Name == "LeadStatus" || obj.Name == "EmailTemplate" || metadata.IsSharingSetupObject(obj.Name)) {
 					want = [4]bool{true}
 				} else if sub.api && metadata.IsFileObject(obj.Name) {
 					// Plan 45: files take no grants; record access follows
@@ -105,6 +105,18 @@ func TestAccessMatrixNoUnexpectedGrants(t *testing.T) {
 					// objects; the access predicate limits the rows to the
 					// active model. Writing needs a setup permission.
 					want = [4]bool{true}
+				}
+				if sub.api && !sub.admin && metadata.IsForecastObject(obj.Name) {
+					// Plan 81 (D81-07, D81-08): every API user reads the
+					// forecast objects and writes adjustments; the access
+					// predicate and the write rules limit the rows.
+					write := metadata.IsForecastAdjustment(obj.Name)
+					want = [4]bool{true, write, write, write}
+				}
+				if sub.api && !sub.admin && metadata.IsApprovalObject(obj.Name) {
+					// Plan 75: API users read approval history, filtered by the
+					// target record; work items are reassigned by update.
+					want = [4]bool{true, false, metadata.IsApprovalWorkitem(obj.Name), false}
 				}
 				if obj.Name == "OpportunityHistory" {
 					// Plan 38: snapshots inherit Opportunity Read, never CRUD.

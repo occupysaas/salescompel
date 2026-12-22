@@ -35,8 +35,10 @@ type Options struct {
 	// turns that off.
 	UserLimiter *ratelimit.Limiter
 	// Mailer sends emailSimple mail; nil means sending is off.
-	Mailer      mail.Sender
-	throttleLog *ratelimit.Limiter
+	Mailer mail.Sender
+	// BounceMailbox says that the operator set up a mailbox for bounces.
+	BounceMailbox bool
+	throttleLog   *ratelimit.Limiter
 	// forwardedIgnored guards the one log line of logForwardedIgnored.
 	forwardedIgnored *sync.Once
 }

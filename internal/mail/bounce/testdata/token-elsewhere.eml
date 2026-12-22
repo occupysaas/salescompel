@@ -1,0 +1,28 @@
+From: Mail System <mailer-daemon@relay.example.com>
+To: bounces@example.com
+Subject: Your message could not be delivered
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=delivery-status; boundary=report2
+
+--report2
+Content-Type: text/plain
+
+Sent by bounces+0123456789ababcdefghijklmnopqrstuvwxya@example.com.
+--report2
+Content-Type: message/delivery-status
+
+Reporting-MTA: dns; relay.example.com
+
+Final-Recipient: rfc822; ada@example.com
+Action: failed
+Status: 5.1.1
+
+--report2
+Content-Type: message/rfc822
+
+Return-Path: <bounces+0123456789ababcdefghijklmnopqrstuvwxya@example.com>
+To: bounces+0123456789ababcdefghijklmnopqrstuvwxya@example.com
+Subject: Hello
+
+Hello
+--report2--

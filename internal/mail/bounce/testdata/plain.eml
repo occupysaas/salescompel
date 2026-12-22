@@ -1,0 +1,8 @@
+From: Old Mailer <mailer-daemon@old.example.com>
+To: bounces+0123456789ababcdefghijklmnopqrstuvwxya@example.com
+Subject: failure notice
+
+Action: failed
+Status: 5.1.1
+
+550 user unknown

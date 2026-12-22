@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
-	"errors"
 	"net/url"
 	"strings"
 
@@ -49,12 +48,11 @@ func ExtractObject(ctx context.Context, c *Client, w *bundle.Writer, o Object, w
 	}
 	if err != nil {
 		f.Close()
-		var ae *APIError
-		if errors.As(err, &ae) && !errors.Is(err, ErrUnauthorized) && !errors.Is(err, ErrLimit) {
+		if code, ok := refusal(err); ok {
 			if rerr := w.Remove(rel); rerr != nil {
 				return DataResult{}, rerr
 			}
-			return inacc(ae.Code), nil
+			return inacc(code), nil
 		}
 		return DataResult{}, err
 	}
