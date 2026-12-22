@@ -930,6 +930,7 @@
   "setup.territories.role": "Rolle im Gebiet",
   "setup.territories.roleOptional": "Rolle im Gebiet (optional)",
   "setup.territories.remove": "Entfernen",
+  "setup.territories.removeConfirm": "{name} aus diesem Gebiet entfernen? Dadurch kann der Zugriff auf Accounts entfallen.",
   "setup.territories.removeNamed": "{name} entfernen",
   "setup.territories.noUsers": "Diesem Gebiet sind keine Benutzer zugewiesen.",
   "setup.territories.more": "Nur die ersten {count} werden angezeigt.",
@@ -947,7 +948,7 @@
   "setup.territories.accountRequired": "Geben Sie einen Accountnamen ein.",
   "setup.territories.accountNotFound": "Kein Account hat genau diesen Namen.",
   "setup.territories.accountSeveral": "Mehrere Accounts haben diesen Namen. Benennen Sie einen um oder weisen Sie ihn über die API per ID zu.",
-  "setup.territories.alreadyAssigned": "Diesem Gebiet bereits zugewiesen."
+  "setup.territories.alreadyAssigned": "Diesem Gebiet bereits zugewiesen.",
   "approval.heading": "Genehmigungsverlauf",
   "approval.reassign": "Neu zuweisen",
   "approval.approver": "Genehmiger",

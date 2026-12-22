@@ -930,6 +930,7 @@
   "setup.territories.role": "תפקיד בטריטוריה",
   "setup.territories.roleOptional": "תפקיד בטריטוריה (לא חובה)",
   "setup.territories.remove": "הסרה",
+  "setup.territories.removeConfirm": "להסיר את {name} מהטריטוריה הזו? פעולה זו עלולה לבטל גישה לחשבונות.",
   "setup.territories.removeNamed": "הסרת {name}",
   "setup.territories.noUsers": "לא הוקצו משתמשים לטריטוריה הזו.",
   "setup.territories.more": "מוצגים רק {count} הראשונים.",
@@ -947,7 +948,7 @@
   "setup.territories.accountRequired": "יש להזין שם חשבון.",
   "setup.territories.accountNotFound": "אין חשבון בשם הזה בדיוק.",
   "setup.territories.accountSeveral": "יש יותר מחשבון אחד בשם הזה. אפשר לשנות שם של אחד מהם או להקצות דרך ה-API לפי מזהה.",
-  "setup.territories.alreadyAssigned": "כבר מוקצה לטריטוריה הזו."
+  "setup.territories.alreadyAssigned": "כבר מוקצה לטריטוריה הזו.",
   "approval.heading": "היסטוריית אישורים",
   "approval.reassign": "הקצאה מחדש",
   "approval.approver": "מאשר",

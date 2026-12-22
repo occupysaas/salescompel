@@ -129,11 +129,12 @@ report names every blocker for your data and metadata.
   criteria-based sharing rules, and custom objects have no manual shares.
   Where SalesCompel can't evaluate access, it denies it (G34-05, G34-11,
   G34-15, [record](compat/plan-34-sharing.md)).
-- Territories (Enterprise Territory Management): the users of a territory
-  in the one active model reach its accounts, and those of the territories
+- Territories (Enterprise Territory Management): members of an active territory
+  and their role managers reach its accounts, and those of the territories
   below it, with the territory's levels for accounts, opportunities and
   contacts. Account assignment rules run on save and on demand, on
-  Account's own fields only. Leads and opportunities have no territory,
+  Account's own fields only. Rules with comma lists are stored inactive.
+  Imported placements become manual. Leads and opportunities have no territory,
   there are no forecasts by territory, activation is immediate, and the app
   doesn't edit the hierarchy. None of this was observed on an org (G82-01
   to G82-18, [record](compat/plan-82-territories.md#gaps)).

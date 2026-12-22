@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -85,6 +86,9 @@ func planTerritoryRules(p Principal, rules []territoryRule) (*territoryPlan, err
 		}
 		plan.first, plan.exprs = append(plan.first, len(plan.cols)), append(plan.exprs, expr)
 		for _, item := range rule.items {
+			if strings.Contains(item.Value, ",") {
+				return nil, fmt.Errorf("rule %s: comma-separated values are unsupported", rule.name)
+			}
 			name := strings.TrimSpace(item.Field)
 			if len(name) > 8 && strings.EqualFold(name[:8], "Account.") {
 				name = name[8:]
@@ -150,7 +154,7 @@ func (plan *territoryPlan) placements(ctx context.Context, db database, account 
 // ids equal to pairs: missing ones are added, and rule-made ones in the
 // active model that no rule gives any more are removed. Assignments made by
 // hand stay as they are (D82-09).
-func reconcileTerritories(ctx context.Context, db database, p Principal, ids []string, pairs [][2]string) error {
+func reconcileTerritories(ctx context.Context, db database, p Principal, ids []string, pairs [][2]string, preserve []string) error {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -168,8 +172,8 @@ func reconcileTerritories(ctx context.Context, db database, p Principal, ids []s
 	if _, err = db.Exec(ctx, `DELETE FROM sc_setup.object_territory2_associations a
 		USING sc_setup.territory2 t JOIN sc_setup.territory2_models m ON m.tenant_id=t.tenant_id AND m.id=t.territory2_model_id AND m.state='Active'
 		WHERE a.tenant_id=$1 AND t.tenant_id=a.tenant_id AND t.id=a.territory2_id AND a.association_cause='Territory2AssignmentRule' AND a.object_id=ANY($2)
-		 AND NOT EXISTS(SELECT FROM unnest($3::varchar[],$4::varchar[]) d(account,territory) WHERE d.account=a.object_id AND d.territory=a.territory2_id)`,
-		p.Tenant, ids, accounts, territories); err != nil {
+		 AND NOT (a.territory2_id=ANY($5::varchar[])) AND NOT EXISTS(SELECT FROM unnest($3::varchar[],$4::varchar[]) d(account,territory) WHERE d.account=a.object_id AND d.territory=a.territory2_id)`,
+		p.Tenant, ids, accounts, territories, preserve); err != nil {
 		return dbError(err)
 	}
 	if len(pairs) == 0 {
@@ -182,21 +186,34 @@ func reconcileTerritories(ctx context.Context, db database, p Principal, ids []s
 }
 
 // assignTerritories runs the active rules for one saved account (D82-08).
-// Without an active model, or without active rules, it reads nothing more
-// than the rule list.
+// A failed rule must not remove placements that may have come from it.
 func assignTerritories(ctx context.Context, db database, p Principal, id string) error {
 	if !p.Sharing.Territories() {
 		return nil
 	}
 	rules, err := loadTerritoryRules(ctx, db, p.Tenant, "")
-	if err != nil || len(rules) == 0 {
+	if err != nil {
 		return err
 	}
+	preserve := []string{}
 	plan, err := planTerritoryRules(p, rules)
 	if err != nil {
-		// Activation refuses a rule that can't be built; one that became
-		// unusable later (a deleted field) must not fail every account save.
-		return nil
+		var valid []territoryRule
+		for _, rule := range rules {
+			if _, e := planTerritoryRules(p, []territoryRule{rule}); e != nil {
+				slog.WarnContext(ctx, "Skipping invalid territory rule on account save", "rule", rule.id, "error", e)
+				preserve = append(preserve, rule.territories...)
+				continue
+			}
+			valid = append(valid, rule)
+		}
+		plan, err = planTerritoryRules(p, valid)
+		if err != nil {
+			return err
+		}
+	}
+	if len(plan.rules) == 0 {
+		return reconcileTerritories(ctx, db, p, []string{id}, nil, preserve)
 	}
 	account, err := p.Catalog.Object("Account")
 	if err != nil {
@@ -206,57 +223,65 @@ func assignTerritories(ctx context.Context, db database, p Principal, id string)
 	if err != nil {
 		return err
 	}
-	return reconcileTerritories(ctx, db, p, ids, pairs)
+	return reconcileTerritories(ctx, db, p, ids, pairs, preserve)
 }
 
 // ErrNoActiveTerritoryModel is returned when rules are run without an active
 // model.
 var ErrNoActiveTerritoryModel = errors.New("no territory model is active")
 
-// RunTerritoryRules runs the active model's active rules over every account
-// and returns how many accounts it read (D82-10). The caller needs the right
-// to write setup objects.
-func (s *Tx) RunTerritoryRules(ctx context.Context) (int, error) {
+// TerritoryRun carries the model and last committed account across batches.
+type TerritoryRun struct {
+	model, after string
+	Accounts     int
+	Done         bool
+}
+
+// RunTerritoryBatch locks accounts in ID order before evaluating their current values.
+// The caller commits each batch before requesting the next one.
+func (s *Tx) RunTerritoryBatch(ctx context.Context, run *TerritoryRun) error {
 	p, db := s.principal, s.db
 	if !setupWriteAllowed(p) {
-		return 0, errInsufficientAccess
+		return errInsufficientAccess
 	}
 	var model string
 	if err := db.QueryRow(ctx, "SELECT id FROM sc_setup.territory2_models WHERE tenant_id=$1 AND state='Active' FOR UPDATE", p.Tenant).Scan(&model); errors.Is(err, pgx.ErrNoRows) {
-		return 0, ErrNoActiveTerritoryModel
+		return ErrNoActiveTerritoryModel
 	} else if err != nil {
-		return 0, dbError(err)
+		return dbError(err)
 	}
+	if run.model != "" && run.model != model {
+		return invalid("INVALID_OPERATION", "The active territory model changed during the run.")
+	}
+	run.model = model
 	rules, err := loadTerritoryRules(ctx, db, p.Tenant, "")
 	if err != nil {
-		return 0, err
+		return err
 	}
 	plan, err := planTerritoryRules(p, rules)
 	if err != nil {
-		return 0, invalid(integrityCode, "The territory assignment rules can't be evaluated: "+err.Error())
+		return invalid(integrityCode, "The territory assignment rules can't be evaluated: "+err.Error())
 	}
 	account, err := p.Catalog.Object("Account")
 	if err != nil {
-		return 0, err
+		return err
 	}
-	total, after := 0, ""
-	for {
-		n := len(plan.args)
-		ids, pairs, err := plan.placements(ctx, db, account, "AND r.id>$"+itoa(n+1)+" ORDER BY r.id LIMIT $"+itoa(n+2), after, territoryRuleBatch)
-		if err != nil {
-			return total, err
-		}
-		if err = reconcileTerritories(ctx, db, p, ids, pairs); err != nil {
-			return total, err
-		}
-		total += len(ids)
-		if len(ids) < territoryRuleBatch {
-			break
-		}
-		after = ids[len(ids)-1]
+	n := len(plan.args)
+	ids, pairs, err := plan.placements(ctx, db, account, "AND r.id>$"+itoa(n+1)+" ORDER BY r.id LIMIT $"+itoa(n+2)+" FOR UPDATE", run.after, territoryRuleBatch)
+	if err != nil {
+		return err
 	}
+	if err = reconcileTerritories(ctx, db, p, ids, pairs, []string{}); err != nil {
+		return err
+	}
+	run.Accounts += len(ids)
+	if len(ids) == territoryRuleBatch {
+		run.after = ids[len(ids)-1]
+		return nil
+	}
+	run.Done = true
 	_, err = db.Exec(ctx, "UPDATE sc_setup.territory2_models SET last_run_rules_end_date=$3 WHERE tenant_id=$1 AND id=$2", p.Tenant, model, time.Now().UTC())
-	return total, dbError(err)
+	return dbError(err)
 }
 
 // CheckTerritoryRule reports why a rule with these items and this filter

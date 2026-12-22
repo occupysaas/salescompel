@@ -85,6 +85,7 @@ INSERT INTO sc_sharing.user_principals(tenant_id,user_id,principal_id)
  UNION SELECT $1,user_id,sub_id FROM sub
  UNION SELECT $1,s.user_id,g.group_id FROM sub s JOIN sc_sharing.user_groups g ON g.tenant_id=$1 AND g.user_id=s.sub_id
  UNION SELECT $1,user_id,territory_id FROM reach
+ UNION SELECT $1,s.user_id,r.territory_id FROM sub s JOIN reach r ON r.user_id=s.sub_id
  UNION SELECT $1,r.user_id,g.id FROM reach r JOIN sc_setup.groups g ON g.tenant_id=$1 AND g.type='Territory' AND g.territory2_id=r.territory_id`
 
 // RebuildSharing recomputes the tenant's closure tables. Call it in the same

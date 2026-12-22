@@ -43,7 +43,7 @@ func TestLoadTerritories(t *testing.T) {
 		t.Fatalf("user assignments %d (%s %s %s; steps %+v)", n, o, c, fl, tt.stepCounts(l, "UserTerritory2Association"))
 	}
 	loaded, _ := tt.mapped(l, account)
-	if n := tt.count("SELECT count(*) FROM sc_setup.object_territory2_associations WHERE tenant_id=$1 AND territory2_id=$2 AND object_id=$3 AND association_cause='Territory2AssignmentRule'", target, loaded); n != 1 {
+	if n := tt.count("SELECT count(*) FROM sc_setup.object_territory2_associations WHERE tenant_id=$1 AND territory2_id=$2 AND object_id=$3 AND association_cause='Territory2Manual'", target, loaded); n != 1 {
 		t.Fatalf("account assignments %d", n)
 	}
 	if n := tt.count("SELECT (SELECT count(*) FROM sc_setup.object_territory2_assignment_rules WHERE tenant_id=$1)+(SELECT count(*) FROM sc_setup.territory2 WHERE tenant_id=$1 AND developer_name='Lost')"); n != 0 {

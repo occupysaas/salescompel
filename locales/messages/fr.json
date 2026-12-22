@@ -930,6 +930,7 @@
   "setup.territories.role": "Rôle dans le territoire",
   "setup.territories.roleOptional": "Rôle dans le territoire (facultatif)",
   "setup.territories.remove": "Retirer",
+  "setup.territories.removeConfirm": "Retirer {name} de ce territoire ? Cela peut révoquer l’accès à des comptes.",
   "setup.territories.removeNamed": "Retirer {name}",
   "setup.territories.noUsers": "Aucun utilisateur n’est attribué à ce territoire.",
   "setup.territories.more": "Seuls les {count} premiers sont affichés.",
@@ -947,7 +948,7 @@
   "setup.territories.accountRequired": "Saisissez un nom de compte.",
   "setup.territories.accountNotFound": "Aucun compte ne porte exactement ce nom.",
   "setup.territories.accountSeveral": "Plusieurs comptes portent ce nom. Renommez-en un ou attribuez-le par l’API avec son ID.",
-  "setup.territories.alreadyAssigned": "Déjà attribué à ce territoire."
+  "setup.territories.alreadyAssigned": "Déjà attribué à ce territoire.",
   "approval.heading": "Historique des approbations",
   "approval.reassign": "Réattribuer",
   "approval.approver": "Approbateur",

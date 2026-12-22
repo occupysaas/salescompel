@@ -2,6 +2,7 @@ package platform
 
 import (
 	"fmt"
+	"salescompel/internal/metadata"
 	"strings"
 	"testing"
 )
@@ -132,6 +133,10 @@ func TestTerritoryAccess(t *testing.T) {
 	if code, body := f.do("PATCH", "sobjects/Territory2/"+m.california, `{"AccountAccessLevel":"All"}`, false); code != 204 {
 		t.Fatal(code, body)
 	}
+	code, body = rep.do("POST", "sobjects/AccountShare", fmt.Sprintf(`{"AccountId":%q,"UserOrGroupId":%q,"AccountAccessLevel":"Read"}`, inCalifornia, outsider.user), false)
+	wantREST(t, "territory All cannot share", code, body, 403, "INSUFFICIENT_ACCESS_OR_READONLY")
+	code, body = rep.do("PATCH", "sobjects/Account/"+inCalifornia, fmt.Sprintf(`{"OwnerId":%q}`, rep.user), false)
+	wantREST(t, "territory All cannot transfer", code, body, 403, "INSUFFICIENT_ACCESS_OR_READONLY")
 	extra := f.created("Account", `{"Name":"T82 Extra"}`)
 	link := f.created("ObjectTerritory2Association", fmt.Sprintf(`{"ObjectId":%q,"Territory2Id":%q}`, extra, m.california))
 	if code, body := rep.do("DELETE", "sobjects/Account/"+extra, "", false); code != 204 {
@@ -320,4 +325,91 @@ func TestTerritoryAssignmentRules(t *testing.T) {
 	if n := f.setupCount("SELECT count(*) FROM sc_setup.object_territory2_associations WHERE tenant_id=$1 AND object_id=$2 AND association_cause='Territory2AssignmentRule'", nevada); n != 2 {
 		t.Fatalf("inherited rule placed the account in %d territories", n)
 	}
+}
+
+func TestTerritoryRoleInheritance(t *testing.T) {
+	f := newWriteFixture(t)
+	setOWD(t, f, "Account", "None")
+	m := newTerritoryModel(t, f)
+	team := newForecastTeam(t, f)
+	member := f.created("UserTerritory2Association", fmt.Sprintf(`{"UserId":%q,"Territory2Id":%q}`, team.rep1.user, m.west))
+	account := f.created("Account", `{"Name":"T82 Shared"}`)
+	f.created("ObjectTerritory2Association", fmt.Sprintf(`{"ObjectId":%q,"Territory2Id":%q}`, account, m.california))
+	m.activate(t, f)
+	check := func(want string) {
+		t.Helper()
+		if got := visible(team.boss, "Account"); got != want {
+			t.Fatalf("boss sees %q, want %q", got, want)
+		}
+		if got := visible(team.rep2, "Account"); got != "" {
+			t.Fatalf("peer sees %q", got)
+		}
+	}
+	check("Shared")
+	for _, active := range []bool{false, true} {
+		if code, body := f.do("PATCH", "sobjects/User/"+team.rep1.user, fmt.Sprintf(`{"IsActive":%t}`, active), false); code != 204 {
+			t.Fatal(code, body)
+		}
+		if active {
+			check("Shared")
+		} else {
+			check("")
+		}
+	}
+	if code, body := f.do("DELETE", "sobjects/UserTerritory2Association/"+member, "", false); code != 204 {
+		t.Fatal(code, body)
+	}
+	check("")
+}
+
+func TestTerritoryRuleDependencies(t *testing.T) {
+	f := newWriteFixture(t)
+	m := newTerritoryModel(t, f)
+	ctx := t.Context()
+	if _, err := metadata.CreateField(ctx, f.s.pool, f.tenant, metadata.FieldInput{Object: "Account", Name: "Region__c", Label: "Region", Type: "Text", Length: 20}); err != nil {
+		t.Fatal(err)
+	}
+	add := func(name, field, territory string) string {
+		rule := f.created("ObjectTerritory2AssignmentRule", fmt.Sprintf(`{"MasterLabel":%q,"DeveloperName":%q,"Territory2ModelId":%q}`, name, name, m.model))
+		f.created("ObjectTerritory2AssignmentRuleItem", fmt.Sprintf(`{"RuleId":%q,"SortOrder":1,"Field":%q,"Operation":"equals","Value":"CA"}`, rule, field))
+		f.created("RuleTerritory2Association", fmt.Sprintf(`{"RuleId":%q,"Territory2Id":%q}`, rule, territory))
+		if code, body := f.do("PATCH", "sobjects/ObjectTerritory2AssignmentRule/"+rule, `{"IsActive":true}`, false); code != 204 {
+			t.Fatal(code, body)
+		}
+		return rule
+	}
+	west := add("Region", "Account.Region__c", m.west)
+	ca := add("State", "BillingState", m.california)
+	m.activate(t, f)
+	if err := metadata.DeleteField(ctx, f.s.pool, f.tenant, "Account", "Region__c"); err == nil || !strings.Contains(err.Error(), "active territory rule Region") {
+		t.Fatalf("field deletion: %v", err)
+	}
+	account := f.created("Account", `{"Name":"T82 Region","Region__c":"CA"}`)
+	check := func(n int) {
+		t.Helper()
+		if got := f.setupCount("SELECT count(*) FROM sc_setup.object_territory2_associations WHERE tenant_id=$1 AND object_id=$2", account); got != n {
+			t.Fatalf("got %d assignments, want %d", got, n)
+		}
+	}
+	check(1)
+	// Simulate a legacy broken rule. Its existing placement must survive
+	// while the valid rule still places and removes this account.
+	if _, err := f.s.pool.Exec(ctx, "UPDATE sc_setup.object_territory2_assignment_rule_items SET field='Missing__c' WHERE tenant_id=$1 AND rule_id=$2", f.tenant, west); err != nil {
+		t.Fatal(err)
+	}
+	patch := func(path, body string) {
+		t.Helper()
+		if code, result := f.do("PATCH", "sobjects/"+path, body, false); code != 204 {
+			t.Fatal(code, result)
+		}
+	}
+	patch("Account/"+account, `{"BillingState":"CA","Region__c":"OR"}`)
+	check(2)
+	patch("Account/"+account, `{"BillingState":"NV"}`)
+	check(1)
+	for _, id := range []string{west, ca} {
+		patch("ObjectTerritory2AssignmentRule/"+id, `{"IsActive":false}`)
+	}
+	patch("Account/"+account, `{"Description":"No rules left"}`)
+	check(0)
 }

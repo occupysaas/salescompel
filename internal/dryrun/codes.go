@@ -30,7 +30,7 @@ var Codes = map[string]string{
 	"assignment-users-missing":       "An active assignment rule assigns to users the target doesn't have yet, so the load stores it inactive. Activate it in Setup after the users are loaded.",
 	"workflow-action-not-run":        "The workflow rule runs without some of its actions or notifications.",
 	"assignment-email-not-sent":      "An assignment rule names an email template; SalesCompel stores it but sends no assignment email.",
-	"territory-rule-inactive":        "An active territory assignment rule uses a field or an operation SalesCompel can't evaluate, so the load stores it inactive.",
+	"territory-rule-inactive":        "An active territory assignment rule uses a field, value or operation SalesCompel can't evaluate, so the load stores it inactive.",
 	"approval-users-missing":         "An active approval process names users the target doesn't have yet, so the load stores it inactive. Deploy the process again after the users are loaded.",
 	"approval-action-not-run":        "An approval process runs without some of its actions, for example email alerts.",
 	"approval-approver-unsupported":  "An approval process names approvers SalesCompel can't assign, such as queues or the user hierarchy field.",

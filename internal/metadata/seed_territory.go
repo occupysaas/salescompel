@@ -7,7 +7,7 @@ import (
 )
 
 // Plan 82 territory catalog: the Enterprise Territory Management setup
-// objects (docs/compat/plan-82-territories.md, D82-01). Migration 0039
+// objects (docs/compat/plan-82-territories.md, D82-01). Migration 0048
 // repeats these definitions for existing tenants; TestCatalogSeedParity keeps
 // them in step.
 

@@ -79,6 +79,9 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 				if err := validation.GuardFieldDelete(ctx, tx, snap, obj, name); err != nil {
 					return err
 				}
+				if err := metadata.GuardTerritoryFieldDelete(ctx, tx, snap.Tenant, obj, name); err != nil {
+					return err
+				}
 				return metadata.GuardRollupFieldDelete(*snap, obj, name)
 			}
 		}

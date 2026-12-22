@@ -1,6 +1,7 @@
 // Client for Setup → Territories (Plan 82). The territory objects are read with SOQL and written through the
 // record API; candidate/territories/runRules runs the active model's assignment rules. Writes need Manage Users
 // or Modify All Data.
+import { queryLocator } from '../records/query-locator.ts';
 import { api } from '../api.ts';
 
 export type Request = (path: string, method?: string, data?: unknown) => Promise<unknown>;
@@ -48,7 +49,15 @@ const territory = (r: Row): Territory => ({
 const byName = <T extends { name: string }>(rows: T[]) => rows.sort((a, b) => a.name.localeCompare(b.name));
 
 export const territoriesApi = (request: Request = api) => {
-  const query = async (soql: string) => ((await request(`query?q=${enc(soql)}`)) as { records?: Row[] }).records ?? [];
+  const query = async (soql: string): Promise<Row[]> => {
+    const out: Row[] = [];
+    for (let path = `query?q=${enc(soql)}`; path;) {
+      const page = (await request(path)) as { records?: Row[]; nextRecordsUrl?: string };
+      out.push(...page.records ?? []);
+      path = page.nextRecordsUrl ? queryLocator(page.nextRecordsUrl) : '';
+    }
+    return out;
+  };
   return {
     models: async (): Promise<TerritoryModel[]> => byName((await query('SELECT Id, Name, DeveloperName, State, ActivatedDate, LastRunRulesEndDate FROM Territory2Model')).map(r => ({
       id: r.Id, name: r.Name ?? '', developerName: r.DeveloperName ?? '', state: r.State ?? '', activatedDate: r.ActivatedDate ?? null, lastRunRulesEndDate: r.LastRunRulesEndDate ?? null,

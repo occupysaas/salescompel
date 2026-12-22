@@ -930,6 +930,7 @@
   "setup.territories.role": "Role in territory",
   "setup.territories.roleOptional": "Role in territory (optional)",
   "setup.territories.remove": "Remove",
+  "setup.territories.removeConfirm": "Remove {name} from this territory? This can revoke access to accounts.",
   "setup.territories.removeNamed": "Remove {name}",
   "setup.territories.noUsers": "No users are assigned to this territory.",
   "setup.territories.more": "Only the first {count} are shown.",
@@ -947,7 +948,7 @@
   "setup.territories.accountRequired": "Enter an account name.",
   "setup.territories.accountNotFound": "No account has exactly this name.",
   "setup.territories.accountSeveral": "More than one account has this name. Rename one or assign it through the API by ID.",
-  "setup.territories.alreadyAssigned": "Already assigned to this territory."
+  "setup.territories.alreadyAssigned": "Already assigned to this territory.",
   "approval.heading": "Approval History",
   "approval.reassign": "Reassign",
   "approval.approver": "Approver",

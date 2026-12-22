@@ -13,7 +13,7 @@ The system SHALL serve `Territory2Model`, `Territory2Type`, `Territory2`, `UserT
 
 ### Requirement: Access through territories
 
-A user assigned to a territory of the active model SHALL reach every account assigned to that territory or to a territory below it, at the account's territory's account access level: Read, Edit, or All, which also allows delete. They SHALL reach the account's opportunities and contacts at that territory's opportunity and contact levels. This SHALL hold on every read and write path. Territories of a model that is not active SHALL give no access. `AccountShare` SHALL list a read-only row for each account of a territory in the active model, granted to the territory's group.
+A user assigned to a territory of the active model SHALL reach every account assigned to that territory or to a territory below it, at the account's territory's account access level: Read, Edit, or All, which also allows delete. Role managers SHALL inherit this access from active users. Territory access alone SHALL NOT grant permission to share or transfer an account. They SHALL reach the account's opportunities and contacts at that territory's opportunity and contact levels. This SHALL hold on every read and write path. Territories of a model that is not active SHALL give no access. `AccountShare` SHALL list a read-only row for each account of a territory in the active model, granted to the territory's group.
 
 #### Scenario: a parent and a child territory
 
@@ -36,7 +36,7 @@ The active rules of the active model SHALL run for an account when it is created
 
 ### Requirement: Territory metadata and data
 
-A deploy SHALL write `Territory2Type`, `Territory2Model`, `Territory2` and `Territory2Rule` components to the territory objects whatever order the files come in, SHALL leave a new model in Planning, and SHALL store a rule that is declared active but can't be evaluated as inactive, with a warning. The dry run SHALL report applied territory metadata as supported and such a rule as `territory-rule-inactive`. A load SHALL map models, types and territories by `DeveloperName` or create them, SHALL load user and account assignments, and SHALL NOT activate a model.
+A deploy SHALL write `Territory2Type`, `Territory2Model`, `Territory2` and `Territory2Rule` components to the territory objects whatever order the files come in, SHALL leave a new model in Planning, and SHALL store a rule that is declared active but can't be evaluated as inactive, with a warning. The dry run SHALL report applied territory metadata as supported and such a rule as `territory-rule-inactive`. A load SHALL map models, types and territories by `DeveloperName` or create them, SHALL load user assignments and preserve imported account placements as manual assignments, and SHALL NOT activate a model.
 
 #### Scenario: deploy, then load
 

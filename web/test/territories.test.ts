@@ -135,3 +135,12 @@ test('the client quotes what is typed and reads the territory objects with SOQL'
     `PATCH sobjects/Territory2Model/0MA1 {"State":"Active"}`,
   ]);
 });
+
+test('territories follows query locators across pages', async t => {
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: { origin: 'https://example.test' } });
+  t.after(() => Reflect.deleteProperty(globalThis, 'location'));
+  const client = territoriesApi(async path => path.startsWith('query?')
+    ? { records: [{ Id: 'a', Name: 'A' }], nextRecordsUrl: '/services/data/v65.0/query/page2' }
+    : (assert.equal(path, 'query/page2'), { records: [{ Id: 'b', Name: 'B' }] }));
+  assert.deepEqual((await client.territories('model')).map(row => row.id), ['a', 'b']);
+});

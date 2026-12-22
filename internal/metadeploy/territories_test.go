@@ -147,3 +147,23 @@ func TestDeployTerritories(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestTerritoryCommaListIsInactive(t *testing.T) {
+	f := setup(t)
+	files := territoryFiles()
+	path := "territory2Models/FY27/rules/CA_Banks.territory2Rule"
+	files[path] = strings.Replace(files[path], ">CA<", ">CA,NV<", 1)
+	r := f.deploy(archive(t, files), rollbackOnError)
+	if !r.Success {
+		t.Fatal(r)
+	}
+	if got := f.territoryRows("select is_active::text from sc_setup.object_territory2_assignment_rules where tenant_id=$1 and developer_name='CA_Banks'"); got != "false" {
+		t.Fatalf("comma list active: %q", got)
+	}
+	for _, m := range r.Details.ComponentSuccesses {
+		if m.FullName == "FY27.CA_Banks" && m.ProblemType == "Warning" && strings.Contains(m.Problem, "comma-separated") {
+			return
+		}
+	}
+	t.Fatal("missing inactive rule warning")
+}

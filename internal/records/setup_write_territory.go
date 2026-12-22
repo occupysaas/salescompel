@@ -38,6 +38,11 @@ func (w setupWriter) territoryWrite(op, object, id string, data map[string]any) 
 				return "", err
 			}
 		}
+		// Imported rules can be inactive or absent here. Keep their placements
+		// independent of local reconciliation.
+		if w.p.Load && object == "ObjectTerritory2Association" && data["AssociationCause"] == metadata.TerritoryByRule {
+			data["AssociationCause"] = metadata.TerritoryManual
+		}
 		for field, value := range territoryDefaults[object] {
 			if v, ok := data[field]; !ok || v == nil {
 				data[field] = value
@@ -171,7 +176,7 @@ func (w setupWriter) territoryModel(op, id string, data map[string]any) (string,
 	if err = removeRecord(w.ctx, w.db, w.p, "Territory2Model", id); err != nil {
 		return "", err
 	}
-	return id, w.rebuild()
+	return id, nil
 }
 
 func (w setupWriter) territoryType(op, id string, data map[string]any) (string, error) {
@@ -245,6 +250,22 @@ func (w setupWriter) openVia(table, column, id string, rule bool) error {
 	return w.openTerritory(owner)
 }
 
+func (w setupWriter) rebuildActiveModel(model string) error {
+	state, err := w.text("territory2_models", "state", model)
+	if err != nil || state != metadata.TerritoryActive {
+		return err
+	}
+	return w.rebuild()
+}
+
+func (w setupWriter) rebuildMemberTerritory(territory string) error {
+	model, err := w.text("territory2", "territory2_model_id", territory)
+	if err != nil {
+		return err
+	}
+	return w.rebuildActiveModel(model)
+}
+
 func (w setupWriter) territory(op, id string, data map[string]any) (string, error) {
 	if op == "delete" {
 		if err := w.openTerritory(id); err != nil {
@@ -255,13 +276,17 @@ func (w setupWriter) territory(op, id string, data map[string]any) (string, erro
 		} else if parent {
 			return "", invalid("DELETE_FAILED", "Cannot delete a territory that has child territories.")
 		}
+		model, err := w.text("territory2", "territory2_model_id", id)
+		if err != nil {
+			return "", err
+		}
 		if err := w.dropTerritoryGroupUses("territory2_id=$2", id); err != nil {
 			return "", err
 		}
 		if err := removeRecord(w.ctx, w.db, w.p, "Territory2", id); err != nil {
 			return "", err
 		}
-		return id, w.rebuild()
+		return id, w.rebuildActiveModel(model)
 	}
 	var model string
 	var err error
@@ -301,6 +326,14 @@ func (w setupWriter) territory(op, id string, data map[string]any) (string, erro
 		return "", err
 	}
 	if op == "update" {
+		changed := false
+		if _, set := data["ParentTerritory2Id"]; set {
+			old, err := w.text("territory2", "parent_territory2_id", id)
+			if err != nil {
+				return "", err
+			}
+			changed = old != parent
+		}
 		if err = updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "Territory2", id, data, nil); err != nil {
 			return "", err
 		}
@@ -309,7 +342,10 @@ func (w setupWriter) territory(op, id string, data map[string]any) (string, erro
 				return "", dbError(err)
 			}
 		}
-		return id, w.rebuild()
+		if !changed {
+			return id, nil
+		}
+		return id, w.rebuildActiveModel(model)
 	}
 	if id, err = insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "Territory2", data, "", nil); err != nil {
 		return "", err
@@ -323,7 +359,7 @@ func (w setupWriter) territory(op, id string, data map[string]any) (string, erro
 			return "", dbError(err)
 		}
 	}
-	return id, w.rebuild()
+	return id, w.rebuildActiveModel(model)
 }
 
 func (w setupWriter) userTerritory(op, id, keep string, data map[string]any) (string, error) {
@@ -336,10 +372,14 @@ func (w setupWriter) userTerritory(op, id, keep string, data map[string]any) (st
 	case "update":
 		return id, updateRecord(w.ctx, w.db, w.p, maskSetupWrite, "UserTerritory2Association", id, data, nil)
 	case "delete":
+		territory, err := w.text("user_territory2_associations", "territory2_id", id)
+		if err != nil {
+			return "", err
+		}
 		if err := removeRecord(w.ctx, w.db, w.p, "UserTerritory2Association", id); err != nil {
 			return "", err
 		}
-		return id, w.rebuild()
+		return id, w.rebuildMemberTerritory(territory)
 	}
 	user, err := w.reference(data, "UserId", "User")
 	if err != nil {
@@ -358,7 +398,7 @@ func (w setupWriter) userTerritory(op, id, keep string, data map[string]any) (st
 	if id, err = insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "UserTerritory2Association", data, keep, nil); err != nil {
 		return "", err
 	}
-	return id, w.rebuild()
+	return id, w.rebuildMemberTerritory(territory)
 }
 
 // objectTerritory assigns an account to a territory by hand, or removes any

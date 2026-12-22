@@ -56,7 +56,7 @@ func shareWrite(w setupWriter, op, object, id string, data map[string]any) (stri
 	if err != nil {
 		return "", dbError(err)
 	}
-	if err = requireAccess(w.ctx, w.db, w.p, parent, record, soql.LevelDelete); err != nil {
+	if err = requireAccess(w.ctx, w.db, w.p, parent, record, soql.LevelOwner); err != nil {
 		return "", err
 	}
 	if op == "delete" {
@@ -103,7 +103,7 @@ func (w setupWriter) createShare(object string, shape shareShape, parent Object,
 	} else if !read {
 		return "", crossReference(shape.parentField)
 	}
-	if err = requireAccess(w.ctx, w.db, w.p, parent, record, soql.LevelDelete); err != nil {
+	if err = requireAccess(w.ctx, w.db, w.p, parent, record, soql.LevelOwner); err != nil {
 		return "", err // D34-04, D34-05
 	}
 	grantee, _ := data["UserOrGroupId"].(string)

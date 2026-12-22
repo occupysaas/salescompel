@@ -103,7 +103,7 @@ func checkUpdate(ctx context.Context, db database, p Principal, o Object, id str
 	if err != nil || !changed {
 		return nil, err
 	}
-	if err = requireAccess(ctx, db, p, o, nid, soql.LevelDelete); err != nil {
+	if err = requireAccess(ctx, db, p, o, nid, soql.LevelOwner); err != nil {
 		return nil, err
 	}
 	if err = followerTransfer(ctx, db, p, o, oldOwner); err != nil {

@@ -227,6 +227,13 @@ func applyTerritories(ctx context.Context, tx pgx.Tx, tenant string, ops []opera
 			return territoryProblem(c, err)
 		}
 	}
+	var active string
+	rebuild := false
+	if len(by["Territory2"]) > 0 {
+		if err := tx.QueryRow(ctx, "SELECT developer_name FROM sc_setup.territory2_models WHERE tenant_id=$1 AND state='Active' FOR UPDATE", tenant).Scan(&active); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+	}
 	for _, c := range by["Territory2"] {
 		model, name, _ := strings.Cut(c.FullName, ".")
 		id, err := newID("Territory2")
@@ -257,6 +264,7 @@ func applyTerritories(ctx context.Context, tx pgx.Tx, tenant string, ops []opera
 			}
 			continue
 		}
+		rebuild = rebuild || strings.EqualFold(model, active)
 		for _, kind := range []string{"Territory", "TerritoryAndSubordinates"} {
 			gid, err := recordid.New("00G")
 			if err != nil {
@@ -269,10 +277,11 @@ func applyTerritories(ctx context.Context, tx pgx.Tx, tenant string, ops []opera
 	}
 	for _, c := range by["Territory2"] {
 		model, name, _ := strings.Cut(c.FullName, ".")
-		if _, err := tx.Exec(ctx, `update sc_setup.territory2 t set parent_territory2_id=(select p.id from sc_setup.territory2 p
-			 where p.tenant_id=t.tenant_id and p.territory2_model_id=t.territory2_model_id and lower(p.developer_name)=lower($3))
-			from sc_setup.territory2_models tm where tm.tenant_id=t.tenant_id and tm.id=t.territory2_model_id and t.tenant_id=$1 and lower(tm.developer_name)=lower($2) and lower(t.developer_name)=lower($4)`,
-			tenant, model, strings.TrimSpace(c.Node.Value("parentTerritory")), name); err != nil {
+		tag, err := tx.Exec(ctx, `update sc_setup.territory2 t set parent_territory2_id=p.id
+            from sc_setup.territory2_models tm left join sc_setup.territory2 p on p.tenant_id=tm.tenant_id and p.territory2_model_id=tm.id and lower(p.developer_name)=lower($3) where tm.tenant_id=t.tenant_id and tm.id=t.territory2_model_id and t.tenant_id=$1 and lower(tm.developer_name)=lower($2) and lower(t.developer_name)=lower($4) and t.parent_territory2_id is distinct from p.id`,
+			tenant, model, strings.TrimSpace(c.Node.Value("parentTerritory")), name)
+		rebuild = rebuild || (tag.RowsAffected() > 0 && strings.EqualFold(model, active))
+		if err != nil {
 			return territoryProblem(c, err)
 		}
 	}
@@ -351,7 +360,10 @@ func applyTerritories(ctx context.Context, tx pgx.Tx, tenant string, ops []opera
 			}
 		}
 	}
-	return records.RebuildSharing(ctx, tx, tenant)
+	if rebuild {
+		return records.RebuildSharing(ctx, tx, tenant)
+	}
+	return nil
 }
 
 func contains(list []string, s string) bool {
@@ -438,6 +450,15 @@ func destructiveTerritory(ctx context.Context, s *Snapshot, c mdapi.Component) (
 		if _, err := tx.Exec(ctx, "delete from sc_setup.metadata_components where tenant_id=$1 and "+stored, s.Tenant, c.Type, c.FullName); err != nil {
 			return false, false, err
 		}
-		return true, false, records.RebuildSharing(ctx, tx, s.Tenant)
+		if c.Type == "Territory2" {
+			var active bool
+			if err := tx.QueryRow(ctx, "SELECT state='Active' FROM sc_setup.territory2_models WHERE tenant_id=$1 AND lower(developer_name)=lower($2)", s.Tenant, model).Scan(&active); err != nil {
+				return false, false, err
+			}
+			if active {
+				return true, false, records.RebuildSharing(ctx, tx, s.Tenant)
+			}
+		}
+		return true, false, nil
 	}}
 }

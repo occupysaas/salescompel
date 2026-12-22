@@ -15,6 +15,7 @@ const (
 	LevelRead Level = iota
 	LevelEdit
 	LevelDelete
+	LevelOwner // Manual shares and transfers require ownership even with territory All.
 )
 
 // SharingClause returns a SQL boolean admitting the rows of alias (a row of
@@ -28,14 +29,21 @@ func SharingClause(p *policy.Principal, alias string, obj metadata.Object, level
 		return "FALSE"
 	}
 	s := &sharer{p: p, addArg: addArg}
+	if level == LevelOwner {
+		// Keep the delete path's parent and ownership rules, excluding
+		// territory grants at every step, including a controlling parent.
+		s.ownerOnly = true
+		level = LevelDelete
+	}
 	return s.clause(alias, obj, level, 0)
 }
 
 type sharer struct {
-	p      *policy.Principal
-	addArg func(any) int
-	user   string
-	tenant string
+	ownerOnly bool
+	p         *policy.Principal
+	addArg    func(any) int
+	user      string
+	tenant    string
 }
 
 func (s *sharer) userParam() string {
@@ -225,7 +233,7 @@ func (s *sharer) terms(alias string, obj metadata.Object, level Level) []string 
 // The caller's principals hold those territory IDs; without an active model
 // there is no term.
 func (s *sharer) territory(alias, col, levelColumn string, level Level) []string {
-	if !s.p.Sharing.Territories() || col == "" {
+	if s.ownerOnly || !s.p.Sharing.Territories() || col == "" {
 		return nil
 	}
 	in := levels(level)

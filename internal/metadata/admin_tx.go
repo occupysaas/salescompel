@@ -313,6 +313,9 @@ func DeleteFieldTx(ctx context.Context, tx pgx.Tx, tenant, object, field string)
 	if schemaFixed(o.Name) || f.NameField || !customColumn.MatchString(f.Column) {
 		return errors.New("only custom fields can be deleted")
 	}
+	if e = GuardTerritoryFieldDelete(ctx, tx, tenant, o.Name, f.Name); e != nil {
+		return e
+	}
 	if e = GuardRollupFieldDelete(snapshot, o.Name, f.Name); e != nil {
 		return e
 	}

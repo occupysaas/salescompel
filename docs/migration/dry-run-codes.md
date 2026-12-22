@@ -314,11 +314,11 @@ A field type that SalesCompel keeps without a column, such as location, rich tex
 
 ## territory-rule-inactive
 
-An active territory assignment rule (`Territory2Rule`) has an item SalesCompel can't evaluate: a field Account doesn't have, a multi-select picklist, a relationship field, or the `within` distance operation.
+An active territory assignment rule (`Territory2Rule`) has an item SalesCompel can't evaluate: a field Account doesn't have, a comma-separated value, a multi-select picklist, a relationship field, or the `within` distance operation.
 
 **After a load:** The rule and its items are loaded, but inactive. It places no accounts. The territories, the users in them and the other rules work.
 
-**To remove it:** Change the item to a field and an operation SalesCompel evaluates, then activate the rule in Setup → Territories, or accept that the accounts it placed must be assigned by hand.
+**To remove it:** Change the item to a field and an operation SalesCompel evaluates, then redeploy the rule. Imported placements remain manual.
 
 ## security-not-enforced
 
