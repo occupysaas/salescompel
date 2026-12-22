@@ -35,7 +35,8 @@ Nightly run 51089345017 and pull request run 51124048260, 2026-12-22:
    database.
 2. **api in two.** Two groups, each with its own server and database. The
    restart checks stay with the OAuth and schema state they verify. Chromium
-   is installed only for groups that use it, from a cache.
+   comes from a cache in every group, because preflight launches it and the
+   combined report compares its version. apt runs only if the launch fails.
 3. **Catalog load.** `LoadSnapshot` reads all fields in one query, with the
    same result and errors.
 4. **Open plans.** AGENTS.md gains guidance on keeping tests fast, and each
