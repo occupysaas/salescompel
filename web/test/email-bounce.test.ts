@@ -3,7 +3,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as Vue from 'vue';
-import { addresses, bounceOf, bounceWarning, clearBounce, type Bounce } from '../src/records/bounce-state.ts';
+import { addresses, bounceOf, bounceWarning, clearBounce, clearPersonBounce, personBounceOf, type Bounce } from '../src/records/bounce-state.ts';
 import { FormState } from '../src/records/form-state.ts';
 import { bootstrap, signOut } from '../src/session.ts';
 import type { Description, Field } from '../src/api.ts';
@@ -46,6 +46,21 @@ test('bounceOf reads a Contact’s or Lead’s bounce, and whether both fields c
   assert.equal(bounceOf('Lead', record, [both[0]!, { name: 'EmailBouncedReason', updateable: false }])?.canClear, false);
   assert.equal(bounceOf('Contact', record, [both[1]!])?.canClear, false);
   assert.deepEqual(clearBounce, { EmailBouncedDate: null, EmailBouncedReason: null });
+});
+
+test('personBounceOf reads the person contact’s bounce; only a user who may update both Account mirrors clears it', () => {
+  const mirrors = [{ name: 'PersonEmailBouncedDate', updateable: true }, { name: 'PersonEmailBouncedReason', updateable: true }];
+  const contact = { Email: 'ada@example.com', EmailBouncedDate: '2026-12-01T10:00:00.000Z', EmailBouncedReason: '550' };
+  assert.deepEqual(personBounceOf(contact, mirrors), { email: 'ada@example.com', date: contact.EmailBouncedDate, reason: '550', canClear: true, clear: clearPersonBounce });
+  assert.deepEqual(clearPersonBounce, { PersonEmailBouncedDate: null, PersonEmailBouncedReason: null });
+  assert.equal(personBounceOf(null, mirrors), null);
+  assert.equal(personBounceOf({ ...contact, EmailBouncedDate: null }, mirrors), null);
+  assert.equal(personBounceOf({ ...contact, Email: '' }, mirrors), null);
+  // G80-29: without field permissions on the mirrors, describe lists them as not updateable, or not at all.
+  assert.equal(personBounceOf(contact, [])?.canClear, false);
+  assert.equal(personBounceOf(contact, [mirrors[0]!, { name: 'PersonEmailBouncedReason', updateable: false }])?.canClear, false);
+  // The Contact's own fields on an Account description say nothing about the mirrors.
+  assert.equal(personBounceOf(contact, [{ name: 'EmailBouncedDate', updateable: true }, { name: 'EmailBouncedReason', updateable: true }])?.canClear, false);
 });
 
 // The dialog, mounted with a bounced Contact.

@@ -189,7 +189,7 @@ G80-11.
 | G80-26 | Mail to a Lead that is converted before the bounce arrives marks only the converted Lead, and a conversion doesn't carry a mark over. The new Contact is marked by the next mail that bounces. |
 | G80-27 | Each message has its own return address. After a user confirms a bounced address, a late report for a message sent before the confirmation marks the person again. |
 | G80-28 | Between the preparation of a list message and its last retry (about an hour) only the access level, the person's opt-out, bounce and Email are checked again, not the sender's access to the person or their Send Email permission. |
-| G80-29 | The Account mirrors of D80-23 get no field permissions, like every Plan 78 mirror, so only users with View All Data or Modify All Data read them, unless a permission set grants them. The bounce warning of a person Account page is to read the person contact, whose fields the seeded profiles may read. Plan 78 grants no field permissions on mirrors; a change would hold for all of them. |
+| G80-29 | The Account mirrors of D80-23 get no field permissions, like every Plan 78 mirror, so only users with View All Data or Modify All Data read them, unless a permission set grants them. The bounce warning of a person Account page reads the person contact, whose fields the seeded profiles may read; its confirm button clears the Account mirrors, so it shows only to a user who may update both. Plan 78 grants no field permissions on mirrors; a change would hold for all of them. |
 
 ## Changes met while building
 

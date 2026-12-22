@@ -255,3 +255,36 @@ test('a failed record refresh drops the loaded record, so no stale actions remai
   fail = true; await state.refresh();
   assert.ok(state.error); assert.equal(state.description, null); assert.deepEqual(state.record, {});
 });
+test('a person account loads its person contact’s bounce fields; a business account asks for none (Plan 80, G80-29)', async () => {
+  const queries: string[] = [];
+  const contact = '003000000000001AAA';
+  await setup(url => {
+    if (url.includes('FROM Contact')) { queries.push(url); return Response.json({ records: [{ Id: contact, Email: 'ada@example.com', EmailBouncedDate: '2026-12-01T10:00:00.000Z', EmailBouncedReason: '550' }] }); }
+    if (url.endsWith(`/sobjects/Account/${id}`)) return Response.json({ Id: id, Name: 'Ada', IsPersonAccount: true, PersonContactId: contact });
+    return undefined;
+  });
+  const state = new RecordState(); await state.open('Account', id);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0]!, new RegExp(`SELECT Id, Email, EmailBouncedDate, EmailBouncedReason FROM Contact WHERE Id = '${contact}'$`));
+  assert.equal(state.personContact?.EmailBouncedDate, '2026-12-01T10:00:00.000Z');
+  // A failed read leaves no bounce and does not fail the record.
+  await signOut(); queries.length = 0;
+  await setup(url => {
+    if (url.includes('FROM Contact')) { queries.push(url); return Response.json([{ errorCode: 'INVALID_FIELD', message: 'x' }], { status: 400 }); }
+    if (url.endsWith(`/sobjects/Account/${id}`)) return Response.json({ Id: id, Name: 'Ada', IsPersonAccount: true, PersonContactId: contact });
+    return undefined;
+  });
+  await state.open('Account', id);
+  assert.equal(queries.length, 1); assert.equal(state.personContact, null); assert.equal(state.error, ''); assert.equal(state.record.Name, 'Ada');
+  // A business account, and a malformed person contact id, query nothing.
+  for (const record of [{ Id: id, Name: 'Acme' }, { Id: id, Name: 'Odd', PersonContactId: "x' OR Id != '" }]) {
+    await signOut(); queries.length = 0;
+    await setup(url => {
+      if (url.includes('FROM Contact')) { queries.push(url); return Response.json({ records: [] }); }
+      if (url.endsWith(`/sobjects/Account/${id}`)) return Response.json(record);
+      return undefined;
+    });
+    await state.open('Account', id);
+    assert.deepEqual(queries, [], record.Name); assert.equal(state.personContact, null);
+  }
+});

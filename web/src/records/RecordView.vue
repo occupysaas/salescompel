@@ -14,7 +14,7 @@ import ConvertedLeadBanner from './ConvertedLeadBanner.vue';
 import SalesPath from './SalesPath.vue';
 import ActivityLists from './ActivityLists.vue';
 import { activityParents } from './activity-state.ts';
-import { bounceOf, clearBounce } from './bounce-state.ts';
+import { bounceOf, clearBounce, personBounceOf } from './bounce-state.ts';
 import RelatedList from './RelatedList.vue';
 import NotesAttachmentsList from './NotesAttachmentsList.vue';
 import ApprovalPanel from './ApprovalPanel.vue';
@@ -39,11 +39,18 @@ const title = computed(() => {
   if (raw && typeof raw === 'object') return ['salutation', 'firstName', 'middleName', 'lastName', 'suffix'].map(k => (raw as Record<string, unknown>)[k]).filter(Boolean).join(' ');
   return String(raw ?? props.state.description?.label ?? props.state.object);
 });
-// A Contact's or Lead's bounced Email, which the email dialog warns about (D80-12).
-const bounce = computed(() => props.state.description ? bounceOf(props.state.object, props.state.record, props.state.description.fields) : null);
+// A Contact's, Lead's or person account's bounced Email, which the email dialog warns about (D80-12). A person
+// account's comes from its person contact (G80-29).
+const bounce = computed(() => !props.state.description ? null : contactId.value
+  ? personBounceOf(props.state.personContact, props.state.description.fields)
+  : bounceOf(props.state.object, props.state.record, props.state.description.fields));
 // The email dialog confirmed the address, so the server holds both fields blank. They are set here rather than
 // reloaded: a reload remounts the activity lists (keyed by reloadKey) and with them the dialog that is still open.
-function bounceCleared() { props.state.record = { ...props.state.record, ...clearBounce }; }
+function bounceCleared() {
+  const clear = bounce.value?.clear ?? clearBounce;
+  props.state.record = { ...props.state.record, ...clear };
+  if (props.state.personContact) props.state.personContact = { ...props.state.personContact, ...clearBounce };
+}
 // Files and attachments hang off records of other objects, not off each other.
 const showNotes = computed(() => !!props.state.description && !['Attachment', 'ContentDocument', 'ContentVersion', 'ContentDocumentLink'].includes(props.state.object) && recordIdPattern.test(props.state.id));
 async function remove() {

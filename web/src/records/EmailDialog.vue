@@ -49,7 +49,7 @@ async function confirmAddress() {
   if (confirming.value) return;
   confirming.value = true; confirmError.value = '';
   try {
-    await api(`sobjects/${encodeURIComponent(props.object)}/${encodeURIComponent(props.id)}`, 'PATCH', clearBounce);
+    await api(`sobjects/${encodeURIComponent(props.object)}/${encodeURIComponent(props.id)}`, 'PATCH', props.bounce?.clear ?? clearBounce);
     confirmed.value = true;
     emit('bounce-cleared');
     await nextTick();
