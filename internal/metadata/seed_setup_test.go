@@ -22,6 +22,10 @@ func TestSetupObjectsMatchSpec(t *testing.T) {
 		"OpportunityShare": {"00t", true, true, true},
 		"OpportunityStage": {"01J", false, false, false},
 		"LeadStatus":       {"01g", false, false, false},
+		// Plan 75: approval processes.
+		"ProcessDefinition": {"04a", false, false, false}, "ProcessInstance": {"04g", false, false, false},
+		"ProcessInstanceStep": {"04h", false, false, false}, "ProcessInstanceWorkitem": {"04i", false, true, false},
+		"ProcessInstanceHistory": {"", false, false, false},
 		// Plan 76: assignment rules are read-only through the API.
 		"AssignmentRule": {"01Q", false, false, false},
 		// Plan 35: record types are read-only through the API.

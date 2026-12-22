@@ -383,7 +383,7 @@ func TestRollupDeletePlanMissingRoot(t *testing.T) {
 	live := r.detailRow("Rd__c", m, nil)
 	r.mustRemove("Rd__c", gone)
 	tx := r.openTx()
-	rd, err := beginRollupDelete(r.ctx, tx, r.p, r.object("Rd__c"), gone)
+	rd, err := beginRollupDelete(r.ctx, tx, r.p, r.object("Rd__c"), gone, nil)
 	if err != nil || rd == nil {
 		t.Fatalf("plan for a missing root: %v, %v; want a plan", rd, err)
 	}

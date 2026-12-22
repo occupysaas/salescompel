@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PersonIndicator from './PersonIndicator.vue';
 import { ref, useId, watch } from 'vue';
 import { t } from '../i18n';
 import { objects } from '../app/catalog.ts';
@@ -11,7 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 const uid = useId();
 const target = ref('');
-const options = ref<{ id: string; name: string }[]>([]);
+const options = ref<{ id: string; name: string; person?: boolean }[]>([]);
 // The suggestions load in the background; a typed id works meanwhile.
 const loading = ref(false);
 watch(() => [props.targets, props.initialTarget], () => {
@@ -41,6 +42,6 @@ function changeTarget(event: Event) {
       :aria-invalid="errorId ? true : undefined" :aria-describedby="errorId"
       @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)" />
     <LoadingSpinner v-if="loading" inline />
-    <datalist :id="uid + '-options'"><option v-for="o in options" :key="o.id" :value="o.id">{{ o.name }}</option></datalist>
+    <datalist :id="uid + '-options'"><option v-for="o in options" :key="o.id" :value="o.id">{{ o.name }}<PersonIndicator v-if="o.person" text-only /></option></datalist>
   </div>
 </template>

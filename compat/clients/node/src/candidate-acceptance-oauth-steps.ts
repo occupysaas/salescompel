@@ -37,5 +37,6 @@ export const laterOauthSteps = [
   ...formulaFieldSteps,
   ...formulaDefaultSteps,
   ...duplicateRuleSteps,
+  "accounts/person-accounts",
   ...limitSteps,
 ];

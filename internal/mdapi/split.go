@@ -15,6 +15,7 @@ type Component struct {
 
 var directories = map[string]struct{ suffix, kind string }{
 	"workflows":          {"workflow", "Workflow"},
+	"approvalProcesses":  {"approvalProcess", "ApprovalProcess"},
 	"objects":            {"object", "CustomObject"},
 	"labels":             {"labels", "CustomLabels"},
 	"layouts":            {"layout", "Layout"},

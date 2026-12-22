@@ -863,6 +863,69 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/process/approvals:
+    get:
+      operationId: candidateProcessApprovalsList
+      x-source: docs/compat/plan-75-approval-processes.md
+      description: "The active approval processes, by object (Plan 75)."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessApprovalsList"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    post:
+      operationId: candidateProcessApprovalsRequest
+      x-source: docs/compat/plan-75-approval-processes.md
+      description: "Submits, approves, rejects or recalls approval requests. Each request succeeds or fails on its own (Plan 75)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessApprovalsRequest"
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProcessApprovalResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/limits:
     get:
       operationId: candidateLimits
@@ -16416,9 +16479,55 @@ components:
     AccountCreate:
       type: object
       additionalProperties: false
-      required:
-        - Name
+      anyOf:
+        - required: [Name]
+          properties: { Name: { type: string } }
+        - required: [LastName]
+          properties: { LastName: { type: string } }
       properties:
+        RecordTypeId:
+          x-source: assumed
+          type: string
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: string
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -16535,6 +16644,9 @@ components:
             - "null"
           maxLength: 80
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
     AccountPatch:
@@ -16542,6 +16654,49 @@ components:
       additionalProperties: false
       required: []
       properties:
+        RecordTypeId:
+          x-source: assumed
+          type: string
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: string
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -16658,6 +16813,9 @@ components:
             - "null"
           maxLength: 80
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
     AccountUpsert:
@@ -16665,6 +16823,49 @@ components:
       additionalProperties: false
       required: []
       properties:
+        RecordTypeId:
+          x-source: assumed
+          type: string
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: string
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
         Name:
           type: string
           maxLength: 255
@@ -16949,6 +17150,58 @@ components:
         - Name
         - Compat_Key__c
       properties:
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
+        PersonContactId:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingAddress:
+          x-source: documented
+          $ref: "#/components/schemas/AddressValue"
+        RecordTypeId:
+          x-source: assumed
+          type: [string, "null"]
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: [string, "null"]
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
         OwnerId:
           anyOf:
             - type: string
@@ -17070,6 +17323,9 @@ components:
         ShippingAddress:
           $ref: "#/components/schemas/AddressValue"
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
     ContactRead:
@@ -17096,6 +17352,9 @@ components:
           - 'null'
           maxLength: 255
           x-source: docs/compat/plan-80-email-deliverability.md
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
         OwnerId:
           anyOf:
             - type: string
@@ -17200,6 +17459,58 @@ components:
       required:
         - attributes
       properties:
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
+        PersonContactId:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingAddress:
+          x-source: documented
+          $ref: "#/components/schemas/AddressValue"
+        RecordTypeId:
+          x-source: assumed
+          type: [string, "null"]
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: [string, "null"]
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
         Quotes:
           x-source: assumed
           anyOf:
@@ -17342,6 +17653,9 @@ components:
             - type: "null"
             - $ref: "#/components/schemas/ChildResult"
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
         ^[A-Za-z][A-Za-z0-9_]*__r$:
@@ -17369,6 +17683,9 @@ components:
           - 'null'
           maxLength: 255
           x-source: docs/compat/plan-80-email-deliverability.md
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
         Quotes:
           x-source: assumed
           anyOf:
@@ -17784,7 +18101,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|AssignmentRule|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|EmailMessage|EmailMessageRelation|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|FlowDefinitionView|FlowVersionView|EmailTemplate|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|AssignmentRule|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|EmailMessage|EmailMessageRelation|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|FlowDefinitionView|FlowVersionView|ProcessDefinition|ProcessInstance|ProcessInstanceStep|ProcessInstanceWorkitem|ProcessInstanceHistory|EmailTemplate|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -18348,7 +18665,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|AssignmentRule|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|EmailMessage|EmailMessageRelation|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|FlowDefinitionView|FlowVersionView|EmailTemplate|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|AssignmentRule|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|EmailMessage|EmailMessageRelation|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|FlowDefinitionView|FlowVersionView|ProcessDefinition|ProcessInstance|ProcessInstanceStep|ProcessInstanceWorkitem|ProcessInstanceHistory|EmailTemplate|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
@@ -18435,9 +18752,12 @@ components:
         - parameterizedSearch
         - composite
         - actions
+        - process
       properties:
         actions:
           const: /services/data/v65.0/actions
+        process:
+          const: /services/data/v65.0/process
         sobjects:
           const: /services/data/v65.0/sobjects
         search:
@@ -24357,6 +24677,70 @@ components:
           type: [string, 'null']
         RelationAddress:
           type: [string, 'null']
+    ProcessApprovalsList:
+      type: object
+      additionalProperties: false
+      required: [approvals]
+      properties:
+        approvals:
+          type: object
+          properties: {}
+          additionalProperties: false
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [description, id, name, object, sortOrder]
+                properties:
+                  description: {type: [string, "null"]}
+                  id: {type: string, pattern: "^04a[0-9A-Za-z]{15}$"}
+                  name: {type: string}
+                  object: {type: string}
+                  sortOrder: {type: integer}
+    ProcessApprovalsRequest:
+      type: object
+      additionalProperties: false
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [actionType, contextId]
+            properties:
+              actionType: {type: string, enum: [Submit, Approve, Reject, Removed]}
+              contextId: {type: string}
+              contextActorId: {type: string}
+              comments: {type: string}
+              nextApproverIds: {type: array, items: {type: string}}
+              processDefinitionNameOrId: {type: string}
+              skipEntryCriteria: {oneOf: [{type: boolean}, {type: string, enum: ["true", "false"]}]}
+    ProcessApprovalResult:
+      type: object
+      additionalProperties: false
+      required: [actorIds, entityId, errors, instanceId, instanceStatus, newWorkitemIds, success]
+      properties:
+        actorIds: {type: [array, "null"], items: {type: string}}
+        entityId: {type: [string, "null"]}
+        errors:
+          type: [array, "null"]
+          items:
+            type: object
+            additionalProperties: false
+            required: [statusCode, message, fields]
+            properties:
+              statusCode: {type: string}
+              message: {type: string}
+              fields: {type: array, items: {type: string}}
+        instanceId: {type: [string, "null"]}
+        instanceStatus: {type: [string, "null"], enum: [Pending, Approved, Rejected, Removed, null]}
+        newWorkitemIds: {type: array, items: {type: string}}
+        success: {type: boolean}
     ActionsIndex:
       type: object
       additionalProperties: false

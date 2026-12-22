@@ -30,6 +30,12 @@ why. It closes [#122](https://github.com/occupysaas/salescompel/issues/122)
 when it merges.
 [Decisions, gaps and tests](../compat/plan-74-process-builder.md).
 
+Plan 78 (Person Accounts, track C) is in progress on branch
+`plan-78-person-accounts`. A PR will follow
+([#140](https://github.com/occupysaas/salescompel/issues/140)). It adds
+tenant enablement, linked Contacts, lead conversion, migration and app support.
+[Decisions and gaps](../compat/plan-78-person-accounts.md).
+
 Plan 79 (email templates and attachments, track C) is implemented on branch
 `plan-79-email-templates`, awaiting review and CI
 ([#141](https://github.com/occupysaas/salescompel/issues/141)). Classic email
@@ -194,6 +200,15 @@ merged ([#149](https://github.com/occupysaas/salescompel/pull/149), closing
 and retrieve with numbered versions and show their real state in Setup →
 Flows, `FlowDefinitionView`, `FlowVersionView` and the dry run.
 [Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
+
+Plan 75 (approval processes, independent in track H) is implemented on
+branch `plan-75-approval-processes` and awaits review. Deployed approval
+processes that SalesCompel can run accept requests through REST
+`process/approvals`, lock their records, run their field updates and tasks,
+and show in the app's Approval History panel and Home's Items to Approve. No
+plan in the Needs table needs it, so it frees nothing; it closes
+[#123](https://github.com/occupysaas/salescompel/issues/123) when it merges.
+[Decisions, gaps and tests](../compat/plan-75-approval-processes.md).
 
 Plan 76 (Lead assignment rules, independent in track H) is implemented on
 branch `plan-76-lead-assignment-rules` and awaits review. A deployed Lead

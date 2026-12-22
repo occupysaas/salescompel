@@ -10,6 +10,7 @@ import { defaultValueOperations } from "./candidate-openapi-default-values.ts";
 import { deliverabilityOperations } from "./candidate-openapi-email-deliverability.ts";
 import { flowOperations } from "./candidate-openapi-flows.ts";
 import { assignmentRuleOperations } from "./candidate-openapi-assignment-rules.ts";
+import { approvalOperations } from "./candidate-openapi-approvals.ts";
 import { workflowRuleOperations } from "./candidate-openapi-workflow-rules.ts";
 import {
   layoutOperations,
@@ -54,6 +55,7 @@ export const candidateOperations: readonly (readonly [
   ...flowOperations,
   ...deliverabilityOperations,
   ...assignmentRuleOperations,
+  ...approvalOperations,
   ...workflowRuleOperations,
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,

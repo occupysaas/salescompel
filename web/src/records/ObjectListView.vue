@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PersonIndicator from './PersonIndicator.vue';
 import ErrorText from '../app/ErrorText.vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import type { RecordData } from '../api.ts';
@@ -160,6 +161,7 @@ defineExpose({
           <td v-for="column in state.columns" :key="column.name">
             <RouterLink v-if="cell(state.object, row, column).to" :to="cell(state.object, row, column).to!"><bdi>{{ cell(state.object, row, column).text }}</bdi></RouterLink>
             <bdi v-else :dir="valueDirection(column)">{{ cell(state.object, row, column).text }}</bdi>
+            <PersonIndicator v-if="cell(state.object, row, column).person" />
           </td>
         </tr></tbody>
       </table>

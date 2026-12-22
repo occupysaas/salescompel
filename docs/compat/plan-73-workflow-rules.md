@@ -135,6 +135,11 @@ running user of a delayed action (the org has one usable user).
 - **D73-07a (confirms D73-07).** 7a to 7f. SalesCompel's worker runs an item
   when it is due, up to an hour earlier than Salesforce's batches (7e).
 
+- **D73-09 (assumed)** On any object, `RecordTypeId` criteria accept a comma-separated
+  list of 15- or 18-character IDs, developer names and labels. Each value is
+  trimmed and compared case-insensitively. `equals` matches any value and
+  `notEqual` matches none. Approval criteria share this behavior (D75-21).
+
 ## Gaps
 
 | Gap | What differs |

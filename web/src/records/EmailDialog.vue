@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PersonIndicator from './PersonIndicator.vue';
 import { computed, nextTick, reactive, ref, useId } from 'vue';
 import { t, language, languages } from '../i18n';
 import { sessionDateFormat } from '../session.ts';
@@ -9,12 +10,13 @@ import { api, ApiError } from '../api.ts';
 import { bounceWarning, clearBounce, type Bounce } from './bounce-state.ts';
 import { errorKey, unknownCode } from '../error-messages.ts';
 import { errorCode } from './errors.ts';
-import { emailDefaults, sendEmail, type EmailForm } from './email-state.ts';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
+import { contactRecipients, showContactPicker, emailDefaults, sendEmail, type EmailForm } from './email-state.ts';
 import { TemplateState, templatesOffered } from './email-template-state.ts';
 import { AttachmentsState, listRefusal } from './email-attachments-state.ts';
 import { formatSize } from './notes-state.ts';
 
-const props = defineProps<{ object: string; id: string; email?: string; bounce?: Bounce | null }>();
+const props = defineProps<{ object: string; id: string; email?: string; personContactId?: string; bounce?: Bounce | null }>();
 const emit = defineEmits<{ sent: []; 'bounce-cleared': [] }>();
 const modal = ref<InstanceType<typeof AppModal>>();
 const subjectInput = ref<HTMLInputElement>(), formElement = ref<HTMLFormElement>();
@@ -24,11 +26,12 @@ const blank = (): EmailForm => ({ to: '', cc: '', bcc: '', subject: '', body: ''
 const form = ref<EmailForm>(blank()), start = ref<EmailForm>(blank());
 const sending = ref(false), error = ref(''), code = ref<string>();
 const templates = reactive(new TemplateState()), attachments = reactive(new AttachmentsState());
-const offered = computed(() => templatesOffered(props.object));
+const offered = computed(() => templatesOffered(props.personContactId ? 'Contact' : props.object));
 const dirty = computed(() => (['to', 'cc', 'bcc', 'subject', 'body'] as const).some(k => form.value[k] !== start.value[k])
-  || !!templates.chosenId || attachments.items.length > 0);
+  || form.value.recipientId !== start.value.recipientId || !!templates.chosenId || attachments.items.length > 0);
 // A template is merged for the record, whose Email the server always adds (D79-06), so it is shown as fixed.
-const fixedRecipient = computed(() => templates.chosen && form.value.recipientId ? props.email ?? '' : '');
+const recipientEmail = ref('');
+const fixedRecipient = computed(() => templates.chosen && form.value.recipientId ? recipientEmail.value : '');
 const ids = Object.fromEntries(['to', 'cc', 'bcc', 'subject', 'body'].map(f => [f, `${formId}-${f}`]));
 // A bounced address among the recipients stops Send until it is taken out or confirmed (D80-12). A confirmation
 // holds for this dialog's life, and `bounce-cleared` tells the record view to show the cleared fields.
@@ -57,15 +60,50 @@ async function confirmAddress() {
   } finally { confirming.value = false; }
 }
 
+const recipients = ref<Awaited<ReturnType<typeof contactRecipients>>>();
+const contactSelect = ref<HTMLSelectElement>();
+const loadingContacts = ref(false);
+let generation = 0;
+async function loadContacts() {
+  const current = generation;
+  loadingContacts.value = true;
+  error.value = '';
+  try {
+    const options = await contactRecipients();
+    if (current === generation) {
+      recipients.value = options;
+      await nextTick();
+      contactSelect.value?.focus();
+    }
+  } catch (e) {
+    if (current === generation) error.value = t(errorKey(errorCode(e)));
+  } finally {
+    if (current === generation) loadingContacts.value = false;
+  }
+}
+function chooseContact(event: Event) {
+  const id = (event.target as HTMLSelectElement).value;
+  const contact = recipients.value?.find(r => r.Id === id);
+  recipientEmail.value = contact?.Email ?? '';
+  form.value.to = contact?.Email ?? '';
+  form.value.recipientId = contact?.Id;
+}
 function open() {
-  form.value = { ...blank(), ...emailDefaults(props.object, { Id: props.id, Email: props.email }) };
+  generation++;
+  loadingContacts.value = false;
+  recipients.value = undefined;
+  form.value = { ...blank(), ...emailDefaults(props.object, { Id: props.id, Email: props.email, PersonContactId: props.personContactId }) };
+  recipientEmail.value = props.email ?? '';
   start.value = { ...form.value };
   error.value = ''; code.value = undefined; confirmError.value = ''; announced.value = false;
   void templates.open(offered.value);
   void attachments.open(props.id);
   modal.value?.open();
 }
-function set(field: 'to' | 'cc' | 'bcc' | 'subject' | 'body', event: Event) { form.value[field] = (event.target as HTMLInputElement).value; }
+function set(field: 'to' | 'cc' | 'bcc' | 'subject' | 'body', event: Event) {
+  form.value[field] = (event.target as HTMLInputElement).value;
+  if (field === 'to' && showContactPicker(props.object, props.personContactId)) form.value.recipientId = undefined;
+}
 function close() { if (!sending.value) modal.value?.close(); }
 async function templateRemoved() { await nextTick(); subjectInput.value?.focus(); }
 async function send() {
@@ -109,6 +147,17 @@ defineExpose({ open });
         <input :id="ids[field]" :data-initial="field === 'to' ? '' : undefined" :value="form[field]" @input="set(field, $event)" type="text" inputmode="email" autocomplete="off" dir="ltr"
           :aria-required="field === 'to' || undefined" :disabled="sending" :aria-describedby="fixedRecipient ? `${formId}-hint ${formId}-fixed` : `${formId}-hint`" />
       </template>
+      <div v-if="showContactPicker(object, personContactId)" :aria-busy="loadingContacts">
+        <button v-if="!recipients" type="button" :disabled="sending || loadingContacts" @click="loadContacts">{{ t('email.chooseContact') }}</button>
+        <LoadingSpinner v-if="loadingContacts" inline />
+        <template v-if="recipients">
+          <label :for="formId + '-contact'">{{ t('email.chooseContact') }}</label>
+          <select ref="contactSelect" :id="formId + '-contact'" :value="form.recipientId ?? ''" :disabled="sending" @change="chooseContact">
+            <option value="">{{ t('field.none') }}</option>
+            <option v-for="r in recipients" :key="r.Id" :value="r.Id">{{ r.Name }}<PersonIndicator v-if="r.IsPersonAccount" text-only /> ({{ r.Email }})</option>
+          </select>
+        </template>
+      </div>
       <p :id="`${formId}-hint`" class="email-hint">{{ t('email.addressHint') }}</p>
       <p v-if="fixedRecipient" :id="`${formId}-fixed`" class="email-hint email-fixed" dir="auto">{{ t('email.templateRecipient', { address: fixedRecipient }) }}</p>
       <EmailTemplatePicker v-if="offered" :state="templates" :disabled="sending" @removed="templateRemoved" />

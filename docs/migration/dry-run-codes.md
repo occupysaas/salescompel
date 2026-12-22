@@ -232,6 +232,38 @@ The metadata holds an active Lead assignment rule whose entry names an email tem
 
 **To remove it:** Tell the new owners another way, or remove the template from the entry.
 
+## approval-users-missing
+
+The metadata holds an active approval process that SalesCompel can run, but it names users, roles or groups (as approvers or allowed submitters) that the target doesn't have yet.
+
+**After a load:** The process is stored inactive, because the load creates users after the metadata. Records can't be submitted to it until it is active. This is a warning.
+
+**To remove it:** After the users are loaded, deploy the process again: a process with the same steps is then stored active.
+
+## approval-action-not-run
+
+The metadata holds an approval process with an action SalesCompel stores but doesn't run, such as an email alert or an outbound message. The message on the process names it.
+
+**After a load:** The process runs and its field updates and tasks run. The named actions don't. This is a warning.
+
+**To remove it:** Replace the named actions another way, or remove them from the process. Email alerts can't run until SalesCompel has email templates ([#141](https://github.com/occupysaas/salescompel/issues/141)).
+
+## approval-approver-unsupported
+
+The metadata holds an approval process with a step whose approvers include a queue or the user hierarchy field (`userHierarchyField`), which SalesCompel can't assign.
+
+**After a load:** A step that still has a user, a user lookup field or a chosen approver runs with those. A step with none makes the process inactive, and the dry run reports `automation-inactive` for it. This is a warning.
+
+**To remove it:** Name users or a user lookup field instead of the queue or hierarchy field.
+
+## approval-submitter-unsupported
+
+The metadata holds an approval process that allows a kind of submitter SalesCompel matches to nobody, such as portal or partner users.
+
+**After a load:** Those people can't submit records. The process runs for its other submitters. This is a warning.
+
+**To remove it:** Nothing is needed unless those users submit records; SalesCompel has no portal users.
+
 ## validation-rule-unsupported
 
 The metadata holds an active validation rule that the SalesCompel rule engine cannot compile, for example because its formula uses `$Profile` or a field that does not exist.
@@ -432,6 +464,14 @@ A CSV file is for an object that SalesCompel does not have, and it has no rows.
 
 **To remove it:** Nothing is needed.
 
+## person-accounts-disabled
+
+The export has person accounts, and person accounts are not turned on. Run: `salescompel person-accounts enable --tenant <tenant>`
+
+**After a load:** The target cannot store these rows as person accounts. This is a blocker. The row count includes only Account rows with `IsPersonAccount` set to true or 1.
+
+**To remove it:** Replace `<tenant>` with the target tenant ID and run the command before loading. Enabling person accounts is permanent.
+
 ## field-absent
 
 A column has no field in the tenant and none in the metadata.
@@ -630,3 +670,34 @@ In pass 2 (references), the row was not loaded in pass 1, so there are no lookup
 **After a load:** The row is skipped without a second report line. Pass 1 gives the reason, and the loss is counted there. It does not change the exit code by itself.
 
 **To remove it:** Fix the pass 1 failure and rerun.
+
+## person-contact-merged
+
+The Contact row represents the same person as its Account.
+
+**After a load:** References to the source Contact use the ID of the Contact
+generated for the Account. The loader skips the duplicate insert.
+
+**To remove it:** No correction is needed. Keep the Contact row so the loader
+can map its source ID.
+
+## person-contact-differs
+
+A Contact value differs from its Account mirror, or a populated Contact field
+such as Phone or Description has no mirror. The warning lists affected fields
+and sample rows.
+
+**After a load:** The Account value wins. Contact-only values are lost.
+Load reconciliation reports these populated, unmirrored fields as `load-gap`.
+
+**To remove it:** Align mirrored values in both files. Preserve Contact-only
+data in an appropriate Account field before clearing the Contact cells.
+
+## person-account-missing
+
+The loader could not find a person account for this Contact's AccountId.
+
+**After a load:** The Contact row fails and its source ID remains unmapped.
+
+**To remove it:** Include the matching Account row with IsPersonAccount set
+to true and resolve any Account load errors.

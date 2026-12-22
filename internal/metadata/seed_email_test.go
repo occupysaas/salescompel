@@ -132,8 +132,8 @@ func TestEmailMessageDescribe(t *testing.T) {
 	for _, rel := range s.ChildRelationships("EmailMessage") {
 		children = append(children, rel.RelationshipName+" "+rel.ChildSObject+"."+rel.Field)
 	}
-	// Files on a logged email (Plan 79, D79-13).
-	if !slices.Equal(children, []string{"EmailMessageRelations EmailMessageRelation.EmailMessageId", "Attachments Attachment.ParentId", "ContentDocumentLinks ContentDocumentLink.LinkedEntityId"}) {
+	// Files on a logged email (Plan 79, D79-13) and approval history (Plan 75).
+	if !slices.Equal(children, []string{"EmailMessageRelations EmailMessageRelation.EmailMessageId", "Attachments Attachment.ParentId", "ContentDocumentLinks ContentDocumentLink.LinkedEntityId", "ProcessInstances ProcessInstance.TargetObjectId", "ProcessSteps ProcessInstanceHistory.TargetObjectId"}) {
 		t.Errorf("EmailMessage child relationships %v", children)
 	}
 }

@@ -22,6 +22,23 @@ def main():
     result = {'version': version('simple-salesforce'), 'assertions': [], 'observations': {}, 'identities': {}, 'cleanup': []}
     record_id = None
     sf = Salesforce(instance_url=os.environ['COMPAT_PROBE_URL'], session_id=os.environ['COMPAT_PROBE_TOKEN'], version=os.environ['COMPAT_API_VERSION'], session=BoundedSession())
+    if sys.argv[1:] == ['--person-accounts']:
+        try:
+            record_id = sf.Account.create(json.loads(os.environ['COMPAT_PROBE_BODY']))['id']
+            try:
+                email = 'python78@example.org'
+                sf.Account.update(record_id, {'PersonEmail': email})
+                person, = sf.query("SELECT PersonContactId FROM Account WHERE Id = '%s'" % record_id)['records']
+                contact, = sf.query("SELECT AccountId, Email, IsPersonAccount FROM Contact WHERE Id = '%s'"
+                                    % person['PersonContactId'])['records']
+                print(json.dumps({'mirrored': contact['IsPersonAccount'] and
+                                  contact['AccountId'] == record_id and contact['Email'] == email}))
+            finally:
+                sf.Account.delete(record_id)
+            return 0
+        except Exception as exc:
+            print(json.dumps({'error': type(exc).__name__}))
+            return 1
     if sys.argv[1:] == ['--record-create']:
         # One public create call; the parent checks the stored record.
         try:

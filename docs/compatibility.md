@@ -14,11 +14,11 @@ report names every blocker for your data and metadata.
 - **Apex.** Classes, triggers and tests are stored and come back on
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
-- **Automation.** Approval processes, Case assignment
-  rules, and duplicate and matching rules are stored but never run. An
-  imported active one becomes inactive, and the dry run reports it as a
-  blocker. Lead assignment rules, Workflow Rules and processes (Process
-  Builder) run (see [What works](#what-works)). The others are on the
+- **Automation.** Case assignment rules, and duplicate and matching rules are
+  stored but never run. An imported active one becomes inactive, and the dry
+  run reports it as a blocker. Lead assignment rules, Workflow Rules,
+  processes (Process Builder) and approval processes run
+  (see [What works](#what-works)). The others are on the
   [roadmap](superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
   after the first release.
 - **Custom UI.** Lightning web components, Aura and Visualforce are stored
@@ -51,6 +51,12 @@ report names every blocker for your data and metadata.
   [record](compat/plan-80-email-deliverability.md)).
 
 ## Gaps you're likely to hit
+
+- **Person accounts.** Enablement is permanent. Switching between business
+  and person accounts, merging people and standard person duplicate rules
+  are unsupported. [Load](migration/load.md#person-accounts) discards
+  Contact-only values. [Plan 78](compat/plan-78-person-accounts.md#open-gaps)
+  lists the assumptions still awaiting reference-org verification.
 
 ### Client APIs
 
@@ -357,12 +363,17 @@ restrictions are the exception, and the first item below.
   Transfer Record permission (G34-18) and a group's `DoesIncludeBosses`
   (G34-06).
 - **Code and automation:** Apex, custom UI, unsupported flow types,
-  processes with an element that can't run, approval processes, Case assignment rules, and duplicate and
+  processes with an element that can't run, Case assignment rules, and duplicate and
   matching rules (see above).
 - **Workflow rules, in part:** email alerts, outbound messages and the other
   actions that don't run are stored and come back on retrieve
   ([`workflow-action-not-run`](migration/dry-run-codes.md#workflow-action-not-run),
   G73-01 to G73-04, [record](compat/plan-73-workflow-rules.md#gaps)).
+- **Approval processes, in part:** queue and hierarchy approvers aren't
+  assigned, email alerts don't run, portal submitters match nobody, and
+  delegates, approval emails and `ProcessInstanceNode` are not modelled. A
+  process that can't run is stored inactive. Approval history is not migrated
+  (G75-01 to G75-13, [record](compat/plan-75-approval-processes.md#gaps)).
 - **Lead assignment rules, in part:** a rule that assigns to a queue is
   stored inactive and can't be activated (G76-01). An entry's notification
   email (`template`) and `notifyCcRecipients` are stored but no email is
@@ -424,6 +435,14 @@ restrictions are the exception, and the first item below.
   ([`integration-not-run`](migration/dry-run-codes.md#integration-not-run)).
 
 ## What works
+
+Enable [person accounts](compat/plan-78-person-accounts.md) once per tenant
+with `salescompel person-accounts enable --tenant <id>`. Supply LastName and
+set RecordTypeId to the person record type unless it is already your default
+for Account. Edit the Account to update its linked
+Contact. Use PersonContactId for campaign members and contact roles.
+A lead without a company can convert to a person account. The app opens
+the Account from person Contact links.
 
 Since Plan 65, a detail write can fail on its master's validation rule
 (G63-08 closed). Saves prepare the row, run before-save slots and system
@@ -516,10 +535,26 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
 - **Workflow rules:** active rules run on every create and update through the
   API, Bulk jobs and the app, and when a roll-up changes their record. They update fields of
   the record or its master, re-evaluate rules, create tasks, and queue the
-  actions of time triggers. `Workflow` files deploy by merging; single rules, field
+  actions of time triggers. On any object, `RecordTypeId` criteria compare
+  comma-separated IDs (15 or 18 characters), developer names and labels without
+  regard to case or surrounding spaces. `equals` matches any entry and `notEqual`
+  matches none (assumed, D73-09). `Workflow` files deploy by merging; single rules, field
   updates and tasks can be retrieved and deleted. Setup → Workflow rules shows
   each rule, what it can't run and its scheduled work, and turns rules on and
   off ([record](compat/plan-73-workflow-rules.md)).
+- **Approval processes:** deployed processes run through REST
+  `process/approvals` (submit, approve, reject, recall), with sequential steps,
+  unanimous or first-response approvers (users, a user lookup field or the
+  submitter's choice), entry and step criteria, and field updates and tasks as
+  actions. Approval locks cover direct edits, deletes and lead conversion.
+  Submit a person account using its Account ID. While locked, even admins
+  cannot edit the pair or convert leads into it. Approval field updates
+  still mirror to its Contact. Undelete restores the pair without approval history.
+  Opportunity products can still change a locked opportunity’s amount. Approval
+  history is queryable with the record's sharing, a work item is reassigned by
+  updating `ActorId`, and the app has Submit, Approve, Reject and Recall, an
+  Approval History panel and Home's Items to Approve
+  ([record](compat/plan-75-approval-processes.md)).
 - **Processes (Process Builder):** active processes run on creates and, if
   they are set to, updates through the API, Bulk jobs and the app, after
   workflow rules and before after-save flows. They create and update records,
