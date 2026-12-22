@@ -86,7 +86,12 @@ for (const locale of ['en_US', 'iw']) test(`email deliverability journey ${local
     }));
 
     // Setup → Email access: lower the level to system, then raise it to all again (D80-06).
-    await signIn(page, users.admin, '#/setup/email-deliverability');
+    // Sign-in returns only to the routes session_http.go allows (no setup page), so open the page after it.
+    await signIn(page, users.admin);
+    await page.goto('/#/setup/email-deliverability');
+    await expect(page).toHaveURL(/#\/setup\/email-deliverability$/);
+    // The heading is still in the default language here; the locale is chosen next.
+    await expect(page.locator('main h1')).toBeVisible();
     await page.locator('header select').first().selectOption(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     const current = page.locator('[data-current] strong');
