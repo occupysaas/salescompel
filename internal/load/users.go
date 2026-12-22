@@ -94,6 +94,7 @@ func findActor(ctx context.Context, db DB, tenant, username string) (*actingUser
 // sourceUser is one User.csv row.
 type sourceUser struct {
 	id, username, first, last, email, alias, tz, locale, lang, encoding, profile, role string
+	deltaFields                                                                        map[string]string
 }
 
 // userPhase is the state of one users phase transaction.
@@ -188,9 +189,12 @@ func (l *Loader) loadUsers(ctx context.Context) error {
 // user applies the five rules to one source user. A user known only from
 // an owner or audit column has no fields; created, it is a placeholder.
 func (u *userPhase) user(s sourceUser) error {
-	if _, _, ok, err := u.ids.Lookup(u.ctx, u.tx, s.id); err != nil || ok {
+	if target, _, ok, err := u.ids.Lookup(u.ctx, u.tx, s.id); err != nil || ok {
 		if ok {
 			u.counts.Already++
+			if s.deltaFields != nil && !u.l.delta.Rerun {
+				return u.checkUserChange(target, s.deltaFields)
+			}
 		}
 		return err
 	}
@@ -232,6 +236,51 @@ func (u *userPhase) user(s sourceUser) error {
 		}
 	}
 	return u.create(s)
+}
+
+// Compare only supplied user fields. A repeated row in the overlap and
+// a user mentioned only as an owner or audit reference need no warning.
+func (u *userPhase) checkUserChange(target string, fields map[string]string) error {
+	var current map[string]string
+	err := u.tx.QueryRow(u.ctx, `SELECT jsonb_build_object(
+		'username',username,'firstname',first_name,'lastname',last_name,'email',email,'alias',alias,
+		'timezonesidkey',time_zone_sid_key,'localesidkey',locale_sid_key,'languagelocalekey',language_locale_key,
+		'emailencodingkey',email_encoding_key,'profileid',profile_id,'userroleid',user_role_id,'isactive',is_active::text)
+		FROM sc_setup.users WHERE tenant_id=$1 AND id=$2`, u.l.run.Tenant, target).Scan(&current)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if current == nil {
+		u.counts.code(codeUserNotUpdated)
+		return nil
+	}
+	for name, value := range current {
+		want, supplied := fields[name]
+		if !supplied {
+			continue
+		}
+		switch name {
+		case "profileid", "userroleid":
+			if want != "" {
+				id, _, found, err := u.ids.Lookup(u.ctx, u.tx, want)
+				if err != nil {
+					return err
+				}
+				if found {
+					want = id
+				}
+			}
+		case "isactive":
+			if active, err := strconv.ParseBool(want); err == nil {
+				want = strconv.FormatBool(active)
+			}
+		}
+		if want != value {
+			u.counts.code(codeUserNotUpdated)
+			break
+		}
+	}
+	return nil
 }
 
 // create makes an inactive user with no password or login method, keeping
@@ -381,9 +430,13 @@ func sourceUsers(in *bundle.Input) ([]sourceUser, error) {
 		if !ok || !strings.HasPrefix(id, "005") {
 			return nil
 		}
-		out = append(out, sourceUser{id: id, username: r["username"], first: r["firstname"], last: r["lastname"],
+		s := sourceUser{id: id, username: r["username"], first: r["firstname"], last: r["lastname"],
 			email: r["email"], alias: r["alias"], tz: r["timezonesidkey"], locale: r["localesidkey"],
-			lang: r["languagelocalekey"], encoding: r["emailencodingkey"], profile: r["profileid"], role: r["userroleid"]})
+			lang: r["languagelocalekey"], encoding: r["emailencodingkey"], profile: r["profileid"], role: r["userroleid"]}
+		if in.Manifest != nil && in.Manifest.Delta != nil {
+			s.deltaFields = r
+		}
+		out = append(out, s)
 		return nil
 	})
 	return out, err

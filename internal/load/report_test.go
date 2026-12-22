@@ -77,7 +77,7 @@ func TestReportNoValues(t *testing.T) {
 func countsAddUp(t *testing.T, r Report) {
 	t.Helper()
 	for _, o := range r.Objects {
-		sum := o.Loaded + o.Already
+		sum := o.Loaded + o.Already + o.Updated + o.Restored + o.Unchanged + o.Deleted + o.PendingCascades
 		for _, n := range o.Skipped {
 			sum += n
 		}

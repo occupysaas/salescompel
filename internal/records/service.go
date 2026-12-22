@@ -21,6 +21,7 @@ type Tx struct {
 	catalog   metadata.Snapshot
 	execution policy.ExecutionContext
 	touches   *touchSet // load mode: deferred derived work (load_derived.go)
+	stamps    *stampSet // load mode: rows restamped besides the one written (load_stamps.go)
 }
 
 func (s Service) Within(ctx context.Context, execution policy.ExecutionContext, fn func(*Tx) error) error {
@@ -51,7 +52,7 @@ func (t *Tx) Update(ctx context.Context, object, id string, data map[string]any)
 	return update(t.loadContext(ctx), t.db, t.principal, object, id, data)
 }
 func (t *Tx) Delete(ctx context.Context, object, id string) error {
-	return deleteRecord(ctx, t.db, t.principal, object, id)
+	return deleteRecord(t.loadContext(ctx), t.db, t.principal, object, id)
 }
 
 // Query executes SOQL text through the engine.

@@ -9,9 +9,10 @@ salescompel import reconcile --tenant "$TENANT" --metadata metadata.zip \
 salescompel import reconcile --tenant "$TENANT" --out ./export-check ./bundle
 ```
 
-Use the same inputs, paths and metadata ZIP as the load. Supply a bundle
-alone. For raw exports, `--source-org` overrides the source org inferred from
-the manifest or Organization.csv (fallback `unknown`). Use `--namespace`
+Use the same inputs, paths and metadata ZIP as the load. For a bundle, pass
+its path as the final argument. For raw exports, `--source-org` overrides the
+source org inferred from the manifest or Organization.csv (fallback
+`unknown`). Use `--namespace`
 and `--max-entry-size` as for the load. The default report directory is
 `./reconcile-report`. Use a fresh directory or pass `--force` to replace a report.
 
@@ -24,6 +25,40 @@ and pass `--run <id>`. User rows are checked by mapping.
 It compares by ID, including user values, using the manifest creation time.
 The reverse check looks for records missing from the input. Users,
 natural-key objects and aliases are excluded from reverse checks.
+
+## Checking a delta
+
+Use the completed load of the final delta. If its path has changed, pass
+that load's `--run` ID. Both forms use its ID mappings and finish time.
+
+```sh
+salescompel import reconcile --tenant "$TENANT" --out ./delta-check ./delta2
+salescompel import reconcile --tenant "$TENANT" --out ./chain-check \
+  --base ./full --base ./delta1 ./delta2
+```
+
+The first command checks only the rows and listed deletions in `delta2`.
+A deleted target can be absent or in the recycle bin. A live target gives
+`value-differs` on `IsDeleted` unless the load kept a conflict. The command
+skips the reverse check because a delta omits unchanged rows.
+
+For a full comparison, repeat `--base` in order, starting with the full
+bundle and ending with the delta immediately before the final argument.
+Each delta must name the preceding manifest's SHA-256. A missing or
+mismatched link gives exit 3. For each object the latest row for an ID
+wins. A deletion removes the row until a later delta restores it. The
+reverse check also finds live records added by hand in the compared
+objects. These appear as `record-not-exported` and give exit 4. Records
+that another source org loaded into the tenant are not reported, as in a
+full reconcile. A base loaded before delta loads existed is found through
+the `--base-run` that the next delta recorded. If a layer has no completed
+load, the command gives exit 5. Reconcile reads the outcomes of an
+`--on-conflict overwrite` retry and of the run it retried, so rows that
+failed in the first run stay explained.
+
+Row numbers refer to the original CSV in the bundle that supplied the
+row. Deletion checks use the row in `deleted/<Object>.csv` and do not
+increase the data row count.
 
 ## Reading the verdict
 
@@ -53,6 +88,23 @@ sharing and reports need separate verification.
 Load failures and skips also retain the code from the load's row outcome.
 Look up that row in the [load report](load.md) and resolve the original
 cause before accepting the loss.
+
+### delta-conflict-kept
+
+The loader kept a tenant edit instead of applying the listed fields or
+deletion. Check the conflict in the load report before deciding which
+version to keep.
+
+### delete-not-loaded
+
+The deletion has no loaded target for this source ID. Check whether the
+base omitted the record or the original load skipped it.
+
+### delta-deletions-incomplete
+
+The source could not list every deletion for this object. Check the reason
+and any available start time in the report notes. Verify the missing
+period against the source before relying on this comparison.
 
 ### id-remapped
 
@@ -139,6 +191,12 @@ A source user or user reference has no valid mapping. Check User.csv, the users 
 ### file-differs
 
 A file body is missing or its checksum differs. Check the attachment or version ID, manifest digest and stored bytes.
+
+### delta-delete-invalid-target
+
+A deletion row's source ID maps to a record of another object. The load
+failed that row with the same code; the difference counts as explained when
+the load recorded it. Check the deletion file and the target mapping.
 
 ## Report note
 

@@ -25,7 +25,7 @@ var errInvalid = errors.New("reconcile: invalid input")
 
 type Options struct {
 	Tenant, SourceOrg, Metadata, RunID, Namespace, Out string
-	Inputs                                             []string
+	Inputs, Bases                                      []string
 	Limits                                             bundle.Limits
 	Force                                              bool
 	Chunk                                              int
@@ -58,42 +58,42 @@ func New(db load.DB, rb load.RecordsBinder, o Options) *Reconciler {
 
 type comparison struct {
 	*Reconciler
-	in     *bundle.Input
+	in     *chainInput
 	report Report
 	actor  policy.Principal
 	cat    metadata.Snapshot
 	run    *load.Run
-	own    []string
 	temp   pgx.Tx
 	writer *DiffWriter
 }
 
 func (r *Reconciler) Run(ctx context.Context) (Result, error) {
-	in, err := bundle.Open(r.o.Inputs, r.o.Limits)
+	in, err := r.o.open()
 	if err != nil {
 		return Result{Exit: 3}, err
 	}
 	defer in.Close()
-	if in.Manifest != nil && in.Manifest.Delta != nil {
-		return Result{Exit: 3}, fmt.Errorf("%w: a delta bundle holds only what changed, so it can't be reconciled; give the full bundle", errInvalid)
+	if len(in.final.Problems) > 0 {
+		return Result{Exit: 3}, fmt.Errorf("%w: %s", errInvalid, in.final.Problems[0].Code)
 	}
-	if len(in.Problems) > 0 {
-		return Result{Exit: 3}, fmt.Errorf("%w: %s", errInvalid, in.Problems[0].Code)
-	}
-	for _, file := range in.Objects {
-		problems, err := file.Rows(func(_ int, _ []string) error { return ctx.Err() })
-		if err != nil {
-			return Result{Exit: 1}, err
+	for _, layer := range in.layers {
+		for _, files := range []map[string]*bundle.ObjectFile{layer.Objects, layer.Deleted} {
+			for _, file := range files {
+				problems, err := file.Rows(func(_ int, _ []string) error { return ctx.Err() })
+				if err != nil {
+					return Result{Exit: 1}, err
+				}
+				if len(problems) > 0 {
+					return Result{Exit: 3}, fmt.Errorf("%w: %s", errInvalid, problems[0].Code)
+				}
+			}
 		}
-		if len(problems) > 0 {
-			return Result{Exit: 3}, fmt.Errorf("%w: %s", errInvalid, problems[0].Code)
-		}
 	}
-	hash, err := load.InputHash(in, r.o.Metadata)
+	hash, err := load.InputHash(in.final, r.o.Metadata)
 	if err != nil {
 		return Result{Exit: 1}, err
 	}
-	org, _ := load.SourceOrg(r.o.SourceOrg, in)
+	org, _ := load.SourceOrg(r.o.SourceOrg, in.final)
 	s := comparison{Reconciler: r, in: in, report: Report{Format: "salescompel-reconcile-report", Version: 1, Tenant: r.o.Tenant, InputHash: hash, SourceOrg: org, StartedAt: time.Now().UTC()}}
 	s.temp, err = r.db.Begin(ctx)
 	if err != nil {
@@ -147,10 +147,12 @@ func (s *comparison) selectMode(ctx context.Context) error {
 	if s.run != nil {
 		r.Mode, r.Run, r.SourceOrg = "load", s.run.ID, s.run.SourceOrg
 		username = s.run.ActingUser
-		s.own, err = load.OwnRunIDs(ctx, s.temp, s.run)
+		err = s.selectRuns(ctx)
 		if err != nil {
 			return err
 		}
+	} else if s.in.delta() {
+		return ErrNothingToCompare
 	} else {
 		var matches bool
 		err = s.temp.QueryRow(ctx, "SELECT EXISTS(SELECT FROM sc_setup.organization WHERE tenant_id=$1 AND id=$2)", r.Tenant, r.SourceOrg).Scan(&matches)
@@ -160,10 +162,10 @@ func (s *comparison) selectMode(ctx context.Context) error {
 		if !matches {
 			return ErrNothingToCompare
 		}
-		if s.in.Manifest == nil {
+		if s.in.final.Manifest == nil {
 			return fmt.Errorf("%w: export requires manifest createdAt", errInvalid)
 		}
-		r.ReferenceTime, err = time.Parse(time.RFC3339Nano, s.in.Manifest.CreatedAt)
+		r.ReferenceTime, err = time.Parse(time.RFC3339Nano, s.in.final.Manifest.CreatedAt)
 		if err != nil {
 			return fmt.Errorf("%w: manifest createdAt", errInvalid)
 		}
@@ -212,13 +214,18 @@ CREATE TEMP TABLE reconcile_hashes(hash text) ON COMMIT DROP`)
 	if err != nil {
 		return err
 	}
-	names := slices.Sorted(maps.Keys(s.in.Objects))
+	objects := s.in.objects()
+	names := slices.Sorted(maps.Keys(objects))
 	// Derived parents follow their children, including Opportunity before Campaign.
 	slices.SortStableFunc(names, func(a, b string) int { return parentOrder(a) - parentOrder(b) })
 	for _, name := range names {
-		if err = s.object(ctx, s.in.Objects[name]); err != nil {
+		if err = s.object(ctx, name, objects[name]); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
+		delete(objects, name) // Release the index of changed IDs before the next object.
+	}
+	if err = s.deletionGaps(ctx); err != nil {
+		return err
 	}
 	if s.run == nil {
 		if err = s.missingObjects(ctx); err != nil {

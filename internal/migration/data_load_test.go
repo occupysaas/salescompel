@@ -68,13 +68,29 @@ func TestDataLoadMigration(t *testing.T) {
 		t.Fatalf("document delete left %d children: %v", n, e)
 	}
 
-	// Only the operator (owner) touches the load tables: the records login
-	// that serves requests has no right on them, not even schema usage.
+	// REST can look up an old ID without knowing the source org.
+	var indexed bool
+	if err := p.QueryRow(ctx, `SELECT EXISTS(SELECT FROM pg_index
+		WHERE indrelid='sc_load.id_map'::regclass AND indisvalid AND indpred IS NULL
+		AND pg_get_indexdef(indexrelid,1,true)='tenant_id'
+		AND pg_get_indexdef(indexrelid,2,true)='source_id')`).Scan(&indexed); err != nil || !indexed {
+		t.Errorf("missing index for tenant and source ID: %v", err)
+	}
+
+	// Plan 84 allows the records login to read just the old-ID lookup columns.
+	var readable string
+	if e := p.QueryRow(ctx, `SELECT coalesce(string_agg(attname,',' ORDER BY attnum),'')
+		FROM pg_attribute WHERE attrelid='sc_load.id_map'::regclass AND attnum>0 AND NOT attisdropped
+		AND has_column_privilege('salescompel_records',attrelid,attnum,'SELECT')`).Scan(&readable); e != nil || readable != "tenant_id,source_id,target_id,loaded_at" {
+		t.Fatalf("records login reads id_map columns %q: %v", readable, e)
+	}
 	var loadRights bool
-	if e := p.QueryRow(ctx, `SELECT has_schema_privilege('salescompel_records','sc_load','USAGE') OR EXISTS(
+	if e := p.QueryRow(ctx, `SELECT has_schema_privilege('salescompel_records','sc_load','CREATE') OR EXISTS(
 		SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='sc_load' AND
-		(has_table_privilege('salescompel_records',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')))`).Scan(&loadRights); e != nil || loadRights {
-		t.Fatalf("records login has sc_load rights: %v %v", loadRights, e)
+		(has_table_privilege('salescompel_records',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+		OR has_any_column_privilege('salescompel_records',c.oid,'INSERT,UPDATE,REFERENCES')
+		OR (c.relname<>'id_map' AND has_any_column_privilege('salescompel_records',c.oid,'SELECT'))))`).Scan(&loadRights); e != nil || loadRights {
+		t.Fatalf("records login has extra sc_load rights: %v %v", loadRights, e)
 	}
 
 	// The records login sees only its own tenant, and every new table has
@@ -100,13 +116,51 @@ func TestDataLoadMigration(t *testing.T) {
 		if _, e := tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); e != nil {
 			t.Fatal(e)
 		}
-		var c int
-		if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_files.blobs").Scan(&c); e != nil {
+		var c, mappings int
+		if e := tx.QueryRow(ctx, "SELECT (SELECT count(*) FROM sc_files.blobs), (SELECT count(target_id) FROM sc_load.id_map)").Scan(&c, &mappings); e != nil {
 			t.Fatal(e)
+		}
+		if mappings != c {
+			t.Fatalf("tenant %s sees %d mappings and %d blobs", tenant, mappings, c)
 		}
 		return c
 	}
 	if a, b := count("loada"), count("loadb"); a != 1 || b != 0 {
 		t.Fatalf("tenant a sees %d, tenant b sees %d", a, b)
+	}
+}
+
+func TestWrittenAtBackfill(t *testing.T) {
+	admin := testPool(t)
+	owner := operatorPool(t, admin)
+	ctx := context.Background()
+	if err := up(ctx, owner, manifest()[:44]); err != nil {
+		t.Fatal(err)
+	}
+	productExec(t, admin,
+		"INSERT INTO tenants VALUES('loada'),('loadb')",
+		`INSERT INTO sc_load.runs(id,tenant_id,input_hash,source_org,acting_user,phase,state,created_at,finished_at) VALUES
+			('old','loada','h1','org','u','records','abandoned','2026-04-01','2026-04-01 01:00+00'),
+			('other','loada','h2','org2','u','complete','complete','2026-04-02','2026-04-02 01:00+00'),
+			('second','loadb','h3','org','u','complete','complete','2026-04-02','2026-04-02 02:00+00'),
+			('adopter','loada','h4','org','u','complete','complete','2026-04-03','2026-04-03 12:34:56+00'),
+			('later','loada','h5','org','u','complete','complete','2026-04-04','2026-04-04 01:00+00'),
+			('alone','loada','h6','org','u','records','abandoned','2026-04-05','2026-04-05 01:00+00'),
+			('running','loada','h7','org','u','records','running','2026-04-06',NULL)`,
+		`INSERT INTO sc_load.id_map(tenant_id,source_org,source_id,object,target_id,run_id)
+		 SELECT tenant_id,source_org,id,'Account',id,id FROM sc_load.runs`)
+	if err := Up(ctx, owner); err != nil {
+		t.Fatal(err)
+	}
+	for run, want := range map[string]any{
+		"old": "2026-04-03 12:34:56+00", "adopter": "2026-04-03 12:34:56+00",
+		"second": "2026-04-02 02:00+00", "alone": nil, "running": nil,
+	} {
+		var matches bool
+		err := admin.QueryRow(ctx, `SELECT written_at IS NOT DISTINCT FROM $2::text::timestamptz
+			FROM sc_load.id_map WHERE run_id=$1`, run, want).Scan(&matches)
+		if err != nil || !matches {
+			t.Errorf("run %s: expected written_at %v, matches=%v, error=%v", run, want, matches, err)
+		}
 	}
 }

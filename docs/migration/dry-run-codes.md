@@ -643,7 +643,7 @@ report the count per code is per object and pass.
 
 The row's source ID could not be kept, so the record got a new ID. The report gives a reason: `prefix-mismatch` (the ID's three-character prefix is not the object's), `id-taken` (another record already has that ID) or `id-malformed` (an 18-character ID whose checksum characters are wrong). An ID that cannot be keyed at all fails the row with `MALFORMED_ID` in `errors/<Object>.csv` instead of being remapped.
 
-**After a load:** The record exists under a new ID. The load remembers the source ID, so references to it resolve, and a rerun does not load the row again. Looking up a record by its old ID is not supported yet. This is a warning.
+**After a load:** The record exists under a new ID. The load remembers the source ID, so references to it resolve, and a rerun does not load the row again. A REST `GET` of the record by its old ID answers 404 with a message that names the new ID ([D84-10](../compat/plan-84-delta-load.md#decisions)). This is a warning.
 
 **To remove it:** Nothing is needed for the data. For `prefix-mismatch` on a custom object, load into a tenant where the object has no records, so it can take the source prefix.
 
@@ -781,3 +781,38 @@ The loader could not find a person account for this Contact's AccountId.
 
 **To remove it:** Include the matching Account row with IsPersonAccount set
 to true and resolve any Account load errors.
+
+## delta-conflict-kept
+
+SalesCompel kept a local edit. Review the listed fields before retrying with overwrite.
+
+## delta-conflict-overwritten
+
+The delta replaced a local edit under the overwrite policy.
+
+## delete-not-loaded
+
+No loaded record matched the deletion. Check the base load for failures.
+
+## delete-already-deleted
+
+The record was already absent or in the recycle bin.
+
+## delta-maybe-deleted
+
+The record was missing from a full object copy. Check the source before deleting it.
+
+## delta-deletions-incomplete
+
+The source could not list all deletions. Review the gap before cutover.
+
+## delta-user-not-updated
+
+A field in the delta differs from the mapped user. The loader leaves the user
+unchanged. Review the source row and apply any needed changes in Setup.
+
+## delta-delete-invalid-target
+
+The mapped ID belongs to a different object, the object has no table or
+the record cannot go to the recycle bin. The deletion failed. Check the
+object name in the deletion file and the ID mapping before retrying.

@@ -49,7 +49,8 @@ type binRow struct {
 // owner-level access (or without Delete on the object) is
 // INSUFFICIENT_ACCESS_OR_READONLY.
 func (t *Tx) Undelete(ctx context.Context, ids []string) ([]BinResult, error) {
-	return t.eachBinID(ctx, ids, func(ctx context.Context, db pgx.Tx, input string) (binRow, error) {
+	// Load mode defers the restore's derived work as a write does.
+	return t.eachBinID(t.loadContext(ctx), ids, func(ctx context.Context, db pgx.Tx, input string) (binRow, error) {
 		var object string
 		if len(input) >= 3 && t.principal.Catalog != nil {
 			o, _ := t.principal.Catalog.ObjectByPrefix(input[:3])

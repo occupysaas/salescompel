@@ -11,7 +11,7 @@ import (
 func init() {
 	h := campaignPersonHook("Contact")
 	h.Before = personContactGuard
-	h.Load = LoadKeep
+	h.Load = LoadDefer
 	registerHook("Contact", h)
 }
 

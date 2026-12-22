@@ -9,7 +9,7 @@ import (
 func init() {
 	h := campaignPersonHook("Lead")
 	h.Before = withoutExtra(leadBefore)
-	h.Load = LoadKeep
+	h.Load = LoadDefer
 	registerHook("Lead", h)
 }
 

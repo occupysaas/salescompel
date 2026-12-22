@@ -13,6 +13,10 @@ import (
 // Options are the import load command's settings.
 type Options struct {
 	Tenant, ActingUser, SourceOrg, UsersFile, Metadata, Namespace string
+	// OnConflict is keep (default) or overwrite. BaseRun asserts the base of a delta.
+	OnConflict, BaseRun string
+	// CheckReport guards the output folder before the first report write.
+	CheckReport func() error
 	// Out is the report folder; Run writes no reports without one.
 	Out    string
 	Inputs []string
@@ -24,6 +28,9 @@ type Options struct {
 	// Version and Commit stamp the dry-run report the load writes.
 	Version, Commit string
 	Limits          bundle.Limits
+
+	// retryOf is the delta run an --on-conflict overwrite retry continues.
+	retryOf string
 }
 
 // RecordsBinder runs fn in one records transaction for p. The platform fills
@@ -41,12 +48,16 @@ type Loader struct {
 
 	in    *bundle.Input
 	run   *Run
+	delta deltaRun
 	ids   *IDMap
 	actor *actingUser
 }
 
 // New returns a loader over the operator pool db.
 func New(db DB, rb RecordsBinder, opts Options) *Loader {
+	if opts.OnConflict == "" {
+		opts.OnConflict = "keep"
+	}
 	return &Loader{db: db, records: rb, opts: opts}
 }
 
