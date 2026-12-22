@@ -42,6 +42,13 @@ Likely to touch:
 
 - How the standard library's signatures are declared so later plans can add to them.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Check types against an in-memory catalog, with parallel corpus files. Only the step that loads a tenant's catalog needs a database.
+- Test rechecking by counting which classes are checked again.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

@@ -37,6 +37,13 @@ Likely to touch:
 
 - How Plan 43's candidate routes relate to the real ones: kept, redirected or removed.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- The report engine has its own tests. Cover the JSON shapes and instance states here, on one tenant with one report of each format.
+- Finish asynchronous instances by calling the worker directly instead of waiting for it.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

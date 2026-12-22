@@ -43,6 +43,13 @@ Likely to touch:
 
 - Which addresses outbound messages may reach by default.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Use a fake clock for the 24 hours of retries, and a local HTTP listener as the endpoint.
+- Test the SOAP body and the acknowledgment rules without a database.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

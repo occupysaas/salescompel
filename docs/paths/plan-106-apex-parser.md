@@ -43,6 +43,13 @@ Likely to touch:
 - Interpreter, bytecode or transpilation, and why.
 - Which API version's language the parser targets first.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- The corpus is files read by parallel subtests in `internal/apex`. It needs no database or server.
+- Keep a short fuzz seed corpus in the normal run. Longer fuzzing is run by hand.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

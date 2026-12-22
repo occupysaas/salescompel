@@ -9,6 +9,9 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 `path`. The design behind these rules is
 [2026-11-14-salescompel-parallel-paths-design.md](../superpowers/specs/2026-11-14-salescompel-parallel-paths-design.md).
 
+Open briefs have a "Keeping tests fast" section. It applies
+[AGENTS.md](../../AGENTS.md#keeping-tests-fast) to that plan's own risks.
+
 ## Free today
 
 Plans 106–123 (roadmap §5 item 6, Apex) were added on 2026-12-21 by maintainer decision, as track X, ahead of the first release, which they never hold up. Plan 106 (the parser and runtime architecture) needs nothing open; the core runs 106 → 108 → 109 → 110 → 111, and the other Apex plans fan out from it. Plan 19's experiment is the starting point. Voting closed for item 6. [Design](../superpowers/specs/2026-12-21-apex-paths-design.md).
@@ -76,9 +79,10 @@ call subflows and send email, and failed flow runs are listed in Setup and
 reported by email. Other core actions stay refused.
 [Decisions, gaps and tests](../compat/plan-71-subflows-actions.md).
 
-Plan 82 (Enterprise Territory Management, track C) is implemented on branch
-`plan-82-territories` and awaits review. It was built without an org to
-observe and with a design the maintainer has not reviewed yet.
+Plan 82 (Enterprise Territory Management, track C) merged on 2026-12-22
+([#174](https://github.com/occupysaas/salescompel/pull/174), closing
+[#144](https://github.com/occupysaas/salescompel/issues/144)). It was built
+without an org to observe.
 [Design](../superpowers/specs/2026-12-19-plan-82-territories-design.md),
 [decisions and gaps](../compat/plan-82-territories.md).
 
