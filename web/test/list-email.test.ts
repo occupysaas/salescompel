@@ -55,13 +55,13 @@ async function mountList(ctx: Ctx, object: string, opts: { rows?: Record<string,
     columns: [{ name: 'Name', label: 'Name', nameField: true, type: 'string' }] }));
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: {} }] });
   await router.push(`/o/${object}`);
-  const { root } = await mountSfc('/src/records/ObjectListView.vue', { state }, ctx, server, app => { app.use(router); });
+  const { root, focused } = await mountSfc('/src/records/ObjectListView.vue', { state }, ctx, server, app => { app.use(router); });
   await flush();
   const boxes = () => root.find('input').filter(i => i.props.type === 'checkbox');
   const header = () => boxes().find(b => b.props['aria-label'] !== undefined && root.find('th').some(th => th.children.includes(b)));
   const rowBoxes = () => boxes().filter(b => b !== header());
   return {
-    root, state, requests, boxes, header, rowBoxes,
+    root, state, requests, boxes, header, rowBoxes, focused,
     checked: () => rowBoxes().map(b => !!b.props.checked),
     toggle: async (i: number) => { rowBoxes()[i]!.props.onChange({ target: {} }); await Vue.nextTick(); },
     all: async (checked: boolean) => { header()!.props.onChange({ target: { checked } }); await Vue.nextTick(); },
@@ -168,6 +168,35 @@ test('at 200 chosen the other rows can’t be chosen, and a header choice that w
   assert.equal(m.rowBoxes()[200]!.props.disabled, false, 'below the limit again');
 });
 
+test('at the limit a click on the part-checked header adds nothing and the box shows part-checked again, not checked', async ctx => {
+  const m = await mountList(ctx, 'Lead', { rows: people(1, 250) });
+  await m.all(true);
+  assert.equal(m.checked().filter(Boolean).length, 200);
+  assert.equal(m.header()!.props.indeterminate, true);
+  assert.equal(m.header()!.props.checked, false);
+  // The browser has already turned the box checked when the change event runs.
+  const target = { checked: true, indeterminate: false };
+  m.header()!.props.onChange({ target }); await Vue.nextTick();
+  assert.equal(m.checked().filter(Boolean).length, 200, 'nothing more was chosen');
+  assert.equal(target.checked, false);
+  assert.equal(target.indeterminate, true);
+});
+
+test('the limit note is one status region that stays mounted, filled at the limit and emptied below it', async ctx => {
+  const m = await mountList(ctx, 'Lead', { rows: people(1, 201) });
+  const regions = () => m.root.findAll(el => el.props['data-limit'] !== undefined);
+  assert.equal(regions().length, 1, 'the region is there before the limit is hit');
+  const region = regions()[0]!;
+  assert.equal(region.props.role, 'status');
+  assert.equal(text(region), '');
+  await m.all(true);
+  assert.equal(regions()[0], region, 'the same region is filled');
+  assert.equal(text(region), 'listEmail.limitReached');
+  await m.toggle(0);
+  assert.equal(regions()[0], region, 'it stays mounted');
+  assert.equal(text(region), '', 'a smaller choice empties it');
+});
+
 test('each row checkbox is named after the row', async ctx => {
   const m = await mountList(ctx, 'Contact', { english: true, rows: [{ Id: personId(1), Name: 'Ada Lovelace' }, { Id: personId(2), Name: null }] });
   const english = await readCatalog('en_US');
@@ -247,6 +276,23 @@ test('after sending, the dialog says how many will be sent and who was skipped, 
   assert.ok(result.find('a').some(a => a.props.href === `/list-emails/${view().id}`));
   assert.equal(d.send(), undefined, 'Send is gone');
   assert.deepEqual(d.dialog.find('footer')[0]!.find('button').map(text), [english['action.close']]);
+});
+
+test('the result fills a live region that was there before sending, and focus moves to its link', async ctx => {
+  const d = await openDialog(ctx, (call, body) => call === 'POST candidate/listEmails' ? created(body!) : undefined);
+  const regions = () => d.dialog.findAll(el => el.props['data-result'] !== undefined);
+  assert.equal(regions().length, 1, 'the live region is there before sending');
+  const region = regions()[0]!;
+  assert.equal(region.props.role, 'status');
+  assert.equal(text(region).trim(), '');
+  await d.choose();
+  d.send()!.focus();
+  await d.submit();
+  assert.equal(regions()[0], region, 'the same region is filled');
+  assert.ok(text(region).includes('listEmail.willSend'));
+  const link = region.find('a')[0];
+  assert.ok(link);
+  assert.equal(d.focused(), link, 'focus is not lost with the Send button');
 });
 
 // The pages, at their real addresses with route modals installed.

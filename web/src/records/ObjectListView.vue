@@ -93,14 +93,23 @@ watch(() => `${props.state.object}\n${props.state.views.selected?.id ?? ''}`, ()
 const rowId = (row: RecordData) => String(row.Id ?? '');
 const loadedIds = computed(() => props.state.rows.map(rowId).filter(Boolean));
 const chosenLoaded = computed(() => loadedIds.value.filter(id => selection.has(id)).length);
+const allLoadedChosen = computed(() => !!loadedIds.value.length && chosenLoaded.value === loadedIds.value.length);
+const someLoadedChosen = computed(() => chosenLoaded.value > 0 && chosenLoaded.value < loadedIds.value.length);
+// The note that a choice hit the limit stays only while the choice is at the limit.
+watch(() => selection.count, count => { if (count < selection.max) limited.value = false; });
 function rowName(row: RecordData): string {
   const first = props.state.columns[0];
   const text = first ? cell(props.state.object, row, first).text : '';
   return `\u2068${text && text !== '—' ? text : rowId(row)}\u2069`;
 }
 function toggleLoaded(event: Event) {
-  if ((event.target as HTMLInputElement).checked) limited.value = selection.selectAll(loadedIds.value) > 0;
+  const box = event.target as HTMLInputElement;
+  if (box.checked) limited.value = selection.selectAll(loadedIds.value) > 0;
   else { selection.unselectAll(loadedIds.value); limited.value = false; }
+  // At the limit a click adds nothing, so Vue sees no change to patch while the browser already shows the box
+  // checked: the box gets its real state back here.
+  box.checked = allLoadedChosen.value;
+  box.indeterminate = someLoadedChosen.value;
 }
 function focusToolbar() {
   void nextTick(() => toolbar.value?.querySelector<HTMLButtonElement>('button')?.focus());
@@ -126,7 +135,7 @@ defineExpose({
       <p role="status" aria-atomic="true">{{ t('listEmail.selected', { count: selection.count, max: LIST_EMAIL_MAX }) }}</p>
       <button type="button" :disabled="!selection.count" @click="mailer?.open()">{{ t('listEmail.send') }}</button>
       <RouterLink to="/list-emails">{{ t('listEmail.history') }}</RouterLink>
-      <p v-if="limited" role="status">{{ t('listEmail.limitReached', { max: LIST_EMAIL_MAX }) }}</p>
+      <p role="status" data-limit>{{ limited ? t('listEmail.limitReached', { max: LIST_EMAIL_MAX }) : '' }}</p>
       <ListEmailDialog ref="mailer" :object="state.object" :ids="selection.ids" @sent="selection.clear(); limited = false" />
     </div>
     <ListViewEditor v-if="editing" ref="editor" :key="`${state.object}:${editing.id}`" :object="state.object" :view="editing" :fields="state.description?.fields ?? []" @saved="emit('editorSaved', $event)" @cancel="emit('editorCancel')" />
@@ -138,8 +147,8 @@ defineExpose({
       <table>
         <caption>{{ state.description?.labelPlural ?? state.object }}</caption>
         <thead><tr>
-          <th v-if="selecting" scope="col"><input type="checkbox" :aria-label="t('listEmail.selectLoaded')" :checked="!!loadedIds.length && chosenLoaded === loadedIds.length"
-            :indeterminate="chosenLoaded > 0 && chosenLoaded < loadedIds.length" @change="toggleLoaded" /></th>
+          <th v-if="selecting" scope="col"><input type="checkbox" :aria-label="t('listEmail.selectLoaded')" :checked="allLoadedChosen"
+            :indeterminate="someLoadedChosen" @change="toggleLoaded" /></th>
           <th v-for="column in state.columns" :key="column.name" scope="col" :aria-sort="state.isRecent || column.sortable === false ? undefined : state.sort === column.name ? (state.direction === 'ASC' ? 'ascending' : 'descending') : 'none'">
             <button v-if="!state.isRecent && column.sortable !== false" @click="state.sortBy(column.name)"><bdi>{{ column.label ?? column.name }}</bdi></button>
             <bdi v-else>{{ column.label ?? column.name }}</bdi>

@@ -15,9 +15,9 @@ import { AttachmentsState, listRefusal } from './email-attachments-state.ts';
 import { formatSize } from './notes-state.ts';
 
 const props = defineProps<{ object: string; id: string; email?: string; bounce?: Bounce | null }>();
-const emit = defineEmits<{ sent: [] }>();
+const emit = defineEmits<{ sent: []; 'bounce-cleared': [] }>();
 const modal = ref<InstanceType<typeof AppModal>>();
-const subjectInput = ref<HTMLInputElement>();
+const subjectInput = ref<HTMLInputElement>(), formElement = ref<HTMLFormElement>();
 const formId = useId();
 const addresses = ['to', 'cc', 'bcc'] as const;
 const blank = (): EmailForm => ({ to: '', cc: '', bcc: '', subject: '', body: '' });
@@ -31,8 +31,10 @@ const dirty = computed(() => (['to', 'cc', 'bcc', 'subject', 'body'] as const).s
 const fixedRecipient = computed(() => templates.chosen && form.value.recipientId ? props.email ?? '' : '');
 const ids = Object.fromEntries(['to', 'cc', 'bcc', 'subject', 'body'].map(f => [f, `${formId}-${f}`]));
 // A bounced address among the recipients stops Send until it is taken out or confirmed (D80-12). A confirmation
-// holds for this dialog's life: the record view loads it fresh, with the cleared fields.
-const confirmed = ref(false), confirming = ref(false), confirmError = ref('');
+// holds for this dialog's life, and `bounce-cleared` tells the record view to show the cleared fields.
+// The warning and its focused button go, so focus moves to To and the dialog's own live region says why
+// (the page's announcer sits outside the modal, which makes it inert).
+const confirmed = ref(false), confirming = ref(false), confirmError = ref(''), announced = ref(false);
 const warning = computed(() => confirmed.value ? null : bounceWarning(props.bounce ?? null, form.value, fixedRecipient.value));
 function bouncedOn(value: string) {
   const date = new Date(value);
@@ -46,6 +48,10 @@ async function confirmAddress() {
   try {
     await api(`sobjects/${encodeURIComponent(props.object)}/${encodeURIComponent(props.id)}`, 'PATCH', clearBounce);
     confirmed.value = true;
+    emit('bounce-cleared');
+    await nextTick();
+    formElement.value?.querySelector<HTMLElement>('[data-initial]')?.focus();
+    announced.value = true;
   } catch (e) {
     confirmError.value = e instanceof ApiError && e.message && e.message !== e.code ? e.message : t(errorKey(errorCode(e)));
   } finally { confirming.value = false; }
@@ -54,7 +60,7 @@ async function confirmAddress() {
 function open() {
   form.value = { ...blank(), ...emailDefaults(props.object, { Id: props.id, Email: props.email }) };
   start.value = { ...form.value };
-  error.value = ''; code.value = undefined; confirmError.value = '';
+  error.value = ''; code.value = undefined; confirmError.value = ''; announced.value = false;
   void templates.open(offered.value);
   void attachments.open(props.id);
   modal.value?.open();
@@ -83,8 +89,9 @@ async function send() {
 defineExpose({ open });
 </script>
 <template>
-  <AppModal ref="modal" :title="t('email.title')" :busy="sending" :dirty="dirty" :error="error || undefined" :error-code="code" @close="close">
-    <form :id="formId" class="email-form" @submit.prevent="send">
+  <AppModal ref="modal" :title="t('email.title')" :busy="sending" :dirty="dirty" :error="error || undefined" :error-code="code" initial-focus="[data-initial]" @close="close">
+    <form ref="formElement" :id="formId" class="email-form" @submit.prevent="send">
+      <p class="p-sr-only" role="status" aria-atomic="true" data-announce>{{ announced ? t('email.bounce.confirmed') : '' }}</p>
       <div v-if="warning" class="email-bounce" role="alert" data-bounce>
         <p><strong>{{ t('email.bounce.title') }}</strong>{{ ' ' }}{{ t('email.bounce.text') }}</p>
         <dl>
@@ -99,7 +106,7 @@ defineExpose({ open });
       </div>
       <template v-for="field in addresses" :key="field">
         <label :for="ids[field]">{{ t('email.' + field) }}</label>
-        <input :id="ids[field]" :value="form[field]" @input="set(field, $event)" type="text" inputmode="email" autocomplete="off" dir="ltr"
+        <input :id="ids[field]" :data-initial="field === 'to' ? '' : undefined" :value="form[field]" @input="set(field, $event)" type="text" inputmode="email" autocomplete="off" dir="ltr"
           :aria-required="field === 'to' || undefined" :disabled="sending" :aria-describedby="fixedRecipient ? `${formId}-hint ${formId}-fixed` : `${formId}-hint`" />
       </template>
       <p :id="`${formId}-hint`" class="email-hint">{{ t('email.addressHint') }}</p>

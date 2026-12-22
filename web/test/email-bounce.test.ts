@@ -53,7 +53,7 @@ const templates = [{ Id: '00X000000000001AAA', Name: 'Welcome', FolderName: 'Sal
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const flush = async () => { for (let i = 0; i < 6; i++) await settle(); await Vue.nextTick(); };
 const text = (el: FakeElement): string => el.text + el.children.map(text).join('');
-async function mount(t: Parameters<typeof mountSfc>[2], bounce: Bounce, patch: () => Response = () => new Response(null, { status: 204 })) {
+async function mount(t: Parameters<typeof mountSfc>[2], bounce: Bounce, patch: () => Response = () => new Response(null, { status: 204 }), extra: Record<string, unknown> = {}) {
   const server = await startServer(t);
   const session = await server.ssrLoadModule('/src/session.ts');
   const saved = globalThis.fetch;
@@ -69,7 +69,7 @@ async function mount(t: Parameters<typeof mountSfc>[2], bounce: Bounce, patch: (
   t.after(() => { session.endSession(); globalThis.fetch = saved; });
   await session.bootstrap();
   const exposed = Vue.ref<{ open(): void }>();
-  const mounted = await mountSfc('/src/records/EmailDialog.vue', { ref: exposed, object: 'Contact', id, email: 'ada@example.com', bounce }, t, server);
+  const mounted = await mountSfc('/src/records/EmailDialog.vue', { ref: exposed, object: 'Contact', id, email: 'ada@example.com', bounce, ...extra }, t, server);
   const dialog = mounted.root.find('dialog')[0]!;
   const field = (name: string) => {
     const label = dialog.find('label').find(l => l.text === 'email.' + name)!;
@@ -81,7 +81,8 @@ async function mount(t: Parameters<typeof mountSfc>[2], bounce: Bounce, patch: (
   const sendButton = () => dialog.find('footer')[0]!.find('button')[1]!;
   const submit = async () => { dialog.find('form')[0]!.props.onSubmit({ preventDefault() {} }); await flush(); };
   exposed.value!.open(); await flush();
-  return { dialog, field, type, block, button, sendButton, submit, patches, sends, choose: async (value: string) => { dialog.find('select')[0]!.props.onChange({ target: { value } }); await Vue.nextTick(); } };
+  const announced = () => text(dialog.findAll(el => el.props['data-announce'] !== undefined)[0]!);
+  return { dialog, field, type, block, button, sendButton, submit, patches, sends, focused: mounted.focused, announced, choose: async (value: string) => { dialog.find('select')[0]!.props.onChange({ target: { value } }); await Vue.nextTick(); } };
 }
 const shown: Bounce = { email: 'ada@example.com', date: '2026-12-01T10:00:00.000Z', reason: '<img src=x onerror=1>', canClear: true };
 
@@ -144,6 +145,41 @@ test('a refused confirmation shows its error in the warning and leaves Send off'
   assert.equal(inner.length, 1);
   assert.notEqual(text(inner[0]!).trim(), '');
   assert.equal(m.sendButton().props.disabled, true);
+});
+
+test('with a bounced record the dialog opens on To, not on the confirm button, so a keypress clears nothing', async t => {
+  const m = await mount(t, shown);
+  assert.ok(m.button('email.bounce.confirm'), 'the confirm button comes first in the dialog');
+  assert.equal(m.focused(), m.field('to'));
+  assert.notEqual(m.focused(), m.button('email.bounce.confirm'));
+  assert.deepEqual(m.patches, []);
+});
+
+test('a confirmation moves focus to To, says so in the dialog’s live region and tells the record view', async t => {
+  const cleared = t.mock.fn();
+  const m = await mount(t, shown, undefined, { onBounceCleared: cleared });
+  const region = m.dialog.findAll(el => el.props['data-announce'] !== undefined);
+  assert.equal(region.length, 1, 'the live region is there before anything is said');
+  assert.equal(region[0]!.props.role, 'status');
+  assert.equal(m.announced(), '');
+  const confirm = m.button('email.bounce.confirm')!;
+  confirm.focus();
+  await confirm.props.onClick(); await flush();
+  assert.equal(m.block(), undefined, 'the warning and its button are gone');
+  assert.equal(m.focused(), m.field('to'));
+  assert.equal(m.announced(), 'email.bounce.confirmed');
+  assert.equal(cleared.mock.callCount(), 1);
+});
+
+test('a refused confirmation tells the record view nothing and keeps focus where it was', async t => {
+  const cleared = t.mock.fn();
+  const m = await mount(t, shown, () => Response.json([{ errorCode: 'INSUFFICIENT_ACCESS_OR_READONLY', message: 'No' }], { status: 403 }), { onBounceCleared: cleared });
+  const confirm = m.button('email.bounce.confirm')!;
+  confirm.focus();
+  await confirm.props.onClick(); await flush();
+  assert.equal(cleared.mock.callCount(), 0);
+  assert.equal(m.focused(), confirm);
+  assert.equal(m.announced(), '');
 });
 
 // The record form.

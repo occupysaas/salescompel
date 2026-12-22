@@ -416,6 +416,7 @@
   "email.bounce.byTemplate": "The chosen template adds this address. To write only to the other recipients, remove the template.",
   "email.bounce.confirm": "The address is correct",
   "email.bounce.noAccess": "You can’t clear the bounce mark on this record. Take the address out of the recipients, or ask someone who can edit the record.",
+  "email.bounce.confirmed": "The address is confirmed and the bounce mark is cleared. You can send the email.",
   "email.recordFiles": "Files on this record",
   "email.filesError": "The files on this record could not be loaded.",
   "email.attachFile": "Attach a file",

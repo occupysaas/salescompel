@@ -415,6 +415,7 @@
   "email.bounce.byTemplate": "Die gewählte Vorlage fügt diese Adresse hinzu. Um nur an die anderen Empfänger zu schreiben, entfernen Sie die Vorlage.",
   "email.bounce.confirm": "Die Adresse stimmt",
   "email.bounce.noAccess": "Sie können die Markierung „unzustellbar“ für diesen Datensatz nicht entfernen. Nehmen Sie die Adresse aus den Empfängern oder wenden Sie sich an jemanden, der den Datensatz bearbeiten darf.",
+  "email.bounce.confirmed": "Die Adresse ist bestätigt und die Markierung „unzustellbar“ entfernt. Sie können die E-Mail senden.",
   "email.removeTemplate": "Vorlage entfernen",
   "email.recordFiles": "Dateien zu diesem Datensatz",
   "email.filesError": "Die Dateien zu diesem Datensatz konnten nicht geladen werden.",

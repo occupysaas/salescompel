@@ -416,6 +416,7 @@
   "email.bounce.byTemplate": "O modelo escolhido adiciona este endereço. Para escrever só aos outros destinatários, remova o modelo.",
   "email.bounce.confirm": "O endereço está correto",
   "email.bounce.noAccess": "Você não pode limpar a marca de devolução deste registro. Tire o endereço dos destinatários ou peça a alguém que possa editar o registro.",
+  "email.bounce.confirmed": "O endereço foi confirmado e a marca de devolução foi limpa. Você pode enviar o e-mail.",
   "email.recordFiles": "Arquivos deste registro",
   "email.filesError": "Não foi possível carregar os arquivos deste registro.",
   "email.attachFile": "Anexar um arquivo",

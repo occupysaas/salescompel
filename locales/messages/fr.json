@@ -416,6 +416,7 @@
   "email.bounce.byTemplate": "Le modèle choisi ajoute cette adresse. Pour écrire seulement aux autres destinataires, retirez le modèle.",
   "email.bounce.confirm": "L’adresse est correcte",
   "email.bounce.noAccess": "Vous ne pouvez pas effacer la marque de non-distribution de cet enregistrement. Retirez l’adresse des destinataires ou demandez à une personne qui peut modifier l’enregistrement.",
+  "email.bounce.confirmed": "L’adresse est confirmée et la marque de non-distribution est effacée. Vous pouvez envoyer l’e-mail.",
   "email.recordFiles": "Fichiers de cet enregistrement",
   "email.filesError": "Les fichiers de cet enregistrement n’ont pas pu être chargés.",
   "email.attachFile": "Joindre un fichier",

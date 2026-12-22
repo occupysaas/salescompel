@@ -12,6 +12,8 @@ import { loadEmailSettings, emailAllowed } from './email-state.ts';
 import type { Bounce } from './bounce-state.ts';
 
 const props = defineProps<{ object: string; id: string; email?: string; bounce?: Bounce | null }>();
+// The email dialog cleared the record's bounce fields; the record view shows them cleared.
+const emit = defineEmits<{ 'bounce-cleared': [] }>();
 const router = useRouter();
 const groups = ['open', 'history'] as const;
 const actions = ['task', 'call', 'event'] as const;
@@ -71,5 +73,5 @@ function create(action: ActivityAction) {
     <p v-else-if="!error" role="status">{{ t('activity.empty') }}</p>
     <LoadingSpinner v-if="refreshing" inline />
   </section>
-  <EmailDialog v-if="canEmail" ref="emailDialog" :object="object" :id="id" :email="email" :bounce="bounce" @sent="load(true)" />
+  <EmailDialog v-if="canEmail" ref="emailDialog" :object="object" :id="id" :email="email" :bounce="bounce" @sent="load(true)" @bounce-cleared="emit('bounce-cleared')" />
 </template>
