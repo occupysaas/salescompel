@@ -2,6 +2,10 @@ package platform
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
 	"testing"
 
 	gql "salescompel/internal/graphql"
@@ -36,9 +40,18 @@ func gqlMustParse(t *testing.T, src string) *gql.Document {
 	return doc
 }
 
-// gqlFindField returns the first field with the given name.
 // gqlPlanOf compiles the first Account connection in src.
 func gqlPlanOf(t *testing.T, b *gqlBuilder, src string) *gqlPage {
+	t.Helper()
+	page, err := gqlPlanErr(t, b, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return page
+}
+
+// gqlPlanErr compiles the first Account connection in src and returns its error.
+func gqlPlanErr(t *testing.T, b *gqlBuilder, src string) (*gqlPage, error) {
 	t.Helper()
 	doc := gqlMustParse(t, src)
 	f := gqlFindField(t, doc.Operations[0].Selections, "uiapi")
@@ -53,11 +66,7 @@ func gqlPlanOf(t *testing.T, b *gqlBuilder, src string) *gqlPage {
 		t.Fatal(err)
 	}
 	ctx := &gql.Context{Context: context.Background(), Schema: b.schema, Variables: map[string]any{}}
-	page, err := b.planPage(ctx, account, args, f.Selections)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return page
+	return b.planPage(ctx, account, args, f.Selections)
 }
 
 // gqlFindField returns the first field with the given name.
@@ -227,6 +236,86 @@ func TestGraphQLPageSizeBounds(t *testing.T) {
 	}
 	if page := gqlPlanOf(t, b, `{ uiapi { query { Account { edges { node { Id } } } } } }`); page.first != gqlDefaultPageSize {
 		t.Fatalf("default: %d", page.first)
+	}
+}
+
+// TestGraphQLSchemaCache pins the cache key: the same caller reuses the
+// schema; a permission, catalog or user change builds a new one.
+func TestGraphQLSchemaCache(t *testing.T) {
+	s := &Store{gqlSchemas: newGQLSchemaCache()}
+	a := gqlTestPrincipal(t, true)
+	first := s.gqlSchemaFor(a)
+	if again := s.gqlSchemaFor(a); again != first {
+		t.Fatal("the same caller must reuse the cached schema")
+	}
+	changed := a
+	changed.Perms = gqlTestPrincipal(t, false).Perms
+	if s.gqlSchemaFor(changed) == first {
+		t.Fatal("a permission change must not reuse the schema")
+	}
+	other := a
+	other.User = "u2"
+	if s.gqlSchemaFor(other) == first {
+		t.Fatal("another user must not reuse the schema")
+	}
+	moved := a
+	moved.Catalog = &metadata.Snapshot{Tenant: "t1", Revision: 3, Objects: metadata.StandardObjects()}
+	if s.gqlSchemaFor(moved) == first {
+		t.Fatal("a catalog revision must not reuse the schema")
+	}
+}
+
+// TestGraphQLSharedSchemaIntrospection runs introspection on one cached
+// schema from several goroutines: the schema registers its introspection
+// types once, so the race detector sees no concurrent map write.
+func TestGraphQLSharedSchemaIntrospection(t *testing.T) {
+	s := &Store{gqlSchemas: newGQLSchemaCache()}
+	schema := s.gqlSchemaFor(gqlTestPrincipal(t, true))
+	doc := gqlMustParse(t, `{ __schema { types { name } } }`)
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if resp := gql.Execute(context.Background(), schema, doc, "", nil); len(resp.Errors) > 0 {
+				t.Errorf("introspection: %v", resp.Errors[0])
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+// TestGraphQLRecordQueryCap pins the per-request statement budget: a
+// connection past the cap answers QUERY_TOO_COMPLEX instead of running.
+func TestGraphQLRecordQueryCap(t *testing.T) {
+	b := newGraphQLBuilder(nil, gqlTestPrincipal(t, true))
+	b.build()
+	one := `{ uiapi { query { Account { edges { node { Id } } } } } }`
+	for i := 0; i < gqlMaxRecordQueries; i++ {
+		if _, err := gqlPlanErr(t, b, one); err != nil {
+			t.Fatalf("page %d: %v", i, err)
+		}
+	}
+	_, err := gqlPlanErr(t, b, one)
+	var coded gql.Coded
+	if !errors.As(err, &coded) || coded.Extensions()["code"] != "QUERY_TOO_COMPLEX" {
+		t.Fatalf("cap error: %v", err)
+	}
+}
+
+// A child connection is a subquery in the parent statement, and it counts
+// against the same budget.
+func TestGraphQLRecordQueryCapCountsChildren(t *testing.T) {
+	b := newGraphQLBuilder(nil, gqlTestPrincipal(t, true))
+	b.build()
+	var children strings.Builder
+	for i := 0; i < gqlMaxRecordQueries; i++ {
+		fmt.Fprintf(&children, " c%d: Contacts(first: 1) { edges { node { Id } } }", i)
+	}
+	_, err := gqlPlanErr(t, b, `{ uiapi { query { Account { edges { node { Id `+children.String()+` } } } } } }`)
+	var coded gql.Coded
+	if !errors.As(err, &coded) || coded.Extensions()["code"] != "QUERY_TOO_COMPLEX" {
+		t.Fatalf("child cap error: %v", err)
 	}
 }
 

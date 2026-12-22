@@ -7,8 +7,13 @@ import (
 )
 
 // ensureIntrospection registers the __Schema types and the __schema/__type
-// root fields once per schema.
+// root fields once per schema. A cached schema is shared by concurrent
+// requests, so the registration runs under a Once.
 func (s *Schema) ensureIntrospection() {
+	s.introOnce.Do(s.addIntrospection)
+}
+
+func (s *Schema) addIntrospection() {
 	if s.Type("__Schema") != nil {
 		return
 	}

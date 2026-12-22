@@ -41,6 +41,9 @@ func gqlFind(fields []*gql.CollectedField, name string) *gql.CollectedField {
 
 // planPage compiles a connection's arguments and node selection into SOQL.
 func (b *gqlBuilder) planPage(ctx *gql.Context, o metadata.Object, args map[string]any, sel []gql.Selection) (*gqlPage, error) {
+	if err := b.chargeQuery(); err != nil {
+		return nil, err
+	}
 	page := &gqlPage{aggregateFields: map[string][]string{}}
 	page.first = gqlFirst(args)
 	if after, ok := args["after"].(string); ok && after != "" {
@@ -191,6 +194,9 @@ func (b *gqlBuilder) childRelationship(o metadata.Object, name string) (metadata
 
 // childQuery compiles one child-relationship connection into a subquery.
 func (b *gqlBuilder) childQuery(ctx *gql.Context, rel metadata.ChildRelationship, cf *gql.CollectedField) (*soqleng.Query, error) {
+	if err := b.chargeQuery(); err != nil {
+		return nil, err
+	}
 	child, err := b.account.Catalog.Object(rel.ChildSObject)
 	if err != nil {
 		return nil, gqlErr("INVALID_TYPE", "Unsupported object")

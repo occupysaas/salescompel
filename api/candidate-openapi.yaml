@@ -18921,11 +18921,14 @@ components:
         - composite
         - actions
         - process
+        - graphql
       properties:
         actions:
           const: /services/data/v65.0/actions
         process:
           const: /services/data/v65.0/process
+        graphql:
+          const: /services/data/v65.0/graphql
         sobjects:
           const: /services/data/v65.0/sobjects
         search:

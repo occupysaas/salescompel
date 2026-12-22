@@ -63,6 +63,17 @@ func gqlPageArgs(args map[string]any) (first, offset int, err error) {
 	return first, offset, err
 }
 
+// chargeQuery counts one SOQL statement against the request's budget. A page,
+// an aggregate and a child subquery each run one, so many aliases cannot
+// multiply the database work of a single request.
+func (b *gqlBuilder) chargeQuery() error {
+	b.queries++
+	if b.queries > gqlMaxRecordQueries {
+		return gqlErr("QUERY_TOO_COMPLEX", "The query asks for too many record queries")
+	}
+	return nil
+}
+
 // connectionResolver answers a top-level object connection with one SOQL query.
 func (b *gqlBuilder) connectionResolver(o metadata.Object) gql.Resolver {
 	return func(ctx *gql.Context, _ any, args map[string]any, sel []gql.Selection) (any, error) {
@@ -122,6 +133,9 @@ func (b *gqlBuilder) childConnectionResolver(rel metadata.ChildRelationship) gql
 
 // fillAggregates runs the COUNT and aggregate query the selection asked for.
 func (b *gqlBuilder) fillAggregates(ctx *gql.Context, page *gqlPage, conn *gqlConnection) error {
+	if err := b.chargeQuery(); err != nil {
+		return err
+	}
 	q := &soqleng.Query{From: page.query.From, Where: page.query.Where}
 	q.Select = []soqleng.SelectItem{&soqleng.Aggregate{Func: "COUNT", Arg: &soqleng.FieldRef{Path: []string{"Id"}}, Alias: "count"}}
 	type target struct{ field, op string }

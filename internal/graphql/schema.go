@@ -3,6 +3,7 @@ package graphql
 import (
 	"fmt"
 	"strings"
+	"sync"
 )
 
 // TypeKind is one of the introspection kinds, including the wrappers.
@@ -214,6 +215,9 @@ type Schema struct {
 	types        map[string]Type
 	order        []Type
 	directives   []*DirectiveDef
+	// introOnce registers the introspection types once, even when concurrent
+	// requests share a cached schema.
+	introOnce sync.Once
 }
 
 // NewSchema starts an empty schema with the built-in scalars and directives.

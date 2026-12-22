@@ -313,8 +313,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveQuery(s, ctx, p, w, r, parts)
 			return
 		}
-		if parts[0] == "graphql" && len(parts) == 1 {
-			serveGraphQL(s, ctx, p, w, r)
+		if routeGraphQL(s, ctx, p, w, r, parts) {
 			return
 		}
 		if parts[0] == "jobs" {

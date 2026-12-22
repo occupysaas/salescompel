@@ -18,6 +18,10 @@ const (
 	gqlDefaultPageSize = 10
 	gqlMaxFieldDepth   = 5
 	gqlMaxSelections   = 500
+	// gqlMaxRecordQueries bounds the SOQL statements of one GraphQL request:
+	// every top-level connection page, child subquery and aggregate counts.
+	// It is assumed (no Salesforce page states it, G101-14).
+	gqlMaxRecordQueries = 20
 )
 
 // gqlBuilder assembles one request's uiapi schema from the caller's catalog.
@@ -35,6 +39,9 @@ type gqlBuilder struct {
 	order     map[string]*gql.InputObject
 	agg       map[string]*gql.Object
 	describes map[string]Object
+	// queries counts the SOQL statements this request has compiled, across
+	// every connection, child subquery and aggregate.
+	queries int
 }
 
 // newGraphQLSchema builds the uiapi schema the caller can use: only objects

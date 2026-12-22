@@ -8,6 +8,58 @@ import (
 	"testing"
 )
 
+// TestGraphQLHTTPSharingAndFieldAccess sends queries as a Standard User: a
+// record hidden by sharing is absent from edges and totalCount, and a field
+// the caller cannot read fails as a selection and in where and orderBy.
+func TestGraphQLHTTPSharingAndFieldAccess(t *testing.T) {
+	f := newWriteFixture(t)
+	setOWD(t, f, "Account", "None")
+	reader := f.newUser("gql-reader", "Standard User")
+	visible := reader.created("Account", `{"Name":"Visible"}`)
+	hidden := f.account
+	send := func(q string) map[string]any {
+		t.Helper()
+		payload, _ := json.Marshal(map[string]any{"query": q})
+		code, out := reader.do("POST", "graphql", string(payload), false)
+		if code != 200 {
+			t.Fatalf("%s: %d", q, code)
+		}
+		body, _ := out.(map[string]any)
+		return body
+	}
+	connection := func(q string) (edges []any, total any, errs []any) {
+		t.Helper()
+		out := send(q)
+		if errs, _ = out["errors"].([]any); errs != nil {
+			return nil, nil, errs
+		}
+		c := out["data"].(map[string]any)["uiapi"].(map[string]any)["query"].(map[string]any)["Account"].(map[string]any)
+		edges, _ = c["edges"].([]any)
+		return edges, c["totalCount"], nil
+	}
+
+	edges, total, errs := connection(`{ uiapi { query { Account(first: 10) { edges { node { Id } } totalCount } } } }`)
+	if errs != nil || len(edges) != 1 || total != float64(1) {
+		t.Fatalf("a record hidden by sharing: edges %v total %v errors %v", edges, total, errs)
+	}
+	if id := edges[0].(map[string]any)["node"].(map[string]any)["Id"]; id != visible {
+		t.Fatalf("visible record: %v", id)
+	}
+	edges, total, errs = connection(`{ uiapi { query { Account(first: 10, where: {Id: {eq: "` + hidden + `"}}) { edges { node { Id } } totalCount } } } }`)
+	if errs != nil || len(edges) != 0 || total != float64(0) {
+		t.Fatalf("filtering a hidden record: edges %v total %v errors %v", edges, total, errs)
+	}
+	for _, q := range []string{
+		`{ uiapi { query { Account { edges { node { Compat_Text__c { value } } } } } } }`,
+		`{ uiapi { query { Account(where: {Compat_Text__c: {eq: "secret"}}) { edges { node { Id } } } } } }`,
+		`{ uiapi { query { Account(orderBy: [{Compat_Text__c: {order: ASC}}]) { edges { node { Id } } } } } }`,
+	} {
+		if errs := send(q)["errors"]; errs == nil {
+			t.Fatalf("an unreadable field was accepted: %s", q)
+		}
+	}
+}
+
 // TestGraphQLHTTP exercises /services/data/v65.0/graphql end to end against
 // the store: records, filters, variables, object info, introspection and
 // tenant isolation.
