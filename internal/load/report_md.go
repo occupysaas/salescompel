@@ -11,6 +11,8 @@ import (
 // returned: those can quote the rejected value.
 var codeMessages = map[string]string{
 	// Load codes.
+	codeConflictKept:         "The record changed in SalesCompel. The local edit was kept.",
+	codeConflictOverwritten:  "The delta overwrote a SalesCompel edit.",
 	codeIDRemapped:           "The record got a new ID because the source ID could not be kept.",
 	codePrefixNotAdopted:     "The object kept its own key prefix, so source IDs could not be kept.",
 	codeUnresolved:           "A reference names a record that was not loaded.",

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/bulk"
 	"salescompel/internal/bundle"
 	"salescompel/internal/contract"
 	"salescompel/internal/metadata"
@@ -109,6 +110,7 @@ type sourceRow struct {
 // objectLoad is one records step in progress.
 type objectLoad struct {
 	personCol, accountCol int
+	delta                 *deltaShape
 	mirrorFields          []string
 	mirrorColumns         []Column
 	droppedColumns        []Column
@@ -157,6 +159,9 @@ func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, plan Pl
 	counts.IgnoredColumns = shape.ignored
 	ol := &objectLoad{l: l, step: step, shape: shape, checkpoint: checkpoint, counts: counts, canRead: map[string]bool{}}
 	ol.personCol = colIndex(header, "IsPersonAccount")
+	if l.isDelta() {
+		ol.delta = newDeltaShape(o, header, cat.PersonAccounts)
+	}
 	if o.Name == "Contact" {
 		ol.accountCol = colIndex(header, "AccountId")
 		if cat.PersonAccounts {
@@ -209,6 +214,11 @@ func (ol *objectLoad) commit(ctx context.Context, rows []sourceRow, final bool) 
 	}
 	var counts StepCounts
 	err := l.records.Within(ctx, l.principal(), func(tx pgx.Tx, ops *records.Tx) error {
+		if l.delta.Rerun && len(rows) > 0 {
+			if err := ol.delta.loadKept(ctx, tx, l, ol.step.Object, ol.checkpoint, checkpoint); err != nil {
+				return err
+			}
+		}
 		counts = ol.counts.clone()
 		outs := make([]Outcome, 0, len(rows))
 		b := &rowBuilder{tx: tx, ids: ids, shape: ol.shape, canRead: ol.canRead, actorID: l.actor.id, tenantID: l.run.Tenant}
@@ -245,6 +255,10 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 		out.Kind, out.Code, out.Fields = kind, code, fields
 		return out, nil, nil
 	}
+	if ol.l.delta.Rerun && !ol.delta.kept[r.n] {
+		out.Kind = kindUnchanged
+		return out, nil, nil
+	}
 	if s.idCol < 0 {
 		return fail(kindSkipped, codeIDColumnMissing)
 	}
@@ -255,36 +269,33 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 	if !ok {
 		return fail(kindFailed, "MALFORMED_ID", "Id")
 	}
-	if _, _, found, err := b.ids.Lookup(ctx, tx, key); err != nil || found {
-		out.Kind = kindAlready
+	target, object, found, err := b.ids.Lookup(ctx, tx, key)
+	if err != nil {
 		return out, nil, err
+	}
+	if found && !ol.l.isDelta() {
+		out.Kind = kindAlready
+		return out, nil, nil
+	}
+	if found && object != s.object.Name {
+		return fail(kindFailed, "INVALID_CROSS_REFERENCE_KEY", "Id")
 	}
 	person := personRow(r.cells, ol.personCol)
 	if person && s.object.Name == "Contact" {
 		if ol.mirrorFields == nil {
 			return fail(kindFailed, "FEATURENOTENABLED", "IsPersonAccount")
 		}
-		return ol.mergePerson(ctx, tx, ops, b, r, key, out)
+		return ol.mergePerson(ctx, tx, ops, b, r, key, target, out)
 	}
-	data, warns, fault, err := b.build(ctx, r.cells)
+	if found {
+		return ol.deltaRow(ctx, tx, ops, b, r, key, target)
+	}
+	data, warns, fault, err := ol.buildRecord(ctx, b, r, false)
 	if err != nil {
 		return out, nil, err
 	}
 	if fault != nil {
 		return fail(kindFailed, fault.Code, fault.Fields...)
-	}
-	if person && s.object.Name == "Account" {
-		mapped, _ := data["RecordTypeId"].(string)
-		typ, err := PersonRecordType(ctx, tx, b.tenantID, mapped)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return fail(kindFailed, "FEATURENOTENABLED", "IsPersonAccount")
-		}
-		if err != nil {
-			return out, nil, err
-		}
-		delete(data, "Name")
-		data["RecordTypeId"] = typ
-		warns = slices.DeleteFunc(warns, func(w warning) bool { return w.code == codeUnresolved && w.detail == "RecordTypeId" })
 	}
 	id, reason, err := chooseID(ctx, tx, s.object, source)
 	if err != nil {
@@ -298,7 +309,7 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 	if _, err = tx.Exec(ctx, "SAVEPOINT load_row"); err != nil {
 		return out, nil, err
 	}
-	target, err := ops.Create(ctx, s.object.Name, data)
+	target, err = ops.Create(ctx, s.object.Name, data)
 	if err == nil {
 		if err = b.ids.Put(ctx, tx, key, s.object.Name, target); err != nil {
 			return out, nil, errors.Join(err, rollbackRow(ctx, tx))
@@ -317,6 +328,30 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 		return fail(kindFailed, api.Code, api.Fields...)
 	}
 	return out, nil, err
+}
+
+// buildRecord applies the same person account rules on inserts and updates.
+func (ol *objectLoad) buildRecord(ctx context.Context, b *rowBuilder, r sourceRow, update bool) (map[string]any, []warning, *bulk.RowError, error) {
+	cols := b.shape.cols
+	if update {
+		cols = ol.delta.cols
+	}
+	data, warns, fault, err := b.buildCells(ctx, r.cells, cols, update)
+	if err != nil || fault != nil || b.shape.object.Name != "Account" || !personRow(r.cells, ol.personCol) {
+		return data, warns, fault, err
+	}
+	mapped, _ := data["RecordTypeId"].(string)
+	typ, err := PersonRecordType(ctx, b.tx, b.tenantID, mapped)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, &bulk.RowError{Code: "FEATURENOTENABLED", Fields: []string{"IsPersonAccount"}}, nil
+	}
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	delete(data, "Name")
+	data["RecordTypeId"] = typ
+	warns = slices.DeleteFunc(warns, func(w warning) bool { return w.code == codeUnresolved && w.detail == "RecordTypeId" })
+	return data, warns, nil, nil
 }
 
 func rollbackRow(ctx context.Context, tx pgx.Tx) error {

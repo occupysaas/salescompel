@@ -2,6 +2,7 @@ package load
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -38,10 +39,19 @@ AND (id=$2 OR developer_name=$3) ORDER BY (id=$2) DESC LIMIT 1`, tenant, mapped,
 }
 
 // Read the committed Account so a resumed load uses the same generated ID.
-func (ol *objectLoad) mergePerson(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBuilder, r sourceRow, key string, out Outcome) (Outcome, []warning, error) {
+func (ol *objectLoad) mergePerson(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBuilder, r sourceRow, key, target string, out Outcome) (Outcome, []warning, error) {
 	out.Kind, out.Code, out.Fields = kindFailed, codeMissingAccount, []string{"AccountId"}
 	source, _ := mapKey(strings.TrimSpace(cell(r.cells, ol.accountCol)))
-	id, ok, err := b.ids.LookupRun(ctx, tx, source, "Account")
+	var id string
+	var ok bool
+	var err error
+	if ol.l.isDelta() {
+		var object string
+		id, object, ok, err = b.ids.Lookup(ctx, tx, source)
+		ok = ok && object == "Account"
+	} else {
+		id, ok, err = b.ids.LookupRun(ctx, tx, source, "Account")
+	}
 	if err != nil || !ok {
 		return out, nil, err
 	}
@@ -52,6 +62,15 @@ func (ol *objectLoad) mergePerson(ctx context.Context, tx pgx.Tx, ops *records.T
 	cid, _ := a["PersonContactId"].(string)
 	if cid == "" {
 		return out, nil, nil
+	}
+	if target != "" && target != cid {
+		// Recreating a purged account also replaces its generated contact.
+		if _, found, err := b.ids.LookupRun(ctx, tx, source, "Account"); err != nil || !found {
+			return out, nil, err
+		}
+		if ok, err := b.ids.replacePersonContact(ctx, tx, key, target, cid); err != nil || !ok {
+			return out, nil, err
+		}
 	}
 	var warns []warning
 	for _, col := range ol.droppedColumns {
@@ -75,6 +94,50 @@ func (ol *objectLoad) mergePerson(ctx context.Context, tx pgx.Tx, ops *records.T
 			warns = append(warns, warning{codeDiffers, col.Field.Name})
 		}
 	}
+	if target == cid && len(warns) == 0 {
+		out.Kind, out.Code, out.Fields = kindUnchanged, "", nil
+		return out, nil, nil
+	}
 	out.Kind, out.Code, out.Fields = kindSkipped, codeMerged, nil
 	return out, warns, b.ids.Bind(ctx, tx, key, "Contact", cid)
+}
+
+// Only replace a purged companion. Use the hook's stamp even when the
+// Contact CSV supplies the source ID in a later transaction.
+func (m *IDMap) replacePersonContact(ctx context.Context, tx pgx.Tx, key, old, id string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE sc_load.id_map m SET target_id=c.id,run_id=$6,written_at=c.system_modstamp
+		FROM public.contacts c WHERE m.tenant_id=$1 AND m.source_org=$2 AND m.source_id=$3
+		AND m.object='Contact' AND m.target_id=$4 AND c.tenant_id=$1 AND c.id=$5 AND c.is_person_account
+		AND NOT EXISTS(SELECT FROM public.contacts WHERE tenant_id=$1 AND id=$4)
+		AND NOT EXISTS(SELECT FROM sc_bin.contacts WHERE tenant_id=$1 AND id=$4)`,
+		m.tenant, m.sourceOrg, key, old, id, m.runID)
+	if err != nil || tag.RowsAffected() == 0 {
+		return false, err
+	}
+	delete(m.cache, key)
+	return true, nil
+}
+
+// The Account hook may write its Contact even if the delta has no Contact CSV.
+func (ol *objectLoad) writtenPersonContact(ctx context.Context, b *rowBuilder, r sourceRow, account string, recreated bool) (string, error) {
+	var contact string
+	err := b.tx.QueryRow(ctx, `SELECT c.id FROM public.accounts a JOIN public.contacts c
+		ON c.tenant_id=a.tenant_id AND c.id=a.person_contact_id
+		WHERE a.tenant_id=$1 AND a.id=$2 AND c.system_modstamp=now()`, b.tenantID, account).Scan(&contact)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil || !recreated {
+		return contact, err
+	}
+	key, ok := mapKey(strings.TrimSpace(cell(r.cells, ol.delta.personContactCol)))
+	if !ok {
+		return contact, nil
+	}
+	old, object, found, err := b.ids.Lookup(ctx, b.tx, key)
+	if err != nil || !found || object != "Contact" {
+		return contact, err
+	}
+	_, err = b.ids.replacePersonContact(ctx, b.tx, key, old, contact)
+	return contact, err
 }

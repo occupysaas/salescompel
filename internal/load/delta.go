@@ -14,9 +14,6 @@ var (
 	ErrDeltaAlreadyLoaded = errors.New("load: delta is already loaded")
 )
 
-// Task 5 will supply the outcome code when the records phase handles conflicts.
-const keptConflict = "delta-conflict-kept"
-
 type deltaRun struct {
 	BaseRun string
 	Rerun   bool
@@ -62,7 +59,7 @@ func (l *Loader) checkChain(ctx context.Context) (deltaRun, error) {
 				return ErrDeltaAlreadyLoaded
 			}
 			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM sc_load.row_outcomes
-				WHERE tenant_id=$1 AND run_id=$2 AND code=$3)`, tenant, id, keptConflict).Scan(&chain.Rerun); err != nil {
+				WHERE tenant_id=$1 AND run_id=$2 AND outcome='skipped' AND code=$3)`, tenant, id, codeConflictKept).Scan(&chain.Rerun); err != nil {
 				return err
 			}
 			if !chain.Rerun {

@@ -22,7 +22,7 @@ func RunOutcomes(ctx context.Context, db DB, run *Run) OutcomeSource {
 	return func(fn func(string, Outcome) error) error {
 		return withTenant(ctx, db, run.Tenant, func(tx pgx.Tx) error {
 			rows, err := tx.Query(ctx, `SELECT object,row_no,coalesce(source_id,''),outcome,coalesce(code,''),coalesce(fields,'{}')
-				FROM sc_load.row_outcomes WHERE tenant_id=$1 AND run_id=$2 ORDER BY object,row_no`, run.Tenant, run.ID)
+				FROM sc_load.row_outcomes WHERE tenant_id=$1 AND run_id=$2 AND outcome IN ('failed','skipped') ORDER BY object,row_no`, run.Tenant, run.ID)
 			if err != nil {
 				return err
 			}

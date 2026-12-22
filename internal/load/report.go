@@ -48,8 +48,8 @@ type PhaseState struct {
 	State string `json:"state"`
 }
 
-// ObjectCounts is one object in one phase and pass. Loaded, Already,
-// Skipped and Failed add up to InputRows. In pass 2 (references) loaded
+// ObjectCounts is one object in one phase and pass. Loaded, Already, Skipped,
+// Failed, Updated, Unchanged and Restored add up to InputRows. In pass 2 (references) loaded
 // means the row's deferred lookups were set or it had none, already loaded
 // means an earlier run loaded the row, and not-loaded skips rows pass 1
 // didn't load (pass 1 reports why).
@@ -59,6 +59,9 @@ type ObjectCounts struct {
 	Pass             int                `json:"pass"`
 	InputRows        int64              `json:"inputRows"`
 	Loaded           int64              `json:"loaded"`
+	Updated          int64              `json:"updated,omitempty"`
+	Unchanged        int64              `json:"unchanged,omitempty"`
+	Restored         int64              `json:"restored,omitempty"`
 	Already          int64              `json:"alreadyLoaded"`
 	Skipped          map[string]int64   `json:"skipped"`
 	Failed           map[string]int64   `json:"failed"`
@@ -110,7 +113,7 @@ const codeNotLoaded = "not-loaded"
 // blockerSkips are skip reasons that lose a row's data, so a load with one
 // exits 4. source-deleted rows were deleted in the source, and not-loaded
 // rows are already counted in pass 1.
-var blockerSkips = map[string]bool{codeIDColumnMissing: true, codeUnresolved: true}
+var blockerSkips = map[string]bool{codeIDColumnMissing: true, codeUnresolved: true, codeConflictKept: true}
 
 func newReport() Report {
 	return Report{Format: "salescompel-load-report", Version: 1, AcceptedBlockers: map[string]int{},
@@ -126,6 +129,7 @@ func newObjectCounts(phase string, pass int, object string) ObjectCounts {
 func objectCounts(phase string, pass int, object string, c StepCounts) ObjectCounts {
 	c.ensure()
 	return ObjectCounts{Object: object, Phase: phase, Pass: pass, InputRows: c.InputRows, Loaded: c.Loaded, Already: c.Already,
+		Updated: c.Updated, Unchanged: c.Unchanged, Restored: c.Restored,
 		Skipped: c.Skipped, Failed: c.Failed, Remapped: c.Remapped, Unresolved: c.Unresolved, Deferred: c.Deferred,
 		Warnings: c.Warnings, FirstRows: c.FirstRows, IgnoredColumns: c.IgnoredColumns, PrefixNotAdopted: c.PrefixNotAdopted}
 }

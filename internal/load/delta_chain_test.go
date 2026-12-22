@@ -109,7 +109,7 @@ func TestDeltaChainAlreadyLoaded(t *testing.T) {
 	tt.refuseDelta(delta, guarded, ErrDeltaAlreadyLoaded, 0)
 	tt.refuseDelta(delta, overwrite, ErrDeltaAlreadyLoaded, 0)
 	tt.exec(`INSERT INTO sc_load.row_outcomes(tenant_id,run_id,object,row_no,source_id,outcome,code)
-		VALUES($1,$2,'Account',2,$3,'skipped',$4)`, tt.tenant, first.Run.ID, sfID("001000000000Dc1"), keptConflict)
+		VALUES($1,$2,'Account',2,$3,'skipped',$4)`, tt.tenant, first.Run.ID, sfID("001000000000Dc1"), codeConflictKept)
 	tt.refuseDelta(delta, Options{}, ErrDeltaAlreadyLoaded, 0)
 	l := tt.runLoader(delta, overwrite)
 	chain, err := l.checkChain(tt.ctx)
