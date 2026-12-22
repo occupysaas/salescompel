@@ -138,6 +138,7 @@ func fragmentChain(levels int) string {
 }
 
 func TestExecuteFragmentChain(t *testing.T) {
+	t.Parallel()
 	out := run(t, testSchema(), fragmentChain(20), nil)
 	if out["errors"] != nil {
 		t.Fatalf("errors: %v", out["errors"])
@@ -151,6 +152,7 @@ func TestExecuteFragmentChain(t *testing.T) {
 // A lowered ceiling proves the walk is memoized: without it, the chain's
 // expansion passes 100 nodes at the first few levels.
 func TestValidationMemoizesFragments(t *testing.T) {
+	t.Parallel()
 	schema := testSchema()
 	doc, err := Parse(fragmentChain(20))
 	if err != nil {
@@ -168,6 +170,7 @@ func TestValidationMemoizesFragments(t *testing.T) {
 }
 
 func TestCollectFieldsMemoizesFragments(t *testing.T) {
+	t.Parallel()
 	schema := testSchema()
 	doc, err := Parse(fragmentChain(20))
 	if err != nil {

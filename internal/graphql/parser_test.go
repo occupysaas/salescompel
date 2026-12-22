@@ -135,6 +135,7 @@ func TestGraphQLParseErrors(t *testing.T) {
 }
 
 func TestParseNestingLimit(t *testing.T) {
+	t.Parallel()
 	parseOK(t, strings.Repeat("{ f ", 10)+strings.Repeat("}", 10))
 	for _, src := range []string{
 		strings.Repeat("{ f ", maxNesting+1) + strings.Repeat("}", maxNesting+1),

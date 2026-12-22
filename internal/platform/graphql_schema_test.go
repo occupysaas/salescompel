@@ -242,6 +242,7 @@ func TestGraphQLPageSizeBounds(t *testing.T) {
 // TestGraphQLSchemaCache pins the cache key: the same caller reuses the
 // schema; a permission, catalog or user change builds a new one.
 func TestGraphQLSchemaCache(t *testing.T) {
+	t.Parallel()
 	s := &Store{gqlSchemas: newGQLSchemaCache()}
 	a := gqlTestPrincipal(t, true)
 	first := s.gqlSchemaFor(a)
@@ -269,6 +270,7 @@ func TestGraphQLSchemaCache(t *testing.T) {
 // schema from several goroutines: the schema registers its introspection
 // types once, so the race detector sees no concurrent map write.
 func TestGraphQLSharedSchemaIntrospection(t *testing.T) {
+	t.Parallel()
 	s := &Store{gqlSchemas: newGQLSchemaCache()}
 	schema := s.gqlSchemaFor(gqlTestPrincipal(t, true))
 	doc := gqlMustParse(t, `{ __schema { types { name } } }`)
@@ -288,6 +290,7 @@ func TestGraphQLSharedSchemaIntrospection(t *testing.T) {
 // TestGraphQLRecordQueryCap pins the per-request statement budget: a
 // connection past the cap answers QUERY_TOO_COMPLEX instead of running.
 func TestGraphQLRecordQueryCap(t *testing.T) {
+	t.Parallel()
 	b := newGraphQLBuilder(nil, gqlTestPrincipal(t, true))
 	b.build()
 	one := `{ uiapi { query { Account { edges { node { Id } } } } } }`
@@ -306,6 +309,7 @@ func TestGraphQLRecordQueryCap(t *testing.T) {
 // A child connection is a subquery in the parent statement, and it counts
 // against the same budget.
 func TestGraphQLRecordQueryCapCountsChildren(t *testing.T) {
+	t.Parallel()
 	b := newGraphQLBuilder(nil, gqlTestPrincipal(t, true))
 	b.build()
 	var children strings.Builder
