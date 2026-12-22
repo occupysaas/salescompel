@@ -98,17 +98,19 @@ Flags describe the object. D78-04 still checks each record's kind.
 | MiddleName, Suffix | string | CUN | documented | Absent, omit |
 | PersonHomePhone, PersonOtherPhone | phone | CUN | documented | Absent, omit |
 | PersonLeadSource | picklist | CUN | documented | Absent, omit |
-| PersonHasOptedOutOfEmail, PersonDoNotCall | boolean | CUD | documented | Absent, omit |
+| PersonHasOptedOutOfEmail | boolean | CUD | documented | HasOptedOutOfEmail (Plan 80) |
+| PersonEmailBouncedDate | datetime | CUN | documented | EmailBouncedDate (Plan 80) |
+| PersonEmailBouncedReason | string | CUN | documented | EmailBouncedReason (Plan 80) |
+| PersonDoNotCall | boolean | CUD | documented | Absent, omit |
 
 Additional S1 fields absent from the seed and excluded from the map follow.
 Prefix each suffix with `Person`. Braces expand each listed component.
 
 | Suffixes | Type | Flags | Status |
 |---|---|---|---|
-| AssistantName, EmailBouncedReason, {First,Middle,Last,Informal}NameLocal | string | CUN | documented |
+| AssistantName, {First,Middle,Last,Informal}NameLocal | string | CUN | documented |
 | AssistantPhone | phone | CUN | documented |
 | HasOptedOutOfFax | boolean | CUD | documented |
-| EmailBouncedDate | datetime | CUN | documented |
 | IndividualId, ReportsToId | reference | CUN | documented |
 | GenderIdentity, Pronouns, {Mailing,Other}{CountryCode,StateCode,GeocodeAccuracy} | picklist | CUN | documented |
 | {Mailing,Other}{Latitude,Longitude} | double | CUN | documented |

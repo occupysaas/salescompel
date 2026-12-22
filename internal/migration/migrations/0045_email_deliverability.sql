@@ -114,6 +114,15 @@ BEGIN
  END LOOP;
 END $$;
 
+-- The person account mirrors of the bounce fields (Plan 78 copies a person
+-- contact's fields to its account). The opt-out mirror exists since 0043.
+ALTER TABLE public.accounts
+ ADD COLUMN person_email_bounced_date timestamptz,
+ ADD COLUMN person_email_bounced_reason varchar(255);
+ALTER TABLE sc_bin.accounts
+ ADD COLUMN person_email_bounced_date timestamptz,
+ ADD COLUMN person_email_bounced_reason varchar(255);
+
 CREATE FUNCTION sc_setup.email_deliverability_seed_id(p_prefix text) RETURNS varchar
  LANGUAGE sql VOLATILE SET search_path = pg_catalog AS $f$
  SELECT (p_prefix||b||sc_setup.id_checksum(p_prefix||b))::varchar FROM (SELECT string_agg(substr('0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',(floor(random()*62))::int+1,1),'') AS b FROM generate_series(1,12)) g
@@ -126,6 +135,12 @@ BEGIN
   -- Every tenant, also one without a catalog, keeps sending as it does today.
   INSERT INTO sc_flow.email_settings(tenant_id,access_level,bounce_key)
    VALUES(tid,'all',left(replace(gen_random_uuid()::text,'-',''),12));
+  -- A person account's opt-out mirrors its contact's, which is false from now
+  -- on; one created after this migration gets false as well.
+  UPDATE public.accounts SET person_has_opted_out_of_email=false
+   WHERE tenant_id=tid AND is_person_account AND person_has_opted_out_of_email IS NULL;
+  UPDATE sc_bin.accounts SET person_has_opted_out_of_email=false
+   WHERE tenant_id=tid AND is_person_account AND person_has_opted_out_of_email IS NULL;
   -- A tenant without a catalog is seeded in full when it is provisioned.
   CONTINUE WHEN NOT EXISTS(SELECT FROM sc_catalog.revisions WHERE tenant_id=tid);
   -- The fields follow the seed's last own field (internal/metadata/seed.go, seed_lead.go).

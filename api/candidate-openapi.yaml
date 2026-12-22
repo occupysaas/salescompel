@@ -16528,6 +16528,16 @@ components:
         PersonMailingCountry:
           x-source: documented
           type: [string, "null"]
+        PersonHasOptedOutOfEmail:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [boolean, "null"]
+        PersonEmailBouncedDate:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+        PersonEmailBouncedReason:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+          maxLength: 255
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -16697,6 +16707,16 @@ components:
         PersonMailingCountry:
           x-source: documented
           type: [string, "null"]
+        PersonHasOptedOutOfEmail:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [boolean, "null"]
+        PersonEmailBouncedDate:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+        PersonEmailBouncedReason:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+          maxLength: 255
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -16866,6 +16886,16 @@ components:
         PersonMailingCountry:
           x-source: documented
           type: [string, "null"]
+        PersonHasOptedOutOfEmail:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [boolean, "null"]
+        PersonEmailBouncedDate:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+        PersonEmailBouncedReason:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+          maxLength: 255
         Name:
           type: string
           maxLength: 255
@@ -17202,6 +17232,16 @@ components:
         PersonMailingCountry:
           x-source: documented
           type: [string, "null"]
+        PersonHasOptedOutOfEmail:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [boolean, "null"]
+        PersonEmailBouncedDate:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+        PersonEmailBouncedReason:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+          maxLength: 255
         OwnerId:
           anyOf:
             - type: string
@@ -17511,6 +17551,16 @@ components:
         PersonMailingCountry:
           x-source: documented
           type: [string, "null"]
+        PersonHasOptedOutOfEmail:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [boolean, "null"]
+        PersonEmailBouncedDate:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+        PersonEmailBouncedReason:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+          maxLength: 255
         Quotes:
           x-source: assumed
           anyOf:

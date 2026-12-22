@@ -143,6 +143,7 @@ G80-11.
 | D80-20 | A list is `Running`, then `Sent`. Each person has a status and a reason. Lists are kept for 90 days, and longer while a person still waits for delivery. After that, the same `requestId` stores a new list. | the two names documented; the rest assumed | S13. Our count of sent mail leaves skipped people out, while `TotalSent` includes them |
 | D80-21 | Sending needs the Send Email permission. A list is visible to its sender and to users with View All Data or Modify All Data. | assumed; **differs** from the documented own permissions for mass email (S14) and list email (S12) | S14, S12; G80-12 |
 | D80-22 | One message per person with one address, merged as the sender and logged. Classic text, HTML and custom templates only. | no Visualforce in mass email documented; the rest assumed | S16, Plan 79 |
+| D80-23 | With person accounts on, Account mirrors the person contact's `HasOptedOutOfEmail`, `EmailBouncedDate` and `EmailBouncedReason` as `PersonHasOptedOutOfEmail`, `PersonEmailBouncedDate` and `PersonEmailBouncedReason`, as Plan 78 mirrors the other person fields. A business Account reads them empty. Person accounts from before the upgrade get the opt-out of their contact, false. | names, types and flags documented; the empty business value and the upgrade assumed | Plan 78 record, S1 (`docs/compat/plan-78-person-accounts.md`). Added after the merge with Plan 78 |
 
 ### Decided on 2026-12-21
 
@@ -188,6 +189,7 @@ G80-11.
 | G80-26 | Mail to a Lead that is converted before the bounce arrives marks only the converted Lead, and a conversion doesn't carry a mark over. The new Contact is marked by the next mail that bounces. |
 | G80-27 | Each message has its own return address. After a user confirms a bounced address, a late report for a message sent before the confirmation marks the person again. |
 | G80-28 | Between the preparation of a list message and its last retry (about an hour) only the access level, the person's opt-out, bounce and Email are checked again, not the sender's access to the person or their Send Email permission. |
+| G80-29 | The Account mirrors of D80-23 get no field permissions, like every Plan 78 mirror, so only users with View All Data or Modify All Data read them, unless a permission set grants them. The bounce warning of a person Account page is to read the person contact, whose fields the seeded profiles may read. Plan 78 grants no field permissions on mirrors; a change would hold for all of them. |
 
 ## Changes met while building
 
