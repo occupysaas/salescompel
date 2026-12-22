@@ -14,6 +14,7 @@ import { candidateDefaultValueSource } from "./candidate-openapi-default-values.
 import { candidateFlowSource } from "./candidate-openapi-flows.ts";
 import { candidateAssignmentRuleSource } from "./candidate-openapi-assignment-rules.ts";
 import { candidateWorkflowRuleSource } from "./candidate-openapi-workflow-rules.ts";
+import { candidateGraphQLSource } from "./candidate-openapi-graphql.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
 // use the extension marker; it cannot exempt arbitrary public API operations.
@@ -169,6 +170,7 @@ export function operationPolicy(
     candidateFlowSource(path, id) ||
     candidateAssignmentRuleSource(path, id) ||
     candidateWorkflowRuleSource(path, id) ||
+    candidateGraphQLSource(path, id) ||
     (path === leadConvertOperation[0] && id === leadConvertOperation[2]) ||
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])
   ) {

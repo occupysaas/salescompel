@@ -1039,3 +1039,15 @@ sources:
     version: Public mutable Object Reference read 2026-12-17 in a browser session (S4 in docs/compat/plan-76-lead-assignment-rules.md)
     claim: "AssignmentRule is a read-only object (describe, query, retrieve) with Active, Name and SobjectType; independently summarized"
     extraction: documentation-reviewed
+  - id: plan101-graphql-guide
+    url: https://developer.salesforce.com/docs/platform/graphql/guide/
+    accessedAt: 2026-12-21
+    version: Public mutable GraphQL guide; automated fetch answered 403 on 2026-12-21
+    claim: "The uiapi query shape, field value objects, connection paging and object info; independently summarized"
+    extraction: not-extracted
+  - id: plan101-graphql-spec
+    url: https://spec.graphql.org/October2021/
+    accessedAt: 2026-12-21
+    version: GraphQL specification, October 2021 edition
+    claim: "Executable document semantics (fragments, directives, variable coercion, non-null bubbling) and introspection; independently implemented"
+    extraction: not-extracted

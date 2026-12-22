@@ -11,6 +11,7 @@ import { flowOperations } from "./candidate-openapi-flows.ts";
 import { assignmentRuleOperations } from "./candidate-openapi-assignment-rules.ts";
 import { approvalOperations } from "./candidate-openapi-approvals.ts";
 import { workflowRuleOperations } from "./candidate-openapi-workflow-rules.ts";
+import { graphqlOperations } from "./candidate-openapi-graphql.ts";
 import {
   layoutOperations,
   leadConvertOperation,
@@ -55,6 +56,9 @@ export const candidateOperations: readonly (readonly [
   ...assignmentRuleOperations,
   ...approvalOperations,
   ...workflowRuleOperations,
+  ...graphqlOperations.map(
+    ([p, m, id, statuses]) => [p, m, id, statuses] as const,
+  ),
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),

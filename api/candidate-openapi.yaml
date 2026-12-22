@@ -5895,6 +5895,38 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/graphql:
+    post:
+      operationId: candidateGraphQL
+      x-source: candidate
+      description: "Read-side GraphQL over the uiapi schema. One JSON body carries query, operationName and variables. Records support where filters, ordering, first/after paging, parent relationship paths, child relationship connections, aggregate counts and per-object aggregate functions; objectInfos describes objects and fields the caller can read, and standard introspection is served. Mutations are not implemented. Every connection runs as the caller through the SOQL engine, so sharing and field-level security apply."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GraphQLRequest"
+      responses:
+        "200":
+          description: A GraphQL response; request, validation and field errors are listed in errors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GraphQLResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/query:
     get:
       operationId: candidateQuery
@@ -17629,6 +17661,63 @@ components:
               - $ref: "#/components/schemas/OpportunityProjection"
               - $ref: "#/components/schemas/LeadProjection"
               - $ref: "#/components/schemas/DynamicProjection"
+    GraphQLRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - query
+      properties:
+        query:
+          type: string
+          minLength: 1
+        operationName:
+          type: string
+        variables:
+          description: JSON values for the operation's variables.
+    GraphQLResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        data:
+          description: The query result, or null when the request failed.
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/GraphQLError"
+    GraphQLError:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+      properties:
+        message:
+          type: string
+        locations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              line:
+                type: integer
+              column:
+                type: integer
+        path:
+          type: array
+          items:
+            oneOf:
+              - type: string
+              - type: integer
+        extensions:
+          type: object
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+            fields:
+              type: array
+              items:
+                type: string
     QueryResult:
       type: object
       additionalProperties: false

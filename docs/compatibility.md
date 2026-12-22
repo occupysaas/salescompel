@@ -470,6 +470,12 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   [Bulk](compat/plan-32-bulk-api.md),
   [Graph and Batch](compat/plan-51-composite-graph-batch.md),
   [Tree](compat/plan-56-composite-tree.md)).
+- **GraphQL reads:** `/services/data/v65.0/graphql` answers the read-side
+  `uiapi` query: records with filters, ordering, paging, parent and child
+  relationships, counts and numeric aggregates, object info and
+  introspection, as the caller through the SOQL engine. Mutations are not
+  supported, and exact Salesforce schema names are unverified
+  ([record](compat/plan-101-graphql-api.md)).
 - **Custom data:** custom objects and fields of the common types
   ([schema](compat/plan-27-dynamic-schema.md),
   [field types](compat/plan-28-field-types.md)), validation rules
