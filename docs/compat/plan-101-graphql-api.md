@@ -49,6 +49,8 @@ The pages were not re-read in this session (G101-02).
 | D101-17 | Errors | Invalid JSON or a missing query is 400 with the REST error envelope. GraphQL syntax, validation and field errors are 200 with `errors`; a platform error carries its code in `extensions.code`. | assumed (S4) |
 | D101-18 | Access | The route runs under the API Enabled gate, the OAuth scope check and the daily request charge like every `/services/data` route; each record query is bound as the caller. | documented by the existing REST behavior |
 | D101-19 | Mutations | None. A mutation operation is answered with an error. | design; the brief allows it |
+| D101-20 | How many SOQL statements one request may run | 20 record queries per request. A top-level connection page, a child subquery and an aggregate each count; past the cap the field answers `QUERY_TOO_COMPLEX`. | assumed: no reachable Salesforce page states a number (G101-14) |
+| D101-21 | Is the uiapi schema rebuilt every request | No. It is cached per tenant, catalog revision, user and permission fingerprint, in a bounded 32-entry cache. A metadata deploy changes the revision, a profile or permission set change changes the fingerprint, and sharing is read again for every record query. | design; the review asked for it (G101-05) |
 
 ## Gaps
 
@@ -57,9 +59,9 @@ The pages were not re-read in this session (G101-02).
 | G101-01 | Nothing was observed on a Salesforce org. | open |
 | G101-02 | The exact `uiapi` schema names and the shape of field value objects, object info and aggregate fields were not re-verified: the public pages answered 403 in this session. | open |
 | G101-03 | Mutations are not implemented. | open (by design) |
-| G101-04 | Plan 99 (UI API) is not merged, so `uiapi` is built directly on the existing describe. Its object info may have to be renamed or shared when Plan 99 lands. | open |
-| G101-05 | The schema is built per request, not cached across requests for a catalog revision. | open |
-| G101-06 | A cursor holds an offset and is not bound to its query: changing filter or order between pages can repeat or skip rows. `last` and `before` are not accepted. | open |
+| G101-04 | Plan 99 (UI API) is not merged, so `uiapi` is built directly on the existing describe. When it lands, `objectInfos` should move onto Plan 99's object info and the types should be shared or renamed. | open |
+| G101-05 | The schema was rebuilt per request. Closed by D101-21: it is cached per tenant, catalog revision, user and permission fingerprint. | closed |
+| G101-06 | A cursor holds an offset and is not bound to its query: changing filter or order between pages can repeat or skip rows. `last` and `before` are not accepted. The SOQL engine refuses an OFFSET above 2,000, so a connection cannot page past roughly 2,000 records; keyset paging would remove both limits. | open |
 | G101-07 | A child connection's `totalCount` is null once its page overflows the subquery limit, because the subquery total is capped. | open |
 | G101-08 | Compound address fields are not exposed, and no child subquery is compiled under a parent relationship path. | open |
 | G101-09 | A polymorphic reference exposes only its first target object. | open |
@@ -67,6 +69,7 @@ The pages were not re-read in this session (G101-02).
 | G101-11 | The exact Salesforce error codes, messages and HTTP statuses for GraphQL were not observed. | open |
 | G101-12 | No interfaces, unions, subscriptions, `@defer` or `@stream`. | open |
 | G101-13 | The HTTP integration test needs a database; the author's machine had none, so it was compiled but not run locally. | open |
+| G101-14 | The per-request record query cap of 20 (D101-20) is SalesCompel's choice: the Salesforce GraphQL limits page answered 403, so no documented number was read. | open |
 
 ## Operator guide
 
@@ -82,19 +85,23 @@ The pages were not re-read in this session (G101-02).
 - Introspect the schema with `{ __schema { queryType { name } types { name } } }`.
 - Only reads exist. Use REST (or Composite) for writes.
 - Each connection is one SOQL query, so a broad query with many child
-  connections costs several database statements in one API call.
+  connections costs several database statements in one API call. One request
+  may run 20 of them (D101-20).
 - Paging with `after` is offset-based (G101-06): keep the same filter and
-  order across pages, or rows can shift.
+  order across pages, or rows can shift. It stops at the SOQL OFFSET limit of
+  2,000 rows.
 
 ## Evidence
 
 - Go: `internal/graphql/parser_test.go` (documents, values, block strings,
-  Unicode escapes, errors, positions), `internal/graphql/execute_test.go`
-  (fields, aliases, variables, fragments, directives, `__typename`, null
-  handling, non-null bubbling, error paths and a full introspection query),
-  `internal/platform/graphql_schema_test.go` (schema hiding, object info,
-  SOQL compilation of fields, relationships, child subqueries, filters,
-  ordering, cursors, page bounds and filter errors).
+  Unicode escapes, errors, positions and the nesting limit),
+  `internal/graphql/execute_test.go` (fields, aliases, variables, fragments,
+  directives, `__typename`, null handling, non-null bubbling, error paths, a
+  full introspection query, and the memoized fragment chain and node
+  ceilings), `internal/platform/graphql_schema_test.go` (schema hiding,
+  object info, SOQL compilation of fields, relationships, child subqueries,
+  filters, ordering, cursors, page bounds, filter errors, the record query cap
+  and the schema cache).
 - Integration: `internal/platform/graphql_http_test.go` (records, variables,
   parent and child relationships, object info, introspection, tenant
   isolation and request errors) runs with `TEST_DATABASE_URL`; it was

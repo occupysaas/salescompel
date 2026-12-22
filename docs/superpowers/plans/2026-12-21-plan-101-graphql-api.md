@@ -16,3 +16,4 @@ Record: [docs/compat/plan-101-graphql-api.md](../../compat/plan-101-graphql-api.
 | 9 | The HTTP route and its errors | `internal/platform/http_graphql.go`, `http.go` | platform tests with a database |
 | 10 | OpenAPI contract and its operation inventory | `api/candidate-openapi.yaml`, `compat/clients/node/src/candidate-openapi-graphql.ts`, `candidate-openapi-operations.ts`, `candidate-openapi-shell.ts` | `go test ./api`, candidate OpenAPI validation |
 | 11 | Records, compatibility page, final review | `docs/` | file size, DCO |
+| 12 | Review follow-up: fragment and nesting caps, request record cap, schema cache, contract inventory | `internal/graphql/`, `internal/platform/`, `compat/clients/node/`, `docs/compat/` | `go test ./internal/graphql ./internal/platform -run TestGraphQL`, `npm --prefix compat/clients/node run check` |

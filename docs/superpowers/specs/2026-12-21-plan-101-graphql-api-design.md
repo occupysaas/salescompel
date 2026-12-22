@@ -96,7 +96,8 @@ statement.
 - `totalCount` and `aggregate` run one extra aggregate statement over the
   same filter.
 - Depth is limited to five relationship hops and 500 selected fields per
-  request.
+  request, and one request runs at most 20 record queries: each connection
+  page, child subquery and aggregate counts (D101-20 in the record).
 
 ### Object info (D101-16)
 
@@ -121,7 +122,8 @@ child relationships. It runs without a database query.
 - The UI API itself (Plan 99): object info here comes from the existing
   describe, so `uiapi` stands alone rather than sharing Plan 99's record
   types. When Plan 99 merges, the two should share their object-info shape.
-- A cross-request schema cache (the plan's risk): the schema is built once
-  per request and reused for every field in it.
+- A cross-request schema cache was left out of the first pass. Review added a
+  bounded one keyed by tenant, catalog revision, user and permission
+  fingerprint (D101-21 in the record).
 - Cursors bound to their query, `last`/`before`, and Salesforce's exact
   schema names beyond what public pages state. The record lists them.
