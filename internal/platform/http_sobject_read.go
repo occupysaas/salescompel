@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 )
@@ -33,15 +34,7 @@ func serveRecord(s *Store, ctx context.Context, p Principal, w http.ResponseWrit
 	case "GET":
 		row, st, stamped, e := s.ReadStamped(ctx, p, object, id, restFields(r.URL.Query().Get("fields"))...)
 		if e != nil {
-			// A non-retrieveable object also answers NOT_FOUND. Only a
-			// missing record can carry a migration hint.
-			var api *APIError
-			if errors.As(e, &api) && api.Status == 404 && api.Code == "NOT_FOUND" && api.Message == "The requested resource does not exist" {
-				if target, ok, err := s.MigratedAs(ctx, p.Tenant, id); err == nil && ok {
-					e = problem(404, "NOT_FOUND", api.Message+". This record was migrated as "+target)
-				}
-			}
-			writeError(w, e)
+			writeError(w, s.withMigrationHint(ctx, p, object, id, e))
 			return
 		}
 		if stamped { // the tag is the record's, not the projection's
@@ -72,4 +65,25 @@ func serveRecord(s *Store, ctx context.Context, p Principal, w http.ResponseWrit
 		}
 		writeJSON(w, 204, nil)
 	}
+}
+
+func (s *Store) withMigrationHint(ctx context.Context, p Principal, object, id string, readErr error) error {
+	// A non-retrieveable object also answers NOT_FOUND. Only a missing
+	// record can carry a migration hint.
+	var api *APIError
+	if !errors.As(readErr, &api) || api.Status != 404 || api.Code != "NOT_FOUND" || api.Message != "The requested resource does not exist" {
+		return readErr
+	}
+	target, ok, err := s.MigratedAs(ctx, p.Tenant, id)
+	if err != nil {
+		log.Printf("migration lookup failed for tenant %s: %v", p.Tenant, err)
+		return readErr
+	}
+	if !ok {
+		return readErr
+	}
+	if name, known := objectOf(p, target); !known || name != object {
+		return readErr
+	}
+	return problem(404, "NOT_FOUND", api.Message+". This record was migrated as "+target)
 }
