@@ -204,10 +204,8 @@ func opportunityAfter(ctx context.Context, db database, p Principal, op, id stri
 	if campaignChanged && ctx.Value(conversionRecountKey{}) == nil {
 		old, _ := before["CampaignId"].(string)
 		current, _ := data["CampaignId"].(string)
-		if !deferDerived(ctx, p, "Campaign", old, current) {
-			if err := recountCampaigns(ctx, db, p, old, current); err != nil {
-				return err
-			}
+		if err := recountCampaigns(ctx, db, p, old, current); err != nil {
+			return err
 		}
 	}
 	if p.Load {

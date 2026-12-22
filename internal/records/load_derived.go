@@ -110,7 +110,7 @@ func recomputeDerived(ctx context.Context, db database, p Principal, object stri
 func recomputeOwn(ctx context.Context, db database, p Principal, object string, ids []string) (ok bool, err error) {
 	switch object {
 	case "Campaign":
-		return true, recountCampaigns(ctx, db, p, ids...)
+		return true, recountCampaignsNow(ctx, db, p, ids...)
 	case "Opportunity":
 		for _, id := range ids {
 			// The lock lockOpportunity takes, keeping a missing row apart.

@@ -13,8 +13,8 @@ import (
 //
 //   - Id on insert is kept when it is a valid ID of the object (takeLoadID);
 //   - CreatedDate, CreatedById, LastModifiedDate and LastModifiedById are
-//     accepted on insert (refuseAuditFields, stampCreate); an update moves
-//     only SystemModstamp (stampUpdate);
+//     accepted on insert (refuseAuditFields, stampCreate);
+//   - an update accepts LastModifiedDate and LastModifiedById (Plan 84);
 //   - an inactive owner, or one who can't read the object (checkOwner);
 //   - OpportunityHistory is insertable with source values (loadSystemWrite);
 //   - converted lead fields and the stage-derived opportunity fields are
@@ -57,12 +57,13 @@ func HookLoadBehaviors() map[string]LoadBehavior {
 	return out
 }
 
-// loadAuditField reports the audit fields a load-mode insert accepts
-// ("Set Audit Fields upon Record Creation"). SystemModstamp and IsDeleted
-// stay refused.
-func loadAuditField(name string) bool {
+// loadAuditField keeps creation fields insert-only. SystemModstamp and
+// IsDeleted always stay server-controlled.
+func loadAuditField(name string, create bool) bool {
 	switch strings.ToLower(name) {
-	case "createddate", "createdbyid", "lastmodifieddate", "lastmodifiedbyid":
+	case "createddate", "createdbyid":
+		return create
+	case "lastmodifieddate", "lastmodifiedbyid":
 		return true
 	}
 	return false
@@ -75,7 +76,7 @@ func loadWritable(p Principal, object, name string, create bool) bool {
 		return false
 	}
 	switch {
-	case create && loadAuditField(name):
+	case loadAuditField(name, create):
 		return true
 	case create && policy.SystemWrittenObject(object):
 		// History rows load with their source values. SystemModstamp is set by
@@ -120,8 +121,8 @@ func LoadCreateable(object string, f Field) bool {
 }
 
 // LoadUpdateable reports whether a load-mode update accepts f: an updateable
-// field, or one load mode makes writable on update (the converted-lead
-// lookups the references phase sets).
+// field, or one load mode makes writable on update, including last-modified
+// fields and the converted-lead lookups the references phase sets.
 func LoadUpdateable(object string, f Field) bool {
 	return f.Updateable || loadWritable(Principal{Load: true}, object, f.Name, false)
 }

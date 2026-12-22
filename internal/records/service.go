@@ -51,7 +51,7 @@ func (t *Tx) Update(ctx context.Context, object, id string, data map[string]any)
 	return update(t.loadContext(ctx), t.db, t.principal, object, id, data)
 }
 func (t *Tx) Delete(ctx context.Context, object, id string) error {
-	return deleteRecord(ctx, t.db, t.principal, object, id)
+	return deleteRecord(t.loadContext(ctx), t.db, t.principal, object, id)
 }
 
 // Query executes SOQL text through the engine.
