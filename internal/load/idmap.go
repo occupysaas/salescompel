@@ -24,6 +24,7 @@ import (
 type IDMap struct {
 	tenant, sourceOrg, runID string
 	cache                    map[string]mapped
+	rowNo                    int64
 }
 
 type mapped struct {
@@ -138,8 +139,7 @@ func (m *IDMap) WrittenAt(ctx context.Context, tx pgx.Tx, sourceID string) (time
 
 // LookupRun finds the target of sourceID only when this run's own pass 1,
 // or that of an abandoned run it takes over (ownRunsSQL), created it as
-// object: no aliases, no completed runs, no cache. The references phase
-// updates only such rows.
+// object: no aliases, no completed runs, no cache.
 func (m *IDMap) LookupRun(ctx context.Context, tx pgx.Tx, sourceID, object string) (target string, ok bool, err error) {
 	id, valid := normalizeID(sourceID)
 	if !valid {
@@ -147,6 +147,37 @@ func (m *IDMap) LookupRun(ctx context.Context, tx pgx.Tx, sourceID, object strin
 	}
 	err = tx.QueryRow(ctx, "SELECT target_id FROM sc_load.id_map WHERE tenant_id=$1 AND source_org=$2 AND source_id=$3 AND object=$5 AND run_id IN "+ownRunsSQL("$1", "$4"),
 		m.tenant, m.sourceOrg, id, m.runID, object).Scan(&target)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	return target, err == nil, err
+}
+
+// atRow scopes a copy to the matching records pass row. This lets pass two
+// use the (run_id, object, row_no) key instead of scanning outcomes by ID.
+func (m IDMap) atRow(n int64) *IDMap {
+	m.rowNo = n
+	return &m
+}
+
+// LookupTouched finds a mapping this run inserted, updated or restored.
+// Updates and restores leave the original run_id on the mapping.
+func (m *IDMap) LookupTouched(ctx context.Context, tx pgx.Tx, sourceID, object string) (target string, ok bool, err error) {
+	id, valid := normalizeID(sourceID)
+	if !valid {
+		return "", false, nil
+	}
+	query := `SELECT m.target_id FROM sc_load.id_map m
+		WHERE m.tenant_id=$1 AND m.source_org=$2 AND m.source_id=$3 AND m.object=$4
+		AND (m.run_id=$5 OR EXISTS (SELECT FROM sc_load.row_outcomes o
+			WHERE o.tenant_id=m.tenant_id AND o.run_id=$5 AND o.object=m.object
+			AND o.source_id=m.source_id AND o.outcome IN ($6,$7)`
+	args := []any{m.tenant, m.sourceOrg, id, object, m.runID, kindUpdated, kindRestored}
+	if m.rowNo > 0 {
+		query += " AND o.row_no=$8"
+		args = append(args, m.rowNo)
+	}
+	err = tx.QueryRow(ctx, query+"))", args...).Scan(&target)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
 	}
