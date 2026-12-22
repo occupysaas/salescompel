@@ -30,7 +30,7 @@ export const bulk1Operations: readonly (readonly [
     "/services/async/65.0/job/{jobId}/batch",
     "post",
     "candidateBulk1BatchCreate",
-    ["201"],
+    ["201", "413"],
   ],
   [
     "/services/async/65.0/job/{jobId}/batch/{batchId}",
