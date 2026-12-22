@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"salescompel/internal/bundle"
 	"salescompel/internal/load"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
@@ -26,8 +25,8 @@ type inputRow struct {
 
 type objectCheck struct {
 	*comparison
+	*objectPart
 	obj     metadata.Object
-	header  []string
 	byValue bool
 }
 
@@ -44,52 +43,34 @@ func sourceKey(v string) string {
 	return id
 }
 
-func (s *comparison) object(ctx context.Context, file *bundle.ObjectFile) error {
-	o, err := s.cat.Object(file.Name)
+func (s *comparison) object(ctx context.Context, name string, parts []*objectPart) error {
+	o, err := s.cat.Object(name)
 	if err != nil {
-		o = metadata.Object{Name: file.Name}
+		o = metadata.Object{Name: name}
 	}
-	header, problems := file.Header()
-	if len(problems) > 0 {
-		return fmt.Errorf("%w: %s", errInvalid, problems[0].Code)
-	}
-	c := objectCheck{s, o, header, s.run == nil || (!mappingOnly(o.Name) && o.Name != "Pricebook2")}
-	if _, err = s.temp.Exec(ctx, "TRUNCATE reconcile_seen,reconcile_hashes,reconcile_outcomes"); err != nil {
+	if err = s.in.prepare(ctx, parts); err != nil {
 		return err
 	}
-	if s.run != nil {
-		err = c.collectOutcomes(ctx)
-		if err != nil {
+	c := objectCheck{comparison: s, obj: o, byValue: s.run == nil || (!mappingOnly(o.Name) && o.Name != "Pricebook2")}
+	if _, err = s.temp.Exec(ctx, "TRUNCATE reconcile_seen,reconcile_hashes"); err != nil {
+		return err
+	}
+	result := s.report.result(o.Name)
+	for _, part := range parts {
+		if s.run != nil && (c.objectPart == nil || c.source != part.source) {
+			if _, err = s.temp.Exec(ctx, "TRUNCATE reconcile_outcomes"); err != nil {
+				return err
+			}
+			if err = c.collectOutcomes(ctx, part.source); err != nil {
+				return err
+			}
+		}
+		c.objectPart = part
+		if err = c.scan(ctx); err != nil {
 			return err
 		}
 	}
-	result := s.report.result(o.Name)
-	rows := make([]inputRow, 0, s.o.Chunk)
-	flush := func() error {
-		if len(rows) == 0 {
-			return nil
-		}
-		err := s.rb.Within(ctx, s.actor, func(tx pgx.Tx, ops *records.Tx) error { return c.chunk(ctx, tx, ops, rows) })
-		rows = rows[:0]
-		return err
-	}
-	problems, err = file.Rows(func(n int, cells []string) error {
-		rows = append(rows, inputRow{n: int64(n), cells: slices.Clone(cells)})
-		if len(rows) == cap(rows) {
-			return flush()
-		}
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	if len(problems) > 0 {
-		return fmt.Errorf("%w: %s", errInvalid, problems[0].Code)
-	}
-	if err = flush(); err != nil {
-		return err
-	}
-	if c.byValue && o.Queryable {
+	if c.byValue && o.Queryable && (!s.in.delta() || s.in.merged()) {
 		if err = c.reverse(ctx); err != nil {
 			return err
 		}
@@ -119,6 +100,37 @@ func (s *comparison) object(ctx context.Context, file *bundle.ObjectFile) error 
 	return err
 }
 
+func (c *objectCheck) scan(ctx context.Context) error {
+	rows := make([]inputRow, 0, c.o.Chunk)
+	flush := func() error {
+		if len(rows) == 0 {
+			return nil
+		}
+		err := c.rb.Within(ctx, c.actor, func(tx pgx.Tx, ops *records.Tx) error {
+			if c.deleted {
+				return c.deletions(ctx, tx, ops, rows)
+			}
+			return c.chunk(ctx, tx, ops, rows)
+		})
+		rows = rows[:0]
+		return err
+	}
+	problems, err := c.Rows(func(n int, cells []string) error {
+		rows = append(rows, inputRow{n: int64(n), cells: slices.Clone(cells)})
+		if len(rows) == cap(rows) {
+			return flush()
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if len(problems) > 0 {
+		return fmt.Errorf("%w: %s", errInvalid, problems[0].Code)
+	}
+	return flush()
+}
+
 func (c *objectCheck) chunk(ctx context.Context, tx pgx.Tx, ops *records.Tx, rows []inputRow) error {
 	var m Mapper = IdentityMapper(c.cat)
 	if c.run != nil {
@@ -126,7 +138,15 @@ func (c *objectCheck) chunk(ctx context.Context, tx pgx.Tx, ops *records.Tx, row
 	}
 	e := NewExpecter(c.cat, c.obj, c.header, m, c.actor.User, c.report.Mode)
 	o := c.report.result(c.obj.Name)
-	o.Ignored = e.Ignored()
+	if !c.in.merged() {
+		o.Ignored = e.Ignored()
+	} else {
+		for _, name := range e.Ignored() {
+			if !slices.Contains(o.Ignored, name) {
+				o.Ignored = append(o.Ignored, name)
+			}
+		}
+	}
 	fields := map[string]bool{}
 	var ids, seen []string
 	for i := range rows {
@@ -137,7 +157,11 @@ func (c *objectCheck) chunk(ctx context.Context, tx pgx.Tx, ops *records.Tx, row
 			return err
 		}
 		source := fieldCell(c.header, r.cells, "Id")
-		seen = append(seen, sourceKey(source))
+		if c.in.merged() {
+			seen = append(seen, r.expected.TargetID)
+		} else if !c.in.delta() {
+			seen = append(seen, sourceKey(source))
+		}
 		if c.run != nil {
 			if err = c.users(ctx, tx, m, *r); err != nil {
 				return err
@@ -163,7 +187,7 @@ func (c *objectCheck) chunk(ctx context.Context, tx pgx.Tx, ops *records.Tx, row
 			fields[k] = true
 		}
 	}
-	if _, err := c.temp.Exec(ctx, "INSERT INTO reconcile_seen SELECT unnest($1::text[]) ON CONFLICT DO NOTHING", seen); err != nil {
+	if err := c.markSeen(ctx, seen); err != nil {
 		return err
 	}
 	live, err := c.lookup(ctx, ops, ids, fields)
@@ -265,6 +289,11 @@ func (c *objectCheck) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, r inp
 		}
 	}
 	if !equal {
+		kept, err := c.keptFields(ctx, r.n, d.SourceID)
+		if err != nil {
+			return err
+		}
+		var conflicts []string
 		changed := stamp(live).After(c.report.ReferenceTime)
 		if f, err := c.cat.Field(obj, "SystemModstamp"); err == nil && stamp(live).Unix() == c.report.ReferenceTime.Unix() {
 			// The query wire format discards fractional seconds. Resolve ties
@@ -276,6 +305,10 @@ func (c *objectCheck) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, r inp
 		}
 		for _, field := range slices.Sorted(maps.Keys(e.Values)) {
 			if actual[field] == e.Values[field] {
+				continue
+			}
+			if slices.Contains(kept, field) {
+				conflicts = append(conflicts, field)
 				continue
 			}
 			d.Code = CodeValueDiffers
@@ -300,6 +333,12 @@ func (c *objectCheck) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, r inp
 				}
 			}
 			d.Fields = []string{field}
+			if err := c.add(ctx, obj, d, false); err != nil {
+				return err
+			}
+		}
+		if len(conflicts) > 0 {
+			d.Code, d.Fields = CodeDeltaConflictKept, conflicts
 			if err := c.add(ctx, obj, d, false); err != nil {
 				return err
 			}
@@ -329,7 +368,7 @@ func (c *objectCheck) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, r inp
 
 // EachOutcome holds its reader open during callbacks. Buffer one batch at a
 // time and copy it into the scratch transaction on a separate connection.
-func (c *objectCheck) collectOutcomes(ctx context.Context) error {
+func (c *objectCheck) collectOutcomes(ctx context.Context, source *layer) error {
 	reader, err := c.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -347,9 +386,9 @@ func (c *objectCheck) collectOutcomes(ctx context.Context) error {
 		batch = batch[:0]
 		return err
 	}
-	for _, id := range c.own {
+	for _, id := range source.own {
 		err = load.EachOutcome(ctx, reader, []string{id}, c.obj.Name, func(v load.RowOutcome) error {
-			batch = append(batch, []any{v.Row, v.SourceID, v.Code, v.Fields, id == c.run.ID})
+			batch = append(batch, []any{v.Row, v.SourceID, v.Code, v.Fields, id == source.runID})
 			if len(batch) >= c.o.Chunk {
 				return flush()
 			}

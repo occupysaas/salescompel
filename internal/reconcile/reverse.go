@@ -13,8 +13,8 @@ import (
 )
 
 func (c *objectCheck) reverse(ctx context.Context) error {
-	if c.run == nil {
-		return c.reverseExport(ctx)
+	if c.run == nil || c.in.merged() {
+		return c.reverseLive(ctx)
 	}
 	after := ""
 	for {
@@ -67,10 +67,15 @@ ORDER BY source_id LIMIT $5`, c.o.Tenant, c.run.SourceOrg, c.obj.Name, after, c.
 	}
 }
 
-func (c *objectCheck) reverseExport(ctx context.Context) error {
+// A chain describes all live targets of each compared object. Scanning the
+// ID map alone would miss records created in the tenant between loads.
+func (c *objectCheck) reverseLive(ctx context.Context) error {
 	fields := "Id"
-	if _, err := c.cat.Field(c.obj.Name, "SystemModstamp"); err == nil {
+	if _, err := c.cat.Field(c.obj.Name, "SystemModstamp"); c.run == nil && err == nil {
 		fields += ",SystemModstamp"
+	}
+	if c.run != nil && c.obj.Name == "Pricebook2" {
+		fields += ",IsStandard"
 	}
 	return c.rb.Within(ctx, c.actor, func(_ pgx.Tx, ops *records.Tx) error {
 		return ops.QueryEach(ctx, "SELECT "+fields+" FROM "+c.obj.Name, false, c.o.Chunk, func(_ []soql.BoundColumn, b []map[string]any) error {
@@ -99,11 +104,11 @@ func (c *objectCheck) reverseExport(ctx context.Context) error {
 			}
 			for i, r := range b {
 				id := ids[i]
-				if !extra[id] {
+				if !extra[id] || r["IsStandard"] == true {
 					continue
 				}
 				code := CodeRecordNotExported
-				if !stamp(r).Before(c.report.ReferenceTime.Truncate(time.Second)) {
+				if c.run == nil && !stamp(r).Before(c.report.ReferenceTime.Truncate(time.Second)) {
 					code = CodeChangedAfterExport
 				}
 				c.report.result(c.obj.Name).Extras++
@@ -130,10 +135,10 @@ func neverExported(obj metadata.Object) bool {
 
 func (s *comparison) missingObjects(ctx context.Context) error {
 	seen := map[string]bool{}
-	for name := range s.in.Objects {
+	for name := range s.in.final.Objects {
 		seen[strings.ToLower(name)] = true
 	}
-	for _, v := range s.in.Manifest.Inaccessible {
+	for _, v := range s.in.final.Manifest.Inaccessible {
 		if v.Field == "" && (v.Area == "" || v.Area == "data") {
 			seen[strings.ToLower(v.Object)] = true
 		}
