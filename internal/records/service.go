@@ -21,6 +21,7 @@ type Tx struct {
 	catalog   metadata.Snapshot
 	execution policy.ExecutionContext
 	touches   *touchSet // load mode: deferred derived work (load_derived.go)
+	stamps    *stampSet // load mode: rows restamped besides the one written (load_stamps.go)
 }
 
 func (s Service) Within(ctx context.Context, execution policy.ExecutionContext, fn func(*Tx) error) error {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/records"
 )
 
 // IDMap maps the run's source org's record IDs to target IDs (spec "The ID
@@ -118,6 +119,27 @@ func (m *IDMap) Touch(ctx context.Context, tx pgx.Tx, targetIDs ...string) error
 	_, err := tx.Exec(ctx, `UPDATE sc_load.id_map SET written_at=now()
 		WHERE tenant_id=$1 AND source_org=$2 AND target_id=ANY($3) AND written_at IS DISTINCT FROM now()`,
 		m.tenant, m.sourceOrg, targetIDs)
+	return err
+}
+
+// TouchClean follows rows a write restamped besides the record it was given
+// (hook side writes, cascades, restores, roll-ups). A row whose stamp was
+// already past written_at before the write held a SalesCompel edit; moving
+// written_at would hide it, so that row keeps its baseline.
+func (m *IDMap) TouchClean(ctx context.Context, tx pgx.Tx, stamps []records.Stamped) error {
+	if len(stamps) == 0 {
+		return nil
+	}
+	ids := make([]string, len(stamps))
+	before := make([]time.Time, len(stamps))
+	for i, s := range stamps {
+		ids[i], before[i] = s.ID, s.Before
+	}
+	_, err := tx.Exec(ctx, `UPDATE sc_load.id_map m SET written_at=now()
+		FROM unnest($3::text[],$4::timestamptz[]) s(id,before)
+		WHERE m.tenant_id=$1 AND m.source_org=$2 AND m.target_id=s.id
+		AND (m.written_at IS NULL OR s.before<=m.written_at) AND m.written_at IS DISTINCT FROM now()`,
+		m.tenant, m.sourceOrg, ids, before)
 	return err
 }
 

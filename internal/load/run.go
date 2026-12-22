@@ -159,6 +159,9 @@ func openRunLocked(ctx context.Context, db DB, tenant, inputHash, sourceOrg, act
 			"acceptBlockers": opts.AcceptBlockers, "namespace": opts.Namespace, "usersFile": opts.UsersFile != "",
 			"manifestSha256": manifestHash, "manifestCreatedAt": created, "delta": delta,
 			"baseRun": opts.BaseRun, "onConflict": cmp.Or(opts.OnConflict, "keep")}
+		if opts.retryOf != "" {
+			values["retryOf"] = opts.retryOf
+		}
 		if delta {
 			// Status and regenerated reports need the window without the bundle.
 			values["since"], values["coveredUntil"] = in.Manifest.Delta.Since, in.Manifest.Until()

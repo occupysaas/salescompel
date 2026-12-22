@@ -311,7 +311,10 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 	}
 	target, err = ops.Create(ctx, s.object.Name, data)
 	if err == nil {
-		if err = b.ids.Put(ctx, tx, key, s.object.Name, target); err != nil {
+		if err = b.ids.Put(ctx, tx, key, s.object.Name, target); err == nil {
+			err = b.ids.TouchClean(ctx, tx, ops.TakeStamped())
+		}
+		if err != nil {
 			return out, nil, errors.Join(err, rollbackRow(ctx, tx))
 		}
 		if _, err = tx.Exec(ctx, "RELEASE SAVEPOINT load_row"); err != nil {

@@ -200,7 +200,7 @@ func deferDerived(ctx context.Context, p Principal, object string, ids ...string
 	return true
 }
 
-// loadContext gives a load-mode Tx's writes its collector.
+// loadContext gives a load-mode Tx's writes its collectors.
 func (t *Tx) loadContext(ctx context.Context) context.Context {
 	if !t.principal.Load {
 		return ctx
@@ -208,5 +208,5 @@ func (t *Tx) loadContext(ctx context.Context) context.Context {
 	if t.touches == nil {
 		t.touches = &touchSet{}
 	}
-	return context.WithValue(ctx, touchKey{}, t.touches)
+	return t.withStamps(context.WithValue(ctx, touchKey{}, t.touches))
 }

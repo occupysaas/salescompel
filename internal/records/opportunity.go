@@ -164,6 +164,9 @@ func renameOpportunityLines(ctx context.Context, db database, p Principal, id st
 	if err := lockOpportunityLines(ctx, db, p, id); err != nil {
 		return err
 	}
+	if err := noteStamps(ctx, db, p, "public.opportunity_line_items", "opportunity_id=$2", id); err != nil {
+		return err
+	}
 	_, err := db.Exec(ctx, `UPDATE public.opportunity_line_items l SET name=o.name||' '||pr.name,system_modstamp=now()
 		FROM public.products pr,public.opportunities o WHERE l.tenant_id=$1 AND l.opportunity_id=$2
 		AND pr.tenant_id=l.tenant_id AND pr.id=l.product2_id AND o.tenant_id=l.tenant_id AND o.id=l.opportunity_id`, p.Tenant, id)
@@ -172,6 +175,9 @@ func renameOpportunityLines(ctx context.Context, db database, p Principal, id st
 
 func opportunityAfter(ctx context.Context, db database, p Principal, op, id string, before, data map[string]any) error {
 	if op == "update" && before["AccountId"] != data["AccountId"] {
+		if err := noteStamps(ctx, db, p, "public.quotes", "opportunity_id=$2", id); err != nil {
+			return err
+		}
 		if _, err := db.Exec(ctx, "UPDATE public.quotes SET account_id=$3,system_modstamp=now() WHERE tenant_id=$1 AND id IN (SELECT id FROM public.quotes WHERE tenant_id=$1 AND opportunity_id=$2 ORDER BY id FOR NO KEY UPDATE)", p.Tenant, id, data["AccountId"]); err != nil {
 			return dbError(err)
 		}

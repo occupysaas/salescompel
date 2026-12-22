@@ -28,6 +28,9 @@ type Options struct {
 	// Version and Commit stamp the dry-run report the load writes.
 	Version, Commit string
 	Limits          bundle.Limits
+
+	// retryOf is the delta run an --on-conflict overwrite retry continues.
+	retryOf string
 }
 
 // RecordsBinder runs fn in one records transaction for p. The platform fills

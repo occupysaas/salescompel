@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/bundle"
@@ -230,6 +231,7 @@ func (s *deleteStep) deleteRow(ctx context.Context, tx pgx.Tx, ops *records.Tx, 
 	if _, err := tx.Exec(ctx, "SAVEPOINT load_row"); err != nil {
 		return err
 	}
+	ops.TakeStamped() // only this delete's rows from here on
 	err = ops.Delete(ctx, o.Name, target)
 	if err != nil {
 		if re := rollbackRow(ctx, tx); re != nil {
@@ -242,15 +244,28 @@ func (s *deleteStep) deleteRow(ctx context.Context, tx pgx.Tx, ops *records.Tx, 
 		}
 		return err
 	}
-	if err := s.checkCascade(ctx, tx, target, out); err != nil {
+	stamps := ops.TakeStamped()
+	before := make(map[string]time.Time, len(stamps))
+	for _, moved := range stamps {
+		before[moved.ID] = moved.Before
+	}
+	if err := s.checkCascade(ctx, tx, target, before, out); err != nil {
 		return err
 	}
 	if out.Code == codeConflictKept {
 		// The parent's own stamp is the one we read before the cascade.
-		out.TargetID, out.EditedAt = target, &st.System
+		out.TargetID = target
+		if out.EditedAt == nil {
+			out.EditedAt = &st.System
+		}
 		// The rolled-back delete's DeferredTouches still reach the step counts;
 		// the derived phase may recompute a parent needlessly, which is idempotent.
 		return rollbackRow(ctx, tx)
+	}
+	// Cascaded children and cleared links follow unless a SalesCompel edit
+	// had already moved them.
+	if err := ids.TouchClean(ctx, tx, stamps); err != nil {
+		return err
 	}
 	if err := ids.Touch(ctx, tx, target); err != nil {
 		return err

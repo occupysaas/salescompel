@@ -42,6 +42,7 @@ type DeltaSummary struct {
 	Since                string               `json:"since"`
 	CoveredUntil         string               `json:"coveredUntil"`
 	BaseRun              string               `json:"baseRun"`
+	RetryOf              string               `json:"retryOf,omitempty"`
 	Updated              int                  `json:"updated"`
 	Inserted             int                  `json:"inserted"`
 	Restored             int                  `json:"restored"`
@@ -240,6 +241,7 @@ func BuildReport(ctx context.Context, db DB, run *Run) (Report, error) {
 			Since        string `json:"since"`
 			CoveredUntil string `json:"coveredUntil"`
 			BaseRun      string `json:"baseRun"`
+			RetryOf      string `json:"retryOf"`
 		}
 		if err := json.Unmarshal(options, &opts); err != nil {
 			return err
@@ -250,7 +252,7 @@ func BuildReport(ctx context.Context, db DB, run *Run) (Report, error) {
 			return err
 		}
 		if opts.Delta {
-			r.Delta = &DeltaSummary{Since: opts.Since, CoveredUntil: opts.CoveredUntil, BaseRun: opts.BaseRun, DeletionGaps: []bundle.DeletionGap{}}
+			r.Delta = &DeltaSummary{Since: opts.Since, CoveredUntil: opts.CoveredUntil, BaseRun: opts.BaseRun, RetryOf: opts.RetryOf, DeletionGaps: []bundle.DeletionGap{}}
 			if err := r.readDelta(ctx, tx); err != nil {
 				return err
 			}

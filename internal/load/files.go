@@ -296,7 +296,7 @@ func (fl *fileLoad) commit(ctx context.Context, rows []sourceRow, final bool) er
 				numbers[i] = r.n
 			}
 			if err := fl.delta.readKept(tx.Query(ctx, keptRowsSQL+"row_no=ANY($5)",
-				l.run.Tenant, l.delta.BaseRun, fl.object, codeConflictKept, numbers)); err != nil {
+				l.run.Tenant, l.delta.RetryOf, fl.object, codeConflictKept, numbers)); err != nil {
 				return err
 			}
 		}

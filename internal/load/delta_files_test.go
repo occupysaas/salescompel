@@ -156,7 +156,7 @@ func TestDeltaFileConflictRetry(t *testing.T) {
 
 func TestDeltaAttachmentRestoreAndPurge(t *testing.T) {
 	tt, base := fileBase(t, attachmentData("one"))
-	tt.deleteRecord("Attachment", deltaAtt)
+	tt.deleteAsLoad("Attachment", deltaAtt)
 	in := deltaInput(t, base, attachmentData("two"), nil, nil)
 	l := tt.runDelta(in, Options{}, 0)
 	if tt.filesStep(l, "Attachment").Restored != 1 ||
@@ -179,7 +179,7 @@ func TestDeltaAttachmentMetadataOnly(t *testing.T) {
 	records.SetBlobStore(nil)
 	for _, kind := range []string{"updated", "restored"} {
 		if kind == "restored" {
-			tt.deleteRecord("Attachment", deltaAtt)
+			tt.deleteAsLoad("Attachment", deltaAtt)
 		}
 		data := attachmentData("one")
 		data["Attachment"] = strings.Replace(data["Attachment"], "a.txt", kind+".txt", 1)
@@ -224,7 +224,7 @@ func TestDeltaFileSortedRetry(t *testing.T) {
 
 func TestDeltaAttachmentCorruptRestore(t *testing.T) {
 	tt, base := fileBase(t, attachmentData("one"))
-	tt.deleteRecord("Attachment", deltaAtt)
+	tt.deleteAsLoad("Attachment", deltaAtt)
 	data := attachmentData("two")
 	data["files/"+shaHex("bad")] = "bad"
 	in := deltaInput(t, base, data, nil, nil)

@@ -156,7 +156,7 @@ func TestDeltaConflictRerun(t *testing.T) {
 func TestDeltaRowRestored(t *testing.T) {
 	tt := newTestTenant(t)
 	base := tt.loadedBase(chainData("Old"))
-	tt.deleteRecord("Account", sfID("001000000000Dc1"))
+	tt.deleteAsLoad("Account", sfID("001000000000Dc1"))
 	l := tt.runDelta(deltaInput(t, base, chainData("New"), nil, nil), Options{}, 0)
 	if k, _, _ := tt.outcome(l, "Account", 1); k != "restored" || tt.stepCounts(l, "Account").Restored != 1 ||
 		tt.count("SELECT count(*) FROM public.accounts WHERE tenant_id=$1 AND name='New'") != 1 {
@@ -241,7 +241,7 @@ func TestDeltaRowPersonAccount(t *testing.T) {
 func TestDeltaRowFailedRestore(t *testing.T) {
 	tt := newTestTenant(t)
 	base := tt.loadedBase(chainData("Old"))
-	tt.deleteRecord("Account", sfID("001000000000Dc1"))
+	tt.deleteAsLoad("Account", sfID("001000000000Dc1"))
 	data := chainData(strings.Repeat("x", 300))
 	data["Account.csv"] += "001000000000Dc2,Valid\n"
 	l := tt.runDelta(deltaInput(t, base, data, nil, nil), Options{}, 4)

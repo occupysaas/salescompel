@@ -118,8 +118,9 @@ func (m *IDMap) replacePersonContact(ctx context.Context, tx pgx.Tx, key, old, i
 	return true, nil
 }
 
-// The Account hook may write its Contact even if the delta has no Contact CSV.
-func (ol *objectLoad) writtenPersonContact(ctx context.Context, b *rowBuilder, r sourceRow, account string, recreated bool) (string, error) {
+// Recreating a purged Account also creates its Contact, even if the delta has
+// no Contact CSV.
+func (ol *objectLoad) recreatedPersonContact(ctx context.Context, b *rowBuilder, r sourceRow, account string) (string, error) {
 	var contact string
 	err := b.tx.QueryRow(ctx, `SELECT c.id FROM public.accounts a JOIN public.contacts c
 		ON c.tenant_id=a.tenant_id AND c.id=a.person_contact_id
@@ -127,8 +128,8 @@ func (ol *objectLoad) writtenPersonContact(ctx context.Context, b *rowBuilder, r
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
-	if err != nil || !recreated {
-		return contact, err
+	if err != nil {
+		return "", err
 	}
 	key, ok := mapKey(strings.TrimSpace(cell(r.cells, ol.delta.personContactCol)))
 	if !ok {

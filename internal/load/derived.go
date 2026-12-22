@@ -59,7 +59,9 @@ func (l *Loader) runDerived(ctx context.Context) error {
 				if err := ops.RecomputeDerived(ctx, object, ids); err != nil {
 					return err
 				}
-				if err := l.touchDerived(ctx, tx, object, ids); err != nil {
+				// Follow the parents and their follow-on campaigns and masters,
+				// except those a SalesCompel edit had already moved.
+				if err := l.idMap().TouchClean(ctx, tx, ops.TakeStamped()); err != nil {
 					return err
 				}
 			}
@@ -76,42 +78,6 @@ func (l *Loader) runDerived(ctx context.Context) error {
 	return withTenant(ctx, l.db, l.run.Tenant, func(tx pgx.Tx) error {
 		return l.run.CompletePhase(ctx, tx, phaseDerived)
 	})
-}
-
-// touchDerived follows the rows RecomputeDerived actually wrote. A roll-up
-// with an unchanged value must not hide a previous SalesCompel edit.
-func (l *Loader) touchDerived(ctx context.Context, tx pgx.Tx, object string, ids []string) error {
-	var sql string
-	switch object {
-	case "Campaign", "Quote":
-		return l.idMap().Touch(ctx, tx, ids...)
-	case "Opportunity":
-		// A changed line total also recounts the opportunity's campaign.
-		sql = `SELECT DISTINCT c.id FROM public.opportunities o
-			JOIN public.campaigns c ON c.tenant_id=o.tenant_id AND c.id=o.campaign_id
-			WHERE o.tenant_id=$1 AND o.id=ANY($2) AND c.system_modstamp=now()`
-	default:
-		var schema, table string
-		err := tx.QueryRow(ctx, `SELECT physical_schema,physical_table FROM sc_catalog.objects
-			WHERE tenant_id=$1 AND api_name=$2`, l.run.Tenant, object).Scan(&schema, &table)
-		if err != nil {
-			return err
-		}
-		sql = "SELECT id FROM " + pgx.Identifier{schema, table}.Sanitize() +
-			" WHERE tenant_id=$1 AND id=ANY($2) AND system_modstamp=now()"
-	}
-	rows, err := tx.Query(ctx, sql, l.run.Tenant, ids)
-	if err != nil {
-		return err
-	}
-	written, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return err
-	}
-	if object == "Opportunity" {
-		written = append(written, ids...)
-	}
-	return l.idMap().Touch(ctx, tx, written...)
 }
 
 // derivedParents is every parent a records, references or deletions chunk of this run,

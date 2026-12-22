@@ -14,9 +14,11 @@ var (
 	ErrDeltaAlreadyLoaded = errors.New("load: delta is already loaded")
 )
 
+// deltaRun is how a delta run continues the chain. A retry (Rerun) keeps
+// the base of the run it retries, RetryOf, and reads that run's kept rows.
 type deltaRun struct {
-	BaseRun string
-	Rerun   bool
+	BaseRun, RetryOf string
+	Rerun            bool
 }
 
 func (l *Loader) isDelta() bool {
@@ -65,8 +67,9 @@ func (l *Loader) checkChain(ctx context.Context) (deltaRun, error) {
 			if !chain.Rerun {
 				return ErrDeltaAlreadyLoaded
 			}
-			chain.BaseRun = id
-			return nil
+			chain.RetryOf = id
+			return tx.QueryRow(ctx, `SELECT coalesce(options->>'baseRun','') FROM sc_load.runs
+				WHERE tenant_id=$1 AND id=$2`, tenant, id).Scan(&chain.BaseRun)
 		}
 
 		if id == "" {
@@ -86,4 +89,26 @@ func (l *Loader) checkChain(ctx context.Context) (deltaRun, error) {
 		return nil
 	})
 	return chain, err
+}
+
+// resumedChain is the chain of an unfinished delta run, as recorded when it
+// opened. Its conflict policy wins over the flag given now: a retry resumed
+// without --on-conflict overwrite still finishes as a retry, and a run that
+// keeps conflicts never starts overwriting halfway.
+func (l *Loader) resumedChain(ctx context.Context, pending *Run) (deltaRun, error) {
+	var chain deltaRun
+	var policy string
+	err := withTenant(ctx, l.db, pending.Tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT coalesce(options->>'baseRun',''),coalesce(options->>'retryOf',''),coalesce(options->>'onConflict','keep')
+			FROM sc_load.runs WHERE tenant_id=$1 AND id=$2`, pending.Tenant, pending.ID).Scan(&chain.BaseRun, &chain.RetryOf, &policy)
+	})
+	if err != nil {
+		return chain, err
+	}
+	chain.Rerun = chain.RetryOf != ""
+	if policy != l.opts.OnConflict {
+		l.progress(fmt.Sprintf("warning: resuming run %s with its recorded --on-conflict %s\n", pending.ID, policy))
+		l.opts.OnConflict = policy
+	}
+	return chain, nil
 }

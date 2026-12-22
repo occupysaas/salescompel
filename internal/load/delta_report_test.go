@@ -46,7 +46,7 @@ func TestDeltaReportCounts(t *testing.T) {
 	if full.Report.Delta != nil || strings.Contains(renderMarkdown(full.Report), "## Delta") {
 		t.Fatal("full report has a delta section")
 	}
-	tt.deleteRecord("Account", sfID("001000000000Dc3"))
+	tt.deleteAsLoad("Account", sfID("001000000000Dc3"))
 	tt.deleteRecord("Account", sfID("001000000000Dc4"))
 	tt.editAccount(sfID(deleteB), "Local")
 	gap := bundle.DeletionGap{Object: "Contact", Reason: "retention", AvailableFrom: "2026-12-01T00:15:00Z"}

@@ -62,7 +62,7 @@ func TestDeltaReferenceRestored(t *testing.T) {
 	tt := newTestTenant(t)
 	base := tt.loadedBase(map[string]string{"Account": deltaChildRow + "\n001000000000Dc2,Parent,\n"})
 	id := sfID("001000000000Dc1")
-	tt.deleteRecord("Account", id)
+	tt.deleteAsLoad("Account", id)
 	in := deltaInput(t, base, map[string]string{"Account": deltaChildRow + "001000000000Dc2\n"}, nil, nil)
 	l := tt.runDelta(in, Options{}, 0)
 	if tt.stepCounts(l, "Account").Restored != 1 ||

@@ -175,6 +175,11 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 		}
 		needBody = ok && (!update || current["Body"] != hash)
 	}
+	if out.Kind == kindRestored {
+		if err := fl.l.decideRestore(ctx, b, st, &out); err != nil || out.Kind != kindRestored {
+			return out, nil, err
+		}
+	}
 	if out.Kind == kindUpdated {
 		want, err := fl.delta.compareValues(ctx, b, r, current, data)
 		if err != nil {
@@ -240,7 +245,7 @@ func (fl *fileLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowB
 			err = b.markReinserted(ctx, target)
 		}
 		if err == nil {
-			err = b.ids.Touch(ctx, tx, target)
+			err = touchWritten(ctx, tx, b.ids, ops, target)
 		}
 		if err != nil {
 			return out, nil, errors.Join(err, rollbackRow(ctx, tx))

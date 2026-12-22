@@ -44,8 +44,14 @@ func (t *Tx) RecomputeDerived(ctx context.Context, object string, ids []string) 
 	}
 	for len(pending) > 0 {
 		nested := &touchSet{}
-		inner := context.WithValue(ctx, touchKey{}, nested)
+		inner := t.withStamps(context.WithValue(ctx, touchKey{}, nested))
 		for _, group := range groupTouches(pending) {
+			// The load follows the parents it recomputes (load_stamps.go).
+			if o, err := t.catalog.Object(group.object); err == nil && o.Table != "" {
+				if err := noteStamps(inner, t.db, p, o.TableSQL(), "id=ANY($2)", group.ids); err != nil {
+					return err
+				}
+			}
 			if err := recomputeDerived(inner, t.db, p, group.object, group.ids); err != nil {
 				return err
 			}

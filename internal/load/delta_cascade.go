@@ -3,8 +3,10 @@ package load
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/bundle"
@@ -105,26 +107,36 @@ func (s *deleteStep) finishCascades(ctx context.Context) error {
 	return nil
 }
 
-// A parent's cascade must not silently undo a kept conflict. Inspect the
-// rows actually moved under this root, while the delete can still roll back.
-func (s *deleteStep) checkCascade(ctx context.Context, tx pgx.Tx, target string, out *Outcome) error {
+// A parent's cascade must not silently undo a SalesCompel change below it: a
+// child kept in this run, a mapped child edited since the load wrote it, or
+// a record created under the parent in SalesCompel after the load wrote the
+// parent (generated children share the parent's stamp). Inspect the rows
+// actually moved under this root, while the delete can still roll back.
+// before holds the stamps the moved rows had before the delete.
+func (s *deleteStep) checkCascade(ctx context.Context, tx pgx.Tx, target string, before map[string]time.Time, out *Outcome) error {
 	if s.children == "" {
 		return nil
 	}
 	l := s.l
-	rows, err := tx.Query(ctx, `SELECT m.target_id, EXISTS(SELECT FROM sc_load.row_outcomes r
+	parentWritten, parentKnown, err := l.idMap().WrittenAt(ctx, tx, out.SourceID)
+	if err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `SELECT b.id,b.object,m.target_id IS NOT NULL,m.written_at,EXISTS(SELECT FROM sc_load.row_outcomes r
 		WHERE r.tenant_id=m.tenant_id AND r.run_id=$4 AND r.object=m.object AND r.source_id=m.source_id AND r.code=$5)
-		FROM (`+s.children+`) b JOIN sc_load.id_map m ON m.target_id=b.id
-		WHERE m.tenant_id=$1 AND m.source_org=$3`, l.run.Tenant, target, l.run.SourceOrg, l.run.ID, codeConflictKept)
+		FROM (`+s.children+`) b LEFT JOIN sc_load.id_map m ON m.tenant_id=$1 AND m.source_org=$3 AND m.target_id=b.id`,
+		l.run.Tenant, target, l.run.SourceOrg, l.run.ID, codeConflictKept)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
-	var ids []string
+	local := map[string]int{}
+	var edited time.Time
 	for rows.Next() {
-		var id string
-		var kept bool
-		if err := rows.Scan(&id, &kept); err != nil {
+		var id, object string
+		var mapped, kept bool
+		var written *time.Time
+		if err := rows.Scan(&id, &object, &mapped, &written, &kept); err != nil {
 			return err
 		}
 		if kept {
@@ -132,12 +144,33 @@ func (s *deleteStep) checkCascade(ctx context.Context, tx pgx.Tx, target string,
 			out.Fields = []string{"IsDeleted"}
 			return nil
 		}
-		ids = append(ids, id)
+		at, noted := before[id]
+		switch {
+		case !noted:
+		case mapped && written != nil && at.After(*written),
+			!mapped && parentKnown && at.After(parentWritten):
+			local[object]++
+			if at.After(edited) {
+				edited = at
+			}
+		}
 	}
-	if err := rows.Err(); err != nil {
+	if err := rows.Err(); err != nil || len(local) == 0 {
 		return err
 	}
-	return l.idMap().Touch(ctx, tx, ids...)
+	out.TargetID, out.Fields = target, []string{"IsDeleted"}
+	for _, object := range slices.Sorted(maps.Keys(local)) {
+		out.Fields = append(out.Fields, fmt.Sprintf("%s:%d", object, local[object]))
+	}
+	if out.EditedAt == nil || out.EditedAt.Before(edited) {
+		out.EditedAt = &edited
+	}
+	if l.opts.OnConflict != "overwrite" {
+		out.Code = codeConflictKept
+		return nil
+	}
+	out.Code = codeConflictOverwritten
+	return nil
 }
 
 func cascadeTables(cat metadata.Snapshot, root string) string {
@@ -152,7 +185,7 @@ func cascadeTables(cat metadata.Snapshot, root string) string {
 			for _, f := range child.Fields {
 				if f.Options.DeleteBehavior == "Cascade" && allows(f, parent) {
 					seen[child.Name] = true
-					tables = append(tables, "SELECT id FROM "+metadata.BinTableSQL(child)+" WHERE tenant_id=$1 AND delete_root=$2 AND id<>$2")
+					tables = append(tables, "SELECT id,'"+child.Name+"' AS object FROM "+metadata.BinTableSQL(child)+" WHERE tenant_id=$1 AND delete_root=$2 AND id<>$2")
 					visit(child.Name)
 					break
 				}

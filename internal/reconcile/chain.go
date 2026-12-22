@@ -106,8 +106,35 @@ func (s *comparison) selectRuns(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		if err := s.retriedRuns(ctx, l); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// retriedRuns adds the runs an --on-conflict overwrite retry continues (its
+// retryOf chain). The retry covers kept rows only, so the first run's failed
+// and skipped rows still explain differences. Outcomes of the layer's own
+// run rank first (current_run).
+func (s *comparison) retriedRuns(ctx context.Context, l *layer) error {
+	for id := l.runID; ; {
+		var prev string
+		err := s.temp.QueryRow(ctx, `SELECT coalesce(options->>'retryOf','') FROM sc_load.runs WHERE tenant_id=$1 AND id=$2`, s.run.Tenant, id).Scan(&prev)
+		if err != nil || prev == "" || slices.Contains(l.own, prev) {
+			return err
+		}
+		more, err := load.OwnRunIDs(ctx, s.temp, &load.Run{Tenant: s.run.Tenant, ID: prev})
+		if err != nil {
+			return err
+		}
+		for _, run := range more {
+			if !slices.Contains(l.own, run) {
+				l.own = append(l.own, run)
+			}
+		}
+		id = prev
+	}
 }
 
 func (s *comparison) earlierRun(ctx context.Context, l *layer, next string) (string, error) {

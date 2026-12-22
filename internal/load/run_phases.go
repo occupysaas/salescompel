@@ -83,7 +83,12 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 		res.Exit = 5
 		return res, ErrOtherRun
 	}
-	l.delta, err = l.checkChain(ctx)
+	if pending != nil && l.isDelta() {
+		// The chain was checked when the run opened; a resume keeps its policy.
+		l.delta, err = l.resumedChain(ctx, pending)
+	} else {
+		l.delta, err = l.checkChain(ctx)
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrDeltaAlreadyLoaded):
@@ -106,7 +111,7 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 		}
 	}
 	opts := l.opts
-	opts.BaseRun = l.delta.BaseRun
+	opts.BaseRun, opts.retryOf = l.delta.BaseRun, l.delta.RetryOf
 	run, err := openRunLocked(ctx, l.db, opts.Tenant, hash, org, l.actor.username, opts, l.in)
 	if errors.Is(err, ErrOtherRun) {
 		res.Exit = 5

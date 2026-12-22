@@ -52,7 +52,7 @@ const keptRowsSQL = `SELECT row_no FROM sc_load.row_outcomes
 // chunk, before any row looks up its mapping.
 func (d *deltaShape) loadKept(ctx context.Context, tx pgx.Tx, l *Loader, object string, after, through int64) error {
 	return d.readKept(tx.Query(ctx, keptRowsSQL+"row_no>$5 AND row_no<=$6",
-		l.run.Tenant, l.delta.BaseRun, object, codeConflictKept, after, through))
+		l.run.Tenant, l.delta.RetryOf, object, codeConflictKept, after, through))
 }
 
 func (d *deltaShape) readKept(rows pgx.Rows, err error) error {
@@ -97,7 +97,9 @@ func (d *deltaShape) current(ctx context.Context, b *rowBuilder, target string, 
 		if d.body {
 			column = "blob_sha256"
 		}
-		err = b.tx.QueryRow(ctx, "SELECT "+column+" FROM "+metadata.BinTableSQL(o)+" WHERE tenant_id=$1 AND id=$2", b.tenantID, target).Scan(&hash)
+		// The bin row's stamp is the delete: a SalesCompel delete after the
+		// load's last write is a conflict like an edit.
+		err = b.tx.QueryRow(ctx, "SELECT system_modstamp,"+column+" FROM "+metadata.BinTableSQL(o)+" WHERE tenant_id=$1 AND id=$2", b.tenantID, target).Scan(&st.System, &hash)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, st, nil
 		}
@@ -161,6 +163,9 @@ func (ol *objectLoad) applyDelta(ctx context.Context, tx pgx.Tx, ops *records.Tx
 			return nil, err
 		}
 	case kindRestored:
+		if err := ol.l.decideRestore(ctx, b, st, out); err != nil || out.Kind != kindRestored {
+			return nil, err
+		}
 		if err := restoreTarget(ctx, ops, target); err != nil {
 			return nil, err
 		}
@@ -179,8 +184,10 @@ func (ol *objectLoad) applyDelta(ctx context.Context, tx pgx.Tx, ops *records.Tx
 		}
 	}
 	ids := []string{target}
-	if o.Name == "Account" && personRow(r.cells, ol.personCol) {
-		contact, err := ol.writtenPersonContact(ctx, b, r, target, out.Kind == kindLoaded)
+	// An updated or restored Account's Contact is a noted side write. A
+	// recreated one is new.
+	if o.Name == "Account" && personRow(r.cells, ol.personCol) && out.Kind == kindLoaded {
+		contact, err := ol.recreatedPersonContact(ctx, b, r, target)
 		if err != nil {
 			return nil, err
 		}
@@ -188,7 +195,7 @@ func (ol *objectLoad) applyDelta(ctx context.Context, tx pgx.Tx, ops *records.Tx
 			ids = append(ids, contact)
 		}
 	}
-	return warns, b.ids.Touch(ctx, tx, ids...)
+	return warns, touchWritten(ctx, tx, b.ids, ops, ids...)
 }
 
 // Pass two must see the new insert, while loaded_at stays the first load.

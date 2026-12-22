@@ -163,6 +163,9 @@ func renderMarkdown(r Report) string {
 func renderDelta(b *strings.Builder, d *DeltaSummary) {
 	p := func(format string, a ...any) { fmt.Fprintf(b, format, a...) }
 	p("\n## Delta\n\n- Since: %s\n- Covered until: %s\n- Base run: %s\n", d.Since, d.CoveredUntil, d.BaseRun)
+	if d.RetryOf != "" {
+		p("- Retry of: %s\n", d.RetryOf)
+	}
 	p("- Updated: %d, inserted: %d, restored: %d, unchanged: %d, deleted: %d\n", d.Updated, d.Inserted, d.Restored, d.Unchanged, d.Deleted)
 	p("- %s: %d, %s: %d\n", codeDeleteNotLoaded, d.DeleteNotLoaded, codeDeleteAlreadyDeleted, d.DeleteAlreadyDeleted)
 	p("- Conflicts kept: %d, overwritten: %d (included in updates and deletions)\n", d.ConflictsKept, d.ConflictsOverwritten)

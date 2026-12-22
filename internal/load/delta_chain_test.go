@@ -99,7 +99,7 @@ func TestDeltaChainLegacyBase(t *testing.T) {
 func TestDeltaChainAlreadyLoaded(t *testing.T) {
 	tt := newTestTenant(t)
 	base := baseInput(t, chainData("First"))
-	tt.mustRun(tt.runLoader(base, Options{}))
+	full := tt.mustRun(tt.runLoader(base, Options{}))
 	delta := deltaInput(t, base, chainData("Second"), nil, nil)
 	busy := errors.New("report exists")
 	guarded := Options{CheckReport: func() error { return busy }}
@@ -113,7 +113,7 @@ func TestDeltaChainAlreadyLoaded(t *testing.T) {
 	tt.refuseDelta(delta, Options{}, ErrDeltaAlreadyLoaded, 0)
 	l := tt.runLoader(delta, overwrite)
 	chain, err := l.checkChain(tt.ctx)
-	if err != nil || !chain.Rerun || chain.BaseRun != first.Run.ID {
+	if err != nil || !chain.Rerun || chain.RetryOf != first.Run.ID || chain.BaseRun != full.Run.ID {
 		t.Fatalf("overwrite: chain %+v, error %v", chain, err)
 	}
 	if res := tt.mustRun(l); res.Run.ID == first.Run.ID || res.Exit != 0 {
