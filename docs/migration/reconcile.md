@@ -190,6 +190,12 @@ A source user or user reference has no valid mapping. Check User.csv, the users 
 
 A file body is missing or its checksum differs. Check the attachment or version ID, manifest digest and stored bytes.
 
+### delta-delete-invalid-target
+
+A deletion row's source ID maps to a record of another object. The load
+failed that row with the same code; the difference counts as explained when
+the load recorded it. Check the deletion file and the target mapping.
+
 ## Report note
 
 ### input-hash-differs

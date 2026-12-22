@@ -25,6 +25,7 @@ const (
 	CodeObjectNotExported        = "object-not-exported"
 	CodeUserUnmapped             = "user-unmapped"
 	CodeFileDiffers              = "file-differs"
+	CodeDeltaDeleteInvalidTarget = "delta-delete-invalid-target"
 	CodeInputHashDiffers         = "input-hash-differs"
 )
 

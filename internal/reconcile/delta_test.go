@@ -279,3 +279,26 @@ func TestReconcileChainOtherSourceOrg(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+// A deletion row mapped to another object fails only that row in the load,
+// so reconcile reports one difference instead of refusing the run.
+func TestReconcileDeltaInvalidDeletion(t *testing.T) {
+	tt := newTestTenant(t)
+	base := reconcileBundle(t, "", baseRows, "")
+	delta := reconcileBundle(t, base, updateA, deleteB)
+	tt.deltaLoad(base, 0)
+	tt.exec("UPDATE sc_load.id_map SET object='Contact' WHERE tenant_id=$1 AND source_id=$2", tt.tenant, sourceKey(accountB))
+	tt.deltaLoad(delta, 4)
+	o := Options{Tenant: tt.tenant, Inputs: []string{delta}, Out: t.TempDir()}
+	r := tt.check(o, 0)
+	if a := r.result("Account"); a.ExplainedCodes[CodeDeltaDeleteInvalidTarget] != 1 || a.Matched != 1 || r.Unexplained != 0 {
+		t.Fatal(r)
+	}
+
+	// Without the load's outcome nothing explains it.
+	tt.exec("DELETE FROM sc_load.row_outcomes WHERE tenant_id=$1 AND code=$2", tt.tenant, CodeDeltaDeleteInvalidTarget)
+	o.Out = t.TempDir()
+	if r = tt.check(o, 4); r.result("Account").Codes[CodeDeltaDeleteInvalidTarget] != 1 || r.Unexplained != 1 {
+		t.Fatal(r)
+	}
+}

@@ -30,6 +30,9 @@ type loadArgs struct {
 	opts            platform.LoadOptions
 	force           bool
 	status, abandon bool
+	// deltaFlags lists the delta-only flags given, to warn when the input
+	// turns out to be a full bundle.
+	deltaFlags []string
 }
 
 func parseLoad(args []string) (loadArgs, error) {
@@ -67,6 +70,11 @@ func parseLoad(args []string) (loadArgs, error) {
 		OnConflict: *onConflict, BaseRun: *baseRun,
 		ValidationRules: *rules == "run", AcceptBlockers: *accept, SkipMetadata: *skip, Out: *outDir, Namespace: *namespace, Inputs: fs.Args(), Limits: limits}
 	a.force, a.status, a.abandon = *force, *status, *abandon
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "on-conflict" || f.Name == "base-run" {
+			a.deltaFlags = append(a.deltaFlags, "--"+f.Name)
+		}
+	})
 	return a, nil
 }
 
@@ -143,6 +151,11 @@ func loadWith(ctx context.Context, st loadStore, a loadArgs, out, errw io.Writer
 		}
 		return 1, err
 	}
+	if res.Report.Delta == nil {
+		for _, name := range a.deltaFlags {
+			fmt.Fprintf(errw, "SalesCompel: warning: %s applies only to a delta; the input is a full bundle, so it was ignored\n", name)
+		}
+	}
 	writeLoadSummary(out, res.Run, res.Report, a.opts.Out)
 	return res.Exit, nil
 }
@@ -169,8 +182,8 @@ func (a loadArgs) checkReportFree() error {
 func writeLoadSummary(w io.Writer, run load.Run, r load.Report, outDir string) {
 	fmt.Fprintf(w, "Run %s: %s (phase %q, source org %s)\n", run.ID, run.State, run.Phase, run.SourceOrg)
 	if d := r.Delta; d != nil {
-		fmt.Fprintf(w, "Delta: updated %d, inserted %d, restored %d, deleted %d, unchanged %d, conflicts kept %d, overwritten %d, maybe deleted %d, deletion gaps %d\n",
-			d.Updated, d.Inserted, d.Restored, d.Deleted, d.Unchanged, d.ConflictsKept, d.ConflictsOverwritten, d.MaybeDeleted, len(d.DeletionGaps))
+		fmt.Fprintf(w, "Delta: updated %d, inserted %d, restored %d, deleted %d, delete not loaded %d, delete already deleted %d, unchanged %d, conflicts kept %d, overwritten %d, maybe deleted %d, deletion gaps %d\n",
+			d.Updated, d.Inserted, d.Restored, d.Deleted, d.DeleteNotLoaded, d.DeleteAlreadyDeleted, d.Unchanged, d.ConflictsKept, d.ConflictsOverwritten, d.MaybeDeleted, len(d.DeletionGaps))
 	}
 	for _, o := range r.Objects {
 		fmt.Fprintf(w, "  %s %s pass %d: %d rows, loaded %d, already loaded %d, skipped %d, failed %d\n",

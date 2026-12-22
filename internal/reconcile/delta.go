@@ -52,6 +52,14 @@ func (c *objectCheck) keptFields(ctx context.Context, row int64, source string) 
 	return fields, err
 }
 
+// loadFailed reports whether the load recorded this outcome for the row.
+func (c *objectCheck) loadFailed(ctx context.Context, row int64, source, code string) (bool, error) {
+	var found bool
+	err := c.temp.QueryRow(ctx, `SELECT EXISTS(SELECT FROM reconcile_outcomes
+		WHERE row_no=$1 AND source_id=$2 AND code=$3)`, row, source, code).Scan(&found)
+	return found, err
+}
+
 func (c *objectCheck) deletions(ctx context.Context, tx pgx.Tx, ops *records.Tx, rows []inputRow) error {
 	m := load.NewIDMap(c.run)
 	var ids []string
@@ -74,7 +82,16 @@ func (c *objectCheck) deletions(ctx context.Context, tx pgx.Tx, ops *records.Tx,
 			continue
 		}
 		if obj != c.obj.Name {
-			return fmt.Errorf("%w: deletion Id at row %d maps to %s", errInvalid, r.n, obj)
+			// The load failed only this row, so the rest still reconciles.
+			d.Code, d.TargetID = CodeDeltaDeleteInvalidTarget, target
+			loaded, err := c.loadFailed(ctx, -r.n, source, CodeDeltaDeleteInvalidTarget)
+			if err != nil {
+				return err
+			}
+			if err = c.add(ctx, c.obj.Name, d, loaded); err != nil {
+				return err
+			}
+			continue
 		}
 		d.TargetID = target
 		ids = append(ids, target)

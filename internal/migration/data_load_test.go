@@ -68,6 +68,15 @@ func TestDataLoadMigration(t *testing.T) {
 		t.Fatalf("document delete left %d children: %v", n, e)
 	}
 
+	// REST can look up an old ID without knowing the source org.
+	var indexed bool
+	if err := p.QueryRow(ctx, `SELECT EXISTS(SELECT FROM pg_index
+		WHERE indrelid='sc_load.id_map'::regclass AND indisvalid AND indpred IS NULL
+		AND pg_get_indexdef(indexrelid,1,true)='tenant_id'
+		AND pg_get_indexdef(indexrelid,2,true)='source_id')`).Scan(&indexed); err != nil || !indexed {
+		t.Errorf("missing index for tenant and source ID: %v", err)
+	}
+
 	// Plan 84 allows the records login to read just the old-ID lookup columns.
 	var readable string
 	if e := p.QueryRow(ctx, `SELECT coalesce(string_agg(attname,',' ORDER BY attnum),'')
@@ -122,27 +131,36 @@ func TestDataLoadMigration(t *testing.T) {
 }
 
 func TestWrittenAtBackfill(t *testing.T) {
-	p := testPool(t)
+	admin := testPool(t)
+	owner := operatorPool(t, admin)
 	ctx := context.Background()
-	if err := up(ctx, p, manifest()[:44]); err != nil {
+	if err := up(ctx, owner, manifest()[:44]); err != nil {
 		t.Fatal(err)
 	}
-	productExec(t, p,
-		"INSERT INTO tenants VALUES('loada')",
-		`INSERT INTO sc_load.runs(id,tenant_id,input_hash,source_org,acting_user,phase,state,finished_at) VALUES
-			('r1','loada','h1','org','u','complete','complete','2026-04-03 12:34:56+00'),
-			('r2','loada','h2','org','u','records','running',NULL)`,
-		`INSERT INTO sc_load.id_map(tenant_id,source_org,source_id,object,target_id,run_id) VALUES
-			('loada','org','001000000000001AAA','Account','001000000000001AAA','r1'),
-			('loada','org','001000000000002AAA','Account','001000000000002AAA','r2')`)
-	if err := Up(ctx, p); err != nil {
+	productExec(t, admin,
+		"INSERT INTO tenants VALUES('loada'),('loadb')",
+		`INSERT INTO sc_load.runs(id,tenant_id,input_hash,source_org,acting_user,phase,state,created_at,finished_at) VALUES
+			('old','loada','h1','org','u','records','abandoned','2026-04-01','2026-04-01 01:00+00'),
+			('other','loada','h2','org2','u','complete','complete','2026-04-02','2026-04-02 01:00+00'),
+			('second','loadb','h3','org','u','complete','complete','2026-04-02','2026-04-02 02:00+00'),
+			('adopter','loada','h4','org','u','complete','complete','2026-04-03','2026-04-03 12:34:56+00'),
+			('later','loada','h5','org','u','complete','complete','2026-04-04','2026-04-04 01:00+00'),
+			('alone','loada','h6','org','u','records','abandoned','2026-04-05','2026-04-05 01:00+00'),
+			('running','loada','h7','org','u','records','running','2026-04-06',NULL)`,
+		`INSERT INTO sc_load.id_map(tenant_id,source_org,source_id,object,target_id,run_id)
+		 SELECT tenant_id,source_org,id,'Account',id,id FROM sc_load.runs`)
+	if err := Up(ctx, owner); err != nil {
 		t.Fatal(err)
 	}
-	var complete, running bool
-	err := p.QueryRow(ctx, `SELECT
-		(SELECT written_at='2026-04-03 12:34:56+00' FROM sc_load.id_map WHERE run_id='r1'),
-		(SELECT written_at IS NULL FROM sc_load.id_map WHERE run_id='r2')`).Scan(&complete, &running)
-	if err != nil || !complete || !running {
-		t.Fatalf("completed stamp matches: %v, running stamp null: %v, error: %v", complete, running, err)
+	for run, want := range map[string]any{
+		"old": "2026-04-03 12:34:56+00", "adopter": "2026-04-03 12:34:56+00",
+		"second": "2026-04-02 02:00+00", "alone": nil, "running": nil,
+	} {
+		var matches bool
+		err := admin.QueryRow(ctx, `SELECT written_at IS NOT DISTINCT FROM $2::text::timestamptz
+			FROM sc_load.id_map WHERE run_id=$1`, run, want).Scan(&matches)
+		if err != nil || !matches {
+			t.Errorf("run %s: expected written_at %v, matches=%v, error=%v", run, want, matches, err)
+		}
 	}
 }

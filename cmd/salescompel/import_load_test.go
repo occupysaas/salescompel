@@ -234,14 +234,14 @@ func TestImportLoadDeltaOrder(t *testing.T) {
 
 func TestImportLoadDeltaSummary(t *testing.T) {
 	var r load.Report
-	if err := json.Unmarshal([]byte(`{"delta":{"updated":2,"inserted":3,"deleted":4,"unchanged":5,"conflictsKept":6,"conflictsOverwritten":7,"deletionGaps":[{"object":"Contact"}]}}`), &r); err != nil {
+	if err := json.Unmarshal([]byte(`{"delta":{"updated":2,"inserted":3,"deleted":4,"unchanged":5,"conflictsKept":6,"conflictsOverwritten":7,"deleteNotLoaded":8,"deleteAlreadyDeleted":9,"deletionGaps":[{"object":"Contact"}]}}`), &r); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
 	writeLoadSummary(&out, load.Run{}, r, "")
 	for _, line := range strings.Split(out.String(), "\n") {
 		if strings.HasPrefix(line, "Delta") {
-			for _, want := range []string{"updated 2", "inserted 3", "deleted 4", "unchanged 5", "conflicts kept 6", "overwritten 7", "deletion gaps 1"} {
+			for _, want := range []string{"updated 2", "inserted 3", "deleted 4", "unchanged 5", "conflicts kept 6", "overwritten 7", "delete not loaded 8", "delete already deleted 9", "deletion gaps 1"} {
 				if !strings.Contains(line, want) {
 					t.Errorf("missing %q in %q", want, line)
 				}
@@ -250,4 +250,31 @@ func TestImportLoadDeltaSummary(t *testing.T) {
 		}
 	}
 	t.Fatalf("missing delta summary in %q", out.String())
+}
+
+// The delta flags do nothing for a full bundle; say so without failing.
+func TestImportLoadDeltaFlagsFullBundle(t *testing.T) {
+	for _, c := range []struct {
+		flags []string
+		delta *load.DeltaSummary
+		want  []string
+	}{
+		{[]string{"--base-run", "run-1", "--on-conflict", "keep"}, nil, []string{"--base-run", "--on-conflict"}},
+		{nil, nil, nil},
+		{[]string{"--base-run", "run-1"}, &load.DeltaSummary{}, nil},
+	} {
+		f := &fakeLoad{res: load.Result{Report: load.Report{Delta: c.delta}}}
+		code, err, out, errw := runLoad(t, f, append(append([]string{"--out", t.TempDir()}, c.flags...), "in.zip")...)
+		if code != 0 || err != nil || !strings.HasPrefix(out, "Run ") {
+			t.Fatalf("%v: %d %v %q", c.flags, code, err, out)
+		}
+		if got := strings.Count(errw, "warning:"); got != len(c.want) {
+			t.Errorf("%v: %d warnings in %q", c.flags, got, errw)
+		}
+		for _, name := range c.want {
+			if !strings.Contains(errw, name+" applies only to a delta") {
+				t.Errorf("%v: no warning for %s in %q", c.flags, name, errw)
+			}
+		}
+	}
 }
