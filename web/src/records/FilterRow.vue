@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import LoadingSpinner from '../app/LoadingSpinner.vue';
+import { filterTargets, lookupOptions } from './lookup-options.ts';
+import { computed, ref, watch } from 'vue';
 import { language, t } from '../i18n';
 import type { Field } from '../api.ts';
 import FieldInput from './FieldInput.vue';
 import { controlValue, filterValue, operators } from './list-view-state.ts';
 import type { ListFilter } from './list-views.ts';
 const props = defineProps<{
+  object: string;
   modelValue: ListFilter;
   fields: Field[];
   index: number;
@@ -20,6 +23,29 @@ const emit = defineEmits<{
 const field = computed(() =>
   props.selectedField ?? props.fields.find((f) => f.name === props.modelValue.field),
 );
+const targets = ref<string[]>([]);
+const options = ref<Awaited<ReturnType<typeof lookupOptions>>>([]);
+const loading = ref(false);
+const lookup = computed(() => field.value?.type === 'reference' || field.value?.type === 'id' || field.value?.name === 'Id');
+watch([() => props.object, () => field.value?.name, lookup], async ([object, name, enabled], _, cleanup) => {
+  let current = true;
+  cleanup(() => { current = false; });
+  targets.value = [];
+  options.value = [];
+  loading.value = false;
+  if (!enabled || !name || !object) return;
+  loading.value = true;
+  const found = await filterTargets(object, name, field.value?.referenceTo);
+  if (!current) return;
+  targets.value = found;
+  // PolyLookupInput loads its own suggestions for the chosen type.
+  if (found.length === 1) {
+    const rows = await lookupOptions(found[0]);
+    if (!current) return;
+    options.value = rows;
+  }
+  loading.value = false;
+}, { immediate: true });
 // Filter values are optional strings, independent of record create requirements.
 // Picklists accept several values. Dates accept ISO text and SOQL date literals.
 const inputField = computed(() =>
@@ -28,8 +54,9 @@ const inputField = computed(() =>
         ...field.value,
         nillable: true,
         defaultedOnCreate: true,
-        type:
-          props.selectedField && ['picklist', 'multipicklist', 'reference'].includes(field.value.type)
+        referenceTo: targets.value,
+        type: lookup.value ? 'reference'
+          : props.selectedField && ['picklist', 'multipicklist'].includes(field.value.type)
             ? 'string'
             : field.value.type === 'picklist'
             ? 'multipicklist'
@@ -50,7 +77,7 @@ function selectField(name: string) {
 }
 </script>
 <template>
-  <fieldset class="list-filter" :disabled="disabled">
+  <fieldset class="list-filter" :aria-busy="loading" :disabled="disabled">
     <legend>{{ t('listView.filterNumber', { count: index + 1 }) }}</legend>
     <span v-if="selectedField"><bdi>{{ selectedField.label ?? selectedField.name }}</bdi></span>
     <label v-else
@@ -89,6 +116,7 @@ function selectField(name: string) {
         </option>
       </select>
     </label>
+    <LoadingSpinner v-if="loading" inline />
     <FieldInput
       v-if="field && inputField"
       :field="inputField"
@@ -99,7 +127,7 @@ function selectField(name: string) {
       :display="modelValue.value"
       :locale="language"
       currency="USD"
-      :lookup-options="[]"
+      :lookup-options="options"
       :creating="false"
       :error="error"
       @update:model-value="

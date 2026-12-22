@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCollapsed, readCollapsedGroups, containsCurrent, groupOpen, SIDEBAR_KEY, GROUPS_KEY } from '../src/app/sidebar.ts';
+import { readCollapsed, readExpandedGroups, containsCurrent, groupOpen, SIDEBAR_KEY, GROUPS_KEY } from '../src/app/sidebar.ts';
 import type { NavItem } from '../src/app/navigation.ts';
 
 const store = (value: string | null) => ({ getItem: () => value });
@@ -15,20 +15,20 @@ test('readCollapsed is true only for "collapsed"', () => {
   assert.equal(readCollapsed(throwing), false);
 });
 
-test('readCollapsedGroups keeps only strings from valid JSON arrays', () => {
-  assert.equal(GROUPS_KEY, 'salescompel.navGroups');
-  assert.deepEqual(readCollapsedGroups(store('["sales"]')), ['sales']);
-  assert.deepEqual(readCollapsedGroups(store('{')), []);
-  assert.deepEqual(readCollapsedGroups(store('{"a":1}')), []);
-  assert.deepEqual(readCollapsedGroups(store('[1,"x"]')), ['x']);
-  assert.deepEqual(readCollapsedGroups(store(null)), []);
-  assert.deepEqual(readCollapsedGroups(throwing), []);
+test('readExpandedGroups keeps only strings from valid JSON arrays', () => {
+  assert.equal(GROUPS_KEY, 'salescompel.expandedNavGroups');
+  assert.deepEqual(readExpandedGroups(store('["sales"]')), ['sales']);
+  assert.deepEqual(readExpandedGroups(store('{')), []);
+  assert.deepEqual(readExpandedGroups(store('{"a":1}')), []);
+  assert.deepEqual(readExpandedGroups(store('[1,"x"]')), ['x']);
+  assert.deepEqual(readExpandedGroups(store(null)), []);
+  assert.deepEqual(readExpandedGroups(throwing), []);
 });
 
 test('groupOpen forces the group holding the current page open', () => {
-  assert.equal(groupOpen('sales', ['sales'], true), true);
-  assert.equal(groupOpen('sales', ['sales'], false), false);
-  assert.equal(groupOpen('sales', [], false), true);
+  assert.equal(groupOpen('sales', [], true), true);
+  assert.equal(groupOpen('sales', ['sales'], false), true);
+  assert.equal(groupOpen('sales', [], false), false);
 });
 
 test('containsCurrent finds a live descendant', () => {

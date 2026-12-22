@@ -119,7 +119,7 @@
   "field.calculating": "בחישוב",
   "field.opensInNewTab": "(נפתח בכרטיסייה חדשה)",
   "field.timeZone": "תאריכים ושעות מוצגים באזור הזמן של הדפדפן שלך.",
-  "field.lookupManual": "מזהה רשומה",
+  "field.lookupManual": "חיפוש לפי שם או הזנת מזהה רשומה",
   "field.invalidNumber": "הזינו מספר המורכב מספרות ומנקודה עשרונית אופציונלית.",
   "field.numberRange": "למספר זה יש יותר מדי ספרות עבור השדה.",
   "app.objects": "אובייקטים",

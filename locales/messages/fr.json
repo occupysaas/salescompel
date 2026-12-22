@@ -119,7 +119,7 @@
   "field.calculating": "Calcul en cours",
   "field.opensInNewTab": "(s’ouvre dans un nouvel onglet)",
   "field.timeZone": "Les dates et heures sont affichées dans le fuseau horaire de votre navigateur.",
-  "field.lookupManual": "ID d'enregistrement",
+  "field.lookupManual": "Rechercher par nom ou saisir un ID d’enregistrement",
   "field.invalidNumber": "Saisissez un nombre composé de chiffres et d'un point décimal facultatif.",
   "field.numberRange": "Ce nombre comporte trop de chiffres pour ce champ.",
   "app.objects": "Objets",

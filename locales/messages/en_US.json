@@ -119,7 +119,7 @@
   "field.calculating": "Calculating",
   "field.opensInNewTab": "(opens in a new tab)",
   "field.timeZone": "Date/time values are shown in your browser's time zone.",
-  "field.lookupManual": "Record ID",
+  "field.lookupManual": "Search by name or enter a record ID",
   "field.invalidNumber": "Enter a number using digits and an optional decimal point.",
   "field.numberRange": "This number has too many digits for the field.",
   "app.objects": "Objects",
