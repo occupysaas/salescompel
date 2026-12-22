@@ -118,6 +118,9 @@ func runSavedFlows(ctx context.Context, a *records.Automation, row records.SlotR
 // afterSaveError wraps an unhandled after-save failure (D69-05a). A record
 // element's fault keeps its row error code.
 func afterSaveError(label string, err error) error {
+	if api, ok := customFailure(err); ok {
+		return api
+	}
 	limit, fault, ok := triggerFailure(label, err)
 	switch {
 	case !ok:

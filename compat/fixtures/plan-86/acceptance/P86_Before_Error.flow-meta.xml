@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <customErrors>
+        <name>Stop</name><label>Stop</label><locationX>0</locationX><locationY>0</locationY>
+        <customErrorMessages>
+            <errorMessage>P86 blocked {!$Record.Name}</errorMessage>
+            <isFieldError>false</isFieldError>
+        </customErrorMessages>
+        <customErrorMessages>
+            <errorMessage>P86 amount needs review</errorMessage>
+            <fieldSelection>Amount</fieldSelection>
+            <isFieldError>true</isFieldError>
+        </customErrorMessages>
+    </customErrors>
+    <environments>Default</environments>
+    <interviewLabel>P86 Before Error {!$Flow.CurrentDateTime}</interviewLabel>
+    <label>P86 Before Error</label>
+    <processType>AutoLaunchedFlow</processType>
+    <status>Active</status>
+    <start>
+        <locationX>0</locationX><locationY>0</locationY>
+        <connector><targetReference>Stop</targetReference></connector>
+        <filterLogic>and</filterLogic>
+        <filters><field>Name</field><operator>StartsWith</operator><value><stringValue>P86 Blocked</stringValue></value></filters>
+        <object>Opportunity</object>
+        <recordTriggerType>CreateAndUpdate</recordTriggerType>
+        <triggerType>RecordBeforeSave</triggerType>
+    </start>
+</Flow>

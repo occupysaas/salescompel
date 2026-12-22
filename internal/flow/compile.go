@@ -265,6 +265,10 @@ func (c *compiler) checkElement(e *xmlOption) {
 	if g.Trigger != nil && c.beforeElement(e) {
 		return
 	}
+	if k == "customErrors" && Supports(k) && !c.customErrorAllowed() {
+		c.reason(e, CodeRuntimeMissing, msgCustomErrorPlace)
+		return
+	}
 	// Only processes have waits, and checkProcessElement has handled those.
 	if !Supports(k) || k == "waits" {
 		c.reason(e, CodeRuntimeMissing, msgRuntimeMissing)
@@ -313,38 +317,40 @@ const targets = "targetReference"
 const literals = "stringValue numberValue booleanValue dateValue dateTimeValue elementReference"
 
 var schemas = map[string]string{
-	"screens":           placement + "allowBack allowFinish allowPause pausedText connector fields showHeader showFooter styleProperties",
-	"defaultValue":      literals,
-	"validationRule":    "errorMessage formulaExpression",
-	"visibilityRule":    "conditionLogic conditions",
-	"choices":           "name description dataType choiceText value",
-	"dynamicChoiceSets": "name description dataType object displayField valueField sortField sortOrder filterLogic filters limit picklistObject picklistField",
-	"subflows":          placement + "connector flowName inputAssignments outputAssignments storeOutputAutomatically",
-	"actionCalls":       placement + "connector faultConnector actionName actionType flowTransactionModel nameSegment versionSegment versionString offset inputParameters outputParameters storeOutputAutomatically",
-	"inputParameters":   "name value",
-	"outputParameters":  "name assignToReference",
-	"recordLookups":     recordPlacement + recordFilters + "sortField sortOrder getFirstRecordOnly queriedFields storeOutputAutomatically outputReference outputAssignments assignNullValuesIfNoRecordsFound",
-	"recordCreates":     recordPlacement + "inputReference inputAssignments assignRecordIdToReference",
-	"recordUpdates":     recordPlacement + recordFilters + "inputReference inputAssignments",
-	"recordDeletes":     recordPlacement + recordFilters + "inputReference",
-	"filters":           "field operator value",
-	"inputAssignments":  "field value",
-	"outputAssignments": "field assignToReference",
-	"start":             placement + "connector triggerType recordTriggerType object",
-	"waitEvents":        "name label description conditionLogic conditions connector eventType inputParameters",
-	"scheduledPaths":    "name label connector pathType timeSource recordField offsetNumber offsetUnit maxBatchSize",
-	"schedule":          "frequency startDate startTime",
-	"variables":         "name description dataType objectType scale isCollection isInput isOutput value",
-	"constants":         "name description dataType scale value",
-	"formulas":          "name description dataType scale expression",
-	"textTemplates":     "name description text isViewedAsPlainText",
-	"assignments":       placement + "assignmentItems connector",
-	"decisions":         placement + "rules defaultConnectorLabel defaultConnector",
-	"loops":             placement + "collectionReference iterationOrder assignNextValueToReference nextValueConnector noMoreValuesConnector",
-	"assignmentItems":   "assignToReference operator value",
-	"rules":             "name label description conditionLogic conditions connector",
-	"conditions":        "leftValueReference operator rightValue",
-	"connector":         targets, "faultConnector": targets, "defaultConnector": targets, "nextValueConnector": targets, "noMoreValuesConnector": targets,
+	"screens":             placement + "allowBack allowFinish allowPause pausedText connector fields showHeader showFooter styleProperties",
+	"defaultValue":        literals,
+	"validationRule":      "errorMessage formulaExpression",
+	"visibilityRule":      "conditionLogic conditions",
+	"choices":             "name description dataType choiceText value",
+	"dynamicChoiceSets":   "name description dataType object displayField valueField sortField sortOrder filterLogic filters limit picklistObject picklistField",
+	"subflows":            placement + "connector flowName inputAssignments outputAssignments storeOutputAutomatically",
+	"actionCalls":         placement + "connector faultConnector actionName actionType flowTransactionModel nameSegment versionSegment versionString offset inputParameters outputParameters storeOutputAutomatically",
+	"inputParameters":     "name value",
+	"outputParameters":    "name assignToReference",
+	"recordLookups":       recordPlacement + recordFilters + "sortField sortOrder getFirstRecordOnly queriedFields storeOutputAutomatically outputReference outputAssignments assignNullValuesIfNoRecordsFound",
+	"recordCreates":       recordPlacement + "inputReference inputAssignments assignRecordIdToReference",
+	"recordUpdates":       recordPlacement + recordFilters + "inputReference inputAssignments",
+	"recordDeletes":       recordPlacement + recordFilters + "inputReference",
+	"filters":             "field operator value",
+	"inputAssignments":    "field value",
+	"outputAssignments":   "field assignToReference",
+	"start":               placement + "connector triggerType recordTriggerType object",
+	"waitEvents":          "name label description conditionLogic conditions connector eventType inputParameters",
+	"scheduledPaths":      "name label connector pathType timeSource recordField offsetNumber offsetUnit maxBatchSize",
+	"schedule":            "frequency startDate startTime",
+	"variables":           "name description dataType objectType scale isCollection isInput isOutput value",
+	"constants":           "name description dataType scale value",
+	"formulas":            "name description dataType scale expression",
+	"textTemplates":       "name description text isViewedAsPlainText",
+	"assignments":         placement + "assignmentItems connector",
+	"customErrors":        placement + "connector customErrorMessages",
+	"customErrorMessages": "errorMessage fieldSelection isFieldError",
+	"decisions":           placement + "rules defaultConnectorLabel defaultConnector",
+	"loops":               placement + "collectionReference iterationOrder assignNextValueToReference nextValueConnector noMoreValuesConnector",
+	"assignmentItems":     "assignToReference operator value",
+	"rules":               "name label description conditionLogic conditions connector",
+	"conditions":          "leftValueReference operator rightValue",
+	"connector":           targets, "faultConnector": targets, "defaultConnector": targets, "nextValueConnector": targets, "noMoreValuesConnector": targets,
 	"value": literals, "rightValue": literals,
 }
 
@@ -361,7 +367,7 @@ func (c *compiler) schema(e *xmlOption, allowed string) {
 			c.element = e
 			continue
 		}
-		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths waitEvents filters queriedFields inputAssignments outputAssignments inputParameters outputParameters fields choiceReferences", k) {
+		if !listed(allowed, k) || seen[k] && !listed("assignmentItems rules conditions scheduledPaths waitEvents filters queriedFields inputAssignments outputAssignments inputParameters outputParameters fields choiceReferences customErrorMessages", k) {
 			c.unsupported(ch, k)
 			continue
 		}

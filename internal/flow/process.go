@@ -242,7 +242,7 @@ func (c *compiler) checkProcessElement(e *xmlOption) bool {
 		}
 		// Events depend on fully compiled resources and decisions.
 		return true
-	case "recordDeletes", "subflows":
+	case "recordDeletes", "subflows", "customErrors":
 		c.unsupported(e, k)
 		return true
 	case "actionCalls":
