@@ -227,16 +227,14 @@ func ForecastReadable(p policy.Principal) bool {
 
 // forecastObject limits the forecast objects to the user's part of the role
 // hierarchy (Plan 81, D81-07): items and quotas of the user and of everyone
-// in a role below, and the adjustments made to those below. View All Data and
+// in a role below, and the adjustments made by them or those below. View All Data and
 // Modify All Data read everything. Periods and forecast types are not
 // limited. Without Read on Opportunity none of the numbers is readable.
 func (s *sharer) forecastObject(alias string, obj metadata.Object) string {
 	item := strings.EqualFold(obj.Name, "ForecastingItem")
 	if sys := s.p.Perms.System(); sys.ViewAllData || sys.ModifyAllData {
 		if item {
-			// The view holds each item twice; this is the one with the
-			// manager's adjustment.
-			return "NOT " + alias + ".for_owner"
+			return alias + ".reader_id IS NULL"
 		}
 		return ""
 	}
@@ -255,15 +253,11 @@ func (s *sharer) forecastObject(alias string, obj metadata.Object) string {
 	}
 	switch strings.ToLower(obj.Name) {
 	case "forecastingitem":
-		// A user reads their own item as they forecast it, without the
-		// adjustment a manager made to it (which they can't read either),
-		// and the items below them with it.
-		me := alias + ".owner_id=" + s.userParam()
-		return "((" + me + " AND " + alias + ".for_owner) OR (" + mine("owner_id") + " AND NOT " + me + " AND NOT " + alias + ".for_owner))"
+		return alias + ".reader_id=" + s.userParam()
 	case "forecastingquota":
 		return mine("quota_owner_id")
 	case "forecastingadjustment":
-		return "(" + mine("forecast_owner_id") + " AND " + alias + ".forecast_owner_id<>" + s.userParam() + ")"
+		return mine("owner_id")
 	}
 	return "FALSE"
 }
@@ -347,6 +341,9 @@ func firstOf(v []string) string {
 // shareAnd is " AND <predicate>" for alias's rows of obj at Read, or "".
 func (c *compiler) shareAnd(alias string, obj metadata.Object) string {
 	if c.access == nil {
+		if strings.EqualFold(obj.Name, "ForecastingItem") {
+			return " AND " + alias + ".reader_id IS NULL"
+		}
 		return ""
 	}
 	if s := SharingClause(c.access, alias, obj, LevelRead, c.addArg); s != "" {

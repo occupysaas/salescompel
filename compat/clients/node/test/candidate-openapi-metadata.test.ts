@@ -252,3 +252,35 @@ test("RecordType is a read-only setup object like Profile", async () => {
     ),
   );
 });
+
+test("global describe includes the forecasting catalog", async () => {
+  const v = await validator();
+  const names = [
+    "Period",
+    "ForecastingType",
+    "ForecastingQuota",
+    "ForecastingAdjustment",
+    "ForecastingItem",
+  ];
+  clean(
+    v.validate({
+      method: "GET",
+      path: "/services/data/v65.0/sobjects",
+      request: { contentType: null },
+      response: json(200, {
+        encoding: "UTF-8",
+        maxBatchSize: 1,
+        sobjects: names.map((name) => ({
+          name,
+          label: name,
+          fields: [],
+          childRelationships: [],
+          createable: false,
+          updateable: false,
+          deletable: false,
+          queryable: true,
+        })),
+      }),
+    }),
+  );
+});

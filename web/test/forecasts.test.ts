@@ -81,7 +81,7 @@ test('a number opens its opportunities; a manager adjusts the forecasts below, i
   await s.open(rep1!, 'PipelineOnly');
   assert.equal(s.detail!.canAdjust, false, 'pipeline is not adjustable');
   await s.open(rep2!, 'CommitOnly');
-  assert.deepEqual([s.detail!.canAdjust, s.detail!.adjustment?.id, s.amount], [false, 'a1', '9'], 'someone above adjusted it already');
+  assert.deepEqual([s.detail!.canAdjust, s.detail!.adjustment?.id, s.amount], [true, undefined, ''], 'another manager has an independent adjustment');
   await s.open(rep1!, 'CommitOnly');
   assert.equal(s.detail!.canAdjust, true);
   assert.equal(s.dirty, false);
@@ -104,7 +104,7 @@ test('a number opens its opportunities; a manager adjusts the forecasts below, i
     'opps rep1 CommitOnly 2031-01-01 2031-03-31']);
 });
 
-test('a second adjustment of one number says who got there first; the client writes safe SOQL', async () => {
+test('duplicate adjustments by the same manager are reported and the client writes safe SOQL', async () => {
   const s = state(fakeApi({ adjust: async () => { throw new ApiError(400, 'DUPLICATE_VALUE'); } }));
   await s.load();
   await s.open(s.rows[1]!, 'BestCaseOnly');

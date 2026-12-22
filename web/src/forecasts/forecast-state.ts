@@ -157,8 +157,8 @@ export class ForecastState {
   /** Opens what is behind one number: its opportunities and, for a month, its adjustment. */
   async open(row: ForecastRow, category: ForecastCategory): Promise<void> {
     const version = ++this.detailVersion;
-    const adjustment = this.adjustments.find(a => a.forecastOwnerId === row.user.id && a.category === category) ?? null;
-    const canAdjust = this.period.kind === 'Month' && row.depth > 0 && adjustable.includes(category) && (!adjustment || adjustment.ownerId === this.me);
+    const adjustment = this.adjustments.find(a => a.ownerId === this.me && a.forecastOwnerId === row.user.id && a.category === category) ?? null;
+    const canAdjust = this.period.kind === 'Month' && row.depth > 0 && adjustable.includes(category);
     this.detail = { row, category, opportunities: [], partial: false, adjustment, canAdjust };
     this.opened = { amount: adjustment ? String(adjustment.amount) : '', note: adjustment?.note ?? '' };
     Object.assign(this, { detailError: '', actionError: '', detailLoading: true, ...this.opened });

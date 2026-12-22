@@ -77,13 +77,16 @@ the adjusted amount minus that user's raw total. Users of one role share
 what is below the role, so for several adjusted users of a role that part
 is taken out once.
 
-### One item, two readers
+### Forecasts by reader
 
 The reference says a reader sees `HasAdjustment` only for adjustments they
 can read, and a user can't read the adjustment a manager made to their own
-forecast. A view can't know the reader, so it returns each item twice, as
-its owner sees it and as those above see it, and the access predicate picks
-the row for the reader.
+forecast. Each manager can adjust the same item independently. A reader
+sees adjustments made by them or by managers below them. The highest
+visible manager's adjustment for the target wins. The view calculates
+each user's rollup using the adjustments visible to that user. The query
+selects the reader's row for each item. System and View All Data queries
+select the single unrestricted row with a null reader ID.
 
 ## Decisions
 

@@ -36,7 +36,7 @@ CREATE TABLE sc_setup.forecasting_quotas(
  FOREIGN KEY(tenant_id,forecasting_type_id) REFERENCES sc_setup.forecasting_types(tenant_id,id) ON DELETE CASCADE
 );
 
--- One adjustment per forecast owner, month and category (D81-06). The item
+-- One adjustment per manager, forecast owner, month and category (D81-06). The item
 -- ID repeats the expression of sc_setup.forecasting_items.
 CREATE TABLE sc_setup.forecasting_adjustments(
  id varchar(18) NOT NULL,
@@ -54,7 +54,7 @@ CREATE TABLE sc_setup.forecasting_adjustments(
  is_amount boolean NOT NULL DEFAULT true,
  is_quantity boolean NOT NULL DEFAULT false,
  PRIMARY KEY(tenant_id,id),
- UNIQUE(tenant_id,forecast_owner_id,forecasting_type_id,start_date,forecasting_item_category),
+ UNIQUE(tenant_id,owner_id,forecast_owner_id,forecasting_type_id,start_date,forecasting_item_category),
  FOREIGN KEY(tenant_id,owner_id) REFERENCES sc_setup.users(tenant_id,id) ON DELETE CASCADE,
  FOREIGN KEY(tenant_id,forecast_owner_id) REFERENCES sc_setup.users(tenant_id,id) ON DELETE CASCADE,
  FOREIGN KEY(tenant_id,forecasting_type_id) REFERENCES sc_setup.forecasting_types(tenant_id,id) ON DELETE CASCADE
@@ -99,10 +99,8 @@ CREATE VIEW sc_setup.periods WITH (security_invoker=true) AS
 --  delta: what the adjustments below a user change in that user's total;
 --         the adjustment nearest the user replaces what is below it, and
 --         what is below a role is replaced once for all its adjusted users
--- Each item is there twice (D81-07): for_owner is the item as its owner reads
--- it, without the adjustment a manager made to it; the access predicate picks
--- one. An item ID is '0Dc' + 12 hexadecimal characters; with the upper-case D
--- its 18-character suffix is CAA.
+-- A NULL reader selects the system projection. Each user sees only
+-- adjustments by that user or managers below them.
 CREATE VIEW sc_setup.forecasting_items WITH (security_invoker=true) AS
  WITH own AS (
   SELECT o.tenant_id,o.owner_id,date_trunc('month',o.close_date)::date AS m,
@@ -112,7 +110,7 @@ CREATE VIEW sc_setup.forecasting_items WITH (security_invoker=true) AS
   WHERE o.owner_id IS NOT NULL AND o.forecast_category_name IN ('Pipeline','Best Case','Commit','Closed')
   GROUP BY 1,2,3,4),
  adj AS (
-  SELECT a.tenant_id,a.forecast_owner_id AS uid,a.start_date AS m,a.forecasting_item_category AS cat,a.adjusted_amount AS amt
+  SELECT a.tenant_id,a.owner_id AS maker,a.forecast_owner_id AS uid,a.start_date AS m,a.forecasting_item_category AS cat,a.adjusted_amount AS amt
   FROM sc_setup.forecasting_adjustments a JOIN sc_setup.forecasting_types t ON t.tenant_id=a.tenant_id AND t.id=a.forecasting_type_id AND t.is_active AND t.is_amount),
  keys AS (
   SELECT DISTINCT p.tenant_id,p.user_id AS uid,s.m,s.cat
@@ -124,18 +122,31 @@ CREATE VIEW sc_setup.forecasting_items WITH (security_invoker=true) AS
   JOIN sc_sharing.user_principals p ON p.tenant_id=k.tenant_id AND p.user_id=k.uid
   LEFT JOIN own o ON o.tenant_id=k.tenant_id AND o.owner_id=p.principal_id AND o.m=k.m AND o.cat=k.cat
   GROUP BY 1,2,3,4),
+ -- Prefer the highest visible manager for each target. A higher
+ -- manager has fewer ancestors. Break ties between peers by ID.
+ visible AS (
+  SELECT DISTINCT ON (a.tenant_id,v.reader,a.uid,a.m,a.cat) a.*,v.reader
+  FROM adj a
+  CROSS JOIN LATERAL (
+   SELECT NULL::varchar AS reader
+   UNION ALL
+   SELECT user_id FROM sc_sharing.user_principals
+    WHERE tenant_id=a.tenant_id AND principal_id=a.maker
+  ) v
+  ORDER BY a.tenant_id,v.reader,a.uid,a.m,a.cat,
+   (SELECT count(*) FROM sc_sharing.user_principals h WHERE h.tenant_id=a.tenant_id AND h.principal_id=a.maker),a.maker),
  delta AS (
   SELECT x.tenant_id,x.uid,x.m,x.cat,sum(x.d) AS d FROM (
    SELECT p.tenant_id,p.user_id AS uid,a.m,a.cat,sum(a.amt-r.own_only)-max(r.total-r.own_only) AS d
-   FROM adj a
-   JOIN sc_sharing.user_principals p ON p.tenant_id=a.tenant_id AND p.principal_id=a.uid AND p.user_id<>a.uid
+   FROM visible a
+   JOIN sc_sharing.user_principals p ON p.tenant_id=a.tenant_id AND p.principal_id=a.uid AND p.user_id=a.reader AND p.user_id<>a.uid
    JOIN raw r ON r.tenant_id=a.tenant_id AND r.uid=a.uid AND r.m=a.m AND r.cat=a.cat
    JOIN sc_setup.users u ON u.tenant_id=a.tenant_id AND u.id=a.uid
    WHERE NOT EXISTS(
-    SELECT 1 FROM adj b
+    SELECT 1 FROM visible b
     JOIN sc_sharing.user_principals pb ON pb.tenant_id=b.tenant_id AND pb.user_id=p.user_id AND pb.principal_id=b.uid
     JOIN sc_sharing.user_principals pa ON pa.tenant_id=b.tenant_id AND pa.user_id=b.uid AND pa.principal_id=a.uid
-    WHERE b.tenant_id=a.tenant_id AND b.m=a.m AND b.cat=a.cat AND b.uid<>p.user_id AND b.uid<>a.uid)
+    WHERE b.reader=a.reader AND b.tenant_id=a.tenant_id AND b.m=a.m AND b.cat=a.cat AND b.uid<>p.user_id AND b.uid<>a.uid)
    GROUP BY p.tenant_id,p.user_id,a.m,a.cat,coalesce(u.user_role_id,a.uid)) x
   GROUP BY 1,2,3,4)
  SELECT r.tenant_id,
@@ -147,13 +158,17 @@ CREATE VIEW sc_setup.forecasting_items WITH (security_invoker=true) AS
   r.own_only::numeric(18,2) AS owner_only_amount,
   r.total::numeric(18,2) AS amount_without_adjustments,
   (r.total+coalesce(d.d,0))::numeric(18,2) AS amount_without_manager_adjustment,
-  (CASE WHEN v.for_owner THEN r.total+coalesce(d.d,0) ELSE coalesce(a.amt,r.total+coalesce(d.d,0)) END)::numeric(18,2) AS forecast_amount,
-  (a.uid IS NOT NULL AND NOT v.for_owner) AS has_adjustment,true AS is_amount,false AS is_quantity,v.for_owner
+  coalesce(a.amt,r.total+coalesce(d.d,0))::numeric(18,2) AS forecast_amount,
+  (a.uid IS NOT NULL) AS has_adjustment,true AS is_amount,false AS is_quantity,v.reader_id
  FROM raw r
  JOIN sc_setup.forecasting_types t ON t.tenant_id=r.tenant_id AND t.is_active AND t.is_amount
- CROSS JOIN (VALUES(false),(true)) v(for_owner)
+ CROSS JOIN LATERAL (
+  SELECT NULL::varchar AS reader_id
+  UNION ALL
+  SELECT user_id FROM sc_sharing.user_principals WHERE tenant_id=r.tenant_id AND principal_id=r.uid
+ ) v
  LEFT JOIN delta d ON d.tenant_id=r.tenant_id AND d.uid=r.uid AND d.m=r.m AND d.cat=r.cat
- LEFT JOIN adj a ON a.tenant_id=r.tenant_id AND a.uid=r.uid AND a.m=r.m AND a.cat=r.cat;
+ LEFT JOIN visible a ON a.reader IS NOT DISTINCT FROM v.reader_id AND a.tenant_id=r.tenant_id AND a.uid=r.uid AND a.m=r.m AND a.cat=r.cat;
 
 ALTER VIEW sc_setup.periods OWNER TO salescompel_owner;
 ALTER VIEW sc_setup.forecasting_items OWNER TO salescompel_owner;

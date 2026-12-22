@@ -516,7 +516,7 @@
   "forecasts.removeAdjustment": "Remover ajuste",
   "forecasts.adjustedByOther": "Um gerente ajustou esta previsão para {amount}.",
   "forecasts.amountInvalid": "Informe um valor, como 12000 ou 12000.50.",
-  "forecasts.alreadyAdjusted": "Alguém acima desta pessoa já ajustou esta previsão.",
+  "forecasts.alreadyAdjusted": "Você já ajustou esta previsão.",
   "forecasts.noAccess": "Você não pode ajustar esta previsão.",
   "forecasts.otherCurrency": "Oportunidades em outra moeda são exibidas na própria moeda; a previsão as conta em {currency}.",
   "forecasts.removeTitle": "Remover este ajuste?",

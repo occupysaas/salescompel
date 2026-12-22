@@ -7,7 +7,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
+	"salescompel/internal/soql"
 )
 
 // TestForecastingItemsView checks the arithmetic of sc_setup.forecasting_items
@@ -32,7 +34,7 @@ func TestForecastingItemsView(t *testing.T) {
 		t.Helper()
 		var out string
 		if e := tx.QueryRow(ctx, `SELECT coalesce(string_agg(substr(owner_id,13,4)||' '||forecasting_item_category||' '||owner_only_amount||'/'||amount_without_adjustments||'/'||amount_without_manager_adjustment||'/'||forecast_amount||CASE WHEN has_adjustment THEN '*' ELSE '' END,'; '
-			ORDER BY owner_id,forecasting_item_category),'') FROM sc_setup.forecasting_items WHERE period_id=$1 AND NOT for_owner`, period).Scan(&out); e != nil {
+			ORDER BY owner_id,forecasting_item_category),'') FROM sc_setup.forecasting_items WHERE period_id=$1 AND reader_id IS NULL`, period).Scan(&out); e != nil {
 			t.Fatal(e)
 		}
 		return out
@@ -111,7 +113,7 @@ func TestForecastingItemsView(t *testing.T) {
 		}
 		// A calculated ID is a valid record ID, so an item can be fetched by it.
 		var itemID, linkID string
-		if e := tx.QueryRow(ctx, "SELECT i.id,a.forecasting_item_id FROM sc_setup.forecasting_items i JOIN sc_setup.forecasting_adjustments a ON a.tenant_id=i.tenant_id AND a.forecasting_item_id=i.id WHERE i.tenant_id='f81' AND NOT i.for_owner LIMIT 1").Scan(&itemID, &linkID); e != nil {
+		if e := tx.QueryRow(ctx, "SELECT i.id,a.forecasting_item_id FROM sc_setup.forecasting_items i JOIN sc_setup.forecasting_adjustments a ON a.tenant_id=i.tenant_id AND a.forecasting_item_id=i.id WHERE i.tenant_id='f81' AND i.reader_id IS NULL LIMIT 1").Scan(&itemID, &linkID); e != nil {
 			t.Fatal(e)
 		}
 		for _, id := range []string{itemID, linkID} {
@@ -119,16 +121,28 @@ func TestForecastingItemsView(t *testing.T) {
 				t.Fatalf("calculated ID %s: %s %v", id, got, e)
 			}
 		}
-		// Each item is there twice: as its owner sees it and as those above do.
+		// Compare the owner's projection with the unrestricted one.
 		var owner, above string
-		if e := tx.QueryRow(ctx, `SELECT max(forecast_amount::text||has_adjustment::text) FILTER (WHERE for_owner),max(forecast_amount::text||has_adjustment::text) FILTER (WHERE NOT for_owner)
+		if e := tx.QueryRow(ctx, `SELECT max(forecast_amount::text||has_adjustment::text) FILTER (WHERE reader_id=owner_id),max(forecast_amount::text||has_adjustment::text) FILTER (WHERE reader_id IS NULL)
 			FROM sc_setup.forecasting_items WHERE tenant_id='f81' AND owner_id=$1 AND period_id='026000000203106AAA'`, boss).Scan(&owner, &above); e != nil || owner != "100.00false" || above != "150.00true" {
 			t.Fatalf("owner's and manager's copy: %s %s %v", owner, above, e)
 		}
 		// The stored item ID of an adjustment is the item's.
 		var linked int
-		if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_setup.forecasting_adjustments a JOIN sc_setup.forecasting_items i ON i.tenant_id=a.tenant_id AND i.id=a.forecasting_item_id AND i.owner_id=a.forecast_owner_id AND i.period_id=a.period_id WHERE a.tenant_id='f81' AND NOT i.for_owner").Scan(&linked); e != nil || linked != 5 {
+		if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_setup.forecasting_adjustments a JOIN sc_setup.forecasting_items i ON i.tenant_id=a.tenant_id AND i.id=a.forecasting_item_id AND i.owner_id=a.forecast_owner_id AND i.period_id=a.period_id WHERE a.tenant_id='f81' AND i.reader_id IS NULL").Scan(&linked); e != nil || linked != 5 {
 			t.Fatalf("adjustments linked to their items: %d %v", linked, e)
+		}
+		// System SOQL has no sharing principal. Every ID must still occur once.
+		plan, err := soql.Compile(&soql.Bound{
+			Object:  metadata.Object{Name: "ForecastingItem", Tenant: "f81", Schema: "sc_setup", Table: "forecasting_items"},
+			Columns: []soql.BoundColumn{{Key: "Id", Field: metadata.Field{Name: "Id", Column: "id"}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rows, ids int
+		if err := tx.QueryRow(ctx, "SELECT count(*), count(DISTINCT item_id) FROM ("+plan.Stmt.SQL+") AS items(item_id)", plan.Stmt.Args...).Scan(&rows, &ids); err != nil || rows == 0 || rows != ids {
+			t.Fatalf("system query returned %d rows for %d ids: %v", rows, ids, err)
 		}
 		var periods int
 		if e := tx.QueryRow(ctx, "SELECT count(*) FROM sc_setup.periods WHERE tenant_id='f81' AND (id,type,start_date,end_date) IN (('026000000203102AAA','Month','2031-02-01','2031-02-28'),('026000000q20314AAA','Quarter','2031-10-01','2031-12-31'),('0260000000y2031AAA','Year','2031-01-01','2031-12-31'))").Scan(&periods); e != nil || periods != 3 {

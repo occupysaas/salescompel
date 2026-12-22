@@ -13,7 +13,7 @@ The system SHALL serve `ForecastingItem` through SOQL and REST as a read-only ob
 
 ### Requirement: Quotas and manager adjustments
 
-The system SHALL store `ForecastingQuota` per user and month and `ForecastingAdjustment` per forecast owner, month and adjustable category (`BestCaseOnly`, `CommitOnly`), with `StartDate` moved to the first day of its month. An adjustment SHALL replace its forecast owner's number in that owner's `ForecastAmount` and in the items of every user above, where the adjustment nearest the item's owner replaces everything below it. A user who can read the numbers SHALL be able to adjust the forecast of a user in a role below theirs and to change or delete the adjustments they made; a quota SHALL need Manage Users or Modify All Data.
+The system SHALL store `ForecastingQuota` per user and month and `ForecastingAdjustment` per manager, forecast owner, month and adjustable category (`BestCaseOnly`, `CommitOnly`), with `StartDate` moved to the first day of its month. The highest visible manager's adjustment SHALL replace the target's `ForecastAmount` and roll up to the adjusting manager and users above that manager, where the adjustment nearest the item's owner replaces everything below it. A user who can read the numbers SHALL be able to adjust the forecast of a user in a role below theirs and to change or delete the adjustments they made; a quota SHALL need Manage Users or Modify All Data.
 
 #### Scenario: adjustments at two levels
 
@@ -22,7 +22,7 @@ The system SHALL store `ForecastingQuota` per user and month and `ForecastingAdj
 
 ### Requirement: Who reads which numbers
 
-A user without View All Data or Modify All Data SHALL read only the items and quotas of themselves and of users in roles below theirs, and only the adjustments made to users below them. Reading their own item, a user SHALL see `ForecastAmount` without the adjustment a manager made to it and `HasAdjustment` false. A user without Read on Opportunity and on its `Amount` field SHALL read no item, quota or adjustment and SHALL NOT write an adjustment. An item's ID SHALL be a valid record ID by which the item can be retrieved.
+A user without View All Data or Modify All Data SHALL read only the items and quotas of themselves and of users in roles below theirs, and only the adjustments they made or that users below them made. Reading their own item, a user SHALL see `ForecastAmount` without the adjustment a manager made to it and `HasAdjustment` false. A user without Read on Opportunity and on its `Amount` field SHALL read no item, quota or adjustment and SHALL NOT write an adjustment. An item's ID SHALL be a valid record ID by which the item can be retrieved.
 
 #### Scenario: a rep and a peer
 

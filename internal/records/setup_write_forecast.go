@@ -193,7 +193,7 @@ func forecastAdjustmentWrite(w setupWriter, op, id string, data map[string]any) 
 			return "", err
 		}
 		if !forecastAdmin(w.p) && owner != w.p.User {
-			if below, berr := w.forecastBelow(subject); berr != nil {
+			if below, berr := w.forecastBelow(owner); berr != nil {
 				return "", berr
 			} else if !below {
 				return "", dbError(pgx.ErrNoRows)
@@ -232,8 +232,8 @@ func forecastAdjustmentWrite(w setupWriter, op, id string, data map[string]any) 
 	if !metadata.ForecastAdjustable[category] {
 		return "", fieldProblem(integrityCode, "Only the Best Case and Commit forecasts can be adjusted.", "ForecastingItemCategory")
 	}
-	if err = w.duplicate("SELECT id FROM sc_setup.forecasting_adjustments WHERE tenant_id=$1 AND forecast_owner_id=$2 AND forecasting_type_id=$3 AND start_date=$4::date AND forecasting_item_category=$5",
-		subject, data["ForecastingTypeId"], data["StartDate"], category); err != nil {
+	if err = w.duplicate("SELECT id FROM sc_setup.forecasting_adjustments WHERE tenant_id=$1 AND forecast_owner_id=$2 AND forecasting_type_id=$3 AND start_date=$4::date AND forecasting_item_category=$5 AND owner_id=$6",
+		subject, data["ForecastingTypeId"], data["StartDate"], category, maker); err != nil {
 		return "", err
 	}
 	return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, object, data, keep, map[string]any{"owner_id": maker})

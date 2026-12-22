@@ -516,7 +516,7 @@
   "forecasts.removeAdjustment": "הסרת ההתאמה",
   "forecasts.adjustedByOther": "מנהל התאים את התחזית הזו ל-{amount}.",
   "forecasts.amountInvalid": "יש להזין סכום, למשל 12000 או 12000.50.",
-  "forecasts.alreadyAdjusted": "מישהו מעל האדם הזה כבר התאים את התחזית הזו.",
+  "forecasts.alreadyAdjusted": "כבר התאמת את התחזית הזו.",
   "forecasts.noAccess": "אין לך אפשרות להתאים את התחזית הזו.",
   "forecasts.otherCurrency": "הזדמנויות במטבע אחר מוצגות במטבע שלהן; התחזית סופרת אותן ב-{currency}.",
   "forecasts.removeTitle": "להסיר את ההתאמה הזו?",

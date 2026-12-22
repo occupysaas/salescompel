@@ -81,6 +81,7 @@ Plan 81 (Collaborative forecasting, track C) is implemented on branch
 observe and with a design the maintainer has not reviewed yet.
 [Design](../superpowers/specs/2026-12-20-plan-81-forecasting-design.md),
 [decisions and gaps](../compat/plan-81-forecasting.md).
+
 Plan 83 (delta extraction, track D) merged on 2026-12-22
 ([#172](https://github.com/occupysaas/salescompel/pull/172)).
 `extract --since` writes a delta bundle with the changed and deleted records,

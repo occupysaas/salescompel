@@ -124,10 +124,20 @@ func TestForecastItemsAndAdjustments(t *testing.T) {
 		t.Fatal(code, body)
 	}
 	first := body.(map[string]any)["id"].(string)
-	code, body = adjust(team.top, team.rep1.user, "CommitOnly", "2")
+	code, body = adjust(team.boss, team.rep1.user, "CommitOnly", "2")
 	wantREST(t, "second adjustment of one item", code, body, 400, "DUPLICATE_VALUE")
 	if got := forecastItems(team.top, forecastMarch, names); !strings.Contains(got, "rep1 CommitOnly 200/200/200/500*") || !strings.Contains(got, "boss CommitOnly 1000/1250/1550/1550;") || !strings.Contains(got, "top CommitOnly 0/1250/1550/1550") {
 		t.Fatalf("after the boss's adjustment: %s", got)
+	}
+	if code, body = adjust(team.top, team.rep1.user, "CommitOnly", "900"); code != 201 {
+		t.Fatal(code, body)
+	}
+	override := body.(map[string]any)["id"].(string)
+	if got := forecastItems(team.top, forecastMarch, names); !strings.Contains(got, "rep1 CommitOnly 200/200/200/900*") || !strings.Contains(got, "top CommitOnly 0/1250/1950/1950") {
+		t.Fatalf("top should replace the boss's adjustment once: %s", got)
+	}
+	if got := forecastItems(team.boss, forecastMarch, names); !strings.Contains(got, "boss CommitOnly 1000/1250/1550/1550;") || !strings.Contains(got, "rep1 CommitOnly 200/200/200/500*") {
+		t.Fatalf("top changed the boss's forecast: %s", got)
 	}
 	stored := team.boss.rows("SELECT OwnerId, ForecastOwnerId, StartDate, PeriodId, ForecastCategoryName, ForecastingItem.ForecastAmount, AdjustedAmount FROM ForecastingAdjustment")
 	if len(stored) != 1 {
@@ -145,6 +155,9 @@ func TestForecastItemsAndAdjustments(t *testing.T) {
 		t.Fatalf("rep1 reads the adjustment of their own forecast: %v", got)
 	}
 
+	if code, body = team.top.do("DELETE", "sobjects/ForecastingAdjustment/"+override, "", false); code != 204 {
+		t.Fatal(code, body)
+	}
 	// The top adjusts the boss: the adjustment nearest a user replaces what is below it.
 	if code, body = adjust(team.top, team.boss.user, "CommitOnly", "2000.00"); code != 201 {
 		t.Fatal(code, body)
