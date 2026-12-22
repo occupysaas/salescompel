@@ -37,9 +37,9 @@ func conflictColumns(current, data map[string]any) []string {
 
 // compareValues keeps deferred lookups out of the update but includes them
 // in the decision. A lookup alone may have changed or been cleared.
-func (ol *objectLoad) compareValues(ctx context.Context, b *rowBuilder, r sourceRow, current, data map[string]any) (map[string]any, error) {
+func (d *deltaShape) compareValues(ctx context.Context, b *rowBuilder, r sourceRow, current, data map[string]any) (map[string]any, error) {
 	want := make(map[string]any, len(data))
-	for _, c := range ol.delta.cols {
+	for _, c := range d.cols {
 		f := c.Field
 		v, set := data[f.Name]
 		if b.shape.deferred[f.Name] {
@@ -72,4 +72,25 @@ func (ol *objectLoad) compareValues(ctx context.Context, b *rowBuilder, r source
 		}
 	}
 	return want, nil
+}
+
+// An overlap repeat stays unchanged even when a tenant edit moved the stamp.
+func (l *Loader) decideUpdate(ctx context.Context, b *rowBuilder, st records.Stamps, current, want map[string]any, out *Outcome) error {
+	if sameValues(current, want) {
+		out.Kind = kindUnchanged
+		return nil
+	}
+	written, known, err := b.ids.WrittenAt(ctx, b.tx, out.SourceID)
+	if err != nil {
+		return err
+	}
+	if changedSince(st, written, known) {
+		out.Fields = conflictColumns(current, want)
+		if l.opts.OnConflict != "overwrite" {
+			out.Kind, out.Code = kindSkipped, codeConflictKept
+			return nil
+		}
+		out.Code = codeConflictOverwritten
+	}
+	return nil
 }

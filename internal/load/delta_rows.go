@@ -15,6 +15,7 @@ type deltaShape struct {
 	personContactCol int
 	cols             []Column
 	query            string
+	body             bool
 	kept             map[int64]bool
 }
 
@@ -35,16 +36,26 @@ func newDeltaShape(o metadata.Object, header []string, personAccounts bool) *del
 		d.cols = append(d.cols, Column{i, f})
 		selects = append(selects, "to_json("+pgx.Identifier{f.Column}.Sanitize()+")#>>'{}'")
 	}
+	// Body is writable but stored outside the catalog as a blob reference.
+	if o.Name == "Attachment" {
+		d.body = true
+		selects = append(selects, "blob_sha256")
+	}
 	d.query = "SELECT " + strings.Join(selects, ",") + " FROM " + o.TableSQL() + " WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE"
 	return d
 }
 
+const keptRowsSQL = `SELECT row_no FROM sc_load.row_outcomes
+	WHERE tenant_id=$1 AND run_id=$2 AND object=$3 AND outcome='skipped' AND code=$4 AND `
+
 // The identical manifest fixes row numbers. Read the retry set once per
 // chunk, before any row looks up its mapping.
 func (d *deltaShape) loadKept(ctx context.Context, tx pgx.Tx, l *Loader, object string, after, through int64) error {
-	rows, err := tx.Query(ctx, `SELECT row_no FROM sc_load.row_outcomes
-		WHERE tenant_id=$1 AND run_id=$2 AND object=$3 AND row_no>$4 AND row_no<=$5
-		AND outcome='skipped' AND code=$6`, l.run.Tenant, l.delta.BaseRun, object, after, through, codeConflictKept)
+	return d.readKept(tx.Query(ctx, keptRowsSQL+"row_no>$5 AND row_no<=$6",
+		l.run.Tenant, l.delta.BaseRun, object, codeConflictKept, after, through))
+}
+
+func (d *deltaShape) readKept(rows pgx.Rows, err error) error {
 	if err != nil {
 		return err
 	}
@@ -62,17 +73,43 @@ func (d *deltaShape) loadKept(ctx context.Context, tx pgx.Tx, l *Loader, object 
 
 // Hold the row from comparison through the write so a concurrent edit
 // cannot be silently overwritten.
-func (d *deltaShape) current(ctx context.Context, tx pgx.Tx, tenant, target string) (map[string]any, records.Stamps, error) {
+func (d *deltaShape) current(ctx context.Context, b *rowBuilder, target string, out *Outcome) (map[string]any, records.Stamps, error) {
 	st := records.Stamps{ID: target}
 	dest := []any{&st.System}
 	values := make([]any, len(d.cols))
 	for i := range values {
 		dest = append(dest, &values[i])
 	}
-	if err := tx.QueryRow(ctx, d.query, tenant, target).Scan(dest...); err != nil {
+	var hash any
+	if d.body {
+		dest = append(dest, &hash)
+	}
+	out.Kind = kindUpdated
+	err := b.tx.QueryRow(ctx, d.query, b.tenantID, target).Scan(dest...)
+	if errors.Is(err, pgx.ErrNoRows) {
+		o := b.shape.object
+		out.Kind = kindLoaded
+		if !metadata.Recyclable(o) {
+			return nil, st, nil
+		}
+		// A restored attachment can keep the blob referenced by its bin row.
+		column := "NULL"
+		if d.body {
+			column = "blob_sha256"
+		}
+		err = b.tx.QueryRow(ctx, "SELECT "+column+" FROM "+metadata.BinTableSQL(o)+" WHERE tenant_id=$1 AND id=$2", b.tenantID, target).Scan(&hash)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, st, nil
+		}
+		out.Kind = kindRestored
+	}
+	if err != nil {
 		return nil, st, err
 	}
 	current := make(map[string]any, len(values))
+	if d.body {
+		current["Body"] = hash
+	}
 	for i, c := range d.cols {
 		current[c.Field.Name] = values[i]
 	}
@@ -102,25 +139,10 @@ func (ol *objectLoad) deltaRow(ctx context.Context, tx pgx.Tx, ops *records.Tx, 
 
 func (ol *objectLoad) applyDelta(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *rowBuilder, r sourceRow, target string, out *Outcome) ([]warning, error) {
 	o := b.shape.object
-	current, st, err := ol.delta.current(ctx, tx, b.tenantID, target)
-	out.Kind = kindUpdated
-	if errors.Is(err, pgx.ErrNoRows) {
-		inBin := false
-		if metadata.Recyclable(o) {
-			err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM "+metadata.BinTableSQL(o)+" WHERE tenant_id=$1 AND id=$2)", b.tenantID, target).Scan(&inBin)
-			if err != nil {
-				return nil, err
-			}
-		}
-		if inBin {
-			out.Kind = kindRestored
-		} else {
-			out.Kind = kindLoaded
-		}
-	} else if err != nil {
+	current, st, err := ol.delta.current(ctx, b, target, out)
+	if err != nil {
 		return nil, err
 	}
-
 	data, warns, fault, err := ol.buildRecord(ctx, b, r, out.Kind != kindLoaded)
 	if err != nil {
 		return nil, err
@@ -135,39 +157,20 @@ func (ol *objectLoad) applyDelta(ctx context.Context, tx pgx.Tx, ops *records.Tx
 		if _, err := ops.Create(ctx, o.Name, data); err != nil {
 			return nil, err
 		}
-		// Pass two must see the new insert, while loaded_at stays the first load.
-		if _, err := tx.Exec(ctx, `UPDATE sc_load.id_map SET run_id=$4
-			WHERE tenant_id=$1 AND source_org=$2 AND target_id=$3`, b.tenantID, b.ids.sourceOrg, target, b.ids.runID); err != nil {
+		if err := b.markReinserted(ctx, target); err != nil {
 			return nil, err
 		}
 	case kindRestored:
-		results, err := ops.Undelete(ctx, []string{target})
-		if err != nil {
+		if err := restoreTarget(ctx, ops, target); err != nil {
 			return nil, err
-		}
-		if !results[0].Success {
-			return nil, results[0].Err
 		}
 	case kindUpdated:
-		want, err := ol.compareValues(ctx, b, r, current, data)
+		want, err := ol.delta.compareValues(ctx, b, r, current, data)
 		if err != nil {
 			return nil, err
 		}
-		if sameValues(current, want) {
-			out.Kind = kindUnchanged
-			return nil, nil
-		}
-		written, known, err := b.ids.WrittenAt(ctx, tx, out.SourceID)
-		if err != nil {
+		if err := ol.l.decideUpdate(ctx, b, st, current, want, out); err != nil || out.Kind != kindUpdated {
 			return nil, err
-		}
-		if changedSince(st, written, known) {
-			out.Fields = conflictColumns(current, want)
-			if ol.l.opts.OnConflict != "overwrite" {
-				out.Kind, out.Code = kindSkipped, codeConflictKept
-				return nil, nil
-			}
-			out.Code = codeConflictOverwritten
 		}
 	}
 	if out.Kind != kindLoaded {
@@ -186,4 +189,22 @@ func (ol *objectLoad) applyDelta(ctx context.Context, tx pgx.Tx, ops *records.Tx
 		}
 	}
 	return warns, b.ids.Touch(ctx, tx, ids...)
+}
+
+// Pass two must see the new insert, while loaded_at stays the first load.
+func (b *rowBuilder) markReinserted(ctx context.Context, target string) error {
+	_, err := b.tx.Exec(ctx, `UPDATE sc_load.id_map SET run_id=$4
+		WHERE tenant_id=$1 AND source_org=$2 AND target_id=$3`, b.tenantID, b.ids.sourceOrg, target, b.ids.runID)
+	return err
+}
+
+func restoreTarget(ctx context.Context, ops *records.Tx, target string) error {
+	results, err := ops.Undelete(ctx, []string{target})
+	if err != nil {
+		return err
+	}
+	if !results[0].Success {
+		return results[0].Err
+	}
+	return nil
 }

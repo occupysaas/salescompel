@@ -69,6 +69,7 @@ type fileLoad struct {
 	l          *Loader
 	object     string
 	shape      *rowShape
+	delta      *deltaShape
 	special    map[string]int // lookup columns the step resolves itself
 	header     []string
 	urlCol     int // ContentUrl or -1
@@ -107,6 +108,9 @@ func (l *Loader) loadFileObject(ctx context.Context, cat metadata.Snapshot, obje
 	shape := newRowShape(o, header, nil)
 	fl := &fileLoad{l: l, object: object, shape: shape, special: map[string]int{}, header: header,
 		urlCol: colIndex(header, "ContentUrl"), docObject: docObject, checkpoint: checkpoint, counts: counts, canRead: map[string]bool{}}
+	if l.isDelta() {
+		fl.delta = newDeltaShape(o, header, false)
+	}
 	cols := shape.cols[:0]
 	for _, c := range shape.cols {
 		if ownLookups[c.Field.Name] {
@@ -285,6 +289,17 @@ func (fl *fileLoad) commit(ctx context.Context, rows []sourceRow, final bool) er
 	}
 	var counts StepCounts
 	err := l.records.Within(ctx, l.principal(), func(tx pgx.Tx, ops *records.Tx) error {
+		if l.delta.Rerun && len(rows) > 0 {
+			// Version sorting can put nonconsecutive CSV rows in this chunk.
+			numbers := make([]int64, len(rows))
+			for i, r := range rows {
+				numbers[i] = r.n
+			}
+			if err := fl.delta.readKept(tx.Query(ctx, keptRowsSQL+"row_no=ANY($5)",
+				l.run.Tenant, l.delta.BaseRun, fl.object, codeConflictKept, numbers)); err != nil {
+				return err
+			}
+		}
 		counts = fl.counts.clone()
 		outs := make([]Outcome, 0, len(rows))
 		b := &rowBuilder{tx: tx, ids: ids, shape: fl.shape, canRead: fl.canRead, actorID: l.actor.id, tenantID: l.run.Tenant}

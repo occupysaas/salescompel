@@ -31,7 +31,7 @@ func deltaInput(t *testing.T, base *bundle.Input, data, deleted map[string]strin
 	return bundleInput(t, m.Source, created.Add(time.Hour), d, data, deleted)
 }
 
-// bundleInput accepts object names or CSV filenames in each folder.
+// bundleInput accepts object names, CSV filenames and files/<sha256> bodies.
 func bundleInput(t *testing.T, src bundle.ManifestSource, created time.Time, delta *bundle.ManifestDelta, data, deleted map[string]string) *bundle.Input {
 	t.Helper()
 	w, err := bundle.NewWriter(t.TempDir(), src, created)
@@ -41,6 +41,12 @@ func bundleInput(t *testing.T, src bundle.ManifestSource, created time.Time, del
 	w.Update(func(m *bundle.Manifest) { m.Delta = delta })
 	for dir, files := range map[string]map[string]string{"data": data, "deleted": deleted} {
 		for name, csv := range files {
+			if hash, ok := strings.CutPrefix(name, "files/"); ok {
+				if got, _, err := w.AddFile(strings.NewReader(csv)); err != nil || got != hash {
+					t.Fatalf("add %s: got %s, %v", name, got, err)
+				}
+				continue
+			}
 			f, err := w.Create(dir + "/" + strings.TrimSuffix(name, ".csv") + ".csv")
 			if err != nil {
 				t.Fatal(err)
