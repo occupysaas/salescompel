@@ -35,7 +35,7 @@ No Salesforce org was involved; this plan documents SalesCompel itself.
 | ID | Gap |
 | --- | --- |
 | G50-01 | The clean-machine quickstart test by someone other than the docs' author (roadmap exit criterion) is pending. |
-| G50-02 | No image exists until `0.1.0` is released, and the GHCR package is private until the one-time step in `RELEASING.md`. Until then the quickstart uses the source build. |
+| G50-02 | The first image is `0.1.0-rc.1`. The GHCR package is private until the one-time step in `RELEASING.md`; until then the quickstart needs a source build. |
 | G50-03 | No rolling `main` image (maintainer, 2026-12-15: later). |
 
 ## Test map

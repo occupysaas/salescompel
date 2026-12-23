@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.1.0-rc.1]
+
+The first release candidate, for trying SalesCompel and testing its
+installation. Don't put data you can't lose in it.
+
 - **Client access.** Sign in with OAuth, query records with SOQL, and use the
   recycle bin, Bulk API 2.0 and Composite requests. See the supported
   [login flows](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-26-oauth-login.md),
