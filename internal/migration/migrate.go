@@ -339,6 +339,12 @@ func manifest() []change {
 	}
 	sum49 := sha256.Sum256(sql49)
 	m = append(m, change{Entry{49, "queued single email", hex.EncodeToString(sum49[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql49)); return err }})
+	sql50, err := sources.ReadFile("migrations/0050_query_indexes.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum50 := sha256.Sum256(sql50)
+	m = append(m, change{Entry{50, "query indexes", hex.EncodeToString(sum50[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql50)); return err }})
 	return m
 
 }
