@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -46,8 +46,9 @@ export async function startZeroauthy(options: {
       '-e', 'ZEROAUTHY_SERVER__TLS_CERT_FILE=/run/test/cert.pem', '-e', 'ZEROAUTHY_SERVER__TLS_KEY_FILE=/run/test/key.pem',
       '-e', 'ZEROAUTHY_STORAGE__DSN=memory://', '-e', 'ZEROAUTHY_SEED=/run/test/seed.yaml', '-e', 'ZEROAUTHY_EMAIL__DRIVER=log',
       ZEROAUTHY_IMAGE]);
+    const ca = readFileSync(options.cert);
     const deadline = Date.now() + 60000;
-    while (!await ready(options.port)) {
+    while (!await ready(options.port, ca)) {
       if (Date.now() > deadline) throw new Error('zeroauthy did not start:\n' + docker(['logs', '--tail', '20', options.name]));
       await new Promise(resolve => setTimeout(resolve, 250));
     }
@@ -58,8 +59,8 @@ export async function startZeroauthy(options: {
   }
 }
 
-const ready = (port: number) => new Promise<boolean>(resolve => {
-  const req = request({ host: '127.0.0.1', port, path: '/.well-known/openid-configuration', rejectUnauthorized: false, timeout: 5000 },
+const ready = (port: number, ca: Buffer) => new Promise<boolean>(resolve => {
+  const req = request({ host: '127.0.0.1', port, path: '/.well-known/openid-configuration', ca, timeout: 5000 },
     res => { res.resume(); resolve(res.statusCode === 200); });
   req.on('error', () => resolve(false));
   req.on('timeout', () => req.destroy());
