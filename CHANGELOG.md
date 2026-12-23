@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Sign in with zeroauthy** or another OpenID Connect provider, next to
+  passwords ([guide](docs/sign-in-providers.md)). Users have a Federation ID.
+
 ## [0.1.0-rc.1]
 
 The first release candidate, for trying SalesCompel and testing its

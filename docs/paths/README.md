@@ -159,7 +159,8 @@ except for items marked *independent*.
 | 122 Apex resource limits and isolation | X (independent) | 109 | [brief](plan-122-apex-isolation.md) | [#218](https://github.com/occupysaas/salescompel/issues/218) |
 | 123 Open-source Apex as acceptance workloads | X (independent) | 114 | [brief](plan-123-apex-acceptance-workloads.md) | [#219](https://github.com/occupysaas/salescompel/issues/219) |
 
-Plans 25–87 have merged, so a dependency on them is already met.
+Plans 25–87 and 124 (OpenID Connect sign-in) have merged, so a dependency on them
+is already met.
 
 Plans 51–59 are optional: the roadmap's "if ready, never waited for" items
 (§4), and Plans 56–59 close gaps recorded by merged plans. They merge whenever they are ready and never hold up the first release.

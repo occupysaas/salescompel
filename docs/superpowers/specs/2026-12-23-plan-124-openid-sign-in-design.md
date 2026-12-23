@@ -40,7 +40,7 @@ email address.
 
 ```sh
 salescompel auth-provider set --tenant acme --name authrizer \
-  --label Authrizer --issuer https://auth-sales.authrizer.com/ \
+  --label Authrizer --issuer https://sales-auth.authrizer.com/ \
   --client-id salescompel --match email
 salescompel auth-provider check --tenant acme --name authrizer
 salescompel auth-provider list|disable|enable|remove
@@ -127,7 +127,7 @@ A rehearsal tenant's cleanup covers the new table through its key to
 
 A pull request in `authrizer-website`, merged by Claude as agreed:
 
-- `seed.template.yaml`: a tenant `salescompel` on `auth-sales.${SITE_DOMAIN}`
+- `seed.template.yaml`: a tenant `salescompel` on `sales-auth.${SITE_DOMAIN}`
   with email codes, and a client `salescompel` whose only callback is
   `https://sales.${SITE_DOMAIN}/services/authcallback/authrizer`.
 - `.do/auth.yaml`: that domain, and the secret `SALESCOMPEL_CLIENT_SECRET`.
@@ -137,7 +137,7 @@ harmless: without a matching user they can't enter SalesCompel.
 
 **From the maintainer, before the merge:** the secret in the repository's
 settings, because the sign-in server doesn't start without it, and a DNS record
-for `auth-sales`.
+for `sales-auth`.
 
 ## Tests
 

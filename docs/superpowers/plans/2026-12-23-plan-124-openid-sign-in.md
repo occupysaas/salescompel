@@ -98,6 +98,6 @@ type Reason string // what a log may say; every error from Finish has one: Reaso
 
 ### Task 6: Turn it on for sales.authrizer.com
 
-- [ ] **Step 1:** Give the maintainer the command that makes `SALESCOMPEL_CLIENT_SECRET`, and the DNS record for `auth-sales`. Wait for both.
+- [ ] **Step 1:** Give the maintainer the command that makes `SALESCOMPEL_CLIENT_SECRET`, and the DNS record for `sales-auth`. Wait for both.
 - [ ] **Step 2:** Pull request in `authrizer-website` (seed, `.do/auth.yaml`, its deploy workflow, render test). Merge when green. Check that `authrizer.com`'s own sign-in still works and that the new discovery document answers.
 - [ ] **Step 3:** After the next release candidate is deployed: set the secret on the server, run `auth-provider set` and `check`, set a Federation ID on a made-up user, and sign in with a Mailinator address.

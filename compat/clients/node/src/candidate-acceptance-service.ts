@@ -53,6 +53,8 @@ export async function prepareCandidate(c: GateContext) {
     CANDIDATE_RUN_ID: c.runId,
     CANDIDATE_FIXTURE_JOURNAL: c.fixtureJournal,
     CANDIDATE_ACCEPTANCE: "1",
+    // The secret that the server and the browser test's sign-in provider share.
+    CANDIDATE_SIGN_IN_SECRET: randomBytes(24).toString("hex"),
     NODE_EXTRA_CA_CERTS: join(c.scratch, "cert.pem"),
     REQUESTS_CA_BUNDLE: join(c.scratch, "cert.pem"),
     SF_STATE_FOLDER: join(c.scratch, "sf"),
@@ -211,6 +213,10 @@ export async function startCandidate(
         SALESCOMPEL_BOUNCE_ADDRESS: ACCEPTANCE_BOUNCE_ADDRESS,
         SALESCOMPEL_BOUNCE_MAILBOX_URL: mailbox.stub.url,
         SALESCOMPEL_BOUNCE_MAILBOX_PASSWORD: mailbox.password,
+        // For the sign-in provider that the browser test starts (Plan 124); it
+        // answers with the run's own certificate.
+        SALESCOMPEL_AUTH_SECRET_ZEROAUTHY: c.env.CANDIDATE_SIGN_IN_SECRET,
+        SSL_CERT_FILE: join(c.scratch, "cert.pem"),
       },
     },
     c.processes,

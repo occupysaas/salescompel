@@ -203,7 +203,7 @@ func TestSafeHTTP(t *testing.T) {
 	}
 }
 
-func TestCheck(t *testing.T) {
+func TestCheckProvider(t *testing.T) {
 	p := oidctest.New(t)
 	if err := NewClient(nil).Check(t.Context(), config(p, "sub")); err != nil {
 		t.Fatal(err)
