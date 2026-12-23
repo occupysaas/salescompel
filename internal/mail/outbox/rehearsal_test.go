@@ -6,7 +6,7 @@ import "testing"
 func TestOutboxSkipsRehearsal(t *testing.T) {
 	f := newFixture(t)
 	rehearsal, real := f.tenant("a"), f.tenant("b")
-	held, sent := f.insert(rehearsal, row{}), f.insert(real, row{})
+	held, sent := f.insert(rehearsal, row{messageID: "<held@x>"}), f.insert(real, row{messageID: "<sent@x>"})
 	_, err := f.admin.Exec(t.Context(), "UPDATE public.tenants SET rehearsal=true WHERE id=$1", rehearsal)
 	must(t, err)
 	f.drain(f.worker("w"))
