@@ -245,7 +245,7 @@ func TestNoOutboxWrites(t *testing.T) {
 func TestLockBeforeDryRun(t *testing.T) {
 	tt := newTestTenant(t)
 	in, _ := writeCSVs(t, map[string]string{"Account.csv": "Id,Name\n" + sfID("001000000000Lk1") + ",Acme\n"})
-	unlock, err := lockTenant(tt.ctx, tt.pool, tt.tenant)
+	unlock, err := LockTenant(tt.ctx, tt.pool, tt.tenant)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestLockBeforeDryRun(t *testing.T) {
 	if n := tt.count("SELECT count(*) FROM sc_load.runs WHERE tenant_id=$1"); n != 0 {
 		t.Fatalf("%d runs after a refused dry run", n)
 	}
-	unlock, err = lockTenant(tt.ctx, tt.pool, tt.tenant)
+	unlock, err = LockTenant(tt.ctx, tt.pool, tt.tenant)
 	if err != nil {
 		t.Fatalf("lock kept after a refused dry run: %v", err)
 	}

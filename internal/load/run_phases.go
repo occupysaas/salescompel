@@ -71,7 +71,7 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 		res.Exit = 5
 		return res, ErrOtherRun
 	}
-	unlock, err := lockTenant(ctx, l.db, l.opts.Tenant)
+	unlock, err := LockTenant(ctx, l.db, l.opts.Tenant)
 	if err != nil {
 		return res, err
 	}

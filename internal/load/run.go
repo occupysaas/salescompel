@@ -76,9 +76,9 @@ func withTenant(ctx context.Context, db DB, tenant string, fn func(tx pgx.Tx) er
 	return tx.Commit(ctx)
 }
 
-// lockTenant takes the tenant's load lock on a dedicated connection, held
+// LockTenant takes the tenant's load lock on a dedicated connection, held
 // until the returned func runs (safe to call more than once).
-func lockTenant(ctx context.Context, db DB, tenant string) (func(), error) {
+func LockTenant(ctx context.Context, db DB, tenant string) (func(), error) {
 	conn, err := db.Acquire(ctx)
 	if err != nil {
 		return nil, err
@@ -119,7 +119,7 @@ func scanRun(row pgx.Row) (*Run, error) {
 // process holding the tenant's lock is ErrAlreadyRunning. On success the
 // caller holds the lock until it calls the returned func.
 func OpenRun(ctx context.Context, db DB, tenant, inputHash, sourceOrg, actingUser string, opts Options) (*Run, func(), error) {
-	unlock, err := lockTenant(ctx, db, tenant)
+	unlock, err := LockTenant(ctx, db, tenant)
 	if err != nil {
 		return nil, func() {}, err
 	}
@@ -205,7 +205,7 @@ func newRunID() (string, error) {
 // Abandon marks the tenant's unfinished run abandoned. Loaded records and
 // their ID map rows stay. It is ErrAlreadyRunning while a loader runs.
 func Abandon(ctx context.Context, db DB, tenant string) error {
-	unlock, err := lockTenant(ctx, db, tenant)
+	unlock, err := LockTenant(ctx, db, tenant)
 	if err != nil {
 		return err
 	}
