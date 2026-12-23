@@ -203,3 +203,40 @@ func TestDeleteRehearsalTenant(t *testing.T) {
 		}
 	}
 }
+
+// Without this order a delete only works while PostgreSQL happens to run the
+// cascades in a lucky one.
+func TestRestrictedTablesChildrenFirst(t *testing.T) {
+	s := testStore(t)
+	tx, err := s.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(t.Context())
+	order, err := restrictedTables(t.Context(), tx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	place := map[string]int{}
+	for i, table := range order {
+		place[table] = i + 1
+	}
+	if len(place) != len(order) {
+		t.Fatalf("a table is listed twice: %v", order)
+	}
+	rows, err := tx.Query(t.Context(), "SELECT conrelid::regclass::text,confrelid::regclass::text FROM pg_constraint WHERE contype='f' AND confdeltype='r'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var child, parent string
+	n := 0
+	if _, err := pgx.ForEachRow(rows, []any{&child, &parent}, func() error {
+		n++
+		if place[child] == 0 || place[parent] != 0 && place[parent] < place[child] {
+			t.Errorf("%s must be deleted before %s: %v", child, parent, order)
+		}
+		return nil
+	}); err != nil || n == 0 {
+		t.Fatal(n, err)
+	}
+}
