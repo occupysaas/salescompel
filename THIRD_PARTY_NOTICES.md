@@ -31,6 +31,10 @@ versions are in `web/package-lock.json`:
 | `vue-i18n` | 11.1.12 | MIT |
 | `pinia` | 3.0.4 | MIT |
 
+The app also ships the Glacial Indifference fonts, copyright 2019 Alfredo Marco
+Pradil, under the SIL Open Font License 1.1
+(`web/src/assets/fonts/OFL.txt`).
+
 ## Build and test tooling
 
 The other npm packages and the Python packages are build and test tooling. Their
@@ -38,4 +42,7 @@ versions are in their lockfiles and their licence texts are in the installed
 packages.
 
 No upstream source is copied or modified in this repository, apart from the
-fixture above. The original licence texts are in each module or package.
+fixture above and the fonts. The archives hold the licence texts of everything
+they ship in `licenses/`, and the image in `/usr/share/doc/salescompel/licenses/`.
+The build collects them with `scripts/go-licenses.sh` and
+`web/scripts/licenses.mjs`.

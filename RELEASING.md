@@ -118,8 +118,8 @@ docker build --build-arg VERSION=0.0.0-dev -t salescompel:dev .
 docker run --rm salescompel:dev version
 ```
 
-Each archive contains the binary, web assets, notices, README and
-changelog. Choose Linux amd64, Linux arm64 or macOS arm64.
+Each archive contains the binary, web assets, notices, licence texts, README
+and changelog. Choose Linux amd64, Linux arm64 or macOS arm64.
 
 ## Upgrade and rollback
 

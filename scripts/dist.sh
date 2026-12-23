@@ -27,6 +27,9 @@ for platform in linux/amd64 linux/arm64 darwin/arm64; do
     -o "$dir/salescompel" ./cmd/salescompel
   cp -R web/dist "$dir/web/"
   cp LICENSE NOTICE THIRD_PARTY_NOTICES.md README.md CHANGELOG.md "$dir/"
+  mkdir "$dir/licenses"
+  GOOS="$os" GOARCH="$arch" scripts/go-licenses.sh > "$dir/licenses/go.txt"
+  node web/scripts/licenses.mjs > "$dir/licenses/web.txt"
   find "$dir" -type f -exec chmod 644 {} +
   find "$dir" -type d -exec chmod 755 {} +
   chmod 755 "$dir/salescompel"
