@@ -36,6 +36,7 @@ type Reason string
 const (
 	ReasonConfig       Reason = "the provider's settings are incomplete"
 	ReasonDiscovery    Reason = "the provider's settings could not be read"
+	ReasonClient       Reason = "the provider did not accept the client ID or secret"
 	ReasonExchange     Reason = "the provider did not accept the code"
 	ReasonNoToken      Reason = "the provider sent no ID token"
 	ReasonToken        Reason = "the ID token is not valid"
@@ -140,8 +141,9 @@ func (p provider) oauth(cfg Config) (*oauth2.Config, error) {
 		return nil, &failure{ReasonDiscovery, err}
 	}
 	endpoint := p.Endpoint()
-	// Named here because the library otherwise tries both, and the second
-	// try sends a used code. A provider that names no method takes Basic.
+	// Named here because the library otherwise tries again after any error,
+	// also with a used code. A provider that names no method takes Basic;
+	// Finish tries the form when the client is refused.
 	endpoint.AuthStyle = oauth2.AuthStyleInHeader
 	if len(more.Methods) > 0 && !slices.Contains(more.Methods, "client_secret_basic") {
 		endpoint.AuthStyle = oauth2.AuthStyleInParams

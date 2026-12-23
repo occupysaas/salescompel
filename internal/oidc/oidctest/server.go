@@ -33,6 +33,9 @@ type Server struct {
 
 	// Claims are added to every ID token, over the defaults.
 	Claims map[string]any
+	// SecretInForm makes the client send its secret in the form, and refuses
+	// it in the header. Discovery names both, as Auth0 and zeroauthy do.
+	SecretInForm bool
 	// Edit changes the finished claims of an ID token.
 	Edit func(claims map[string]any)
 	// Token replaces the signed ID token; "" leaves it out.
@@ -147,7 +150,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/.well-known/openid-configuration":
 		answer(200, map[string]any{"issuer": s.Issuer, "authorization_endpoint": s.URL + "/authorize", "token_endpoint": s.URL + "/token",
-			"jwks_uri": s.URL + "/keys", "id_token_signing_alg_values_supported": []string{"RS256", "HS256", "none"}})
+			"jwks_uri": s.URL + "/keys", "token_endpoint_auth_methods_supported": []string{"client_secret_basic", "client_secret_post"}, "id_token_signing_alg_values_supported": []string{"RS256", "HS256", "none"}})
 	case "/keys":
 		s.mu.Lock()
 		s.keyReads++
@@ -155,7 +158,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		answer(200, jose.JSONWebKeySet{Keys: []jose.JSONWebKey{public}})
 	case "/token":
-		id, secret, _ := r.BasicAuth()
+		id, secret, header := r.BasicAuth()
+		if s.SecretInForm && !header {
+			id, secret = r.PostFormValue("client_id"), r.PostFormValue("client_secret")
+		}
+		if id != ClientID || secret != Secret || header == s.SecretInForm {
+			answer(401, map[string]string{"error": "invalid_client"})
+			return
+		}
 		code := r.FormValue("code")
 		s.mu.Lock()
 		g, known := s.grants[code]
@@ -163,10 +173,6 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		key := s.key
 		s.mu.Unlock()
 		sum := sha256.Sum256([]byte(r.FormValue("code_verifier")))
-		if id != ClientID || secret != Secret {
-			answer(401, map[string]string{"error": "invalid_client"})
-			return
-		}
 		if !known || r.FormValue("redirect_uri") != g.redirect || base64.RawURLEncoding.EncodeToString(sum[:]) != g.challenge {
 			answer(400, map[string]string{"error": "invalid_grant"})
 			return

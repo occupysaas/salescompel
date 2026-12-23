@@ -112,7 +112,22 @@ func TestFinishExchangeRefused(t *testing.T) {
 	cfg.Secret = "wrong-secret-value"
 	to, pending, _ = c.Start(t.Context(), cfg)
 	_, err = c.Finish(t.Context(), cfg, pending, p.Approve(t, to).Query().Get("code"))
-	if ReasonOf(err) != ReasonExchange || strings.Contains(err.Error(), cfg.Secret) {
+	if ReasonOf(err) != ReasonClient || strings.Contains(err.Error(), cfg.Secret) {
+		t.Fatalf("wrong secret: %v", err)
+	}
+}
+
+// Discovery names every way to send the secret that a provider knows, but
+// one client may take only one of them.
+func TestFinishSecretInForm(t *testing.T) {
+	p := oidctest.New(t)
+	p.SecretInForm = true
+	cfg, c := config(p, "sub"), NewClient(nil)
+	if who, err := signIn(t, c, p, cfg); err != nil || who != "ada" {
+		t.Fatal(who, err)
+	}
+	cfg.Secret = "wrong-secret-value"
+	if _, err := signIn(t, c, p, cfg); ReasonOf(err) != ReasonClient {
 		t.Fatalf("wrong secret: %v", err)
 	}
 }

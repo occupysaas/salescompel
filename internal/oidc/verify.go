@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"net/http"
 
 	upstream "github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
@@ -27,7 +28,20 @@ func (c *Client) Finish(ctx context.Context, cfg Config, pending Pending, code s
 	if err != nil {
 		return "", err
 	}
-	token, err := o.Exchange(context.WithValue(ctx, oauth2.HTTPClient, c.http), code, oauth2.VerifierOption(pending.Verifier))
+	exchange := func() (*oauth2.Token, error) {
+		return o.Exchange(context.WithValue(ctx, oauth2.HTTPClient, c.http), code, oauth2.VerifierOption(pending.Verifier))
+	}
+	token, err := exchange()
+	// Discovery says what the provider can do, not what this client is set
+	// to: Auth0 and zeroauthy name Basic, and by default refuse it. A refused
+	// client has not used the code.
+	if clientRefused(err) && o.Endpoint.AuthStyle == oauth2.AuthStyleInHeader {
+		o.Endpoint.AuthStyle = oauth2.AuthStyleInParams
+		token, err = exchange()
+	}
+	if clientRefused(err) {
+		return "", &failure{ReasonClient, err}
+	}
 	if err != nil {
 		return "", &failure{ReasonExchange, err}
 	}
@@ -69,4 +83,9 @@ func (c *Client) Finish(ctx context.Context, cfg Config, pending Pending, code s
 		return "", &failure{ReasonNoMatchValue, nil}
 	}
 	return who, nil
+}
+
+func clientRefused(err error) bool {
+	var refused *oauth2.RetrieveError
+	return errors.As(err, &refused) && refused.Response != nil && refused.Response.StatusCode == http.StatusUnauthorized
 }
