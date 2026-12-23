@@ -58,14 +58,14 @@ milestone has a recorded exit-gate pass yet.
 | M2 — Platform walking slice | Walking slice accepted; milestone open | Remaining milestone dependencies and exclusions |
 | M3 — Protocol and query fidelity | Early implementation | REST/query semantics, external IDs, SOAP, Bulk and identity |
 | M4 — Metadata and security | Bounded slices implemented | Dynamic schema, deployment, permissions and sharing |
-| M5 — Migration | Extraction, dry run, data load, deltas, reconciliation and export merged | Cutover rehearsal and wider certification |
+| M5 — Migration | Extraction, dry run, data load, deltas, reconciliation, export and cutover rehearsal merged | Wider certification |
 | M6 — Sales workflows and UI | Live app with the core sales objects, email, forecasts, territories and reports | Remaining gaps and localized acceptance |
 | M7 — Automation and customization | Formulas, rules, flows, processes and approvals run in part | Remaining flow features, Apex and imported component runtimes |
 | M8 — Integrations and events | Contract outlines | Integration APIs, event delivery and reconnect/retry behavior |
 | M9 — Production certification | Not reached | Migration rehearsals, security, performance, recovery and cutover |
 | M10 — Wider Salesforce coverage | Scope-dependent | Separate inventories and certification for additional clouds/profiles |
 
-Plans 25–84, 86 and 87 have merged, including the release plans 48–50. Before
+Plans 25–87 have merged, including the release plans 48–50. Before
 `0.1.0`, someone other than the docs' author still has to follow the quickstart
 on a clean machine
 ([G50-01](docs/compat/plan-50-first-run-docs.md)). The
