@@ -74,27 +74,8 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 	}
 	rows.Close()
 	resolvePolymorphic(out.Objects)
-	for i := range out.Objects {
-		o := &out.Objects[i]
-		r, e := tx.Query(ctx, "SELECT id,api_name,physical_column FROM sc_catalog.fields WHERE tenant_id=$1 AND object_id=$2", tenant, o.ID)
-		if e != nil {
-			return out, e
-		}
-		for r.Next() {
-			var id, name, col string
-			r.Scan(&id, &name, &col)
-			for j := range o.Fields {
-				if o.Fields[j].Name == name {
-					o.Fields[j].Column = col
-					o.Fields[j].ID = id
-				}
-			}
-		}
-		e = r.Err()
-		r.Close()
-		if e != nil {
-			return out, e
-		}
+	if e = loadColumns(ctx, tx, &out); e != nil {
+		return out, e
 	}
 	if e = loadCurrencies(ctx, tx, &out); e != nil {
 		return out, e
@@ -130,4 +111,37 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 	indexRollups(&out)
 	addFlowViews(&out)
 	return out, nil
+}
+
+// loadColumns gives each field its ID and physical column. It reads them in
+// one query: every request loads the catalog, and a tenant has many objects.
+func loadColumns(ctx context.Context, tx pgx.Tx, out *Snapshot) error {
+	rows, e := tx.Query(ctx, "SELECT object_id,api_name,id,physical_column FROM sc_catalog.fields WHERE tenant_id=$1", out.Tenant)
+	if e != nil {
+		return e
+	}
+	defer rows.Close()
+	type key struct{ object, name string }
+	type stored struct{ id, column string }
+	columns := map[key]stored{}
+	for rows.Next() {
+		var k key
+		var v stored
+		if e = rows.Scan(&k.object, &k.name, &v.id, &v.column); e != nil {
+			return e
+		}
+		columns[k] = v
+	}
+	if e = rows.Err(); e != nil {
+		return e
+	}
+	for i := range out.Objects {
+		o := &out.Objects[i]
+		for j := range o.Fields {
+			if v, ok := columns[key{o.ID, o.Fields[j].Name}]; ok {
+				o.Fields[j].ID, o.Fields[j].Column = v.id, v.column
+			}
+		}
+	}
+	return nil
 }
