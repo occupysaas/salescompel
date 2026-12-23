@@ -275,6 +275,15 @@ func (l *Loader) writeReports(ctx context.Context) (Report, error) {
 	return r, WriteReports(l.opts.Out, r, RunOutcomes(ctx, l.db, l.run))
 }
 
+// committed reports a committed part of object: to Options.Observe, and as a
+// progress line.
+func (l *Loader) committed(phase, object, line string) {
+	if l.opts.Observe != nil {
+		l.opts.Observe(phase, object)
+	}
+	l.progress(line)
+}
+
 func (l *Loader) progress(s string) {
 	if l.opts.Progress != nil {
 		fmt.Fprint(l.opts.Progress, s)

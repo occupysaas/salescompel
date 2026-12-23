@@ -320,8 +320,8 @@ func (fl *fileLoad) commit(ctx context.Context, rows []sourceRow, final bool) er
 		return err
 	}
 	fl.counts, fl.checkpoint = counts, checkpoint
-	if len(rows) > 0 && l.opts.Progress != nil {
-		fmt.Fprintf(l.opts.Progress, "files %s pass %d: %d rows committed\n", fl.object, filesPass, checkpoint)
+	if len(rows) > 0 {
+		l.committed("files", fl.object, fmt.Sprintf("files %s pass %d: %d rows committed\n", fl.object, filesPass, checkpoint))
 	}
 	return nil
 }

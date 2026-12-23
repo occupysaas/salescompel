@@ -143,7 +143,7 @@ func (s *deleteStep) stream(ctx context.Context, files map[string]*bundle.Object
 			return err
 		}
 		if len(rows) > 0 {
-			l.progress(fmt.Sprintf("deletions %s: %d rows committed\n", name, s.checkpoint))
+			l.committed("deletions", name, fmt.Sprintf("deletions %s: %d rows committed\n", name, s.checkpoint))
 		}
 		return nil
 	})

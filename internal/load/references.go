@@ -131,8 +131,8 @@ func (rl *refLoad) commit(ctx context.Context, rows []sourceRow, final bool) err
 		return err
 	}
 	rl.counts, rl.checkpoint = counts, checkpoint
-	if len(rows) > 0 && l.opts.Progress != nil {
-		fmt.Fprintf(l.opts.Progress, "references %s pass %d: %d rows committed\n", rl.object, referencesPass, checkpoint)
+	if len(rows) > 0 {
+		l.committed("references", rl.object, fmt.Sprintf("references %s pass %d: %d rows committed\n", rl.object, referencesPass, checkpoint))
 	}
 	return nil
 }

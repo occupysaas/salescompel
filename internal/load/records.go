@@ -239,8 +239,8 @@ func (ol *objectLoad) commit(ctx context.Context, rows []sourceRow, final bool) 
 		return err
 	}
 	ol.counts, ol.checkpoint = counts, checkpoint
-	if len(rows) > 0 && l.opts.Progress != nil {
-		fmt.Fprintf(l.opts.Progress, "records %s pass %d: %d rows committed\n", ol.step.Object, 1, checkpoint)
+	if len(rows) > 0 {
+		l.committed("records", ol.step.Object, fmt.Sprintf("records %s pass %d: %d rows committed\n", ol.step.Object, 1, checkpoint))
 	}
 	return nil
 }

@@ -25,6 +25,8 @@ type Options struct {
 	AcceptBlockers, SkipMetadata, ValidationRules bool
 	Chunk                                         int
 	Progress                                      io.Writer
+	// Observe, when set, is told of each committed part of an object.
+	Observe func(phase, object string)
 	// Version and Commit stamp the dry-run report the load writes.
 	Version, Commit string
 	Limits          bundle.Limits
