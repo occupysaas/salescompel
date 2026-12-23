@@ -6,6 +6,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log"
+	"os"
 	"slices"
 	"text/tabwriter"
 
@@ -75,4 +77,24 @@ func authProviderCommand(ctx context.Context, s *platform.Store, args []string, 
 	}
 	_, e = fmt.Fprintln(out, "The provider answers and publishes its keys. Only a sign-in can test the client ID, the secret and the callback address.")
 	return e
+}
+
+// authSecret reads a provider's client secret from the environment.
+func authSecret(name string) string { return os.Getenv(platform.SecretVariable(name)) }
+
+// logAuthProviders says at start-up which providers are on, and which lack
+// their secret. A problem here stops neither the server nor passwords.
+func logAuthProviders(ctx context.Context, s *platform.Store) {
+	list, e := s.ActiveAuthProviders(ctx)
+	if e != nil {
+		log.Print("sign-in providers could not be read")
+		return
+	}
+	for _, p := range list {
+		if authSecret(p.Name) == "" {
+			log.Printf("sign-in provider %s: off, %s is not set", p.Name, platform.SecretVariable(p.Name))
+		} else {
+			log.Printf("sign-in provider %s: on", p.Name)
+		}
+	}
 }

@@ -1,6 +1,9 @@
 package platform
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 // servePreAuth serves the routes that need no bearer token: the web app's
 // session, the OAuth endpoints and discovery. It reports whether it
@@ -23,6 +26,9 @@ func servePreAuth(s *Store, o Options, w http.ResponseWriter, r *http.Request, r
 			oauth = handleRevoke
 		case "/services/oauth2/introspect":
 			oauth = handleIntrospect
+		}
+		if strings.HasPrefix(requestPath, AuthCallbackPath) {
+			oauth = handleAuthCallback
 		}
 		if oauth != nil {
 			ctx, cancel := timeBound(r)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"salescompel/internal/oidc/oidctest"
+	"salescompel/internal/platform"
 )
 
 func TestAuthProviderCommand(t *testing.T) {
@@ -42,6 +44,21 @@ func TestAuthProviderCommand(t *testing.T) {
 	}
 	if out, e = call("check", "--tenant", tenant, "--name", name); e != nil || !strings.Contains(out, "secret") {
 		t.Fatal(out, e)
+	}
+	s, e := platform.OpenOperator(t.Context(), os.Getenv("MIGRATION_DATABASE_URL"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	var lines bytes.Buffer
+	log.SetOutput(&lines)
+	defer log.SetOutput(os.Stderr)
+	logAuthProviders(t.Context(), s)
+	t.Setenv(variable, "")
+	logAuthProviders(t.Context(), s)
+	t.Setenv(variable, oidctest.Secret)
+	if got := lines.String(); !strings.Contains(got, name+": on") || !strings.Contains(got, name+": off, "+variable+" is not set") || strings.Contains(got, oidctest.Secret) {
+		t.Fatal(got)
 	}
 	idp.Issuer = idp.URL + "/"
 	if out, e = call("check", "--tenant", tenant, "--name", name); e == nil || !strings.Contains(e.Error(), idp.URL+"/") {
