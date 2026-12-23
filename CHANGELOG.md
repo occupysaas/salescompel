@@ -4,6 +4,9 @@
 
 - **Sign in with zeroauthy** or another OpenID Connect provider, next to
   passwords ([guide](docs/sign-in-providers.md)). Users have a Federation ID.
+- **Sidebar.** It shows only pages that exist. Home, List emails, Flows,
+  Workflow rules and Assignment rules are now linked, and the "Planned"
+  entries are gone. Objects you can't query are left out.
 
 ## [0.1.0-rc.1]
 

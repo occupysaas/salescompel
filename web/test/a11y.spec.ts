@@ -50,7 +50,7 @@ for (const theme of ['light', 'dark']) for (const language of ['en_US', 'iw']) {
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
       await expect(page.locator('html')).toHaveAttribute('dir', language === 'iw' ? 'rtl' : 'ltr');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      // Include expanded navigation so duplicate links and planned destinations are scanned.
+      // Include expanded navigation so duplicate links are scanned.
       // With a modal open the navigation is inert behind it, so the scan covers the open dialog instead.
       if (modals.has(name)) await expect(page.getByRole('dialog').last()).toBeVisible();
       else for (const button of await page.locator('.p-nav-group').all()) {

@@ -251,7 +251,7 @@ awaiting that run.
   [ConvertedLeadBanner.vue](../../web/src/records/ConvertedLeadBanner.vue).
   Labels are localized in the five `locales/messages` catalogs. Evidence:
   [navigation.test.ts](../../web/test/navigation.test.ts),
-  `live destinations follow the queryable catalog without changing the inventory`;
+  `every sidebar entry opens a page`;
   [lead-path.test.ts](../../web/test/lead-path.test.ts),
   `Lead steps exclude inactive and converted statuses, sort and use API labels`;
   [lead-record-state.test.ts](../../web/test/lead-record-state.test.ts),
