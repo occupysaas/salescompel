@@ -373,6 +373,8 @@ These commands also use the operator URL (`MIGRATION_DATABASE_URL`):
 | Command | What it does |
 | --- | --- |
 | `user create`, `user set-password`, `user deactivate` | Manage users. They read `SALESCOMPEL_USERNAME` and, except `deactivate`, `SALESCOMPEL_PASSWORD` |
+| `auth-provider` | Lets people sign in with zeroauthy or another OpenID Connect provider ([guide](sign-in-providers.md)) |
+| `user set-federation-id` | Links a user to their account at an identity provider. Reads `SALESCOMPEL_USERNAME` and `SALESCOMPEL_FEDERATION_ID`; an empty ID removes the link |
 | `oauth-app create`, `rotate-secret`, `disable` | Manage OAuth clients ([guide](compat/plan-26-oauth-login.md)) |
 | `org set` | Sets an organization's defaults and daily allowances, below |
 | `currency enable` | Turns on multiple currencies ([record](compat/plan-54-multi-currency.md)) |

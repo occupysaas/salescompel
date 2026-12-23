@@ -13,7 +13,8 @@ export function limitResponses(path: string): Record<string, string> {
     return {};
   if (
     path === "/services/oauth2/authorize" ||
-    path === "/candidate/session/callback"
+    path === "/candidate/session/callback" ||
+    path === "/services/authcallback/{name}"
   )
     return { "429": "OAuthTooManyRequestsPage" };
   if (path === "/candidate/session/token")

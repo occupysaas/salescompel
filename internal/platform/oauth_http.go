@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"salescompel/internal/mail"
+	"salescompel/internal/oidc"
 	"salescompel/internal/ratelimit"
 )
 
@@ -38,7 +39,11 @@ type Options struct {
 	Mailer mail.Sender
 	// BounceMailbox says that the operator set up a mailbox for bounces.
 	BounceMailbox bool
-	throttleLog   *ratelimit.Limiter
+	// OIDC talks to the sign-in providers (Plan 124); nil turns them off.
+	OIDC *oidc.Client
+	// AuthSecret is the client secret of the named provider, "" without one.
+	AuthSecret  func(name string) string
+	throttleLog *ratelimit.Limiter
 	// forwardedIgnored guards the one log line of logForwardedIgnored.
 	forwardedIgnored *sync.Once
 }

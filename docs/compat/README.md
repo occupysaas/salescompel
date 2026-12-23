@@ -348,7 +348,7 @@ unobserved status.
 shell, OAuth browser sessions and cookie contract, version-1 layout body and
 operator CLI, caller-filtered `describe/layouts` subset, decisions and gaps.
 Plan 13's interactive visual acceptance remains
-pending maintainer review. SSO is a separate follow-up plan.
+pending maintainer review. OpenID Connect sign-in followed in Plan 124.
 
 ## Record lifecycle (Plan 30)
 
@@ -372,3 +372,9 @@ the daily Bulk limits; Plan 48 refuses new jobs over them. Plan 32 passed CI acc
 [Plan 85](plan-85-cutover-rehearsal.md) records decisions D85-01 to D85-11,
 gaps G85-01 to G85-06 and the test map of `salescompel cutover rehearse` and
 `cutover cleanup`. The [guide](../migration/cutover.md) is for operators.
+
+## OpenID Connect sign-in (Plan 124)
+
+[Plan 124](plan-124-openid-sign-in.md) records how the trial org treats
+`User.FederationIdentifier`, decisions D124-01 to D124-09 and gaps G124-01 to
+G124-07. The [guide](../sign-in-providers.md) is for operators.

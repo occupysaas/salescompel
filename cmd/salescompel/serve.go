@@ -19,6 +19,7 @@ import (
 	"salescompel/internal/mail"
 	"salescompel/internal/mail/bounce"
 	"salescompel/internal/mail/pop3"
+	"salescompel/internal/oidc"
 	"salescompel/internal/platform"
 	"salescompel/internal/ratelimit"
 )
@@ -207,6 +208,9 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 	opts.Mailer = mailer
 	s.SetBounceBase(bounces)
 	opts.BounceMailbox = mailbox != nil
+	opts.OIDC = oidc.NewClient(nil)
+	opts.AuthSecret = authSecret
+	logAuthProviders(done, s)
 	server := &http.Server{Addr: f.addr, Handler: platform.NewHandlerWithOptions(s, f.assets, opts), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
 	// Join every started pool, including when opening the next pool fails.
 	workers, stopWorkers := context.WithCancel(done)

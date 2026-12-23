@@ -125,6 +125,7 @@ export const expected = [
   ["/candidate/session/start", "get", "candidateSessionStart"],
   ["/candidate/session/callback", "get", "candidateSessionCallback"],
   ["/candidate/session/token", "post", "candidateSessionToken"],
+  ["/services/authcallback/{name}", "get", "candidateSignInCallback"],
   ["/candidate/session/logout", "post", "candidateSessionLogout"],
   ["/services/Soap/m/65.0", "post", "candidateMetadataSoap"],
   [

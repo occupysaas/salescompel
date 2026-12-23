@@ -29,6 +29,7 @@ query goes from `platform` through `records` to `soql`.
 
 | Package | Contents |
 |---|---|
+| `internal/oidc` | Signs people in with an OpenID Connect provider: sends them there and checks the ID token that comes back. Its `oidctest` is a made-up provider for tests |
 | `internal/platform` | The HTTP API (REST, Composite, Bulk, SOAP, OAuth, setup and web app routes), the store behind it, and the bulk, metadata, mail, bounce and scheduler workers |
 | `internal/migration` | Database migrations, numbered and forward-only. The SQL is in `migrations/` |
 | `internal/migration/legacy` | Frozen rules for adopting databases from schema versions 1 to 3 |

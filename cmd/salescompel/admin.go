@@ -94,6 +94,13 @@ func adminCommand(ctx context.Context, s *platform.Store, args []string, out io.
 			return e
 		case "set-password":
 			return s.SetPassword(ctx, name, os.Getenv("SALESCOMPEL_PASSWORD"))
+		case "set-federation-id":
+			// Empty takes the ID away, so an unset variable must not.
+			id, set := os.LookupEnv("SALESCOMPEL_FEDERATION_ID")
+			if !set {
+				return errors.New("SALESCOMPEL_FEDERATION_ID must be set; empty removes the ID")
+			}
+			return s.SetFederationID(ctx, name, id)
 		case "deactivate":
 			return s.DeactivateUser(ctx, name)
 		default:

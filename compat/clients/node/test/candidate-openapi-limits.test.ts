@@ -32,6 +32,7 @@ test("the limit responses follow from the path", () => {
     [token, { "429": "OAuthTooManyRequests" }],
     ["/services/oauth2/authorize", { "429": "OAuthTooManyRequestsPage" }],
     ["/candidate/session/callback", { "429": "OAuthTooManyRequestsPage" }],
+    ["/services/authcallback/{name}", { "429": "OAuthTooManyRequestsPage" }],
     [
       "/candidate/session/token",
       { "429": "SessionTooManyRequests", "503": "SessionUnavailable" },

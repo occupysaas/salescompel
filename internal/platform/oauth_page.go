@@ -122,9 +122,13 @@ type oauthPageData struct {
 	M                         map[string]string
 	Lang, Dir, App, ID, Error string
 	Scopes                    []string
+	Providers                 []providerButton
+	Next                      string // where a finished sign-in goes on
 }
 
-func renderOAuthPage(w http.ResponseWriter, r *http.Request, status int, app, id, scope, errKey string) {
+type providerButton struct{ Name, Text string }
+
+func renderOAuthPage(w http.ResponseWriter, r *http.Request, status int, app, id, scope, errKey string, providers ...AuthProvider) {
 	m, lang, dir := oauthMessages(r.Header.Get("Accept-Language"))
 	d := oauthPageData{M: m, Lang: lang, Dir: dir, App: app, ID: id}
 	if errKey != "" {
@@ -133,27 +137,49 @@ func renderOAuthPage(w http.ResponseWriter, r *http.Request, status int, app, id
 	for _, s := range strings.Fields(scope) {
 		d.Scopes = append(d.Scopes, m["oauth.scope."+s])
 	}
+	for _, p := range providers {
+		d.Providers = append(d.Providers, providerButton{p.Name, strings.ReplaceAll(m["oauth.provider"], "{provider}", p.Label)})
+	}
+	writeOAuthPage(w, status, d)
+}
+
+// renderSignedIn is the page between a provider's answer and the web app.
+func renderSignedIn(w http.ResponseWriter, r *http.Request, next string) {
+	m, lang, dir := oauthMessages(r.Header.Get("Accept-Language"))
+	writeOAuthPage(w, 200, oauthPageData{M: m, Lang: lang, Dir: dir, Next: next})
+}
+
+func writeOAuthPage(w http.ResponseWriter, status int, d oauthPageData) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Language", lang)
+	w.Header().Set("Content-Language", d.Lang)
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.WriteHeader(status)
 	_ = oauthPageTemplate.Execute(w, d)
 }
-func oauthRedirect(w http.ResponseWriter, r *http.Request, in AuthRequest, key, value string) {
+
+// oauthTarget is the application's address with the answer to its request.
+func oauthTarget(in AuthRequest, key, value string) (string, error) {
 	u, e := url.Parse(in.RedirectURI)
 	if e != nil {
-		renderOAuthPage(w, r, 400, "", "", "", "oauth.invalid")
-		return
+		return "", e
 	}
 	q := u.Query()
 	q.Set(key, value)
 	q.Set("state", in.State)
 	u.RawQuery = q.Encode()
+	return u.String(), nil
+}
+func oauthRedirect(w http.ResponseWriter, r *http.Request, in AuthRequest, key, value string) {
+	to, e := oauthTarget(in, key, value)
+	if e != nil {
+		renderOAuthPage(w, r, 400, "", "", "", "oauth.invalid")
+		return
+	}
 	status := 302
 	if r.Method == "POST" {
 		status = 303
 	}
-	http.Redirect(w, r, u.String(), status)
+	http.Redirect(w, r, to, status)
 }
 func handleAuthorizeCSS(_ *Store, _ Options, w http.ResponseWriter, r *http.Request) {
 	if !method(w, r, "GET", "HEAD") {
@@ -198,6 +224,10 @@ func handleAuthorize(s *Store, o Options, w http.ResponseWriter, r *http.Request
 			fail()
 			return
 		}
+		if v.Has("provider") {
+			startProvider(s, o, w, r, app, in, v.Get("request_id"), v.Get("provider"))
+			return
+		}
 		if v.Get("decision") == "deny" {
 			if s.DeleteAuthRequest(r.Context(), v.Get("request_id")) != nil {
 				fail()
@@ -212,7 +242,7 @@ func handleAuthorize(s *Store, o Options, w http.ResponseWriter, r *http.Request
 		}
 		u, e := s.VerifyLogin(r.Context(), v.Get("username"), v.Get("password"), o.now())
 		if e != nil || (app.Tenant != "" && u.Tenant != app.Tenant) {
-			renderOAuthPage(w, r, 200, app.Name, v.Get("request_id"), in.Scope, "oauth.failure")
+			renderOAuthPage(w, r, 200, app.Name, v.Get("request_id"), in.Scope, "oauth.failure", o.signInProviders(r.Context(), s, app)...)
 			return
 		}
 		// Claim the pending request atomically. Losing concurrent POSTs cannot issue a code.
@@ -301,5 +331,5 @@ func handleAuthorize(s *Store, o Options, w http.ResponseWriter, r *http.Request
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: authCookie, Value: binding, Path: "/services/oauth2/authorize", MaxAge: 600, HttpOnly: true, Secure: strings.HasPrefix(o.PublicURL, "https://"), SameSite: http.SameSiteStrictMode})
-	renderOAuthPage(w, r, 200, app.Name, id, in.Scope, "")
+	renderOAuthPage(w, r, 200, app.Name, id, in.Scope, "", o.signInProviders(r.Context(), s, app)...)
 }

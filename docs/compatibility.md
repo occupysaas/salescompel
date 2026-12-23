@@ -43,8 +43,9 @@ report names every blocker for your data and metadata.
   (G43-01, G32-16, G32-28; records
   [43](compat/plan-43-reports-dashboards.md) and
   [32](compat/plan-32-bulk-api.md)).
-- **Single sign-on.** SAML and OpenID Connect sign-in (G36-14,
-  [record](compat/plan-36-application-shell.md)).
+- **SAML single sign-on** (G124-03,
+  [record](compat/plan-124-openid-sign-in.md)). OpenID Connect sign-in
+  [works](sign-in-providers.md).
 - **Email beyond list email.** Open and click tracking, unsubscribe pages,
   campaign email, scheduled lists and the `ListEmail` objects (G52-03,
   [record](compat/plan-52-activity-email.md); G80-11, G80-13, G80-17,

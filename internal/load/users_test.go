@@ -380,3 +380,27 @@ func TestRenamedRoleAndGroupNotRecreated(t *testing.T) {
 		t.Fatalf("groups %d, %d before: a renamed group was created again", n, groups)
 	}
 }
+
+// Plan 124: a created user keeps the source's Federation ID. One that is
+// taken, also in another case, is left out and counted.
+func TestLoadUsersFederationID(t *testing.T) {
+	tt := newTestTenant(t)
+	tt.exec("UPDATE sc_setup.users SET federation_identifier='Taken@example.invalid' WHERE tenant_id=$1 AND id=$2", tt.tenant, tt.admin)
+	ids := []string{sfID("005000000000Fe1"), sfID("005000000000Fe2"), sfID("005000000000Fe3"), sfID("005000000000Fe4")}
+	body := strings.TrimSuffix(userHeader, "\n") + ",FederationIdentifier\n"
+	for i, fed := range []string{"ada@example.invalid", "ADA@example.invalid", "taken@example.invalid", strings.Repeat("x", 513)} {
+		name := tt.tenant + ".fed" + string(rune('a'+i)) + "@example.invalid"
+		body += strings.TrimSuffix(userRow(ids[i], name, name, ""), "\n") + "," + fed + "\n"
+	}
+	in, _ := writeCSVs(t, map[string]string{"User.csv": body})
+	l := tt.loader(in, "h", Options{})
+	tt.mustLoadUsers(l)
+	for i, want := range []string{"ada@example.invalid", "", "", ""} {
+		if got := tt.text("SELECT coalesce(federation_identifier,'') FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", ids[i]); got != want {
+			t.Errorf("user %d has %q, want %q", i, got, want)
+		}
+	}
+	if c := tt.userCounts(l); c.Created != 4 || c.Codes["user-federation-id-dropped"] != 3 {
+		t.Fatalf("counts %+v", c)
+	}
+}
