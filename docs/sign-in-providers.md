@@ -170,7 +170,9 @@ shown in the console, such as `auth0|…`.
 | "The sign-in didn't work" | See the log |
 
 The log has one line for each refused sign-in, `sign-in with zeroauthy
-refused:` and the reason. It never holds the person's address.
+refused:` and the reason. A failure before the person leaves for the provider
+starts with `sign-in with zeroauthy failed:`. The log never holds the person's
+address.
 
 | Reason | What to do |
 | --- | --- |
@@ -182,7 +184,9 @@ refused:` and the reason. It never holds the person's address.
 | `the ID token has expired` | Check the server's clock |
 
 If there is no line at all, the sign-in took more than ten minutes, was
-finished in another browser, or its page was loaded twice. Start again.
+finished in another browser, or its page was loaded twice. Start again, in one
+tab. A page about too many requests means that the address must wait; the log
+then says `throttle`.
 
 ## Other providers
 

@@ -84,7 +84,7 @@ func (f *signInFixture) handler() http.Handler {
 	}
 	return NewHandlerWithOptions(s, "", Options{PublicURL: signInOrigin, Now: func() time.Time { return f.now }, OIDC: f.client,
 		AuthSecret: func(name string) string {
-			if name == f.provider {
+			if strings.HasPrefix(name, f.provider) {
 				return f.secret
 			}
 			return ""
@@ -249,6 +249,10 @@ func TestProviderSignInRefused(t *testing.T) {
 		{"provider without a secret", func() { f.secret = "" }, nil},
 		{"disabled app", func() { exec("UPDATE oauth_apps SET active=false WHERE client_id=$1", f.app) }, nil},
 		{"expired", func() { f.now = f.now.Add(11 * time.Minute) }, nil},
+		{"a letter that only looks the same", func() {
+			f.link(f.username, "ada@big.example")
+			f.idp.Claims["email"] = "ada@b\u0130g.example"
+		}, nil},
 		{"unverified", func() { f.idp.Claims["email_verified"] = false }, nil},
 		{"no cookie", nil, func(_ *url.URL, b *browser) { clear(b.cookies) }},
 		{"another browser's cookie", nil, func(_ *url.URL, b *browser) {
@@ -272,7 +276,7 @@ func TestProviderSignInRefused(t *testing.T) {
 			f.T = t
 			defer func() {
 				f.T, f.now, f.secret = outer, now, oidctest.Secret
-				f.idp.Claims["email_verified"] = true
+				f.idp.Claims["email"], f.idp.Claims["email_verified"] = f.mail, true
 				exec("UPDATE users SET active=true WHERE id=$1", f.user)
 				exec("UPDATE sc_setup.users SET is_active=true WHERE id=$1", f.user)
 				exec("UPDATE oauth_apps SET active=true WHERE client_id=$1", f.app)
@@ -304,6 +308,36 @@ func TestProviderSignInRefused(t *testing.T) {
 	}
 	if w := b.press(id); w.Code == 303 {
 		t.Fatal(w.Header())
+	}
+}
+
+// An answer sent to another provider, or with another state, takes nothing:
+// the request it stole from can still be finished.
+func TestSignInAnswerMixedUp(t *testing.T) {
+	f := newSignInFixture(t)
+	second := AuthProvider{Name: f.provider + "b", Tenant: f.tenant, Label: "Second", Issuer: f.idp.URL, ClientID: oidctest.ClientID, Match: "email"}
+	if e := f.s.SetAuthProvider(t.Context(), second); e != nil {
+		t.Fatal(e)
+	}
+	for name, edit := range map[string]func(u *url.URL, b *browser){
+		"another provider": func(u *url.URL, _ *browser) { u.Path = AuthCallbackPath + second.Name },
+		"another state": func(u *url.URL, b *browser) {
+			q := u.Query()
+			c := *b.cookies[callbackCookie(q.Get("state"))]
+			c.Name = callbackCookie("x")
+			b.cookies[c.Name] = &c
+			q.Set("state", "x")
+			u.RawQuery = q.Encode()
+		},
+	} {
+		b := f.browser()
+		right := b.away(f.app)
+		wrong := *right
+		edit(&wrong, b)
+		f.wantRefused(b.back(&wrong), f.codes())
+		if w := b.back(right); w.Code != 302 || location(t, w).Get("code") == "" {
+			t.Fatalf("%s: the request is gone: %d", name, w.Code)
+		}
 	}
 }
 

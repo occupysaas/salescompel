@@ -52,7 +52,7 @@ test('sign-in provider journey', async ({ page, users }) => {
   // The session is that of the user with this Federation ID.
   const id = await page.evaluate(async () => {
     const token = await (await fetch('/candidate/session/token', { method: 'POST', headers: { 'X-SalesCompel-Session': '1' } })).json();
-    const who = await fetch('/services/oauth2/userinfo', { headers: { Authorization: 'Bearer ' + token.access_token } });
+    const who = await fetch('/services/oauth2/userinfo', { headers: { Authorization: 'Bearer ' + token.accessToken } });
     return (await who.json()).user_id as string;
   });
   expect(id).toBe(users.admin.id);

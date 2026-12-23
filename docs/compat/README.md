@@ -377,4 +377,4 @@ gaps G85-01 to G85-06 and the test map of `salescompel cutover rehearse` and
 
 [Plan 124](plan-124-openid-sign-in.md) records how the trial org treats
 `User.FederationIdentifier`, decisions D124-01 to D124-09 and gaps G124-01 to
-G124-05. The [guide](../sign-in-providers.md) is for operators.
+G124-07. The [guide](../sign-in-providers.md) is for operators.

@@ -6,7 +6,7 @@ Teams want people to sign in with the account they already have, and to add and 
 
 ## What Changes
 
-The sign-in page offers an organization's OpenID Connect providers next to the password form. An operator adds them with `salescompel auth-provider`. Users get Salesforce's `FederationIdentifier` field, which links them to their account at the provider. The [compatibility record](../../../docs/compat/plan-124-openid-sign-in.md) holds decisions D124-01…09 and gaps G124-01…05.
+The sign-in page offers an organization's OpenID Connect providers next to the password form. An operator adds them with `salescompel auth-provider`. Users get Salesforce's `FederationIdentifier` field, which links them to their account at the provider. The [compatibility record](../../../docs/compat/plan-124-openid-sign-in.md) holds decisions D124-01…09 and gaps G124-01…07.
 
 ## Capabilities
 

@@ -112,7 +112,9 @@ func (s *Store) claimProviderRequest(ctx context.Context, provider, state, bindi
 }
 
 // federatedUser finds the active user of the provider's organization with
-// this Federation ID. Email addresses are compared in any case.
+// this Federation ID. Email addresses are compared in any case, but only for
+// the letters A to Z: the first condition, which the index serves, also takes
+// some other letters, such as a dotted capital I, for plain ones.
 func (s *Store) federatedUser(ctx context.Context, p AuthProvider, id string) (User, error) {
 	var u User
 	tx, e := s.authPool().Begin(ctx)
@@ -124,7 +126,8 @@ func (s *Store) federatedUser(ctx context.Context, p AuthProvider, id string) (U
 		return u, e
 	}
 	e = tx.QueryRow(ctx, `SELECT u.id,u.tenant_id,u.username,u.role,u.active,u.auth_version FROM sc_setup.users f JOIN public.users u ON u.id=f.id AND u.tenant_id=f.tenant_id
-		WHERE f.tenant_id=$1 AND lower(f.federation_identifier COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8) AND ($3 OR f.federation_identifier=$2)
+		WHERE f.tenant_id=$1 AND lower(f.federation_identifier COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8) 
+		AND CASE WHEN $3 THEN lower(f.federation_identifier COLLATE "C")=lower($2 COLLATE "C") ELSE f.federation_identifier=$2 END
 		AND f.is_active AND u.active`, p.Tenant, id, p.Match == "email").Scan(&u.ID, &u.Tenant, &u.Username, &u.Role, &u.Active, &u.authVersion)
 	return u, e
 }

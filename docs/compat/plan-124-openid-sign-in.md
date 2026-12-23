@@ -24,7 +24,7 @@ restored afterwards.
 | --- | --- | --- |
 | D124-01 | A provider belongs to one organization and can sign in only its users. | One organization's provider must not reach another's data. |
 | D124-02 | Users are never created at sign-in. The Federation ID must be on an active user. | An account at the provider isn't permission to enter. |
-| D124-03 | Match by `sub` (exact), or by an email address the provider has verified (any case). | An unverified address proves nothing. |
+| D124-03 | Match by `sub` (exact), or by an email address the provider has verified (any case of A to Z only). | An unverified address proves nothing, and `İ` is not `i` in a domain. |
 | D124-04 | Client secrets come only from `serve`'s environment. Everything else is read from the database for each sign-in. | No secret in backups; `disable` counts at once. |
 | D124-05 | A missing secret or a provider that is down never stops the server or password sign-in. | One organization's mistake must not lock out the others. |
 | D124-06 | ID tokens count only when signed with RS256, PS256 or ES256 by a published key, for this client, with this sign-in's nonce. State, PKCE and a cookie of the browser that asked are checked too. | Forged, stolen and replayed answers. |
@@ -54,3 +54,8 @@ restored afterwards.
 - **G124-04:** Signing out doesn't sign out of the provider, and the provider
   can't end a SalesCompel session (no back-channel logout).
 - **G124-05:** An organization can't turn password sign-in off.
+- **G124-06:** Two tabs of the web app that sign in at the same time can both
+  fail, because the app keeps one pending sign-in per browser (Plan 36).
+  Nobody gets the wrong session; signing in again works.
+- **G124-07:** While a provider is down, each press on its button asks it
+  again, for up to ten seconds. The sign-in throttle limits how often.
