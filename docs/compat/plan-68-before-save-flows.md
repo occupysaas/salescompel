@@ -149,9 +149,14 @@ These change or confirm the design's decisions.
   joined with `; ` (D67-11a), code `CANNOT_EXECUTE_FLOW_TRIGGER`;
   Salesforce prevents that case by refusing to delete the field (H4).
 - **D68-08a, master saves.** Salesforce runs a master's before-save flows on
-  the save after a roll-up change and keeps their changes (7). As decided,
-  this build runs none there: G68-09, with a follow-up issue opened at
-  close-out.
+  the save after a roll-up change and keeps their changes (7). Plan 68 ran
+  none there; [#156](https://github.com/occupysaas/salescompel/issues/156)
+  closed that gap (G68-09). The flows see the new totals in `$Record` and the
+  earlier ones in `$Record__Prior`. The master's validation rules judge what
+  the flows set, then it is written before the triggers, workflow rules and
+  sharing of the master save. A failed flow or a refused value fails the
+  detail rows that caused the save, as a validation rule of the master does.
+  A master that already entered a save in the transaction runs none (D65-07).
 
 ## Built
 
@@ -171,8 +176,8 @@ query per chunk, save depth and flow version. The charge resets with the
 query counter, including retries and Composite subrequest chunks (D68-05a).
 Flows can set fields the user cannot edit. Response fields still follow the
 user's read access (D68-06a). Fault connectors can handle lookup errors.
-Unhandled faults fail the save (D68-07a). Roll-up master saves skip the
-before-save flows (D68-08a). The deviations are G68-01 through G68-09 below.
+Unhandled faults fail the save (D68-07a). Roll-up master saves run the
+before-save flows and store their changes (D68-08a). The deviations are G68-01 through G68-09 below.
 
 ## Gaps
 
@@ -186,7 +191,7 @@ before-save flows (D68-08a). The deviations are G68-01 through G68-09 below.
 | G68-06 | The error for an unhandled non-limit fault is built from the observed limit shape, not observed. |
 | G68-07 | Fault messages leave out Salesforce's `Error ID: …` suffix. |
 | G68-08 | When a limit fails a batch, the other rows get the unit's error, not "This interview has been terminated…". |
-| G68-09 | No before-save flow runs on a roll-up master save; Salesforce runs them and keeps their changes. [Follow-up #156](https://github.com/occupysaas/salescompel/issues/156). |
+| G68-09 | Closed by [#156](https://github.com/occupysaas/salescompel/issues/156). No before-save flow ran on a roll-up master save; Salesforce runs them and keeps their changes (D68-08a). |
 | G68-10 | A formula field of `$Record` reads as null, without an error. After-save flows, scheduled runs and processes read the calculated value ([D74-02a](plan-74-process-builder.md#decisions)). |
 
 G68-01 is closed by Plan 86; see its [record](plan-86-flow-custom-errors.md).

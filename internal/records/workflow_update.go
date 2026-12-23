@@ -338,7 +338,12 @@ func (s *saveState) workflowResave(ctx context.Context, data map[string]any, mar
 // workflow rules. Its automation keeps the saving user's rights. It counts
 // against no limit and is not an after-save entry.
 func (s *saveState) systemResave(ctx context.Context, ref masterRef, data map[string]any) (*saveState, error) {
-	r := newSaveState(s.db, systemPrincipal(s.p), "update", ref.Object.Name, ref.ID, data, maskWorkflowResave)
+	return s.systemWrite(ctx, ref, data, maskWorkflowResave)
+}
+
+// systemWrite is systemResave with the stages of mask.
+func (s *saveState) systemWrite(ctx context.Context, ref masterRef, data map[string]any, mask stageMask) (*saveState, error) {
+	r := newSaveState(s.db, systemPrincipal(s.p), "update", ref.Object.Name, ref.ID, data, mask)
 	r.mode, r.rules, r.resave = ModeSystem, false, true
 	r.systemRecordType, _ = data["RecordTypeId"].(string)
 	if _, ok := ctx.Value(automationCallerKey{}).(Principal); !ok {
