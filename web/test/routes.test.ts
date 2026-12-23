@@ -37,3 +37,11 @@ test('an explicit browser language survives a new session bootstrap', () => {
   assert.equal(sessionLanguage('en_US', 'iw'), 'iw');
   assert.equal(sessionLanguage('fr', ''), 'fr');
 });
+
+test('regional language tags resolve to registered catalogs with stored preference first', () => {
+  assert.equal(sessionLanguage('fr_CA', ''), 'fr');
+  assert.equal(sessionLanguage('de-AT', 'HE-il'), 'iw');
+  assert.equal(sessionLanguage('pt-BR', 'unsupported'), 'pt_BR');
+  assert.equal(sessionLanguage('fr', 'en-US'), 'en_US');
+  assert.equal(sessionLanguage('de', 'constructor'), 'de');
+});

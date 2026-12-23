@@ -107,19 +107,25 @@ func oauthForm(w http.ResponseWriter, r *http.Request) (url.Values, bool) {
 		writeJSON(w, 405, grantError("invalid_request"))
 		return nil, false
 	}
+	v, ok := parseOAuthForm(w, r)
+	if !ok {
+		writeOAuthError(w, grantError("invalid_request"))
+	}
+	return v, ok
+}
+
+// The browser and token endpoints report malformed forms in different formats.
+func parseOAuthForm(w http.ResponseWriter, r *http.Request) (url.Values, bool) {
 	mt, _, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if e != nil || mt != "application/x-www-form-urlencoded" {
-		writeOAuthError(w, grantError("invalid_request"))
 		return nil, false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if e = r.ParseForm(); e != nil {
-		writeOAuthError(w, grantError("invalid_request"))
 		return nil, false
 	}
 	for _, vs := range r.Form {
 		if len(vs) != 1 {
-			writeOAuthError(w, grantError("invalid_request"))
 			return nil, false
 		}
 	}

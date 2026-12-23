@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -79,32 +80,42 @@ func (s *Store) DeleteAuthRequest(ctx context.Context, id string) error {
 	return nil
 }
 
-var oauthLanguages = []string{"en_US", "fr", "de", "pt_BR", "iw"}
-var oauthMatcher = language.NewMatcher([]language.Tag{language.AmericanEnglish, language.French, language.German, language.BrazilianPortuguese, language.Hebrew})
+var oauthCatalogs = sync.OnceValues(func() (language.Matcher, []oauthCatalog) {
+	var registry struct{ Languages []oauthCatalog }
+	if err := json.Unmarshal(locales.Registry, &registry); err != nil {
+		panic(err)
+	}
+	tags := make([]language.Tag, len(registry.Languages))
+	for i, c := range registry.Languages {
+		tags[i] = language.MustParse(c.BCP47)
+		data, err := locales.Messages.ReadFile("messages/" + c.Code + ".json")
+		if err != nil {
+			panic(err)
+		}
+		if err := json.Unmarshal(data, &registry.Languages[i].messages); err != nil {
+			panic(err)
+		}
+	}
+	return language.NewMatcher(tags), registry.Languages
+})
+
+type oauthCatalog struct {
+	Code, BCP47, Direction string
+	messages               map[string]string
+}
 
 func oauthMessages(header string) (map[string]string, string, string) {
-	tags, _, langErr := language.ParseAcceptLanguage(header)
-	if langErr != nil {
+	matcher, catalogs := oauthCatalogs()
+	tags, _, err := language.ParseAcceptLanguage(header)
+	if err != nil {
 		tags = nil
 	}
-	_, i, matchConf := oauthMatcher.Match(tags...)
-	_ = matchConf
-	name := oauthLanguages[i]
-	b, readErr := locales.Messages.ReadFile("messages/" + name + ".json")
-	if readErr != nil {
-		b = []byte("{}")
+	_, i, confidence := matcher.Match(tags...)
+	if confidence == language.No {
+		i = slices.IndexFunc(catalogs, func(c oauthCatalog) bool { return c.Code == "en_US" })
 	}
-	m := map[string]string{}
-	if uErr := json.Unmarshal(b, &m); uErr != nil {
-		m = map[string]string{}
-	}
-	dir := "ltr"
-	lang := strings.ReplaceAll(name, "_", "-")
-	if name == "iw" {
-		dir = "rtl"
-		lang = "he"
-	}
-	return m, lang, dir
+	c := catalogs[i]
+	return c.messages, c.BCP47, c.Direction
 }
 
 type oauthPageData struct {
@@ -123,6 +134,7 @@ func renderOAuthPage(w http.ResponseWriter, r *http.Request, status int, app, id
 		d.Scopes = append(d.Scopes, m["oauth.scope."+s])
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Language", lang)
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.WriteHeader(status)
 	_ = oauthPageTemplate.Execute(w, d)
@@ -130,7 +142,7 @@ func renderOAuthPage(w http.ResponseWriter, r *http.Request, status int, app, id
 func oauthRedirect(w http.ResponseWriter, r *http.Request, in AuthRequest, key, value string) {
 	u, e := url.Parse(in.RedirectURI)
 	if e != nil {
-		http.Error(w, "Invalid OAuth request", 400)
+		renderOAuthPage(w, r, 400, "", "", "", "oauth.invalid")
 		return
 	}
 	q := u.Query()
@@ -165,8 +177,10 @@ func handleAuthorize(s *Store, o Options, w http.ResponseWriter, r *http.Request
 			fail()
 			return
 		}
-		v, ok := oauthForm(w, r)
+		w.Header().Set("Cache-Control", "no-store")
+		v, ok := parseOAuthForm(w, r)
 		if !ok {
+			fail()
 			return
 		}
 		cookie, e := r.Cookie(authCookie)
@@ -208,7 +222,7 @@ func handleAuthorize(s *Store, o Options, w http.ResponseWriter, r *http.Request
 		}
 		code, e := s.IssueCode(r.Context(), CodeInput{ClientID: in.ClientID, UserID: u.ID, RedirectURI: in.RedirectURI, Scope: in.Scope, Challenge: in.Challenge, loginVersion: &u.authVersion}, o.now())
 		if e != nil {
-			renderOAuthPage(w, r, 400, app.Name, "", "", "oauth.failure")
+			renderOAuthPage(w, r, 400, app.Name, "", "", "oauth.issueFailed")
 			return
 		}
 		oauthRedirect(w, r, in, "code", code)
