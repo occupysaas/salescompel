@@ -193,14 +193,18 @@ runs once a `serve` process with a worker starts.
 
 Email that flows queue (Send Email actions and flow error emails) is sent by
 mail workers inside `salescompel serve`. The same workers prepare and send
-list email (see [Email access level and bounces](#email-access-level-and-bounces)).
+list email (see [Email access level and bounces](#email-access-level-and-bounces)),
+and send single emails with more than 3 MiB of attachments. A worker can spend
+up to 6 minutes on one of those with a slow relay, and other queued mail waits
+behind it unless there are more workers. One that fails for good appears in the
+server log and sets `IsBounced` on its logged email.
 `--mail-workers=N` sets how many
 (default 1, `0` turns them off). They don't start when email is off
 (`SALESCOMPEL_SMTP_URL` unset) and use their own database pool of at least one
 connection per worker. A message is sent only after the flow's transaction
 commits. The first attempt is immediate. Retries follow after 1, 5, 15 and
-40 minutes, so a message gets five attempts. Leases last 2 minutes on the
-app clock, so keep host clocks in sync. A message from a Send Email action
+40 minutes, so a message gets five attempts. Leases last 2 minutes (12 for a
+large single email) on the app clock, so keep host clocks in sync. A message from a Send Email action
 that fails for good is logged in the flow's run log with the failure
 category. A failed flow error email appears only in the server log.
 With email on and `--mail-workers=0`, flows still queue mail, and it waits

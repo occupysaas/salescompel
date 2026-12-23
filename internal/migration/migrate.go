@@ -333,6 +333,12 @@ func manifest() []change {
 	}
 	sum48 := sha256.Sum256(sql48)
 	m = append(m, change{Entry{48, "territories", hex.EncodeToString(sum48[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql48)); return err }})
+	sql49, err := sources.ReadFile("migrations/0049_queued_single_email.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum49 := sha256.Sum256(sql49)
+	m = append(m, change{Entry{49, "queued single email", hex.EncodeToString(sum49[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql49)); return err }})
 	return m
 
 }
