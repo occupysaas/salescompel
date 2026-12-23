@@ -59,7 +59,7 @@ export async function localProbe(t: TestContext) {
     if (url.pathname.endsWith("query")) {
       const q = url.searchParams.get("q")!;
       const marker = q.match(/Name = '([^']+)'/)?.[1];
-      const variants = [...q.matchAll(/'((?:\\.|[^'])*)'/g)].map((m) =>
+      const variants = [...q.matchAll(/'((?:\\.|[^'\\])*)'/g)].map((m) =>
         m[1].replace(/\\(['\\])/g, "$1"),
       );
       const selected = [...rows.values()].filter(
