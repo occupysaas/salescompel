@@ -16,7 +16,7 @@ import { layers, pageRoute, detailRoute } from "./route-modal";
 import { isModal, type RouteLike } from "./modal-layers";
 const route = useRoute(),
   router = useRouter();
-const navigation = computed(() => liveNavigation(inventory, objects.value));
+const navigation = computed(() => liveNavigation(inventory, objects.value, setupAllowed.value));
 const setupItem = computed(() => setupNavigation(setupAllowed.value));
 const forecastItem = computed(() => forecastNavigation(objects.value));
 onMounted(() => { void checkSetupAccess(); });

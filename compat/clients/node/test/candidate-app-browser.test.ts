@@ -32,7 +32,7 @@ test("application acceptance requires every locale, security check and accessibi
         );
   assert.ok(
     requiredCoverage.web.includes(
-      "navigation.test.ts::custom objects are sorted by plural label and nonqueryable objects stay unavailable",
+      "navigation.test.ts::custom objects follow Sales, sorted by plural label",
     ),
   );
   assert.ok(!requiredCoverage.web.some((id) => id.startsWith("preview-store")));

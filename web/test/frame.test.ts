@@ -8,7 +8,7 @@ import { createRouter, createMemoryHistory } from 'vue-router';
 import { createI18n } from 'vue-i18n';
 import { createPinia } from 'pinia';
 
-test('rendered navigation has disabled planned items and a current live destination', async () => {
+test('rendered navigation marks the current destination once', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), cacheDir: '/tmp/p36-t7-vite-cache', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null }, appType: 'custom' });
   try {
     const { default: NavItem } = await server.ssrLoadModule('/src/app/NavItem.vue');
@@ -17,15 +17,13 @@ test('rendered navigation has disabled planned items and a current live destinat
     const { installRouteModals } = await server.ssrLoadModule('/src/app/route-modal.ts');
     installRouteModals(router, { describe: async () => ({ fields: [] }), history: { state: {}, replaceState() {} } });
     const app = createSSRApp({ render: () => h('nav', [
-      h(NavItem, { item: { key: 'thing', label: 'Things', literalLabel: true, object: 'Thing__c', path: '/o/Thing__c', state: 'live' } }),
-      h(NavItem, { item: { key: 'duplicate', label: 'Things again', literalLabel: true, object: 'Thing__c', path: '/o/Thing__c', state: 'live', currentEligible: false } }),
-      h(NavItem, { item: { key: 'later', label: 'Later', literalLabel: true, state: 'planned' } }),
+      h(NavItem, { item: { key: 'thing', label: 'Things', literalLabel: true, object: 'Thing__c', path: '/o/Thing__c' } }),
+      h(NavItem, { item: { key: 'duplicate', label: 'Things again', literalLabel: true, object: 'Thing__c', path: '/o/Thing__c', currentEligible: false } }),
     ]) });
-    app.use(createPinia()).use(router).use(createI18n({ legacy: false, locale: 'en', messages: { en: { 'preview.planned': 'Planned' } } }));
+    app.use(createPinia()).use(router).use(createI18n({ legacy: false, locale: 'en', messages: { en: {} } }));
     const html = await renderToString(app);
     assert.match(html, /<a(?=[^>]*aria-current="page")(?=[^>]*href="\/o\/Thing__c")[^>]*>/);
-    assert.match(html, /aria-disabled="true" disabled/);
-    assert.match(html, />Planned<\/span>/);
+    assert.doesNotMatch(html, /<button/);
     assert.equal((html.match(/<a /g) ?? []).length, 2);
     assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1);
     await router.push('/r/Thing__c/001');
@@ -58,17 +56,17 @@ test('a collapsed group holding the current page renders open, with its link cur
     await router.push('/o/Lead');
     const pinia = createPinia();
     const app = createSSRApp({ render: () => h('nav', [
-      h(NavItem, { item: { key: 'sales', label: 'Sales', literalLabel: true, state: 'planned', children: [
-        { key: 'leads', label: 'Leads', literalLabel: true, object: 'Lead', path: '/o/Lead', state: 'live', currentEligible: true },
+      h(NavItem, { item: { key: 'sales', label: 'Sales', literalLabel: true, children: [
+        { key: 'leads', label: 'Leads', literalLabel: true, object: 'Lead', path: '/o/Lead', currentEligible: true },
       ] } }),
-      h(NavItem, { item: { key: 'service', label: 'Service', literalLabel: true, state: 'planned', children: [
-        { key: 'cases', label: 'Cases', literalLabel: true, state: 'planned' },
+      h(NavItem, { item: { key: 'marketing', label: 'Marketing', literalLabel: true, children: [
+        { key: 'contacts', label: 'Contacts', literalLabel: true, object: 'Contact', path: '/o/Contact' },
       ] } }),
     ]) });
-    app.use(pinia).use(router).use(createI18n({ legacy: false, locale: 'en', messages: { en: { 'preview.itemNavigation': 'Toggle {item}', 'preview.planned': 'Planned' } } }));
+    app.use(pinia).use(router).use(createI18n({ legacy: false, locale: 'en', messages: { en: { 'preview.itemNavigation': 'Toggle {item}' } } }));
     const html = await renderToString(app);
     assert.match(html, /<button(?=[^>]*aria-expanded="true")(?=[^>]*aria-label="Toggle Sales")[^>]*>/);
-    assert.match(html, /<button(?=[^>]*aria-expanded="false")(?=[^>]*aria-label="Toggle Service")[^>]*>/);
+    assert.match(html, /<button(?=[^>]*aria-expanded="false")(?=[^>]*aria-label="Toggle Marketing")[^>]*>/);
     assert.match(html, /<a(?=[^>]*aria-current="page")(?=[^>]*href="\/o\/Lead")[^>]*>/);
   } finally { await server.close(); }
 });

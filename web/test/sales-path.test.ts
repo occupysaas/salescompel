@@ -87,9 +87,9 @@ test('SSR path has a current ordered step, hides actions without edit and render
   } finally { await server.close(); }
 });
 test('Opportunities navigation targets the real object list', () => {
-  const items = liveNavigation(navigation, [{ name: 'Opportunity', label: 'Opportunity', labelPlural: 'Opportunities', createable: true, queryable: true }]);
+  const items = liveNavigation(navigation, [{ name: 'Opportunity', label: 'Opportunity', labelPlural: 'Opportunities', createable: true, queryable: true }], false);
   const item = items.find(i => i.key === 'sales')!.children!.find(i => i.key === 'opportunities')!;
-  assert.equal(item.state, 'live'); assert.equal(item.path, '/o/Opportunity');
+  assert.equal(item.path, '/o/Opportunity');
 });
 test('stage saves PATCH only StageName, reload record and related lists, and reload after denial', async () => {
   const original = globalThis.fetch;

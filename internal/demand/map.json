@@ -15,7 +15,11 @@
     {"id": "12", "title": "CLI matrix: installer, Docker, plugin runner, routing proxy", "plans": [4, 8]},
     {"id": "12a", "title": "Third-party clients, starting with Jetstream", "plans": [2, 4]},
     {"id": "13", "title": "Full M1R archive, full M0 profile, M9 certification", "plans": [8, 15]},
-    {"id": "14", "title": "M10 tracks: Service Cloud and others", "plans": null}
+    {"id": "14", "title": "M10 tracks: Service Cloud and others", "plans": null},
+    {"id": "15", "title": "Calendar page", "plans": null},
+    {"id": "16", "title": "Marketing tools: segments, actionable lists, content, briefs and consent", "plans": null},
+    {"id": "17", "title": "Invoices", "plans": null},
+    {"id": "18", "title": "Video calls", "plans": null}
   ],
   "codes": {
     "person-accounts-disabled": "4",
@@ -36,6 +40,10 @@
     "object-absent:Entitlement": "14",
     "object-absent:ServiceContract": "14",
     "object-absent:WorkOrder": "14",
+    "object-absent:DataUsePurpose": "16",
+    "object-absent:ContactPointTypeConsent": "16",
+    "object-absent:Invoice": "17",
+    "object-absent:VideoCall": "18",
     "object-absent:ForecastingItem": "4",
     "object-absent:ForecastingQuota": "4",
     "object-absent:Territory2": "4",

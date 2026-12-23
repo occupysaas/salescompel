@@ -26,13 +26,9 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     }
     await screenshots(page, `home-${locale}`);
     await page.locator(".p-nav-top").first().click();
-    // Invoices has no object behind it, so it stays a planned entry.
-    const invoicesText = messagesFor(locale)['preview.nav.invoices'];
-    const invoices = page.locator('nav ul.p-nav-children').first().getByRole('button').filter({ has: page.locator('span').filter({ hasText: new RegExp(`^${invoicesText}$`) }) }).first();
-    await expect(invoices.locator('span').first()).toHaveText(invoicesText);
-    await expect(invoices).toBeDisabled();
-    await expect(invoices).toHaveAttribute('aria-disabled', 'true');
-    await expect(invoices.locator('.p-planned-tag')).toBeVisible();
+    // Every entry opens something: nothing in the sidebar is disabled.
+    await expect(page.locator('nav button[disabled]')).toHaveCount(0);
+    await expect(page.locator('nav a[href="#/"]')).toHaveAttribute('aria-current', 'page');
     const products = page.locator('nav ul.p-nav-children').first().locator('a[href="#/o/Product2"]');
     await expect(products).toBeVisible();
     await expect(products).toContainText(messagesFor(locale)['preview.nav.products']);
@@ -158,6 +154,8 @@ for (const locale of ['en_US', 'iw']) {
     await expect(menu).toHaveAttribute('aria-expanded', 'true');
     await expect(drawer).toBeVisible();
     // Reach the Sales group and a real destination using Tab, without focus injection.
+    await page.keyboard.press('Tab');
+    await expect(page.locator('nav a[href="#/"]')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('.p-nav-group').first()).toBeFocused();
     await page.keyboard.press("Enter");

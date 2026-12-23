@@ -286,7 +286,13 @@ This is the starting order, adjusted using blocker counts that people share from
 | 12 | CLI matrix: installer and Docker channels, plugin runner, routing proxy | Build the proxy sooner if a pinned client hardcodes a host |
 | 12a | Third-party clients as black-box acceptance clients, starting with Jetstream | Real admin tools exercise describe, queries, loads and metadata the way people do. Its OAuth and Metadata API prerequisites (Plans 26, 35) have merged, so it can start right after the first release. [Details](../../plans/2026-12-12-parity-roadmap-and-estimates.md#third-party-clients-new-roadmap-item) |
 | 13 | Full M1R archive, full M0 profile, M9 certification | Certification against a named profile, with all original gates |
-| 14 | M10 tracks: Service Cloud and others | Each with its own inventory. Includes Case escalation and assignment rules (moved from item 3). |
+| 14 | M10 tracks: Service Cloud and others | Each with its own inventory. Includes Case escalation and assignment rules (moved from item 3), and the Cases, Quick Text, Messaging Sessions and Knowledge pages. |
+| 15 | Calendar page | Events already work on records. A page by day, week and month is missing. |
+| 16 | Marketing tools: segments, actionable lists, content, briefs and consent | List email and campaigns exist. Consent comes first, because mail to segments depends on it. |
+| 17 | Invoices | The step after quotes. |
+| 18 | Video calls | Depends on outside meeting services, so last. |
+
+**Added on 2026-12-23** by maintainer decision: items 15–18. The sidebar had shown them as planned although no item covered them. It now shows only pages that exist.
 
 **Scheduled early (2026-12-12):** items 1–3 are Plans 60–77 in [the parallel paths](../../paths/README.md), by maintainer decision ahead of the first release, which they never hold up. Plan 20's design is the starting point for Plan 67. Items 4 and 5 followed on 2026-12-15 as Plans 78–85 ([design](2026-12-15-sales-cutover-paths-design.md)). Items 7–9 followed on 2026-12-21 as Plans 88–105 ([design](2026-12-21-integration-paths-design.md)); item 6 (Apex) followed the same day as Plans 106–123 ([design](2026-12-21-apex-paths-design.md)). An item's `roadmap-vote` issue closes once it is scheduled.
 

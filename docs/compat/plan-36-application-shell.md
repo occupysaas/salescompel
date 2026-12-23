@@ -85,7 +85,7 @@ Interactive visual acceptance remains pending the maintainer.
 | D36-05 | Layouts place fields; server describe and permissions decide visibility and editing. | Drop unreadable or removed fields and related lists; combine field and object write flags. |
 | D36-06 | First-party OAuth authorization code with PKCE; refresh token in HttpOnly cookie, access token in module memory. | Reload restores the session without tokens in browser storage, Pinia, URLs or JavaScript-readable cookies. |
 | D36-07 | Refresh 60 seconds before expiry or once after a 401. | Concurrent refreshes share a request; transient failures back off, while invalid sessions clear memory and show signed-out UI. |
-| D36-08 | Object navigation follows queryable global describe; custom objects form an Objects group after Sales. | Unavailable and future destinations remain visibly planned and disabled. |
+| D36-08 | Object navigation follows queryable global describe; custom objects form an Objects group after Sales. | Objects the user can't query are left out. Until 2026-12-23 unavailable and future destinations stayed visible as planned; the maintainer decided that the sidebar shows only pages that exist. |
 | D36-09 | The session language/locale supplies defaults; the switcher is a browser preference. | Partial catalogs fall back to English; User is not updated. |
 | D36-10 | External OpenID Connect SSO is a separate follow-up plan. | Built-in OAuth sign-in ships here; provider federation has its own scope and tests (G36-14). |
 

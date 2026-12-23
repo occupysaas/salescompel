@@ -69,15 +69,17 @@ func TestEmailSimpleCommitOutlivesRequest(t *testing.T) {
 }
 
 // A relay slower than the commit bound still gets its mail logged: the
-// bound starts once the send returns.
+// bound starts once the send returns. The bound is too short for any commit
+// until the relay has the mail, and generous from then on, so only a clock
+// that starts early fails here, not a slow machine.
 func TestEmailSimpleSlowRelayStillLogs(t *testing.T) {
 	f := newEmailFixture(t)
 	old := emailCommitBound
-	emailCommitBound = 50 * time.Millisecond
+	emailCommitBound = time.Nanosecond
 	t.Cleanup(func() { emailCommitBound = old })
 	in := basicEmail()
 	in.Log, in.RelatedID = true, f.account
-	slow := slowSender{f.mailer, 10 * emailCommitBound}
+	slow := slowSender{f.mailer, func() { time.Sleep(50 * time.Millisecond); emailCommitBound = time.Minute }}
 	if e := f.s.SendEmail(context.Background(), Principal{Tenant: f.tenant, User: f.user}, slow, in, time.Now()); e != nil {
 		t.Fatalf("got %+v", e)
 	}
@@ -86,15 +88,15 @@ func TestEmailSimpleSlowRelayStillLogs(t *testing.T) {
 	}
 }
 
-// slowSender waits before sending through inner.
+// slowSender runs wait before sending through inner.
 type slowSender struct {
 	inner mail.Sender
-	wait  time.Duration
+	wait  func()
 }
 
 func (s slowSender) Enabled() bool { return true }
 func (s slowSender) Send(ctx context.Context, m mail.Message) error {
-	time.Sleep(s.wait)
+	s.wait()
 	return s.inner.Send(ctx, m)
 }
 
