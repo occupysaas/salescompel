@@ -86,7 +86,9 @@ func personMirrors(s Snapshot) []personMirror {
 				f.Options.ChildRelationshipName = ""
 			}
 		}
-		f.Nillable = true
+		// The opt-out stays a checkbox that is never blank, false by default,
+		// also on a business account (D80-23); its live column is NOT NULL (0054).
+		f.Nillable = source != "HasOptedOutOfEmail"
 		mirrors = append(mirrors, personMirror{f, source})
 	}
 	return mirrors

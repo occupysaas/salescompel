@@ -78,7 +78,8 @@ func TestPersonAccountsMigration(t *testing.T) {
 			"boolean":                {"person_has_opted_out_of_email", "person_do_not_call"},
 		} {
 			for _, name := range names {
-				column(table, name, typ, false)
+				// 0054 makes the live opt-out never blank, false by default.
+				column(table, name, typ, schema == "public" && name == "person_has_opted_out_of_email")
 			}
 		}
 	}

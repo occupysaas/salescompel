@@ -157,9 +157,13 @@ func (e *Expecter) Expect(ctx context.Context, tx pgx.Tx, cells []string) (Expec
 				continue
 			}
 			// A business Account stores no person checkbox: its write drops a
-			// false one (records.personAccountBefore), so the row reads empty.
+			// false one (records.personAccountBefore), so the row reads empty,
+			// or false for one that is never blank (PersonHasOptedOutOfEmail).
 			if !person && e.personAccount[f.Name] && f.Kind() == fieldtype.Checkbox && !truth(strings.TrimSpace(v)) {
 				r.Values[f.Name] = ""
+				if !f.Nillable {
+					r.Values[f.Name] = "false"
+				}
 				continue
 			}
 			if e.object == "CampaignMember" && f.Name == "FirstRespondedDate" {
