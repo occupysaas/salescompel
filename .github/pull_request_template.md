@@ -13,10 +13,11 @@ Claimed in: <!-- link to your claim in #contributing-coordination, or the plan's
 
 <!-- Paste each command and the last line it printed. -->
 
-- [ ] `go test ./...`
+- [ ] Focused `go test` runs for the packages I changed, `go vet ./...` and `gofmt -l .`
 - [ ] `sh scripts/check-file-size.sh`
-- [ ] `scripts/check-candidate-acceptance.sh` (if the change affects the candidate)
-- [ ] Anything else the plan names (compatibility laboratory, web tests):
+- [ ] `npm --prefix compat/clients/node run check`
+- [ ] `bash scripts/check-dco.sh origin/main HEAD`
+- [ ] Anything else the plan names (web tests, typechecks):
 
 ## Clean-room checklist
 

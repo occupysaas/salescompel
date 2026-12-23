@@ -158,7 +158,7 @@ the approach). All are `assumed` as candidate choices.
 | G44-05 | Date-only columns, quoted commas, embedded quotes and newlines, non-ASCII values in CLI CSVs not observed (the org has no such data). `YYYY-MM-DD` and RFC 4180 quoting are assumed | an org with sample records |
 | G44-06 | Multi-part export splitting of one object across ZIPs is assumed from the spec (`object-split-mismatch` rule) | G44-01 |
 | G44-07 | The Plan 35 reader's acceptance of a CLI-written `unpackaged.zip` (top folder `unpackaged/`) is assumed from the Plan 35 layout rules | Task 2 or 3 test |
-| G44-08 | SalesCompel has no Attachment or ContentVersion object. An export with binaries gets `object-absent` blockers for them (next to `file-missing` when a binary is absent) until Plan 45 adds the objects | Plan 45 |
+| G44-08 | Closed by Plan 45, which added the objects. Before it: SalesCompel has no Attachment or ContentVersion object. An export with binaries gets `object-absent` blockers for them (next to `file-missing` when a binary is absent) | closed |
 | G44-09 | A real `sf project deploy` of Apex, LWC or static resources fails in Plan 35's parser: `mdapi.Split` treats every file, including code bodies, as XML. The dry run works around it with `SplitCode` (D44-23). `Split` is not changed here, because a deploy would then drop code bodies without saying so | a Plan 35 follow-up |
 | G44-10 | Orphan reference checking (a lookup that points at a row in no file) is left to Plan 45 (D44-08) | Plan 45 |
 | G44-11 | The report is English only. Reason codes are stable so a later plan can localize them (D44-04) | a localization plan |

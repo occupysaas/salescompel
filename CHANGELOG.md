@@ -4,36 +4,49 @@
 
 - **Client access.** Sign in with OAuth, query records with SOQL, and use the
   recycle bin, Bulk API 2.0 and Composite requests. See the supported
-  [login flows](docs/compat/plan-26-oauth-login.md),
-  [query features](docs/compat/plan-29-soql-engine.md) and
-  [Composite trees](docs/compat/plan-56-composite-tree.md).
-- **Custom data and access.** Define objects and fields, grant permissions
+  [login flows](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-26-oauth-login.md),
+  [query features](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-29-soql-engine.md) and
+  [Composite trees](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-56-composite-tree.md).
+- **Custom data and access.** Define objects and fields, including formula and
+  roll-up summary fields, enforce validation rules, grant permissions
   through profiles and permission sets, and share individual records.
-  See [field types](docs/compat/plan-28-field-types.md) and
-  [sharing](docs/compat/plan-34-sharing.md).
+  See [field types](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-28-field-types.md) and
+  [sharing](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-34-sharing.md).
 - **Sales workspace.** Work with leads, opportunities and campaigns in the
   browser. Search records, build reports, prepare quotes and work in multiple
-  currencies. See [reports](docs/compat/plan-43-reports-dashboards.md),
-  [quotes](docs/compat/plan-53-quotes.md),
-  [currency support](docs/compat/plan-54-multi-currency.md) and
-  [translations](docs/compat/plan-55-translations.md).
-- **Migration.** Check a bundle before import, load its records and files,
-  and reconcile the result. See the [dry-run guide](docs/compat/plan-44-dry-run-report.md)
-  and [export and reconciliation guide](docs/compat/plan-46-reconciliation-export.md).
+  currencies. See [reports](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-43-reports-dashboards.md),
+  [quotes](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-53-quotes.md),
+  [currency support](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-54-multi-currency.md) and
+  [translations](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-55-translations.md).
+- **Automation.** Run flows (record-triggered, scheduled and screen flows),
+  workflow rules, processes, approval processes, lead assignment rules and
+  duplicate rules, where SalesCompel supports what they use. What doesn't run
+  is in [Compatibility](https://github.com/occupysaas/salescompel/blob/main/docs/compatibility.md).
+- **People, email and planning.** Turn on person accounts, send email with
+  templates and attachments, send one template to a list, track bounces, forecast, and assign
+  accounts to territories. See [email](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-80-email-deliverability.md),
+  [person accounts](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-78-person-accounts.md),
+  [forecasts](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-81-forecasting.md) and
+  [territories](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-82-territories.md).
+- **Limits.** Sign-in and API requests are throttled, and each organization has
+  daily API, Bulk and email allowances. See the
+  [security review](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-48-security-review.md).
+- **Migration.** Extract an org, check the bundle before import, load its
+  records and files, apply later changes as deltas, and reconcile the result. See the [dry-run guide](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-44-dry-run-report.md)
+  and [export and reconciliation guide](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-46-reconciliation-export.md).
 - **Distribution.** The release pipeline builds archives with checksums and
-  a Linux container image. The first release waits for the security review
-  and first-run docs. See the [pipeline record](docs/compat/plan-49-release-pipeline.md).
+  a Linux container image. See the [pipeline record](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-49-release-pipeline.md).
 - **First run.** Try SalesCompel with one `docker compose up` from the
-  [quickstart](docs/quickstart.md), and run it for real with the
-  [deployment guide](docs/deployment.md). The
-  [compatibility page](docs/compatibility.md) lists the gaps first, and
-  [Migrating from Salesforce](docs/migrating-from-salesforce.md) walks an org
+  [quickstart](https://github.com/occupysaas/salescompel/blob/main/docs/quickstart.md), and run it for real with the
+  [deployment guide](https://github.com/occupysaas/salescompel/blob/main/docs/deployment.md). The
+  [compatibility page](https://github.com/occupysaas/salescompel/blob/main/docs/compatibility.md) lists the gaps first, and
+  [Migrating from Salesforce](https://github.com/occupysaas/salescompel/blob/main/docs/migrating-from-salesforce.md) walks an org
   across. `salescompel user create` takes `SALESCOMPEL_IF_EXISTS=keep` to
-  leave an existing user unchanged. See the [stability promise](docs/stability.md)
+  leave an existing user unchanged. See the [stability promise](https://github.com/occupysaas/salescompel/blob/main/docs/stability.md)
   for what may change between `0.x` releases.
 
 ### Upgrading
 
-What an upgrade may change is in the [stability promise](docs/stability.md).
+What an upgrade may change is in the [stability promise](https://github.com/occupysaas/salescompel/blob/main/docs/stability.md).
 Take a database backup before applying migrations. To roll back, restore that
-backup and run the previous binary. See [Upgrade and rollback](RELEASING.md#upgrade-and-rollback).
+backup and run the previous binary. See [Upgrade and rollback](https://github.com/occupysaas/salescompel/blob/main/RELEASING.md#upgrade-and-rollback).

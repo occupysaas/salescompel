@@ -201,6 +201,11 @@ the shared checks, including the Go tests in `ci/core-tests.txt`. The
 Add the `full-ci` label for risky changes to select all groups. A manual
 dispatch also selects all groups unless you choose a single group.
 
+The Go tests run in the groups `go-1` to `go-N`, balanced by the times in
+`ci/go-test-times.json`. A new test needs no entry. When the groups drift
+apart, the maintainer rewrites the file with
+`scripts/ci-refresh-test-times.sh <run-id>`.
+
 Tier 2 runs the full suite nightly at 07:17 UTC when `main` has moved
 since the last completed full run. You can also dispatch it from Actions.
 Every release requires a full pass on its commit. The release workflow can

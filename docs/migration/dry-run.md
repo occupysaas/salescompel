@@ -125,13 +125,9 @@ The project ranks its roadmap by these reports
 
 ## What it does not check
 
-- A lookup that points at a row in no file (Plan 45 checks this).
+- A lookup that points at a row in no file (the load checks this).
 - Whether the code or automation, once stored, would have done what you want.
   The report only says it won't run.
 - Anything the input doesn't contain. Objects in the metadata with no CSV are
   not reported, because an export lets people pick objects.
 - The report is in English only.
-- Attachments and files. SalesCompel has no Attachment or ContentVersion
-  object yet, so an export with binaries gets `object-absent` blockers for
-  them until Plan 45 adds the objects (gap G44-08 in
-  [the Plan 44 compat report](../compat/plan-44-dry-run-report.md#gaps)).

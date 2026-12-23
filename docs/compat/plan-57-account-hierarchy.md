@@ -52,4 +52,4 @@ Nothing to configure. After migration 29 (`0029_account_hierarchy.sql`) every te
 - [account_hierarchy_test.go](../../internal/platform/account_hierarchy_test.go) — `TestAccountHierarchyRules`, `TestAccountHierarchyDeleteAndUndelete`, `TestAccountHierarchyQueries`.
 - [references_test.go](../../internal/load/references_test.go) — `TestAccountHierarchyLoads`.
 - [field_types_test.go](../../internal/migration/field_types_test.go) — `TestCatalogSeedParity` covers migration 29 against a fresh seed.
-- Acceptance step `accounts/jsforce-hierarchy` ([candidate-account-hierarchy.ts](../clients/node/src/candidate-account-hierarchy.ts)), CI only.
+- Acceptance step `accounts/jsforce-hierarchy` ([candidate-account-hierarchy.ts](../../compat/clients/node/src/candidate-account-hierarchy.ts)), CI only.

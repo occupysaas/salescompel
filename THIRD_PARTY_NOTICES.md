@@ -4,15 +4,38 @@ SalesCompel code and documentation are Apache-2.0 licensed unless a file states 
 
 The unmodified `compat/fixtures/openapi/salesforce/einstein-bot-v5.yaml` comes from Salesforce's `forcedotcom/einstein-bot-openapi-codegen-maven-plugin` repository. Copyright (c) 2022, Salesforce.com, Inc. All rights reserved. Its BSD 3-Clause license is retained alongside the fixture as `LICENSE.txt`; `provenance.json` pins the source commit, URL and SHA-256. This inclusion does not imply Salesforce endorsement.
 
-Installed npm and Python packages retain their respective licenses. They are test tooling; package versions are recorded in their lockfiles and their license texts remain in installed package distributions. No Salesforce product implementation or branding assets are included.
+No Salesforce product implementation or branding assets are included.
 
-The Go dependency `golang.org/x/crypto` is pinned to v0.42.0
-(https://pkg.go.dev/golang.org/x/crypto@v0.42.0), used for Argon2id password
-hashing in `internal/platform/oauth_secrets.go`. It is distributed under the
-BSD 3-Clause license; copyright The Go Authors. Its original license and
-copyright notices remain in the module distribution. No upstream source is
-copied or modified in this repository.
+## Go modules in the `salescompel` binary
 
-Its required indirect Go dependency `golang.org/x/sys` is pinned to v0.36.0
-(https://pkg.go.dev/golang.org/x/sys@v0.36.0), under the BSD 3-Clause license;
-copyright The Go Authors. Original notices remain in the module distribution.
+| Module | Version | Licence |
+| --- | --- | --- |
+| `github.com/jackc/pgx/v5` | v5.11.0 | MIT, copyright Jack Christensen |
+| `github.com/jackc/puddle/v2` | v2.2.2 | MIT, copyright Jack Christensen |
+| `github.com/jackc/pgpassfile` | v1.0.0 | MIT, copyright Jack Christensen |
+| `github.com/jackc/pgservicefile` | v0.0.0-20240606120523-5a60cdf6a761 | MIT, copyright Jack Christensen |
+| `golang.org/x/crypto` | v0.61.0 | BSD 3-Clause, copyright The Go Authors |
+| `golang.org/x/sync` | v0.25.0 | BSD 3-Clause, copyright The Go Authors |
+| `golang.org/x/sys` | v0.51.0 | BSD 3-Clause, copyright The Go Authors |
+| `golang.org/x/text` | v0.45.0 | BSD 3-Clause, copyright The Go Authors |
+
+## Packages in the web app
+
+The web app is built from these packages and the packages they depend on, whose
+versions are in `web/package-lock.json`:
+
+| Package | Version | Licence |
+| --- | --- | --- |
+| `vue` | 3.5.44 | MIT |
+| `vue-router` | 4.6.4 | MIT |
+| `vue-i18n` | 11.1.12 | MIT |
+| `pinia` | 3.0.4 | MIT |
+
+## Build and test tooling
+
+The other npm packages and the Python packages are build and test tooling. Their
+versions are in their lockfiles and their licence texts are in the installed
+packages.
+
+No upstream source is copied or modified in this repository, apart from the
+fixture above. The original licence texts are in each module or package.

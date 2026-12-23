@@ -174,7 +174,7 @@ The metadata holds a flow whose status is Active, or a flow definition (`FlowDef
 
 This also covers the flows that a subflow calls: the calling flow is reported when one of them is missing, calls itself, or can't be called because it has a trigger or screens. The import's version of a called flow counts before the one already stored.
 
-A process (Process Builder) is a flow too. One that can't run is reported with the reasons, up to three, for example an email alert, which needs email templates. A process that launches a flow is also reported when that flow is missing, isn't active or can't run.
+A process (Process Builder) is a flow too. One that can't run is reported with the reasons, up to three, for example an email alert. A process that launches a flow is also reported when that flow is missing, isn't active or can't run.
 
 **To remove it:** Replace the flow with manual steps, or accept the loss. Deactivating it in the source org turns this into `flow-stored`.
 
@@ -222,7 +222,7 @@ The metadata holds an active workflow rule that SalesCompel can run, but not wit
 
 **After a load:** The rule is active and its other actions run. The named ones don't. This is a warning.
 
-**To remove it:** Replace the named actions another way, or remove them from the rule. Email alerts can't run until SalesCompel has email templates ([#141](https://github.com/occupysaas/salescompel/issues/141)). Setup → Workflow rules shows why each action doesn't run.
+**To remove it:** Replace the named actions another way, or remove them from the rule. SalesCompel doesn't run email alerts yet. Setup → Workflow rules shows why each action doesn't run.
 
 ## assignment-email-not-sent
 
@@ -246,7 +246,7 @@ The metadata holds an approval process with an action SalesCompel stores but doe
 
 **After a load:** The process runs and its field updates and tasks run. The named actions don't. This is a warning.
 
-**To remove it:** Replace the named actions another way, or remove them from the process. Email alerts can't run until SalesCompel has email templates ([#141](https://github.com/occupysaas/salescompel/issues/141)).
+**To remove it:** Replace the named actions another way, or remove them from the process. SalesCompel doesn't run email alerts yet.
 
 ## approval-approver-unsupported
 
@@ -266,7 +266,7 @@ The metadata holds an approval process that allows a kind of submitter SalesComp
 
 ## validation-rule-unsupported
 
-The metadata holds an active validation rule that the SalesCompel rule engine cannot compile, for example because its formula uses `$Profile` or a field that does not exist.
+The metadata holds an active validation rule that the SalesCompel rule engine cannot compile, for example because its formula uses `$Setup` or a field that does not exist.
 
 **After a load:** The rule is stored but not enforced, so records that Salesforce would have refused are accepted. This is a blocker. The message names the engine's problem with the formula.
 
@@ -539,7 +539,7 @@ A bundle's manifest lists something the extractor could not read, such as a fiel
 
 The input is a delta bundle: `salescompel extract --since` wrote it, and it holds only the records changed, and the records deleted, in the time span the message gives. This is information.
 
-**After a load:** This build can't load a delta; `import load` refuses it. Load the full bundle it continues.
+**After a load:** `import load` applies the changes and deletions to the tenant that holds the delta's base. See [Loading a delta](load.md#loading-a-delta).
 
 **To remove it:** Nothing is needed.
 
@@ -547,7 +547,7 @@ The input is a delta bundle: `salescompel extract --since` wrote it, and it hold
 
 One line per object the delta touches, with the number of changed or new records and of deleted records. With `--base`, the line splits changed from new, gives the size of the object in the base, and says how many deleted records the base never held. This is information.
 
-**After a load:** Nothing; see `delta-bundle`.
+**After a load:** See [`delta-bundle`](#delta-bundle).
 
 **To remove it:** Nothing is needed.
 
@@ -555,7 +555,7 @@ One line per object the delta touches, with the number of changed or new records
 
 The object has no `SystemModstamp` or `LastModifiedDate`, so the extractor can't tell which of its records changed and the delta holds all of them. This is information.
 
-**After a load:** Nothing; see `delta-bundle`.
+**After a load:** See [`delta-bundle`](#delta-bundle).
 
 **To remove it:** Nothing is needed.
 
@@ -579,7 +579,7 @@ The source never lists deletions for these objects (their describe says `replica
 
 The delta was read alone. Its rows and files were checked, but not compared with the bundle it continues. This is information.
 
-**After a load:** Nothing; see `delta-bundle`.
+**After a load:** See [`delta-bundle`](#delta-bundle).
 
 **To remove it:** Pass `--base <bundle>` with the earlier bundle.
 
@@ -595,7 +595,7 @@ The bundle given with `--base` can't be compared with this delta: it is not a va
 
 The bundle given with `--base` is the one this delta continues, and it is a delta too (a chain: full bundle, delta, delta). It holds only a part of the org's records, so the report does not split changed records from new ones or count against it. This is information.
 
-**After a load:** Nothing; see `delta-bundle`.
+**After a load:** See [`delta-bundle`](#delta-bundle).
 
 **To remove it:** Nothing is needed.
 
@@ -611,7 +611,7 @@ The delta was extracted with a time, not a bundle, and that time is later than t
 
 The object's CSV header in the delta differs from the base's: fields were added to or removed from the object, or became visible or hidden to the extracting user, since the base. The message names them. This is a warning.
 
-**After a load:** Nothing; see `delta-bundle`. The delta's metadata is a full copy and describes the new fields.
+**After a load:** See [`delta-bundle`](#delta-bundle). The delta's metadata is a full copy and describes the new fields.
 
 **To remove it:** Nothing is needed if the change was intended.
 
@@ -770,7 +770,7 @@ The row's file is damaged, shorter than its recorded size, or does not match its
 
 A previous run loaded the row.
 
-**After a load:** The row is skipped and counted as already loaded. A rerun never updates it.
+**After a load:** The row is skipped and counted as already loaded. A rerun never updates it; a later [delta](load.md#loading-a-delta) can.
 
 **To remove it:** Nothing is needed.
 

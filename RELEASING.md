@@ -1,7 +1,9 @@
 # Releasing SalesCompel
 
-The first release, `0.1.0`, waits for Plan 48 (security review) and Plan 50
-(first-run docs). Until then, use an untagged dry run.
+Before the first release, `0.1.0`, someone other than the docs' author must
+follow the quickstart on a clean machine
+([G50-01](docs/compat/plan-50-first-run-docs.md)). Until then, use an untagged
+dry run.
 
 ## One-time setup
 
