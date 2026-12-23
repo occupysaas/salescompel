@@ -265,7 +265,8 @@ func TestEmailDeliverabilityIsolation(t *testing.T) {
 
 // The bin twins gain the columns, and a record binned before the upgrade gets
 // an opt-out of false, so it can still be restored. A person account from
-// before gets the opt-out of its contact, false; a business account keeps none.
+// before gets the opt-out of its contact, false; a business account, live or
+// binned, gets false too (D80-23).
 func TestPersonEmailBinColumns(t *testing.T) {
 	p := testPool(t)
 	ctx := t.Context()
@@ -279,7 +280,8 @@ func TestPersonEmailBinColumns(t *testing.T) {
 	productExec(t, p, `INSERT INTO public.accounts(tenant_id,id,name,is_person_account,person_contact_id) VALUES
  ('bin','001000000000001AAA','Jo Lee',true,'003000000000002AAA'),('bin','001000000000002AAA','Acme',false,NULL)`)
 	productExec(t, p, `INSERT INTO sc_bin.accounts(tenant_id,id,name,is_person_account,person_contact_id,deleted_date,deleted_by_id,delete_root) VALUES
- ('bin','001000000000003AAA','Al Kim',true,'003000000000003AAA',now(),'005000000000001AAA','001000000000003AAA')`)
+ ('bin','001000000000003AAA','Al Kim',true,'003000000000003AAA',now(),'005000000000001AAA','001000000000003AAA'),
+ ('bin','001000000000004AAA','Beta',false,NULL,now(),'005000000000001AAA','001000000000004AAA')`)
 	if err := Up(ctx, p); err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +293,7 @@ func TestPersonEmailBinColumns(t *testing.T) {
 		}
 	}
 	assertBinColumns(t, p, "public.accounts", "sc_bin.accounts")
-	for id, want := range map[string]string{"001000000000001AAA": "false", "001000000000002AAA": "null", "001000000000003AAA": "false"} {
+	for id, want := range map[string]string{"001000000000001AAA": "false", "001000000000002AAA": "false", "001000000000003AAA": "false", "001000000000004AAA": "false"} {
 		var got string
 		err := p.QueryRow(ctx, `SELECT coalesce(person_has_opted_out_of_email::text,'null') FROM (SELECT id,person_has_opted_out_of_email FROM public.accounts
  UNION ALL SELECT id,person_has_opted_out_of_email FROM sc_bin.accounts) a WHERE id=$1`, id).Scan(&got)
@@ -302,10 +304,16 @@ func TestPersonEmailBinColumns(t *testing.T) {
 	for _, schema := range []string{"public", "sc_bin"} {
 		var types string
 		if err := p.QueryRow(ctx, `SELECT string_agg(column_name||' '||data_type||coalesce('('||character_maximum_length||')','')||' '||is_nullable||' '||coalesce(column_default,'-'),', ' ORDER BY column_name)
- FROM information_schema.columns WHERE table_schema=$1 AND table_name='accounts' AND column_name IN ('person_email_bounced_date','person_email_bounced_reason')`, schema).Scan(&types); err != nil {
+ FROM information_schema.columns WHERE table_schema=$1 AND table_name='accounts' AND column_name IN ('person_email_bounced_date','person_email_bounced_reason','person_has_opted_out_of_email')`, schema).Scan(&types); err != nil {
 			t.Fatal(err)
 		}
-		if want := "person_email_bounced_date timestamp with time zone YES -, person_email_bounced_reason character varying(255) YES -"; types != want {
+		// The live opt-out is never blank; its bin column stays nullable, as
+		// the bin convention (0020) has it for the record's own columns.
+		optOut := "person_has_opted_out_of_email boolean NO false"
+		if schema == "sc_bin" {
+			optOut = "person_has_opted_out_of_email boolean YES -"
+		}
+		if want := "person_email_bounced_date timestamp with time zone YES -, person_email_bounced_reason character varying(255) YES -, " + optOut; types != want {
 			t.Errorf("%s.accounts: %s, want %s", schema, types, want)
 		}
 	}

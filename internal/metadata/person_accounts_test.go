@@ -119,7 +119,7 @@ func TestSnapshotWithPersonAccounts(t *testing.T) {
 		if ce != nil {
 			continue
 		}
-		if !a.Nillable || a.Type != c.Type || a.Length != c.Length || a.Createable != c.Createable || a.Updateable != c.Updateable || !reflect.DeepEqual(a.PicklistValues, c.PicklistValues) {
+		if a.Nillable != (source != "HasOptedOutOfEmail") || a.Type != c.Type || a.Length != c.Length || a.Createable != c.Createable || a.Updateable != c.Updateable || !reflect.DeepEqual(a.PicklistValues, c.PicklistValues) {
 			t.Errorf("wrong mirror for %s", source)
 		}
 	}
