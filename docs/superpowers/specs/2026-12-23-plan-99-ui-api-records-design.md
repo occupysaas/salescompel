@@ -116,9 +116,8 @@ The same rules hold as on REST (`.userrules` 4):
   entries are checked against every object they name.
 - **Object info.** Built from the caller's describe (`records.Describe`), so
   hidden objects answer 404 and hidden fields are left out, also from
-  `dependentFields` (at every level), `nameFields` and
-  `referenceToInfos[].nameFields` (checked against the target object's
-  describe). `createable` and `updateable` on the object and on each field
+  `nameFields` and `referenceToInfos[].nameFields` (checked against the
+  target object's describe). `createable` and `updateable` on the object and on each field
   are masked by the caller's effective permissions, as `layout.ForCaller`
   already requires (`assumed`; the reference doesn't say whether hidden
   fields are left out or flagged).
@@ -208,12 +207,12 @@ lastModifiedDate, recordTypeId, recordTypeInfo, systemModstamp, weakEtag}`.
   picklist field hidden from the caller is left out of the map; the
   single-field resource answers 404 for it, with the same body as for an
   unknown field.
-- `controllerValues` maps each active value of the controlling field, in its
-  order, to its index (a checkbox controller: `false` 0, `true` 1, as in REST
-  describe). `validFor` lists the indexes whose bit is set in the value's
-  stored `validFor` bitmask (`metadata.PicklistValue.ValidFor`, REST's
-  base64 form). Independent field: `{}` and `[]`. Controlling field hidden
-  from the caller: `{}` (`documented`) and `[]` (`assumed`).
+- Dependent picklists: the catalog stores no controlling field
+  (`metadata.Field` has only `DependentPicklist`, and REST describe sends no
+  `controllerName`), so every field is answered as independent:
+  `controllerValues` `{}`, each value's `validFor` `[]`, and the object's
+  `dependentFields` `{}` (gap; revised 2026-12-23 after the plan review, since
+  storing a controller is new storage this plan doesn't add).
 
 ## Layouts and record-ui
 
@@ -242,9 +241,15 @@ lastModifiedDate, recordTypeId, recordTypeInfo, systemModstamp, weakEtag}`.
 ## Code
 
 - A new package `internal/uiapi` holds the shapes, field selection and
-  mapping, tested without a database. `internal/platform` gets one file that
-  routes `ui-api/` paths to it, so most of this plan doesn't rerun the
-  platform tests.
+  mapping, tested without a database. `internal/platform` gets only the HTTP
+  side: a router file and one small file per resource group, which open the
+  transaction and call `internal/uiapi` (revised 2026-12-23: the handlers
+  need `s.within` and the store, which `internal/uiapi` can't import).
+- Supported objects: object info serves every object REST describe serves
+  to the caller; the record resources serve every object REST retrieve
+  serves (`refuseRetrieve`), so a flow view has object info but its records
+  answer 404 (`assumed`; the supported-objects page lists Salesforce's own
+  objects, not a rule SalesCompel's objects can follow).
 - No migration: nothing new is stored.
 - `api/candidate-openapi.yaml` gets each resource with `x-source` pointing at
   the reference.
@@ -264,8 +269,8 @@ lastModifiedDate, recordTypeId, recordTypeInfo, systemModstamp, weakEtag}`.
   (history row written, sharing applied, read-only field refused);
   tenant isolation (another tenant's id answers 404).
 - Go, the cases this design adds: a lookup target hidden from the caller is
-  absent from record-ui's `objectInfos`; a hidden controlling field gives
-  `{}` and `[]`; a hidden picklist field is absent and its single-field
+  absent from record-ui's `objectInfos`; a dependent picklist answers as
+  independent; a hidden picklist field is absent and its single-field
   resource answers like an unknown one; an `optionalFields` path through a
   hidden hop is left out and the same path in `fields` answers 400; the
   record still exists after a `handleOwnerChange` 404; batch entries for a
