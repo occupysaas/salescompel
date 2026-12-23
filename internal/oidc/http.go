@@ -20,6 +20,18 @@ func safeURL(u *url.URL) error {
 	return errors.New("a provider's addresses must use HTTPS")
 }
 
+// CheckIssuer reports what is wrong with an issuer address.
+func CheckIssuer(issuer string) error {
+	u, err := url.Parse(issuer)
+	if err != nil {
+		return errors.New("the issuer is not an address")
+	}
+	if u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return errors.New("the issuer must be a plain address, without a user, query or fragment")
+	}
+	return safeURL(u)
+}
+
 func loopback(host string) bool {
 	ip := net.ParseIP(host)
 	return host == "localhost" || ip != nil && ip.IsLoopback()
