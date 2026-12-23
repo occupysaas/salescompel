@@ -131,7 +131,7 @@ func (w *Worker) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) erro
 // it last served, and first prepares at most one list email person there. It
 // reports whether it handled a row or a person.
 func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
-	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE starts_with(id,$1) ORDER BY id COLLATE \"C\"", w.TenantScope)
+	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE starts_with(id,$1) AND NOT rehearsal ORDER BY id COLLATE \"C\"", w.TenantScope)
 	if e != nil {
 		return false, e
 	}

@@ -91,6 +91,15 @@ var RoleProfiles = map[string]string{"admin": "System Administrator", "restricte
 // CreateUserWithProfile creates a password user on the named profile, with
 // the tenant's org defaults for time zone, locale and language.
 func (s *Store) CreateUserWithProfile(ctx context.Context, tenant, username, password, profile string) (string, error) {
+	return s.createUser(ctx, tenant, username, password, profile, func(tx pgx.Tx) error {
+		_, e := tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1) ON CONFLICT DO NOTHING", tenant)
+		return e
+	})
+}
+
+// createUser is CreateUserWithProfile with the insert of the tenant's row
+// left to addTenant.
+func (s *Store) createUser(ctx context.Context, tenant, username, password, profile string, addTenant func(pgx.Tx) error) (string, error) {
 	if utf8.ValidString(password) && utf8.RuneCountInString(password) < 12 {
 		return "", errors.New("password must be at least 12 characters")
 	}
@@ -117,7 +126,7 @@ func (s *Store) CreateUserWithProfile(ctx context.Context, tenant, username, pas
 		return "", e
 	}
 	defer tx.Rollback(ctx)
-	if _, e = tx.Exec(ctx, "INSERT INTO tenants(id) VALUES($1) ON CONFLICT DO NOTHING", tenant); e != nil {
+	if e = addTenant(tx); e != nil {
 		return "", e
 	}
 	seeded, e := metadata.SeedTenant(ctx, tx, tenant)

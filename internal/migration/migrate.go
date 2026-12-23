@@ -345,6 +345,12 @@ func manifest() []change {
 	}
 	sum50 := sha256.Sum256(sql50)
 	m = append(m, change{Entry{50, "query indexes", hex.EncodeToString(sum50[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql50)); return err }})
+	sql51, err := sources.ReadFile("migrations/0051_rehearsal_tenants.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum51 := sha256.Sum256(sql51)
+	m = append(m, change{Entry{51, "rehearsal tenants", hex.EncodeToString(sum51[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql51)); return err }})
 	return m
 
 }
