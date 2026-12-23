@@ -108,3 +108,12 @@ made-up durations. No test checks elapsed time.
 
 Names of the packages, the span below which a
 delta counts as short, and the exit codes, which follow `import load`.
+
+## Changed after the final review
+
+- Cleanup is several transactions, not one. One would hold the catalog lock
+  for as long as the rows take, and block every tenant. It can be rerun.
+- Cleanup also drops the tenant's custom columns from the shared tables.
+- Reports hold no raw error text, and only the origin of the instance URL.
+- A delta bundle must name the full bundle as its base.
+- The delta's own blockers are reported apart from the full copy's.

@@ -37,11 +37,11 @@ func TestClock(t *testing.T) {
 	for _, e := range []struct {
 		after         time.Duration
 		phase, object string
-	}{{2 * time.Second, "records", "Account"}, {3 * time.Second, "records", "Account"}, {time.Second, "records", "Contact"}, {4 * time.Second, "references", "Account"}} {
+	}{{8 * time.Minute, "metadata", ""}, {2 * time.Second, "records", "Account"}, {3 * time.Second, "records", "Account"}, {time.Second, "records", "Contact"}, {4 * time.Second, "references", "Account"}, {time.Second, "references", ""}} {
 		now = now.Add(e.after)
 		c.Observe(e.phase, e.object)
 	}
-	want := []ObjectTime{{"records", "Account", 5}, {"records", "Contact", 1}, {"references", "Account", 4}}
+	want := []ObjectTime{{"metadata", "", 480}, {"records", "Account", 5}, {"records", "Contact", 1}, {"references", "Account", 4}}
 	if got := c.Objects(); !slices.Equal(got, want) {
 		t.Fatalf("%v, want %v", got, want)
 	}

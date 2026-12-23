@@ -2,12 +2,16 @@ package cutover
 
 import (
 	"context"
+	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/dryrun"
+	"salescompel/internal/extract"
 	"salescompel/internal/load"
 	"salescompel/internal/reconcile"
 )
@@ -61,9 +65,9 @@ func Rehearse(ctx context.Context, s Steps, o Options) (Report, error) {
 		st.Seconds = o.Now().Sub(start).Seconds()
 		switch {
 		case err != nil && st.Exit == 2:
-			st.State, st.Error = Blocked, err.Error()
+			st.State, st.Err, st.Error = Blocked, err, publicError(err)
 		case err != nil:
-			st.State, st.Error = Failed, err.Error()
+			st.State, st.Err, st.Error = Failed, err, publicError(err)
 			if st.Exit == 0 {
 				st.Exit = 1
 			}
@@ -76,11 +80,12 @@ func Rehearse(ctx context.Context, s Steps, o Options) (Report, error) {
 		r.Window = Project(r.Steps, span)
 		return st.finished(), r.write(o.Out)
 	}
-	loadStep := func(input, out string) func(*Step) error {
+	loadStep := func(input, out string, blockers map[string]int) func(*Step) error {
 		return func(st *Step) error {
 			clock := NewClock(o.Now)
 			res, err := s.Load(ctx, input, filepath.Join(o.Out, out), clock.Observe)
 			st.Exit, st.Objects = res.Exit, clock.Objects()
+			maps.Copy(blockers, res.Blockers)
 			for _, c := range res.Report.Objects {
 				add(r.Failed, c.Failed)
 				add(r.Skipped, c.Skipped)
@@ -116,7 +121,7 @@ func Rehearse(ctx context.Context, s Steps, o Options) (Report, error) {
 	}); !ok || err != nil {
 		return r, err
 	}
-	if ok, err := run(StepLoad, loadStep(full, "load")); !ok || err != nil {
+	if ok, err := run(StepLoad, loadStep(full, "load", r.Blockers)); !ok || err != nil {
 		return r, err
 	}
 	if o.Full == "" {
@@ -127,7 +132,7 @@ func Rehearse(ctx context.Context, s Steps, o Options) (Report, error) {
 	base, last := "", full
 	if delta != "" {
 		base, last, span = full, delta, s.Span(delta)
-		if ok, err := run(StepDeltaLoad, loadStep(delta, "delta-load")); !ok || err != nil {
+		if ok, err := run(StepDeltaLoad, loadStep(delta, "delta-load", r.DeltaBlockers)); !ok || err != nil {
 			return r, err
 		}
 	}
@@ -141,6 +146,25 @@ func Rehearse(ctx context.Context, s Steps, o Options) (Report, error) {
 		return err
 	})
 	return r, err
+}
+
+// publicErrors may be quoted in a report as they are.
+var publicErrors = []error{extract.ErrUnauthorized, extract.ErrConnection, context.Canceled, load.ErrDryRunBlocked, load.ErrDryRunInvalid,
+	load.ErrDeltaOutOfOrder, load.ErrDeltaNeedsBaseRun, load.ErrDeltaAlreadyLoaded, load.ErrInputProblem, load.ErrOtherRun, load.ErrAlreadyRunning}
+
+// publicError is what a report says about err. Reports are shared, and an
+// error's own text can quote a record's value.
+func publicError(err error) string {
+	for _, known := range publicErrors {
+		if errors.Is(err, known) {
+			return known.Error()
+		}
+	}
+	const see = "the command printed the full error"
+	if pg := (*pgconn.PgError)(nil); errors.As(err, &pg) {
+		return "database error " + pg.Code + "; " + see
+	}
+	return "the step failed; " + see
 }
 
 func add(total, more map[string]int64) {

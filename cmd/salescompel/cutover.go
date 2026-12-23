@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -22,6 +23,9 @@ const cutoverUsage = "usage: salescompel cutover rehearse --tenant <new tenant> 
 	"       salescompel cutover cleanup --tenant <tenant> --confirm <the same tenant>\n" +
 	"The access token is read from SALESCOMPEL_SOURCE_TOKEN when --instance-url is used."
 
+// defaultAPIVersion is the one that extract uses too.
+const defaultAPIVersion = "65.0"
+
 type rehearseArgs struct {
 	opts                        cutover.Options
 	instance, sfOrg, apiVersion string
@@ -37,7 +41,7 @@ func parseRehearse(args []string) (rehearseArgs, error) {
 	fs.BoolVar(&a.opts.AcceptBlockers, "accept-blockers", false, "go on although the dry run is blocked")
 	fs.StringVar(&a.instance, "instance-url", "", "org instance URL")
 	fs.StringVar(&a.sfOrg, "sf-org", "", "Salesforce CLI org alias")
-	fs.StringVar(&a.apiVersion, "api-version", "65.0", "API version")
+	fs.StringVar(&a.apiVersion, "api-version", defaultAPIVersion, "API version")
 	fs.BoolVar(&a.force, "force", false, "replace an earlier rehearsal's output")
 	sources := 0
 	err := fs.Parse(args)
@@ -52,6 +56,19 @@ func parseRehearse(args []string) (rehearseArgs, error) {
 	}
 	if err != nil || a.opts.Tenant == "" || a.opts.Out == "" || sources != 1 || fs.NArg() > 2 {
 		return a, errors.New(cutoverUsage)
+	}
+	if a.instance != "" {
+		// Only the origin: a pasted sign-in link holds a session, and the
+		// report repeats these arguments.
+		u, err := url.Parse(a.instance)
+		if err != nil || u.Hostname() == "" || u.User != nil {
+			return a, errors.New("the instance URL is not valid; give it like https://example.my.salesforce.com")
+		}
+		a.instance = u.Scheme + "://" + u.Host
+		a.opts.SourceArgs[1] = a.instance
+	}
+	if a.opts.SourceArgs != nil && a.apiVersion != defaultAPIVersion {
+		a.opts.SourceArgs = append(a.opts.SourceArgs, "--api-version", a.apiVersion)
 	}
 	a.opts.Full, a.opts.Delta = fs.Arg(0), fs.Arg(1)
 	return a, nil
@@ -87,7 +104,12 @@ func (a rehearseArgs) check(ctx context.Context) error {
 	if a.opts.Delta != "" {
 		m, _, err := bundle.ReadManifest(a.opts.Delta)
 		if err != nil || m.Delta == nil {
-			return fmt.Errorf("%s is not a delta bundle; make one with salescompel extract --since", a.opts.Delta)
+			return fmt.Errorf("%s is not a delta bundle; make one with salescompel extract --since %s", a.opts.Delta, a.opts.Full)
+		}
+		// The loader would refuse it, but only after the full load.
+		_, sum, err := bundle.ReadManifest(a.opts.Full)
+		if err != nil || m.Delta.Base == nil || m.Delta.Base.ManifestSHA256 != sum {
+			return fmt.Errorf("the delta %s doesn't continue %s; make one with salescompel extract --since %s", a.opts.Delta, a.opts.Full, a.opts.Full)
 		}
 	}
 	return nil
@@ -137,7 +159,7 @@ func cutoverEntry(args []string, out, errw io.Writer) (int, error) {
 		if err := s.DeleteRehearsalTenant(ctx, tenant); err != nil {
 			return 1, err
 		}
-		fmt.Fprintf(out, "Deleted the rehearsal tenant %s with its users, records and files. The bundles and reports on disk stay.\n", tenant)
+		fmt.Fprintf(out, "Deleted the rehearsal tenant %s with its users, records, files and custom fields. The bundles and reports on disk stay.\n", tenant)
 		return 0, nil
 	}
 	a, err := parseRehearse(args[2:])
@@ -172,8 +194,8 @@ func rehearse(ctx context.Context, s *platform.Store, a rehearseArgs, out, errw 
 	}
 	for _, st := range r.Steps {
 		fmt.Fprintf(out, "%-14s %s\n", st.Name, st.State)
-		if st.Error != "" {
-			fmt.Fprintf(errw, "SalesCompel: %s: %s\n", st.Name, st.Error)
+		if st.Err != nil {
+			fmt.Fprintf(errw, "SalesCompel: %s: %v\n", st.Name, st.Err)
 		}
 	}
 	fmt.Fprintf(out, "Report: %s\nWhen you are done with the tenant: salescompel cutover cleanup --tenant %s --confirm %s\n", filepath.Join(a.opts.Out, "rehearsal.md"), tenant, tenant)

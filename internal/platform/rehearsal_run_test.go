@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -55,6 +56,13 @@ func TestRehearsalEndToEnd(t *testing.T) {
 	for _, st := range r.Steps {
 		if st.State != cutover.Done {
 			t.Errorf("%s: %s %s", st.Name, st.State, st.Error)
+		}
+	}
+	// Without the ends of the phases, Account would get the time of
+	// everything before it.
+	for _, phase := range []string{"dry-run", "users"} {
+		if !slices.ContainsFunc(r.Steps[2].Objects, func(o cutover.ObjectTime) bool { return o.Phase == phase && o.Object == "" }) {
+			t.Errorf("no time for %s in %v", phase, r.Steps[2].Objects)
 		}
 	}
 	if r.Unexplained != 0 || !r.Window.Complete || !r.Window.ShortDelta || r.Window.DeltaSpanSeconds <= 0 {

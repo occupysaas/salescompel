@@ -82,11 +82,20 @@ func sourceClient(ctx context.Context, instance, sfOrg, version string) (*extrac
 	return extract.NewClient(base, token, version, nil)
 }
 
+// hinted shows text for err.
+type hinted struct {
+	text string
+	err  error
+}
+
+func (h hinted) Error() string { return h.text }
+func (h hinted) Unwrap() error { return h.err }
+
 // explainExtract adds what to do to an extract's error.
 func explainExtract(err error) error {
 	switch {
 	case errors.Is(err, extract.ErrUnauthorized):
-		return errors.New(sessionExpiredHint)
+		return hinted{sessionExpiredHint, err}
 	case errors.Is(err, extract.ErrConnection):
 		return fmt.Errorf("%w\n%s", err, connectHint)
 	}

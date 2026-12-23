@@ -1,11 +1,15 @@
 package cutover
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
-// ObjectTime is the time a load spent on one object in one phase.
+// ObjectTime is the time a load spent on one object in one phase, or on a
+// whole phase that has no objects.
 type ObjectTime struct {
 	Phase   string  `json:"phase"`
-	Object  string  `json:"object"`
+	Object  string  `json:"object,omitempty"`
 	Seconds float64 `json:"seconds"`
 }
 
@@ -19,12 +23,16 @@ type Clock struct {
 // NewClock starts a clock that reads the time from now.
 func NewClock(now func() time.Time) *Clock { return &Clock{now: now, last: now()} }
 
-// Observe says that a part of object was just finished in phase. The time
-// since the call before belongs to it.
+// Observe says that a part of object was just finished in phase, or with no
+// object that the whole phase was. The time since the call before belongs to
+// it. The end of a phase whose objects were seen counts for none of them.
 func (c *Clock) Observe(phase, object string) {
 	now := c.now()
 	spent := now.Sub(c.last).Seconds()
 	c.last = now
+	if object == "" && slices.ContainsFunc(c.times, func(t ObjectTime) bool { return t.Phase == phase }) {
+		return
+	}
 	for i := range c.times {
 		if c.times[i].Phase == phase && c.times[i].Object == object {
 			c.times[i].Seconds += spent

@@ -3,11 +3,15 @@ package platform
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/load"
@@ -23,12 +27,13 @@ func rehearsalInput(t *testing.T) (export, metadata string) {
 	const ns = ` xmlns="http://soap.sforce.com/2006/04/metadata"`
 	acct, con, opp := rid("001000000000Rh1"), rid("003000000000Rh1"), rid("006000000000Rh1")
 	std, prod, entry, quote := rid("01s000000000Rh1"), rid("01t000000000Rh1"), rid("01u000000000Rh1"), rid("0Q0000000000Rh1")
+	gadget := rid("a00000000000Rh1")
 	doc, ver, att := rid("069000000000Rh1"), rid("068000000000Rh1"), rid("00P000000000Rh1")
 	export = writeZip(t, map[string]string{
-		"Account.csv":             "Id,Name\n" + acct + ",Acme\n",
+		"Account.csv":             "Id,Name,Region__c,Main_Deal__c\n" + acct + ",Acme," + gadget + "," + opp + "\n",
 		"Contact.csv":             "Id,LastName,AccountId\n" + con + ",Member," + acct + "\n",
 		"Lead.csv":                "Id,LastName,Company\n" + rid("00Q000000000Rh1") + ",Prospect,Globex\n",
-		"Campaign.csv":            "Id,Name\n" + rid("701000000000Rh1") + ",Drive\n",
+		"Campaign.csv":            "Id,Name,Main_Contact__c\n" + rid("701000000000Rh1") + ",Drive," + con + "\n",
 		"Pricebook2.csv":          "Id,Name,IsStandard\n" + std + ",Standard,true\n",
 		"Product2.csv":            "Id,Name,IsActive\n" + prod + ",Widget,true\n",
 		"PricebookEntry.csv":      "Id,Pricebook2Id,Product2Id,UnitPrice,IsActive\n" + entry + "," + std + "," + prod + ",100,true\n",
@@ -44,14 +49,24 @@ func rehearsalInput(t *testing.T) (export, metadata string) {
 		"ContentDocument.csv":     "Id,Title\n" + doc + ",Doc\n",
 		"ContentVersion.csv":      "Id,ContentDocumentId,VersionNumber,Title,PathOnClient\n" + ver + "," + doc + ",1,Doc,doc.txt\n",
 		"ContentVersion/" + ver:   "file body",
-		"Gadget__c.csv":           "Id,Name\n" + rid("a00000000000Rh1") + ",Gizmo\n",
+		"Gadget__c.csv":           "Id,Name,Parent__c\n" + gadget + ",Gizmo,\n" + rid("a00000000000Rh2") + ",Part," + gadget + "\n",
 	})
 	metadata = writeZip(t, map[string]string{
-		"package.xml": `<?xml version="1.0" encoding="UTF-8"?><Package` + ns + `><types><members>Gadget__c</members><name>CustomObject</name></types><version>65.0</version></Package>`,
+		"package.xml": `<?xml version="1.0" encoding="UTF-8"?><Package` + ns + `><types><members>Gadget__c</members><name>CustomObject</name></types><types><members>Account.Region__c</members><members>Account.Main_Deal__c</members><members>Campaign.Main_Contact__c</members><name>CustomField</name></types><version>65.0</version></Package>`,
 		"objects/Gadget__c.object": `<?xml version="1.0" encoding="UTF-8"?><CustomObject` + ns + `><label>Gadget</label><pluralLabel>Gadgets</pluralLabel>` +
-			`<nameField><label>Name</label><type>Text</type></nameField><deploymentStatus>Deployed</deploymentStatus><sharingModel>ReadWrite</sharingModel></CustomObject>`,
+			`<nameField><label>Name</label><type>Text</type></nameField><deploymentStatus>Deployed</deploymentStatus><sharingModel>ReadWrite</sharingModel>` +
+			lookupXML("Parent__c", "Gadget__c", "Parts", "<deleteConstraint>Restrict</deleteConstraint>") + `</CustomObject>`,
+		// Account and Opportunity refer to each other, and a campaign keeps the contact of an account.
+		"objects/Account.object": `<?xml version="1.0" encoding="UTF-8"?><CustomObject` + ns + `>` + lookupXML("Region__c", "Gadget__c", "Accounts", "<deleteConstraint>Restrict</deleteConstraint>") +
+			lookupXML("Main_Deal__c", "Opportunity", "Main_Accounts", "<deleteConstraint>Restrict</deleteConstraint>") + `</CustomObject>`,
+		"objects/Campaign.object": `<?xml version="1.0" encoding="UTF-8"?><CustomObject` + ns + `>` + lookupXML("Main_Contact__c", "Contact", "Campaigns_Kept", "<deleteConstraint>Restrict</deleteConstraint>") + `</CustomObject>`,
 	})
 	return export, metadata
+}
+
+func lookupXML(name, to, children, more string) string {
+	return "<fields><fullName>" + name + "</fullName><label>" + name[:len(name)-3] + "</label><type>Lookup</type><referenceTo>" + to + "</referenceTo><relationshipLabel>" + children +
+		"</relationshipLabel><relationshipName>" + children + "</relationshipName>" + more + "</fields>"
 }
 
 func writeZip(t *testing.T, files map[string]string) string {
@@ -119,6 +134,32 @@ func customTables(t *testing.T, s *Store, tenant string) []string {
 	return out
 }
 
+// customColumns lists tenant's custom columns on the tables that all tenants
+// share, as table.column.
+func customColumns(t *testing.T, s *Store, tenant string) []string {
+	t.Helper()
+	rows, err := s.pool.Query(t.Context(), `SELECT o.physical_table||'.'||f.physical_column FROM sc_catalog.fields f JOIN sc_catalog.objects o ON o.id=f.object_id
+		WHERE f.tenant_id=$1 AND o.physical_schema='public' AND f.physical_column ~ '^f_[0-9a-f]{32}$' ORDER BY 1`, tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// presentColumns counts those of columns that a live or bin table has.
+func presentColumns(t *testing.T, s *Store, columns []string) (n int) {
+	t.Helper()
+	if err := s.pool.QueryRow(t.Context(), `SELECT count(*) FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+		WHERE n.nspname IN ('public','sc_bin') AND c.relkind='r' AND NOT a.attisdropped AND c.relname||'.'||a.attname=ANY($1)`, columns).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
 func TestDeleteRehearsalTenant(t *testing.T) {
 	s := testStore(t)
 	setTestBlobStore(t, s)
@@ -142,6 +183,10 @@ func TestDeleteRehearsalTenant(t *testing.T) {
 		if before[table] == 0 {
 			t.Fatalf("%s holds nothing to delete", table)
 		}
+	}
+	columns, keptColumns := customColumns(t, s, gone), customColumns(t, s, kept)
+	if len(columns) < 3 || presentColumns(t, s, columns) != 2*len(columns) {
+		t.Fatalf("custom columns %v, want each in a live and a bin table", columns)
 	}
 	if len(tables) != 2 {
 		t.Fatalf("custom tables %v, want a live and a bin table", tables)
@@ -173,12 +218,85 @@ func TestDeleteRehearsalTenant(t *testing.T) {
 			t.Fatal("rows changed")
 		}
 	})
+	t.Run("a busy server", func(t *testing.T) {
+		tx, err := s.pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(context.Background())
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock_shared(739102)"); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.DeleteRehearsalTenant(ctx, gone); err == nil || !strings.Contains(err.Error(), "run the cleanup again") {
+			t.Fatal(err)
+		}
+	})
+	t.Run("other tenants can work, and a stopped cleanup can go on", func(t *testing.T) {
+		tx, err := s.pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(context.Background())
+		if _, err := tx.Exec(ctx, "SELECT FROM public.leads WHERE tenant_id=$1 FOR UPDATE", gone); err != nil {
+			t.Fatal(err)
+		}
+		var pid int
+		if err := tx.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&pid); err != nil {
+			t.Fatal(err)
+		}
+		cctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		done := make(chan error, 1)
+		go func() { done <- s.DeleteRehearsalTenant(cctx, gone) }()
+		deadline := time.Now().Add(time.Minute)
+		for waiting := false; !waiting; time.Sleep(20 * time.Millisecond) {
+			if err := s.pool.QueryRow(ctx, "SELECT EXISTS(SELECT FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid)))", pid).Scan(&waiting); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case err := <-done:
+				t.Fatalf("cleanup ended early: %v", err)
+			default:
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("cleanup never reached the rows")
+			}
+		}
+		// The rows are being deleted now, however long that takes.
+		if err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			var free bool
+			if err := tx.QueryRow(ctx, "SELECT pg_try_advisory_xact_lock_shared(739102)").Scan(&free); err != nil || !free {
+				t.Errorf("record requests would wait: %v %v", free, err)
+			}
+			_, err := tx.Exec(ctx, "LOCK TABLE public.accounts,public.contacts,public.opportunities IN ROW EXCLUSIVE MODE NOWAIT")
+			return err
+		}); err != nil {
+			t.Error(err)
+		}
+		cancel()
+		if err := <-done; err == nil {
+			t.Fatal("a stopped cleanup reported success")
+		}
+		if err := tx.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var active int
+		if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM public.users WHERE tenant_id=$1 AND active", gone).Scan(&active); err != nil || active != 0 {
+			t.Fatalf("%d users can still sign in (%v)", active, err)
+		}
+	})
 	t.Run("everything goes", func(t *testing.T) {
 		if err := s.DeleteRehearsalTenant(ctx, gone); err != nil {
 			t.Fatal(err)
 		}
 		if left := tenantRows(t, s, gone); len(left) != 0 {
 			t.Fatalf("rows left: %v", left)
+		}
+		if n := presentColumns(t, s, columns); n != 0 {
+			t.Fatalf("%d custom columns are still there", n)
+		}
+		if n := presentColumns(t, s, keptColumns); n != 2*len(keptColumns) {
+			t.Fatalf("the other tenant has %d custom columns left", n)
 		}
 		for _, table := range tables {
 			var there bool
@@ -206,37 +324,21 @@ func TestDeleteRehearsalTenant(t *testing.T) {
 
 // Without this order a delete only works while PostgreSQL happens to run the
 // cascades in a lucky one.
-func TestRestrictedTablesChildrenFirst(t *testing.T) {
-	s := testStore(t)
-	tx, err := s.pool.Begin(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback(t.Context())
-	order, err := restrictedTables(t.Context(), tx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	place := map[string]int{}
-	for i, table := range order {
-		place[table] = i + 1
-	}
-	if len(place) != len(order) {
-		t.Fatalf("a table is listed twice: %v", order)
-	}
-	rows, err := tx.Query(t.Context(), "SELECT conrelid::regclass::text,confrelid::regclass::text FROM pg_constraint WHERE contype='f' AND confdeltype='r'")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var child, parent string
-	n := 0
-	if _, err := pgx.ForEachRow(rows, []any{&child, &parent}, func() error {
-		n++
-		if place[child] == 0 || place[parent] != 0 && place[parent] < place[child] {
-			t.Errorf("%s must be deleted before %s: %v", child, parent, order)
+func TestRestrictedTables(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		keys []foreignKey
+		want []string
+	}{
+		{"children first", []foreignKey{{"b", "a", true}, {"c", "b", true}}, []string{"c", "b"}},
+		// Deleting a's rows deletes b's, which c's rows would stop.
+		{"through a cascade", []foreignKey{{"a", "x", true}, {"b", "a", false}, {"c", "b", true}}, []string{"c", "a"}},
+		{"itself", []foreignKey{{"a", "a", true}, {"a", "x", true}}, []string{"a"}},
+		{"only cascades", []foreignKey{{"b", "a", false}}, nil},
+		{"a circle ends", []foreignKey{{"a", "b", true}, {"b", "a", true}}, []string{"b", "a"}},
+	} {
+		if got := restrictedTables(c.keys); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
-		return nil
-	}); err != nil || n == 0 {
-		t.Fatal(n, err)
 	}
 }

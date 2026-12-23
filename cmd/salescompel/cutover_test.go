@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"salescompel/internal/bundle"
 )
 
 func TestParseRehearse(t *testing.T) {
@@ -23,6 +25,13 @@ func TestParseRehearse(t *testing.T) {
 	a, err := parseRehearse([]string{"--tenant", "t", "--sf-org", "my org", "--accept-blockers"})
 	if err != nil || a.opts.Out != "./cutover-rehearsal" || !a.opts.AcceptBlockers || !slices.Equal(a.opts.SourceArgs, []string{"--sf-org", "my org"}) {
 		t.Fatalf("%+v %v", a, err)
+	}
+	a, err = parseRehearse([]string{"--tenant", "t", "--api-version", "60.0", "--instance-url", "https://acme.example/secur/frontdoor.jsp?sid=00Dsecret#x"})
+	if err != nil || !slices.Equal(a.opts.SourceArgs, []string{"--instance-url", "https://acme.example", "--api-version", "60.0"}) {
+		t.Fatalf("%+v %v", a, err)
+	}
+	if _, err = parseRehearse([]string{"--tenant", "t", "--instance-url", "https://jane:secret@"}); err == nil || strings.Contains(err.Error(), "secret") {
+		t.Fatal(err)
 	}
 	a, err = parseRehearse([]string{"--tenant", "t", "./full", "./delta"})
 	if err != nil || a.opts.Full != "./full" || a.opts.Delta != "./delta" || a.opts.SourceArgs != nil {
@@ -52,6 +61,27 @@ func TestRehearseChecksFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	full := t.TempDir()
+	manifest := func(delta string) string {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(`{"format":"salescompel-bundle","version":1,"createdAt":"2026-12-01T00:00:00Z","source":{"kind":"salesforce"}`+delta+`,"files":[],"inaccessible":[]}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	base := manifest("")
+	_, sum, err := bundle.ReadManifest(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sinceTime := manifest(`,"delta":{"since":"2026-12-01T00:00:00Z"}`)
+	otherBase := manifest(`,"delta":{"since":"2026-12-01T00:00:00Z","base":{"manifestSha256":"00"}}`)
+	good, err := parseRehearse([]string{"--tenant", "t", "--out", t.TempDir(), base, manifest(`,"delta":{"since":"2026-12-01T00:00:00Z","base":{"manifestSha256":"` + sum + `"}}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := good.check(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		want string
 		args []string
@@ -61,6 +91,8 @@ func TestRehearseChecksFirst(t *testing.T) {
 		{"SALESCOMPEL_SOURCE_TOKEN", []string{"--tenant", "t", "--out", t.TempDir(), "--instance-url", "https://example.invalid"}},
 		{"missing", []string{"--tenant", "t", "--out", t.TempDir(), filepath.Join(full, "missing")}},
 		{"delta", []string{"--tenant", "t", "--out", t.TempDir(), full, full}},
+		{"--since " + base, []string{"--tenant", "t", "--out", t.TempDir(), base, sinceTime}},
+		{"--since " + base, []string{"--tenant", "t", "--out", t.TempDir(), base, otherBase}},
 	} {
 		a, err := parseRehearse(c.args)
 		if err != nil {

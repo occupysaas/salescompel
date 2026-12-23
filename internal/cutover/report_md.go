@@ -117,6 +117,7 @@ func (r Report) WriteMarkdown(w io.Writer) error {
 	}
 	b.WriteString("\n## Problems\n\nEach step's own report, in the folder beside this one, has the details.\n")
 	table(&b, "Blockers", "None found.", r.Blockers)
+	table(&b, "Blockers in the delta", "None found.", r.DeltaBlockers)
 	table(&b, "Failed rows", "None.", r.Failed)
 	table(&b, "Skipped rows", "None.", r.Skipped)
 	fmt.Fprintf(&b, "\nReconcile: %d unexplained and %d explained differences.\n", r.Unexplained, r.Explained)
@@ -153,7 +154,7 @@ func (r Report) checklist(b *strings.Builder) {
 	}
 	fmt.Fprintf(b, "\n# Cutover checklist\n\nA ticked box was shown by this rehearsal. The rest is for the real cutover.\n")
 	fmt.Fprintf(b, "\n## Before the weekend\n\n- %s No blockers in the dry run\n- %s The full load finished without losses\n- [ ] The staging tenant is deleted, which frees its usernames for the real load:\n\n```sh\nsalescompel cutover cleanup --tenant %s --confirm %s\n```\n",
-		box(r.ran(StepDryRun) && len(r.Blockers) == 0), box(r.step(StepLoad).State == Done), quote(r.Tenant), quote(r.Tenant))
+		box(r.ran(StepDryRun) && len(r.Blockers)+len(r.DeltaBlockers) == 0), box(r.step(StepLoad).State == Done), quote(r.Tenant), quote(r.Tenant))
 	fmt.Fprintf(b, "\n- [ ] The full copy is loaded into the real tenant:\n\n```sh\n%s\n```\n", strings.Join(r.Commands[:3], "\n"))
 	b.WriteString("\n## Freeze\n\n- [ ] Users know when it starts and ends\n- [ ] Integrations that write to Salesforce are stopped\n- [ ] Users can no longer change records in Salesforce\n")
 	fmt.Fprintf(b, "\n## Final delta\n\n- %s The delta load was rehearsed without losses\n- %s Reconcile was rehearsed without unexplained differences\n- [ ] The delta is extracted, loaded and reconciled:\n\n```sh\n%s\n```\n",

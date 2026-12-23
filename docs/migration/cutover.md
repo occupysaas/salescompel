@@ -23,8 +23,8 @@ Or with `--instance-url <url>` and a token in `SALESCOMPEL_SOURCE_TOKEN`. The
 session has to last until the delta extract. If it ends sooner, the rehearsal
 stops there and the report says so.
 
-From bundles you already have, a full one and optionally a delta that
-continues it:
+From bundles you already have, a full one and optionally a delta made from it
+with `extract --since ./full`:
 
 ```sh
 salescompel cutover rehearse --tenant acme-rehearsal --out ./rehearsal ./full ./delta
@@ -52,7 +52,8 @@ as safe as the org itself.
 ## Read the report
 
 `rehearsal.md` is for people and `rehearsal.json` for scripts. Both hold
-counts, names and times, never record values. Each step's own report is in a
+counts, names and times, never record values. If a step fails, the command
+prints the full error, and the report only its kind. Each step's own report is in a
 folder beside them. The report is rewritten after every step, so a stopped
 rehearsal leaves one too.
 
@@ -83,9 +84,18 @@ access setting says.
 salescompel cutover cleanup --tenant acme-rehearsal --confirm acme-rehearsal
 ```
 
-This deletes the tenant with its users, records, files and custom objects, and
-can't be undone. It deletes only tenants that a rehearsal made. It refuses
-while a load is running there. The folder on disk stays.
+This deletes the tenant with its users, records, files, custom fields and
+custom objects, and can't be undone. It deletes only tenants that a rehearsal
+made. It refuses while a load is running there. The folder on disk stays.
+
+Other tenants keep working meanwhile. If cleanup stops halfway, for example
+because the server is too busy, run it again to finish.
+
+Don't rehearse a large org again and again on the same database. Custom fields
+become columns of shared tables, and PostgreSQL counts dropped columns towards
+its limit of 1,600 a table
+([G85-06](../compat/plan-85-cutover-rehearsal.md#gaps)). For many rehearsals,
+use a separate database.
 
 **Clean up before the real load.** Usernames are unique across a server, so
 while the staging tenant exists its users hold the real usernames. Clean up

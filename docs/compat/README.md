@@ -369,6 +369,6 @@ the daily Bulk limits; Plan 48 refuses new jobs over them. Plan 32 passed CI acc
 
 ## Cutover rehearsal (Plan 85)
 
-[Plan 85](plan-85-cutover-rehearsal.md) records decisions D85-01 to D85-09,
-gaps G85-01 to G85-05 and the test map of `salescompel cutover rehearse` and
+[Plan 85](plan-85-cutover-rehearsal.md) records decisions D85-01 to D85-11,
+gaps G85-01 to G85-06 and the test map of `salescompel cutover rehearse` and
 `cutover cleanup`. The [guide](../migration/cutover.md) is for operators.

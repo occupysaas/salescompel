@@ -3,6 +3,7 @@ package cutover
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/dryrun"
+	"salescompel/internal/extract"
 	"salescompel/internal/load"
 	"salescompel/internal/reconcile"
 )
@@ -145,14 +148,14 @@ func TestRehearseInvalid(t *testing.T) {
 
 // The org's session can expire between the two extracts.
 func TestRehearseDeltaExtractFails(t *testing.T) {
-	f := &fake{deltaErr: errors.New("the source session expired")}
+	f := &fake{deltaErr: fmt.Errorf("%w; sign in again", extract.ErrUnauthorized)}
 	o := f.options(t)
 	r, err := Rehearse(t.Context(), f.steps(), o)
-	if err != nil || r.ExitCode() != 1 || states(r) != "done done done failed not-run not-run" || r.Window.Complete || r.Steps[3].Error != "the source session expired" {
+	if err != nil || r.ExitCode() != 1 || states(r) != "done done done failed not-run not-run" || r.Window.Complete || r.Steps[3].Error != extract.ErrUnauthorized.Error() || !errors.Is(r.Steps[3].Err, extract.ErrUnauthorized) {
 		t.Fatalf("%+v %v", r, err)
 	}
 	b, err := os.ReadFile(filepath.Join(o.Out, "rehearsal.md"))
-	if err != nil || !strings.Contains(string(b), "the source session expired") {
+	if err != nil || !strings.Contains(string(b), extract.ErrUnauthorized.Error()) {
 		t.Fatal(string(b), err)
 	}
 }
@@ -186,5 +189,41 @@ func TestRehearseCancelled(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(o.Out, "rehearsal.json")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Reports are shared, and a database error can quote a record's value.
+func TestRehearseKeepsValuesOutOfReports(t *testing.T) {
+	f := &fake{loadErr: fmt.Errorf("records phase: row 12: %w", &pgconn.PgError{Code: "22P02", Message: `invalid input syntax: "jane@private.example"`})}
+	o := f.options(t)
+	r, err := Rehearse(t.Context(), f.steps(), o)
+	if err != nil || r.ExitCode() != 1 || !strings.Contains(r.Steps[2].Err.Error(), "jane@") {
+		t.Fatalf("%+v %v", r, err)
+	}
+	for _, name := range []string{"rehearsal.md", "rehearsal.json"} {
+		b, err := os.ReadFile(filepath.Join(o.Out, name))
+		if err != nil || strings.Contains(string(b), "jane") || !strings.Contains(string(b), "22P02") {
+			t.Errorf("%s: %s %v", name, b, err)
+		}
+	}
+}
+
+func TestRehearseDeltaBlockers(t *testing.T) {
+	f := &fake{loads: []load.Result{{}, {Exit: 2, Blockers: map[string]int{"field-absent": 2}}}}
+	s, n := f.steps(), 0
+	inner := s.Load
+	s.Load = func(ctx context.Context, in, out string, observe func(string, string)) (load.Result, error) {
+		if n++; n == 2 {
+			f.loadErr = load.ErrDryRunBlocked
+		}
+		return inner(ctx, in, out, observe)
+	}
+	r, err := Rehearse(t.Context(), s, f.options(t))
+	if err != nil || r.ExitCode() != 2 || len(r.Blockers) != 0 || len(r.DeltaBlockers) != 1 || r.DeltaBlockers["field-absent"] != 2 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	var b strings.Builder
+	if err := r.WriteMarkdown(&b); err != nil || !strings.Contains(b.String(), "| `field-absent` | 2 |") || !strings.Contains(b.String(), "- [ ] No blockers") {
+		t.Fatal(b.String(), err)
 	}
 }
