@@ -13,7 +13,7 @@ import (
 )
 
 // OpenMailWorker opens a separate records pool for n workers that send the
-// email flows queued and prepare and send list email. Each worker borrows at
+// email flows queued, send large single emails, and prepare and send list email. Each worker borrows at
 // most one connection at a time.
 func OpenMailWorker(ctx context.Context, recordsURL string, n int, m mail.Sender) (*Store, error) {
 	if recordsURL == "" {
@@ -35,7 +35,7 @@ func OpenMailWorker(ctx context.Context, recordsURL string, n int, m mail.Sender
 // mailWorker is worker i. It also prepares list email and gives list mail the
 // return address of the store's bounce settings (SetBounceBase).
 func (s *Store) mailWorker(i int) *outbox.Worker {
-	return &outbox.Worker{Pool: s.pool, Sender: s.mailer, Name: fmt.Sprintf("mail-%d", i), Bounces: s.bounces, Prepare: s}
+	return &outbox.Worker{Pool: s.pool, Sender: s.mailer, Name: fmt.Sprintf("mail-%d", i), Bounces: s.bounces, Prepare: s, Undelivered: s.markUndelivered}
 }
 
 // RunMailWorkers runs n workers until ctx ends.

@@ -14,6 +14,16 @@ import (
 
 const sendDeadline = 30 * time.Second // hang guard
 
+// slowestRelay is the transfer rate, in bytes a second, that a large message
+// is given time for on top of sendDeadline.
+const slowestRelay = 128 << 10
+
+// sendLimit bounds one exchange that carries size bytes. The caller's context
+// can end it sooner.
+func sendLimit(size int) time.Duration {
+	return sendDeadline + time.Duration(size/slowestRelay)*time.Second
+}
+
 // SMTP sends through an SMTP server.
 type SMTP struct {
 	addr, host   string
@@ -97,7 +107,7 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 			rcpts = append(rcpts, p.Address)
 		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, sendDeadline)
+	ctx, cancel := context.WithTimeout(ctx, sendLimit(len(data)))
 	defer cancel()
 	fail := func(stage string, err error) *SendError {
 		var reply *textproto.Error

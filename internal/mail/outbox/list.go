@@ -55,30 +55,31 @@ func (w *Worker) prepare(ctx context.Context, tenant string, now time.Time) (pre
 	return w.Prepare.PrepareListEmail(ctx, tenant, now)
 }
 
-// listFailure is the outcome of a failed list send. A certain failure is
-// retried as any other; an uncertain one is final and unknown.
-func listFailure(err error) (category string, final bool) {
+// onceFailure is the outcome of a failed send of a message that must not go
+// out twice. A certain failure is retried as any other; an uncertain one is
+// final and unknown.
+func onceFailure(err error) (category string, final bool) {
 	if mail.Uncertain(err) {
 		return categoryUnknown, true
 	}
 	return mail.Category(err), false
 }
 
-// expireHanded ends one list row whose lease ran out after its handover as
+// expireHanded ends one list row or single email whose lease ran out after its handover as
 // unknown, in the claim's transaction tx. It says whether it found one.
 func (w *Worker) expireHanded(ctx context.Context, tx pgx.Tx, tenant string, now time.Time) (bool, error) {
-	c := claimed{kind: "list"}
-	err := tx.QueryRow(ctx, `WITH due AS (SELECT id FROM sc_flow.email_outbox WHERE tenant_id=$1 AND kind='list' AND state='sending'
+	var c claimed
+	err := tx.QueryRow(ctx, `WITH due AS (SELECT id FROM sc_flow.email_outbox WHERE tenant_id=$1 AND kind IN ('list','single') AND state='sending'
  AND lease_until<=$2 AND handed_at IS NOT NULL ORDER BY due_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
  UPDATE sc_flow.email_outbox o SET state='failed',message=NULL,attempts=o.attempts+1,last_error=$3,lease_owner=NULL,lease_until=NULL,updated_at=$2
- FROM due d WHERE o.tenant_id=$1 AND o.id=d.id RETURNING o.id,o.list_email_id,o.person_id`, tenant, now, categoryUnknown).Scan(&c.id, &c.list, &c.person)
+ FROM due d WHERE o.tenant_id=$1 AND o.id=d.id RETURNING o.id,o.kind,coalesce(o.list_email_id,''),coalesce(o.person_id,'')`, tenant, now, categoryUnknown).Scan(&c.id, &c.kind, &c.list, &c.person)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	return true, w.listResult(ctx, tx, tenant, &c, categoryUnknown)
+	return true, w.logFailure(ctx, tx, tenant, &c, categoryUnknown, now)
 }
 
 // listHandover runs in the authorizing transaction tx of a list row. It reads
