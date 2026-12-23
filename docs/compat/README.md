@@ -366,3 +366,9 @@ decisions D32-01 to D32-47, gaps G32-01 to G32-24, the operator guide
 (`serve --bulk-workers`, `salescompel bulk worker`) and the CI acceptance steps.
 Upsert keys are `Id`, External ID or Unique fields only. Plan 32 only counted
 the daily Bulk limits; Plan 48 refuses new jobs over them. Plan 32 passed CI acceptance and is merged.
+
+## Cutover rehearsal (Plan 85)
+
+[Plan 85](plan-85-cutover-rehearsal.md) records decisions D85-01 to D85-11,
+gaps G85-01 to G85-06 and the test map of `salescompel cutover rehearse` and
+`cutover cleanup`. The [guide](../migration/cutover.md) is for operators.

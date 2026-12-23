@@ -359,6 +359,9 @@ See the [record](compat/plan-43-reports-dashboards.md).
   (about 15 days in Salesforce) and says which objects that leaves
   incomplete. A resumed extraction reads the interrupted object again
   (G83-03, G83-06, [record](compat/plan-83-delta-extraction.md)).
+- A cutover rehearsal runs in a staging tenant whose flows and email are off,
+  so it doesn't show what those would do (G85-01,
+  [record](compat/plan-85-cutover-rehearsal.md)).
 - A delta load keeps local edits unless you choose `--on-conflict overwrite`.
   It cannot merge individual fields. It reports changes to mapped users
   and possible deletions from full copies for manual review. Failed delta

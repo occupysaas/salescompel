@@ -71,8 +71,8 @@ func (l *Loader) runDerived(ctx context.Context) error {
 			return fmt.Errorf("derived: %w", err)
 		}
 		checkpoint, counts = int64(end), next
-		if len(ids) > 0 && l.opts.Progress != nil {
-			fmt.Fprintf(l.opts.Progress, "derived %s: %d parents committed\n", parents[end-1].Object, end)
+		if len(ids) > 0 {
+			l.committed(phaseDerived, parents[end-1].Object, fmt.Sprintf("derived %s: %d parents committed\n", parents[end-1].Object, end))
 		}
 	}
 	return withTenant(ctx, l.db, l.run.Tenant, func(tx pgx.Tx) error {

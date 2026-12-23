@@ -378,6 +378,7 @@ These commands also use the operator URL (`MIGRATION_DATABASE_URL`):
 | `currency enable` | Turns on multiple currencies ([record](compat/plan-54-multi-currency.md)) |
 | `person-accounts enable` | Turns on person accounts ([record](compat/plan-78-person-accounts.md)) |
 | `sharing` | Sets org-wide defaults and sharing rules ([record](compat/plan-34-sharing.md)) |
+| `cutover rehearse`, `cutover cleanup` | Rehearse a move from Salesforce in a staging tenant, and delete that tenant ([guide](migration/cutover.md)) |
 | `layout` | Lists, sets and assigns page layouts ([record](compat/plan-36-application-shell.md)) |
 
 `org set` reads `SALESCOMPEL_TENANT` and changes only the values you set:

@@ -134,7 +134,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 			return false, nil
 		}
 		tenantID := group == "salescompel_records" && schema == "public" && table == "tenants"
-		if tenantID && strings.Join(readable, ",") != "id" {
+		if tenantID && strings.Join(readable, ",") != "id,rehearsal" {
 			return false, nil
 		}
 		idMap := group == "salescompel_records" && loadState && table == "id_map"

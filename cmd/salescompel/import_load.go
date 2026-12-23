@@ -96,6 +96,9 @@ func loadEntry(args []string, out io.Writer) (int, error) {
 		return 1, err
 	}
 	defer s.Close()
+	if err := s.WarnRehearsal(ctx, a.opts.Tenant, os.Stderr); err != nil {
+		return 1, err
+	}
 	a.opts.Progress = os.Stderr
 	a.opts.Version, a.opts.Commit = buildInfo()
 	return loadWith(ctx, s, a, out, os.Stderr)

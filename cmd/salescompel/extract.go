@@ -67,6 +67,41 @@ var runSF = func(ctx context.Context, alias string) (token, instanceURL string, 
 	return r.Result.AccessToken, r.Result.InstanceURL, nil
 }
 
+// sourceClient signs in to the source: with a Salesforce CLI alias, or with an
+// instance URL and SALESCOMPEL_SOURCE_TOKEN.
+func sourceClient(ctx context.Context, instance, sfOrg, version string) (*extract.Client, error) {
+	token, base := os.Getenv("SALESCOMPEL_SOURCE_TOKEN"), instance
+	if sfOrg != "" {
+		var err error
+		if token, base, err = runSF(ctx, sfOrg); err != nil {
+			return nil, err
+		}
+	} else if token == "" {
+		return nil, errors.New("SALESCOMPEL_SOURCE_TOKEN is not set")
+	}
+	return extract.NewClient(base, token, version, nil)
+}
+
+// hinted shows text for err.
+type hinted struct {
+	text string
+	err  error
+}
+
+func (h hinted) Error() string { return h.text }
+func (h hinted) Unwrap() error { return h.err }
+
+// explainExtract adds what to do to an extract's error.
+func explainExtract(err error) error {
+	switch {
+	case errors.Is(err, extract.ErrUnauthorized):
+		return hinted{sessionExpiredHint, err}
+	case errors.Is(err, extract.ErrConnection):
+		return fmt.Errorf("%w\n%s", err, connectHint)
+	}
+	return err
+}
+
 // extractEntry runs `salescompel extract`. It has no timeout: a metadata
 // retrieve and large data sets take as long as they take.
 func extractEntry(args []string, stdout, stderr io.Writer) (int, error) {
@@ -98,16 +133,7 @@ func extractEntry(args []string, stdout, stderr io.Writer) (int, error) {
 		return 1, err
 	}
 	ctx := context.Background()
-	token, base := os.Getenv("SALESCOMPEL_SOURCE_TOKEN"), *instance
-	if *sfOrg != "" {
-		var err error
-		if token, base, err = runSF(ctx, *sfOrg); err != nil {
-			return 1, err
-		}
-	} else if token == "" {
-		return 1, errors.New("SALESCOMPEL_SOURCE_TOKEN is not set")
-	}
-	c, err := extract.NewClient(base, token, *version, nil)
+	c, err := sourceClient(ctx, *instance, *sfOrg, *version)
 	if err != nil {
 		return 1, err
 	}
@@ -124,12 +150,7 @@ func extractEntry(args []string, stdout, stderr io.Writer) (int, error) {
 	if err != nil {
 		var kept *extract.InterruptedError
 		interrupted := errors.As(err, &kept)
-		switch {
-		case errors.Is(err, extract.ErrUnauthorized):
-			err = errors.New(sessionExpiredHint)
-		case errors.Is(err, extract.ErrConnection):
-			err = fmt.Errorf("%w\n%s", err, connectHint)
-		}
+		err = explainExtract(err)
 		if interrupted {
 			err = fmt.Errorf("%w\n"+resumeHint, err, kept.Partial)
 		}

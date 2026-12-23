@@ -29,6 +29,9 @@ type Result struct {
 	Run    Run
 	Report Report
 	Exit   int
+	// Blockers counts the dry run's blockers by code, also when they stopped
+	// the load.
+	Blockers map[string]int
 }
 
 // Run runs the load's phases in order (spec "Run lifecycle and resume"),
@@ -71,7 +74,7 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 		res.Exit = 5
 		return res, ErrOtherRun
 	}
-	unlock, err := lockTenant(ctx, l.db, l.opts.Tenant)
+	unlock, err := LockTenant(ctx, l.db, l.opts.Tenant)
 	if err != nil {
 		return res, err
 	}
@@ -106,7 +109,9 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 	}
 	var report *dryrun.Report
 	if pending == nil || !pending.Done("dry-run") {
-		if report, res.Exit, err = l.gate(ctx, dry); err != nil {
+		report, res.Exit, err = l.gate(ctx, dry)
+		res.Blockers = blockers(report)
+		if err != nil {
 			return res, err
 		}
 	}
@@ -168,7 +173,7 @@ func (l *Loader) phases(ctx context.Context, report *dryrun.Report, dry func(con
 		if err := s.run(ctx); err != nil {
 			return fmt.Errorf("%s phase: %w", s.name, err)
 		}
-		l.progress("phase " + s.name + " done\n")
+		l.committed(s.name, "", "phase "+s.name+" done\n")
 		if _, err := l.writeReports(ctx); err != nil {
 			return err
 		}
@@ -199,11 +204,24 @@ func (l *Loader) gate(ctx context.Context, dry func(context.Context) (dryrun.Rep
 	}
 	switch {
 	case r.Verdict == "invalid":
-		return nil, 3, ErrDryRunInvalid
+		return &r, 3, ErrDryRunInvalid
 	case r.Verdict == "blocked" && !l.opts.AcceptBlockers:
-		return nil, 2, ErrDryRunBlocked
+		return &r, 2, ErrDryRunBlocked
 	}
 	return &r, 1, nil
+}
+
+// blockers counts report's blockers by code.
+func blockers(report *dryrun.Report) map[string]int {
+	counts := map[string]int{}
+	if report != nil {
+		for _, it := range report.Items {
+			if it.Severity == dryrun.Blocker {
+				counts[it.Code]++
+			}
+		}
+	}
+	return counts
 }
 
 // recordDryRun completes the dry-run phase, storing the verdict, the
@@ -218,11 +236,7 @@ func (l *Loader) recordDryRun(ctx context.Context, report *dryrun.Report, dry fu
 	}
 	accepted := map[string]int{}
 	if report.Verdict == "blocked" {
-		for _, it := range report.Items {
-			if it.Severity == dryrun.Blocker {
-				accepted[it.Code]++
-			}
-		}
+		accepted = blockers(report)
 	}
 	acceptedJSON, err := json.Marshal(accepted)
 	if err != nil {
@@ -273,6 +287,16 @@ func (l *Loader) writeReports(ctx context.Context) (Report, error) {
 		return r, err
 	}
 	return r, WriteReports(l.opts.Out, r, RunOutcomes(ctx, l.db, l.run))
+}
+
+// committed reports a committed part of object, or with no object the end of
+// phase: to Options.Observe, and as a
+// progress line.
+func (l *Loader) committed(phase, object, line string) {
+	if l.opts.Observe != nil {
+		l.opts.Observe(phase, object)
+	}
+	l.progress(line)
 }
 
 func (l *Loader) progress(s string) {

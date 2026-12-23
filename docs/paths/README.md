@@ -18,9 +18,9 @@ Open briefs have a "Keeping tests fast" section. It applies
 
 As of 2026-12-22:
 
-- **Merged:** Plans 25–84, 86 and 87. Each has a record in
+- **Merged:** Plans 25–87. Each has a record in
   [docs/compat](../compat/) with its decisions, gaps and tests.
-- **Claimed:** Plan 85 (cutover rehearsal, track D), Plan 91 (Bulk API 1.0),
+- **Claimed:** Plan 91 (Bulk API 1.0),
   Plan 101 (GraphQL) and Plan 102 (Reports API).
 - **Need nothing open:** Plans 88, 93, 98, 99, 103, 104 and 106. They can start
   in parallel. The other plans up to 123 wait for one of these or for a claimed
@@ -30,8 +30,6 @@ As of 2026-12-22:
   plans above holds up the release.
 
 Designs of the open plans:
-[cutover](../superpowers/specs/2026-12-15-sales-cutover-paths-design.md)
-(Plan 85),
 [integration](../superpowers/specs/2026-12-21-integration-paths-design.md)
 (Plans 88–105) and
 [Apex](../superpowers/specs/2026-12-21-apex-paths-design.md) (Plans 106–123).
@@ -161,7 +159,7 @@ except for items marked *independent*.
 | 122 Apex resource limits and isolation | X (independent) | 109 | [brief](plan-122-apex-isolation.md) | [#218](https://github.com/occupysaas/salescompel/issues/218) |
 | 123 Open-source Apex as acceptance workloads | X (independent) | 114 | [brief](plan-123-apex-acceptance-workloads.md) | [#219](https://github.com/occupysaas/salescompel/issues/219) |
 
-Plans 25–84, 86 and 87 have merged, so a dependency on them is already met.
+Plans 25–87 have merged, so a dependency on them is already met.
 
 Plans 51–59 are optional: the roadmap's "if ready, never waited for" items
 (§4), and Plans 56–59 close gaps recorded by merged plans. They merge whenever they are ready and never hold up the first release.
