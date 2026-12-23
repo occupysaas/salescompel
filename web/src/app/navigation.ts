@@ -5,15 +5,10 @@ export interface NavItem {
   label: string;
   path?: string;
   object?: string;
-  state: 'live' | 'planned';
   currentEligible?: boolean;
   children?: NavItem[];
   literalLabel?: boolean;
 }
-const destinations: Record<string, string> = {
-  leads: 'Lead', contacts: 'Contact', accounts: 'Account',
-  quotes: 'Quote', campaigns: 'Campaign', opportunities: 'Opportunity', products: 'Product2', priceBooks: 'Pricebook2',
-};
 // One-release redirects for bookmarks into the retired fixture preview.
 const previewDestinations: Record<string, string> = { accounts: 'Account', contacts: 'Contact' };
 export function previewDestination(path: string): string {
@@ -25,41 +20,45 @@ export function previewDestination(path: string): string {
   return `/r/${name}/${id}${action === 'edit' ? '/edit' : ''}`;
 }
 
-const planned = (key: string, children?: NavItem[]): NavItem => ({
-  key, label: key === 'accounts' || key === 'contacts' ? `nav.${key}` : `preview.nav.${key}`,
-  state: key === 'analytics' ? 'live' : 'planned', ...(key === 'analytics' ? { path: '/analytics' } : {}), ...(destinations[key] ? { object: destinations[key] } : {}),
-  ...(children ? { children } : {}),
-});
-export const navigation: NavItem[] = [
-  planned('home'),
-  planned('sales', [planned('leads'), planned('contacts'), planned('accounts'),
-    ...['opportunities', 'quotes', 'campaigns', 'products', 'priceBooks', 'calendar', 'analytics', 'invoices', 'videoCalls'].map(key => planned(key))]),
-  planned('service', [planned('cases'), planned('contacts'), planned('accounts'),
-    ...['quickText', 'messagingSessions', 'analytics', 'knowledge'].map(key => planned(key))]),
-  planned('marketing', [planned('home'), planned('campaigns'), planned('contacts'),
-    ...['leads', 'actionableLists', 'segments', 'flows', 'content', 'analytics', 'briefs', 'consent', 'listSends'].map(key => planned(key))]),
-  planned('products'), planned('automation'),
+const list = (key: string, object: string, label = `preview.nav.${key}`): NavItem => ({ key, label, object, path: `/o/${object}` });
+const leads = list('leads', 'Lead'), campaigns = list('campaigns', 'Campaign'), products = list('products', 'Product2');
+const contacts = list('contacts', 'Contact', 'nav.contacts'), accounts = list('accounts', 'Account', 'nav.accounts');
+const analytics: NavItem = { key: 'analytics', label: 'preview.nav.analytics', path: '/analytics' };
+/** Setup pages with an entry of their own, which is current there in place of Setup. */
+const automation: NavItem[] = [
+  { key: 'flows', label: 'setup.flows.title', path: '/setup/flows' },
+  { key: 'workflowRules', label: 'setup.workflow.title', path: '/setup/workflow-rules' },
+  { key: 'assignmentRules', label: 'setup.assignmentRules.title', path: '/setup/assignment-rules' },
 ];
-export function liveNavigation(items: NavItem[], sobjects: ObjectSummary[]): NavItem[] {
+/** The sidebar holds only pages that exist; what is planned is on the roadmap. */
+export const navigation: NavItem[] = [
+  { key: 'home', label: 'preview.nav.home', path: '/' },
+  { key: 'sales', label: 'preview.nav.sales', children: [leads, contacts, accounts, list('opportunities', 'Opportunity'), list('quotes', 'Quote'),
+    campaigns, products, list('priceBooks', 'Pricebook2'), analytics] },
+  { key: 'marketing', label: 'preview.nav.marketing', children: [campaigns, contacts, leads,
+    { key: 'listEmails', label: 'listEmail.historyTitle', path: '/list-emails' }, analytics] },
+  products,
+  { key: 'automation', label: 'preview.nav.automation', children: automation },
+];
+/** The entries this session can open: queryable objects, and Automation with access to Setup. */
+export function liveNavigation(items: NavItem[], sobjects: ObjectSummary[], setup: boolean): NavItem[] {
   const available = sobjects.filter(o => o.queryable);
   const seen = new Set<string>();
-  const map = (entries: NavItem[]): NavItem[] => entries.map(item => {
-    const object = available.find(o => o.name.toLowerCase() === item.object?.toLowerCase());
-    const currentEligible = !!object && !seen.has(object.name);
-    if (object) seen.add(object.name);
-    if (item.key === 'analytics') {
-      const first = !seen.has('/analytics'); seen.add('/analytics');
-      return { ...item, state: 'live', path: '/analytics', currentEligible: first };
+  const map = (entries: NavItem[]): NavItem[] => entries.flatMap((item): NavItem[] => {
+    if (item.key === 'automation' && !setup) return [];
+    if (item.children) {
+      const children = map(item.children);
+      return children.length ? [{ ...item, children }] : [];
     }
-    return { ...item, currentEligible, state: object ? 'live' : 'planned',
-      path: object ? `/o/${encodeURIComponent(object.name)}` : undefined,
-      ...(item.children ? { children: map(item.children) } : {}),
-    };
+    if (item.object && !available.some(o => o.name === item.object)) return [];
+    const currentEligible = !seen.has(item.path!);
+    seen.add(item.path!);
+    return [{ ...item, currentEligible }];
   });
   const result = map(items);
   const custom = available.filter(o => o.name.endsWith('__c')).sort((a, b) => a.labelPlural.localeCompare(b.labelPlural));
-  if (custom.length) result.splice(2, 0, { key: 'objects', label: 'app.objects', state: 'live', children: custom.map(o => ({
-    key: o.name, label: o.labelPlural, literalLabel: true, currentEligible: true, object: o.name, path: `/o/${encodeURIComponent(o.name)}`, state: 'live',
+  if (custom.length) result.splice(result.findIndex(i => i.key === 'sales') + 1, 0, { key: 'objects', label: 'app.objects', children: custom.map(o => ({
+    key: o.name, label: o.labelPlural, literalLabel: true, currentEligible: true, object: o.name, path: `/o/${encodeURIComponent(o.name)}`,
   })) });
   return result;
 }
@@ -67,14 +66,16 @@ export function liveNavigation(items: NavItem[], sobjects: ObjectSummary[]): Nav
 /** The Forecasts entry, shown when the forecast items can be queried (Plan 81). */
 export function forecastNavigation(sobjects: ObjectSummary[]): NavItem | null {
   return sobjects.some(o => o.name === 'ForecastingItem' && o.queryable)
-    ? { key: 'forecasts', label: 'nav.forecasts', path: '/forecasts', state: 'live', currentEligible: true } : null;
+    ? { key: 'forecasts', label: 'nav.forecasts', path: '/forecasts', currentEligible: true } : null;
 }
 /** The Setup entry, shown only when the session may use Setup (see setup/setup-access.ts). */
 export function setupNavigation(allowed: boolean): NavItem | null {
-  return allowed ? { key: 'setup', label: 'nav.setup', path: '/setup', state: 'live', currentEligible: true } : null;
+  return allowed ? { key: 'setup', label: 'nav.setup', path: '/setup', currentEligible: true } : null;
 }
 export function isCurrentNavigation(item: NavItem, path: string): boolean {
-  return item.currentEligible !== false && (item.path === '/analytics' || item.path === '/forecasts' || item.path === '/setup'
-    ? path === item.path || path.startsWith(`${item.path}/`)
-    : item.path === path && /^\/o\/[^/]+$/.test(path));
+  if (!item.path || item.currentEligible === false) return false;
+  if (path === item.path) return true;
+  // A list's records and forms open over it; the other pages have pages below them.
+  if (item.path === '/' || item.path.startsWith('/o/') || !path.startsWith(`${item.path}/`)) return false;
+  return item.path !== '/setup' || !automation.some(i => isCurrentNavigation(i, path));
 }
