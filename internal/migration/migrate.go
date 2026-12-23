@@ -333,12 +333,18 @@ func manifest() []change {
 	}
 	sum48 := sha256.Sum256(sql48)
 	m = append(m, change{Entry{48, "territories", hex.EncodeToString(sum48[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql48)); return err }})
-	sql49, err := sources.ReadFile("migrations/0049_query_indexes.sql")
+	sql49, err := sources.ReadFile("migrations/0049_queued_single_email.sql")
 	if err != nil {
 		panic(err)
 	}
 	sum49 := sha256.Sum256(sql49)
-	m = append(m, change{Entry{49, "query indexes", hex.EncodeToString(sum49[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql49)); return err }})
+	m = append(m, change{Entry{49, "queued single email", hex.EncodeToString(sum49[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql49)); return err }})
+	sql50, err := sources.ReadFile("migrations/0050_query_indexes.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum50 := sha256.Sum256(sql50)
+	m = append(m, change{Entry{50, "query indexes", hex.EncodeToString(sum50[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql50)); return err }})
 	return m
 
 }
