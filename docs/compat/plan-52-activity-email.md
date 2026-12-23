@@ -105,7 +105,7 @@ Outbound email is off until the deployment names a mail relay. All settings are 
 
 A malformed URL stops start-up with `SALESCOMPEL_SMTP_URL is not a valid smtp:// or smtps:// URL`, and an envelope sender that isn't a bare address with `SALESCOMPEL_SMTP_ENVELOPE_FROM is not a valid email address`. The URL, user and password are never logged.
 
-Time limits: every API request has a 15 second bound, and it covers the whole `emailSimple` batch, not each input. A long batch or a slow relay can spend it; the inputs after that fail with `The email could not be sent.` and aren't charged, so send large batches in smaller calls. Within the bound, one SMTP exchange gives up after at most 30 seconds, so in practice the request bound ends it first.
+Time limits: every API request has a 15 second bound, and it covers the whole `emailSimple` batch, not each input. A long batch or a slow relay can spend it; the inputs after that fail with `The email could not be sent.` and aren't charged, so send large batches in smaller calls. Within the bound, one SMTP exchange gives up after at most 30 seconds, so in practice the request bound ends it first. An email with more than 3 MiB of attachments is queued instead and sent by a mail worker ([Plan 79, "Operator note"](plan-79-email-templates.md#operator-note)).
 
 A failed send logs one line, `email: send failed: <category>`, where the category names the step and, when the relay answered, only its reply code: for example `cannot connect`, `TLS handshake failed`, `STARTTLS not offered`, `STARTTLS failed`, `authentication failed (535)` or `recipient refused (550)`. The line never holds addresses, the relay's host, credentials or the relay's reply text.
 

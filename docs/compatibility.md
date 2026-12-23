@@ -544,7 +544,9 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
 - **Email templates and attachments:** Classic text, HTML and custom HTML
   templates with `{!Object.Field}` merge fields, in `emailSimple` and in
   the app's email dialog on Contact and Lead pages, and attachments of
-  files the sender can read, up to 10 files and 25 MB. A merge shows only
+  files the sender can read, up to 10 files and 25 MB. Above 3 MiB a mail
+  worker sends the email after the request, so a failed delivery shows on the
+  logged email and not in the response. A merge shows only
   what the sender can read: a field hidden from the sender merges blank,
   and a recipient the sender can't read refuses the send. A template in a
   `Shared` or `Hidden` folder is visible to administrators only
