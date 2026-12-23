@@ -96,7 +96,7 @@ for (const locale of ['en_US', 'iw']) test(`email deliverability journey ${local
     await expect(page).toHaveURL(/#\/setup\/email-deliverability$/);
     // The heading is still in the default language here; the locale is chosen next.
     await expect(page.locator('main h1')).toBeVisible();
-    await page.locator('header select').first().selectOption(locale);
+    await page.locator('.p-preferences select').first().selectOption(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     const current = page.locator('[data-current] strong');
     await expect(current).toHaveText(text['setup.emailDeliverability.level.all']);

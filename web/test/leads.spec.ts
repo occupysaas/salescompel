@@ -13,7 +13,7 @@ test('lead conversion journey', async ({ page, request, users }) => {
   const cleanup: LeadFixtures = [['Lead', id]];
   await withReportCleanup(async () => {
     await signIn(page, users.admin, `#/r/Lead/${id}/convert`);
-    await page.locator('header select').first().selectOption({ value: 'en_US' });
+    await page.locator('.p-preferences select').first().selectOption({ value: 'en_US' });
     const convertDialog = page.getByRole('dialog', { name: text['lead.convert'], exact: true });
     await expect(convertDialog.getByLabel(text['lead.opportunityName'], { exact: true })).toHaveValue(company);
     const converted = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/candidate/leads/${id}/convert`) && r.request().method() === 'POST');

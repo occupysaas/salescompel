@@ -1,47 +1,66 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { navigation, liveNavigation, isCurrentNavigation, setupNavigation, type NavItem } from '../src/app/navigation.ts';
+import { navigation, liveNavigation, isCurrentNavigation, areaFor, type NavItem } from '../src/app/navigation.ts';
 const object = (name: string, queryable = true) => ({ name, label: name, labelPlural: name, queryable, createable: true });
 const flatten = (items: NavItem[]): NavItem[] => items.flatMap(i => [i, ...flatten(i.children ?? [])]);
-const all = ['Lead', 'Contact', 'Account', 'Opportunity', 'Quote', 'Campaign', 'Product2', 'Pricebook2'].map(name => object(name));
+const all = ['Lead', 'Contact', 'Account', 'Opportunity', 'Quote', 'Campaign', 'Product2', 'Pricebook2', 'ForecastingItem'].map(name => object(name));
 const shape = (items: NavItem[]): unknown[] => items.map(i => i.children ? { [i.key]: shape(i.children) } : `${i.key} ${i.path}`);
+const area = (areas: NavItem[], key: string) => areas.find(i => i.key === key)!;
+const commerce = { commerce: ['products /o/Product2', 'priceBooks /o/Pricebook2'] };
 test('every sidebar entry opens a page', () => {
   assert.deepEqual(shape(liveNavigation(navigation, all, true)), [
     'home /',
-    { sales: ['leads /o/Lead', 'contacts /o/Contact', 'accounts /o/Account', 'opportunities /o/Opportunity', 'quotes /o/Quote', 'campaigns /o/Campaign', 'products /o/Product2', 'priceBooks /o/Pricebook2', 'analytics /analytics'] },
+    { sales: ['leads /o/Lead', 'contacts /o/Contact', 'accounts /o/Account', 'opportunities /o/Opportunity', 'quotes /o/Quote', 'campaigns /o/Campaign', 'products /o/Product2', 'priceBooks /o/Pricebook2', 'forecasts /forecasts', 'analytics /analytics'] },
+    { service: ['contacts /o/Contact', 'accounts /o/Account'] },
     { marketing: ['campaigns /o/Campaign', 'contacts /o/Contact', 'leads /o/Lead', 'listEmails /list-emails', 'analytics /analytics'] },
-    'products /o/Product2',
-    { automation: ['flows /setup/flows', 'workflowRules /setup/workflow-rules', 'assignmentRules /setup/assignment-rules'] },
+    { settings: [commerce, { automation: ['flows /setup/flows', 'workflowRules /setup/workflow-rules', 'assignmentRules /setup/assignment-rules'] }, 'setup /setup'] },
   ]);
 });
-test('Automation needs access to Setup', () => {
-  assert.equal(liveNavigation(navigation, all, false).some(i => i.key === 'automation'), false);
+test('Automation and Setup need access to Setup', () => {
+  assert.deepEqual(shape(area(liveNavigation(navigation, all, false), 'settings').children!), [commerce]);
 });
-test('objects the user cannot query are left out', () => {
-  const items = flatten(liveNavigation(navigation, [object('Account'), object('Lead', false)], false));
-  assert.deepEqual(items.filter(i => i.object).map(i => i.object), ['Account']);
+test('objects the user cannot query are left out, and every tile stays', () => {
+  const areas = liveNavigation(navigation, [object('Account'), object('Lead', false)], false);
+  assert.deepEqual([...new Set(flatten(areas).filter(i => i.object).map(i => i.object))], ['Account']);
+  assert.equal(flatten(areas).some(i => i.key === 'forecasts'), false);
+  assert.deepEqual(areas.map(i => i.key), ['home', 'sales', 'service', 'marketing', 'settings']);
+  assert.deepEqual(area(areas, 'settings').children, []);
 });
-test('custom objects follow Sales, sorted by plural label', () => {
+test('custom objects close the Sales menu, sorted by plural label', () => {
   const items = liveNavigation(navigation, [object('Zebra__c'), object('Alpha__c'), object('Hidden__c', false)], false);
-  assert.equal(items.findIndex(i => i.key === 'objects'), items.findIndex(i => i.key === 'sales') + 1);
-  assert.deepEqual(items.find(i => i.key === 'objects')?.children?.map(i => i.object), ['Alpha__c', 'Zebra__c']);
+  const last = area(items, 'sales').children!.at(-1)!;
+  assert.equal(last.key, 'objects');
+  assert.deepEqual(last.children?.map(i => i.object), ['Alpha__c', 'Zebra__c']);
 });
 
-test('only the first entry for a page can be current across groups', () => {
-  const items = flatten(liveNavigation(navigation, all, true));
-  for (const path of ['/o/Contact', '/o/Lead', '/o/Campaign', '/o/Product2', '/analytics']) {
-    const same = items.filter(i => i.path === path);
-    assert.ok(same.length > 1, path);
-    assert.deepEqual(same.map(i => i.currentEligible), same.map((_, index) => index === 0), path);
+test('one entry of an area is current on Home, list email, Forecasts and Setup pages', () => {
+  const areas = liveNavigation(navigation, all, true);
+  for (const [path, where, key] of [['/', 'home', 'home'], ['/list-emails', 'marketing', 'listEmails'], ['/list-emails/1', 'marketing', 'listEmails'], ['/forecasts', 'sales', 'forecasts'],
+    ['/setup', 'settings', 'setup'], ['/setup/territories', 'settings', 'setup'], ['/setup/flows', 'settings', 'flows'], ['/setup/flows/Mine', 'settings', 'flows'],
+    ['/setup/flow-failures', 'settings', 'setup'], ['/setup/workflow-rules', 'settings', 'workflowRules'], ['/setup/assignment-rules/1', 'settings', 'assignmentRules']] as const) {
+    assert.deepEqual(flatten([area(areas, where)]).filter(i => isCurrentNavigation(i, path)).map(i => i.key), [key], path);
+    assert.equal(areaFor(areas, '', path), where, path);
   }
 });
-
-test('one entry is current on Home, list email and Setup pages', () => {
-  const items = [...flatten(liveNavigation(navigation, all, true)), setupNavigation(true)!];
-  for (const [path, key] of [['/', 'home'], ['/list-emails', 'listEmails'], ['/list-emails/1', 'listEmails'], ['/setup', 'setup'], ['/setup/territories', 'setup'],
-    ['/setup/flows', 'flows'], ['/setup/flows/Mine', 'flows'], ['/setup/flow-failures', 'setup'], ['/setup/workflow-rules', 'workflowRules'], ['/setup/assignment-rules/1', 'assignmentRules']] as const) {
-    assert.deepEqual(items.filter(i => isCurrentNavigation(i, path)).map(i => i.key), [key], path);
+test('no page is listed twice in one area', () => {
+  for (const a of liveNavigation(navigation, all, true)) {
+    const paths = flatten([a]).flatMap(i => i.path ?? []);
+    assert.equal(new Set(paths).size, paths.length, a.key);
   }
+});
+test('a page selects its area, and one in several menus keeps the area in use', () => {
+  const areas = liveNavigation(navigation, [...all, object('Thing__c')], true);
+  assert.equal(areaFor(areas, '', '/o/Contact'), 'sales');
+  for (const used of ['sales', 'service', 'marketing']) assert.equal(areaFor(areas, used, '/o/Contact'), used);
+  assert.equal(areaFor(areas, 'marketing', '/o/Opportunity'), 'sales');
+  assert.equal(areaFor(areas, 'service', '/o/Thing__c'), 'sales');
+  assert.equal(areaFor(areas, 'marketing', '/'), 'home');
+});
+test('a page in no menu keeps the area, but not Home', () => {
+  const areas = liveNavigation(navigation, all, true);
+  assert.equal(areaFor(areas, 'marketing', '/search'), 'marketing');
+  assert.equal(areaFor(areas, 'home', '/recycle-bin'), '');
+  assert.equal(areaFor(areas, 'unknown', '/search'), '');
 });
 
 test('analytics routes resolve lists and saved report runs under one tab shell', async () => {
@@ -58,12 +77,10 @@ test('analytics routes resolve lists and saved report runs under one tab shell',
   }
 });
 
-test('one Analytics item is eligible and marks nested Analytics pages current', async () => {
-  const analytics = flatten(liveNavigation(navigation, [], false)).filter(i => i.key === 'analytics');
-  assert.equal(analytics.filter(i => i.currentEligible).length, 1);
-  for (const path of ['/analytics', '/analytics/reports/new', '/analytics/reports/r/edit', '/analytics/dashboards']) assert.equal(isCurrentNavigation(analytics[0]!, path), true);
-  assert.equal(isCurrentNavigation(analytics[1]!, '/analytics/reports'), false);
-  assert.equal(isCurrentNavigation(analytics[0]!, '/analytics-other'), false);
+test('the Analytics entry is current on nested Analytics pages', () => {
+  const analytics = area(liveNavigation(navigation, [], false), 'sales').children!.find(i => i.key === 'analytics')!;
+  for (const path of ['/analytics', '/analytics/reports/new', '/analytics/reports/r/edit', '/analytics/dashboards']) assert.equal(isCurrentNavigation(analytics, path), true);
+  assert.equal(isCurrentNavigation(analytics, '/analytics-other'), false);
 });
 
 test('report creation and editing resolve to the builder', async () => {

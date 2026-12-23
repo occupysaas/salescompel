@@ -5,7 +5,6 @@ export interface NavItem {
   label: string;
   path?: string;
   object?: string;
-  currentEligible?: boolean;
   children?: NavItem[];
   literalLabel?: boolean;
 }
@@ -21,7 +20,7 @@ export function previewDestination(path: string): string {
 }
 
 const list = (key: string, object: string, label = `preview.nav.${key}`): NavItem => ({ key, label, object, path: `/o/${object}` });
-const leads = list('leads', 'Lead'), campaigns = list('campaigns', 'Campaign'), products = list('products', 'Product2');
+const leads = list('leads', 'Lead'), campaigns = list('campaigns', 'Campaign'), products = list('products', 'Product2'), priceBooks = list('priceBooks', 'Pricebook2');
 const contacts = list('contacts', 'Contact', 'nav.contacts'), accounts = list('accounts', 'Account', 'nav.accounts');
 const analytics: NavItem = { key: 'analytics', label: 'preview.nav.analytics', path: '/analytics' };
 /** Setup pages with an entry of their own, which is current there in place of Setup. */
@@ -30,52 +29,58 @@ const automation: NavItem[] = [
   { key: 'workflowRules', label: 'setup.workflow.title', path: '/setup/workflow-rules' },
   { key: 'assignmentRules', label: 'setup.assignmentRules.title', path: '/setup/assignment-rules' },
 ];
-/** The sidebar holds only pages that exist; what is planned is on the roadmap. */
+/** Entries that need access to Setup (see setup/setup-access.ts). */
+const needsSetup = new Set(['automation', 'setup']);
+/**
+ * The sidebar's areas, one tile each: Home is a page, the others hold a menu. A menu's entries are pages or labeled
+ * groups of pages. It holds only pages that exist; what is planned is on the roadmap.
+ */
 export const navigation: NavItem[] = [
   { key: 'home', label: 'preview.nav.home', path: '/' },
   { key: 'sales', label: 'preview.nav.sales', children: [leads, contacts, accounts, list('opportunities', 'Opportunity'), list('quotes', 'Quote'),
-    campaigns, products, list('priceBooks', 'Pricebook2'), analytics] },
+    campaigns, products, priceBooks, { key: 'forecasts', label: 'nav.forecasts', object: 'ForecastingItem', path: '/forecasts' }, analytics] },
+  // Until Cases exist (roadmap item 14), Service offers the people it is for.
+  { key: 'service', label: 'nav.service', children: [contacts, accounts] },
   { key: 'marketing', label: 'preview.nav.marketing', children: [campaigns, contacts, leads,
     { key: 'listEmails', label: 'listEmail.historyTitle', path: '/list-emails' }, analytics] },
-  products,
-  { key: 'automation', label: 'preview.nav.automation', children: automation },
+  { key: 'settings', label: 'nav.settings', children: [
+    { key: 'commerce', label: 'nav.commerce', children: [products, priceBooks] },
+    { key: 'automation', label: 'preview.nav.automation', children: automation },
+    { key: 'setup', label: 'nav.setup', path: '/setup' },
+  ] },
 ];
-/** The entries this session can open: queryable objects, and Automation with access to Setup. */
+/** The areas with the entries this session can open. Every tile stays, also with an empty menu; custom objects close the Sales menu. */
 export function liveNavigation(items: NavItem[], sobjects: ObjectSummary[], setup: boolean): NavItem[] {
   const available = sobjects.filter(o => o.queryable);
-  const seen = new Set<string>();
-  const map = (entries: NavItem[]): NavItem[] => entries.flatMap((item): NavItem[] => {
-    if (item.key === 'automation' && !setup) return [];
+  const live = (entries: NavItem[]): NavItem[] => entries.flatMap((item): NavItem[] => {
+    if (needsSetup.has(item.key) && !setup) return [];
     if (item.children) {
-      const children = map(item.children);
+      const children = live(item.children);
       return children.length ? [{ ...item, children }] : [];
     }
-    if (item.object && !available.some(o => o.name === item.object)) return [];
-    const currentEligible = !seen.has(item.path!);
-    seen.add(item.path!);
-    return [{ ...item, currentEligible }];
+    return item.object && !available.some(o => o.name === item.object) ? [] : [item];
   });
-  const result = map(items);
   const custom = available.filter(o => o.name.endsWith('__c')).sort((a, b) => a.labelPlural.localeCompare(b.labelPlural));
-  if (custom.length) result.splice(result.findIndex(i => i.key === 'sales') + 1, 0, { key: 'objects', label: 'app.objects', children: custom.map(o => ({
-    key: o.name, label: o.labelPlural, literalLabel: true, currentEligible: true, object: o.name, path: `/o/${encodeURIComponent(o.name)}`,
-  })) });
-  return result;
+  const objects: NavItem = { key: 'objects', label: 'app.objects', children: custom.map(o => ({
+    key: o.name, label: o.labelPlural, literalLabel: true, object: o.name, path: `/o/${encodeURIComponent(o.name)}`,
+  })) };
+  return items.map(area => area.children
+    ? { ...area, children: [...live(area.children), ...(area.key === 'sales' && custom.length ? [objects] : [])] } : area);
 }
 
-/** The Forecasts entry, shown when the forecast items can be queried (Plan 81). */
-export function forecastNavigation(sobjects: ObjectSummary[]): NavItem | null {
-  return sobjects.some(o => o.name === 'ForecastingItem' && o.queryable)
-    ? { key: 'forecasts', label: 'nav.forecasts', path: '/forecasts', currentEligible: true } : null;
-}
-/** The Setup entry, shown only when the session may use Setup (see setup/setup-access.ts). */
-export function setupNavigation(allowed: boolean): NavItem | null {
-  return allowed ? { key: 'setup', label: 'nav.setup', path: '/setup', currentEligible: true } : null;
-}
 export function isCurrentNavigation(item: NavItem, path: string): boolean {
-  if (!item.path || item.currentEligible === false) return false;
+  if (!item.path) return false;
   if (path === item.path) return true;
   // A list's records and forms open over it; the other pages have pages below them.
   if (item.path === '/' || item.path.startsWith('/o/') || !path.startsWith(`${item.path}/`)) return false;
   return item.path !== '/setup' || !automation.some(i => isCurrentNavigation(i, path));
+}
+function containsCurrent(item: NavItem, path: string): boolean {
+  return isCurrentNavigation(item, path) || (item.children ?? []).some(child => containsCurrent(child, path));
+}
+/** The area to select on a page: the one in use if it has the page, else the first that has it. A page in no menu keeps the area, but not Home. */
+export function areaFor(areas: NavItem[], used: string, path: string): string {
+  const area = areas.find(a => a.key === used);
+  if (area && containsCurrent(area, path)) return used;
+  return areas.find(a => containsCurrent(a, path))?.key ?? (area?.children ? used : '');
 }

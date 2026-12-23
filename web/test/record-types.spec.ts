@@ -33,7 +33,7 @@ for (const locale of ['en_US', 'iw']) test(`record type journey ${locale}`, asyn
   await withReportCleanup(async () => {
     await deploy(request, setup);
     await signIn(page, users.admin, '#/o/' + OBJECT);
-    await page.locator('header select').first().selectOption(locale);
+    await page.locator('.p-preferences select').first().selectOption(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     await page.getByRole('link', { name: text['action.new'], exact: true }).click();
     // The record type choice is the first step inside the New modal.

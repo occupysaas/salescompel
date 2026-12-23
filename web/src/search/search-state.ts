@@ -1,10 +1,14 @@
-import { api, ApiError, type RecordData } from '../api.ts';
+import { api, ApiError, type ObjectSummary, type RecordData } from '../api.ts';
 import { sobjects, describe, layouts } from '../records/metadata.ts';
 import { limitCode } from '../records/errors.ts';
 import { listColumns } from '../records/columns.ts';
 export interface SearchObject { name: string; label: string; fields: string[]; secondary?: string }
 export interface SearchRecord extends RecordData { Id: string; attributes: { type: string; url: string } }
 interface Dependencies { objects: () => Promise<SearchObject[]>; request: (path: string) => Promise<unknown> }
+/** The types a person can search, by plural label: the choices next to the search box. */
+export function searchableTypes(objects: ObjectSummary[]): ObjectSummary[] {
+  return objects.filter(o => o.searchable && o.queryable).sort((a, b) => a.labelPlural.localeCompare(b.labelPlural));
+}
 export async function searchObjects(): Promise<SearchObject[]> {
   const objects = (await sobjects()).filter(o => o.searchable && o.queryable);
   // Two calls an object: all at once would use up the server's burst for a user where many objects are searchable.
@@ -29,6 +33,8 @@ export function recordPath(row: SearchRecord): string {
   return `/r/${encodeURIComponent(row.attributes.type)}/${encodeURIComponent(row.Id)}`;
 }
 export class SearchState {
+  /** The API name of the one object to search, or '' for all of them. */
+  type = '';
   text = ''; rows: SearchRecord[] = []; objects: SearchObject[] = [];
   loading = false; message = ''; expanded = false; active = -1;
   limits: Record<string, number> = {};
@@ -47,7 +53,16 @@ export class SearchState {
       return rows.length ? [{ object, rows }] : [];
     });
   }
+  /** The results page's query. */
+  get query(): Record<string, string> { return this.type ? { q: this.text, type: this.type } : { q: this.text }; }
   get activeId(): string | undefined { return this.expanded && this.active >= 0 && this.rows[this.active] ? `global-search-option-${this.active}` : undefined; }
+  private inScope(name: string): boolean { return !this.type || this.type === name || !this.objects.some(o => o.name === this.type); }
+  /** Limits the search to one object, '' for all. An open box searches again. A type the user cannot search counts as all. */
+  setType(type: string): void {
+    if (type === this.type) return;
+    this.type = type;
+    if (this.expanded) void this.focus();
+  }
   cancel(): void { this.version++; clearTimeout(this.timer); this.loading = false; }
   close(): void { this.cancel(); this.expanded = false; this.active = -1; }
   input(text: string): void {
@@ -65,9 +80,9 @@ export class SearchState {
     this.loading = true;
     try {
       const [objects, rows] = await Promise.all([
-        this.deps.objects(), this.deps.request('recent?limit=10') as Promise<SearchRecord[]>,
+        this.deps.objects(), this.deps.request(`recent?limit=${this.type ? 200 : 10}`) as Promise<SearchRecord[]>,
       ]);
-      if (version === this.version) { this.objects = objects; this.rows = rows; }
+      if (version === this.version) { this.objects = objects; this.rows = rows.filter(r => this.inScope(r.attributes.type)).slice(0, 10); }
     } catch (error) { if (version === this.version) this.message = limitCode(error) ?? 'search.failed'; }
     finally { if (version === this.version) this.loading = false; }
   }
@@ -94,7 +109,7 @@ export class SearchState {
       this.objects = objects;
       if (!objects.length) return;
       const params = new URLSearchParams({ q: this.text });
-      for (const o of objects) {
+      for (const o of objects.filter(o => this.inScope(o.name))) {
         params.append('sobject', o.name);
         params.set(`${o.name}.fields`, o.fields.join(','));
         params.set(`${o.name}.limit`, String(this.limits[o.name] ?? limit));
@@ -117,7 +132,7 @@ export class SearchState {
     }
     if (key === 'Enter') {
       const row = this.expanded && this.active >= 0 ? this.rows[this.active] : undefined;
-      const path = row ? recordPath(row) : this.valid ? `/search?q=${encodeURIComponent(this.text)}` : undefined;
+      const path = row ? recordPath(row) : this.valid ? `/search?${new URLSearchParams(this.query)}` : undefined;
       this.close(); return path;
     }
   }

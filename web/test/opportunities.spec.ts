@@ -11,7 +11,7 @@ for (const locale of ['en_US', 'iw']) test(`opportunity journey ${locale}`, asyn
   const { id: account } = await (await createBrowserFixture(request, 'Account', { Name: name + ' account' })).json();
   const { id: contact } = await (await createBrowserFixture(request, 'Contact', { LastName: name + ' contact', AccountId: account })).json();
   await signIn(page, users.admin, '#/o/Opportunity/new');
-  await page.locator('header select').first().selectOption(locale);
+  await page.locator('.p-preferences select').first().selectOption(locale);
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
   const text = messagesFor(locale);
   await page.getByLabel('Opportunity Name', { exact: true }).fill(name);
@@ -86,7 +86,7 @@ test('opportunity read-only path', async ({ page, users }) => {
   await page.locator('.p-sidebar-bottom button').click();
   await expect(page).toHaveURL(/#\/signed-out/);
   await signIn(page, { id, username, password }, `#/r/Opportunity/${opportunity}`);
-  await page.locator('header select').first().selectOption('en_US');
+  await page.locator('.p-preferences select').first().selectOption('en_US');
   const path = page.getByRole('region', { name: messagesFor('en_US')['path.label'], exact: true });
   await expect(path).toBeVisible();
   await expect(path.locator('ol button')).toHaveCount(5);
