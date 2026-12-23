@@ -29,7 +29,7 @@ func (e *ChunkError) Error() string {
 	return fmt.Sprintf("master save failed for %d records", len(e.Failures))
 }
 
-// masterUpdateError marks a workflow action that failed in a master's own save,
+// masterUpdateError marks a flow or workflow action that failed in a master's own save,
 // which fails the rows that caused it, as a validation rule of the master does.
 type masterUpdateError struct{ err error }
 
@@ -174,7 +174,7 @@ func (t *Tx) EndChunk(ctx context.Context) error {
 
 // masterRefusal reports whether err is a refusal of the master's own save that
 // fails only the rows that caused it: a validation rule of the master, or a
-// workflow action with an error of the request. A 409 counts too
+// before-save flow or workflow action with an error of the request. A 409 counts too
 // (errRollupMasterMoved, when an update reaches a master's master that moved
 // meanwhile): the savepoint has undone the save, the other rows don't depend
 // on it, and the caller can send the failed rows again. A deadlock, a storage
@@ -197,6 +197,12 @@ func (t *Tx) saveMasterAlone(ctx context.Context, r masterRef, before, current m
 	if !r.Object.HasWorkflow || t.principal.Load {
 		return t.saveMaster(ctx, r, before, current, rows)
 	}
+	return t.isolated(ctx, func(inner *Tx) error { return inner.saveMaster(ctx, r, before, current, rows) })
+}
+
+// isolated runs fn in a savepoint. When fn fails, the transaction and the unit
+// are as they were before it.
+func (t *Tx) isolated(ctx context.Context, fn func(*Tx) error) error {
 	u := unit(ctx)
 	masters, history, checks := maps.Clone(u.masters), u.recordHistory.clone(), u.postCommitChecks
 	restoreCredit := emailRollbackCredit(t.db)
@@ -206,7 +212,7 @@ func (t *Tx) saveMasterAlone(ctx context.Context, r masterRef, before, current m
 	}
 	inner := *t
 	inner.db = sp
-	if err = inner.saveMaster(ctx, r, before, current, rows); err == nil {
+	if err = fn(&inner); err == nil {
 		return dbError(sp.Commit(ctx))
 	}
 	if rb := sp.Rollback(context.WithoutCancel(ctx)); rb != nil {
@@ -262,6 +268,14 @@ func (t *Tx) saveMaster(ctx context.Context, r masterRef, before, current map[st
 	s.o, s.before = r.Object, before
 	return runStageSequence(ctx, s, SaveStages, func(ctx context.Context, stage Stage) error {
 		switch stage {
+		case StageBeforeSaveFlows:
+			return s.masterFlows(ctx)
+		case StageDuplicateRules:
+			// The last stage before the place of an ordinary save's write.
+			if err := s.runSlots(ctx, stage); err != nil {
+				return err
+			}
+			return t.writeMasterFlows(ctx, s)
 		case StageWorkflowRules:
 			return s.runSaveStage(ctx, stage)
 		case StageValidate:

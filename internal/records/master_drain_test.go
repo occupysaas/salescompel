@@ -83,16 +83,13 @@ func TestMasterDrainLoopIsBounded(t *testing.T) {
 	}
 }
 
-// The master save writes nothing, so a before-save slot cannot change the
-// master's row.
+// Only before-save flows change the master's row in its save after a roll-up.
 func TestMasterSaveRowIsReadOnly(t *testing.T) {
 	r, m := masterFixture(t)
 	t.Cleanup(resetSlotsForTest)
-	for _, stage := range []Stage{StageBeforeSaveFlows, StageBeforeTriggers} {
-		RegisterSlot(stage, "Rm__c", func(_ context.Context, _ *Automation, row SlotRow) error {
-			return row.Set("Name", "changed")
-		})
-	}
+	RegisterSlot(StageBeforeTriggers, "Rm__c", func(_ context.Context, _ *Automation, row SlotRow) error {
+		return row.Set("Name", "changed")
+	})
 	err := r.masterUnit(func(ctx context.Context, tx *Tx) error {
 		_, err := tx.Create(ctx, "Rd__c", detailAmount(m, "1"))
 		return err

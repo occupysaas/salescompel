@@ -7,4 +7,4 @@ as changed by the decisions in
 (D68-01a to D68-08a). In short: one interview per record in a `"*"` slot of
 the before-save-flows stage (approach B); flows ordered 1–1,000, then
 unordered, then 1,001–2,000; system context; no flow on a roll-up master
-save.
+save (issue 156 later added it).
