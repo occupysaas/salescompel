@@ -234,8 +234,8 @@ See the [record](compat/plan-43-reports-dashboards.md).
   API flow objects aren't served (G6, [record](compat/plan-66-flow-storage-activation.md);
   gaps G67-01 to G67-25, [record](compat/plan-67-flow-runtime.md)).
 - Active before-save record-triggered flows run on every create and update
-  path, including bulk writes. A roll-up master save skips its before-save
-  flows ([#156](https://github.com/occupysaas/salescompel/issues/156)).
+  path, including bulk writes, and on a master whose roll-up changed, where
+  what they set is stored.
   A Custom Error element fails the record with its messages
   (`FIELD_CUSTOM_VALIDATION_EXCEPTION`). Activation refuses whole-record
   assignments and assignments to non-updateable fields. Flows without a trigger order use deployment
@@ -246,7 +246,8 @@ See the [record](compat/plan-43-reports-dashboards.md).
   reads as null in a before-save flow (G68-01 to G68-10,
   [record](compat/plan-68-before-save-flows.md)).
 - Active after-save record-triggered flows run on the same write paths.
-  Data loads and roll-up master saves skip both kinds of flow. A Custom Error
+  Data loads skip both kinds of flow, and roll-up master saves skip after-save
+  flows. A Custom Error
   rolls back the save. DML in a loop costs one statement per chunk.
   The non-row fault code and the Delete Records fault wording are inferred.
   Roll-ups run on a second save. An unchanged update on `$Record` issues no

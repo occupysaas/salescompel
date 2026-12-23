@@ -153,31 +153,47 @@ func reloadBefore(t *testing.T, f *recordFixture) {
 	f.tx = records.Bind(f.db, ex, f.catalog)
 }
 
-func TestMasterSaveRunsNoFlow(t *testing.T) {
+// Observation 7 (#156): a roll-up change runs the master's before-save flows
+// with the new total and keeps what they set.
+func TestMasterSaveRunsBeforeSaveFlow(t *testing.T) {
 	f := recordProbe(t)
-	ctx := records.BeginUnit(t.Context())
-	_, err := metadata.CreateObjectTx(ctx, f.db, f.p.Tenant, metadata.ObjectInput{Name: "Detail__c", Label: "Detail", PluralLabel: "Details"})
+	unit := func(fn func(context.Context) error) {
+		t.Helper()
+		ctx := records.BeginUnit(t.Context())
+		check(t, fn(ctx))
+		check(t, f.tx.EndUnit(ctx))
+	}
+	_, err := metadata.CreateObjectTx(t.Context(), f.db, f.p.Tenant, metadata.ObjectInput{Name: "Detail__c", Label: "Detail", PluralLabel: "Details"})
 	check(t, err)
 	for _, in := range []metadata.FieldInput{
 		{Object: "Detail__c", Name: "Master__c", Label: "Master", Type: "MasterDetail", ReferenceTo: "Account"},
 		{Object: "Account", Name: "Total__c", Label: "Total", Type: "RollupSummary", Summary: &metadata.Summary{Detail: "Detail__c", ForeignKey: "Master__c", Operation: "count"}},
 	} {
-		_, err = metadata.CreateFieldTx(ctx, f.db, f.p.Tenant, in)
+		_, err = metadata.CreateFieldTx(t.Context(), f.db, f.p.Tenant, in)
 		check(t, err)
 	}
 	reloadBefore(t, f)
-	installBefore(t, f, "Hit", "Update", "", "")
-	id, err := f.tx.Create(ctx, "Account", map[string]any{"Name": "master", "Description": "x"})
-	check(t, err)
-	_, err = f.tx.Create(ctx, "Detail__c", map[string]any{"Name": "detail", "Master__c": id})
-	check(t, err)
-	check(t, f.tx.EndUnit(ctx))
+	activateBefore(t, f, "Total", `<Flow><label>Total</label><processType>AutoLaunchedFlow</processType><formulas><name>Text</name><dataType>String</dataType><expression>"flow:" &amp; TEXT({!$Record.Total__c}) &amp; "/" &amp; TEXT(PRIORVALUE({!$Record.Total__c}))</expression></formulas><start><object>Account</object><triggerType>RecordBeforeSave</triggerType><recordTriggerType>Update</recordTriggerType><connector><targetReference>Mark</targetReference></connector></start><assignments><name>Mark</name><assignmentItems><assignToReference>$Record.Description</assignToReference><operator>Assign</operator><value><elementReference>Text</elementReference></value></assignmentItems></assignments></Flow>`)
+	var id, detail string
+	unit(func(ctx context.Context) (err error) {
+		id, err = f.tx.Create(ctx, "Account", map[string]any{"Name": "master", "Description": "x"})
+		return err
+	})
 	beforeValue(t, f, "x")
-	res, err := f.tx.Query(ctx, "SELECT Total__c FROM Account", soql.Options{})
-	check(t, err)
-	if fmt.Sprint(res.Records[0]["Total__c"]) != "1" {
-		t.Fatal(res.Records)
+	for _, want := range []string{"flow:1/0", "flow:2/1"} {
+		unit(func(ctx context.Context) (err error) {
+			detail, err = f.tx.Create(ctx, "Detail__c", map[string]any{"Name": "detail", "Master__c": id})
+			return err
+		})
+		beforeValue(t, f, want)
 	}
+	// A detail save that changes no roll-up runs nothing on the master.
+	_, err = f.db.Exec(t.Context(), "UPDATE accounts SET description='kept' WHERE tenant_id=$1 AND id=$2", f.p.Tenant, id)
+	check(t, err)
+	unit(func(ctx context.Context) error {
+		return f.tx.Update(ctx, "Detail__c", detail, map[string]any{"Name": "renamed"})
+	})
+	beforeValue(t, f, "kept")
 }
 
 type listingCounter struct {
