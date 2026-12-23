@@ -18,19 +18,16 @@ SalesCompel is an early `0.x` preview for new teams and simple orgs. See
 - [Migrating from Salesforce](docs/migrating-from-salesforce.md): move an
   org.
 - [Stability](docs/stability.md): what the `0.x` releases promise.
+- [Go packages](docs/packages.md): what each part of the code contains.
 
 See the [first release roadmap](docs/superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md) for the current order of work, the [compatibility roadmap](docs/plans/2026-10-14-salesforce-compatibility-roadmap.md) for the proposed architecture, migration strategy, and certification milestones, and the [parity roadmap and estimates](docs/plans/2026-12-12-parity-roadmap-and-estimates.md) for where we stand, measured pace and calendar estimates to parity.
 
-## UI prototype
+## The app
 
-![SalesCompel exploratory UI showing the Contacts list and grouped navigation](docs/pics/ui-prototype.png)
-
-The early Vue prototype lets people explore Account/Contact lists, details and
-create/edit flows using synthetic data. It includes light/dark themes, Pinia,
-Vue Router, localization and RTL support. Unimplemented destinations are disabled
-and marked **Planned**. Preview edits stay in memory and do not call the backend.
-See the [prototype walkthrough](docs/compat/ui/preview-walkthrough.md) to run it
-locally and understand its scope.
+The web app works on live data: lists, record pages, search, reports,
+dashboards and Setup, in light and dark themes and five languages. What a
+person sees and can change follows their permissions. Navigation items marked
+**Planned** aren't built yet. Try it with the [quickstart](docs/quickstart.md).
 
 ## Roadmap and progress
 
@@ -38,8 +35,11 @@ The next goal is a `0.x` early preview for new teams and simple Salesforce orgs:
 a working sales CRM with a Salesforce-compatible API that standard clients can
 use, and an import with a dry-run report naming what will not carry over.
 
-Apex, Flow and custom UI (LWC, Aura, Visualforce) are excluded from that first
-release and come later. Orgs that rely on them will not be able to move yet. The
+Apex and custom UI (LWC, Aura, Visualforce) are excluded from that first
+release and come later. Orgs that rely on them will not be able to move yet.
+Formulas, validation rules, roll-ups, flows, workflow rules, processes and
+approval processes run where SalesCompel supports what they use; see
+[Compatibility](docs/compatibility.md). The
 preview is not certified and does not claim 1:1 Salesforce compatibility. See the
 [first release roadmap](docs/superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md).
 
@@ -58,17 +58,19 @@ milestone has a recorded exit-gate pass yet.
 | M2 — Platform walking slice | Walking slice accepted; milestone open | Remaining milestone dependencies and exclusions |
 | M3 — Protocol and query fidelity | Early implementation | REST/query semantics, external IDs, SOAP, Bulk and identity |
 | M4 — Metadata and security | Bounded slices implemented | Dynamic schema, deployment, permissions and sharing |
-| M5 — Migration | Planning and contracts | Import/export, resumability, deltas and reconciliation |
-| M6 — Sales workflows and UI | Early prototype implemented | Broader sales workflows, reporting and localized acceptance |
-| M7 — Automation and customization | Feasibility work remains | Formulas, Flow, Apex and imported component runtimes |
+| M5 — Migration | Extraction, dry run, data load, deltas, reconciliation and export merged | Cutover rehearsal and wider certification |
+| M6 — Sales workflows and UI | Live app with the core sales objects, email, forecasts, territories and reports | Remaining gaps and localized acceptance |
+| M7 — Automation and customization | Formulas, rules, flows, processes and approvals run in part | Remaining flow features, Apex and imported component runtimes |
 | M8 — Integrations and events | Contract outlines | Integration APIs, event delivery and reconnect/retry behavior |
 | M9 — Production certification | Not reached | Migration rehearsals, security, performance, recovery and cutover |
 | M10 — Wider Salesforce coverage | Scope-dependent | Separate inventories and certification for additional clouds/profiles |
 
-About 30 feature-sized plans have merged toward the first release, Plan 40
-most recently; the release plans 48–50 remain. The
+Plans 25–84, 86 and 87 have merged, including the release plans 48–50. Before
+`0.1.0`, someone other than the docs' author still has to follow the quickstart
+on a clean machine
+([G50-01](docs/compat/plan-50-first-run-docs.md)). The
 [parity roadmap and estimates](docs/plans/2026-12-12-parity-roadmap-and-estimates.md)
-(2026-12-12) has the current status of each milestone and budgets the rest at
+records the status on 2026-12-12 and budgeted the rest from then at
 about **150–305 plans** to M9. Built almost entirely with AI at the measured
 pace, that is about 1–3 weeks to the first release, 1.5–5 months to Sales Cloud
 parity without Apex and custom UI, and 6–20 months (most likely about a year) to
@@ -93,9 +95,9 @@ columns; and server-side paging with `nextRecordsUrl` and query locators.
 Unmodified `sf data query`, JSforce `autoFetch` over 4,500 rows and
 simple-salesforce `query_all` pass full candidate acceptance.
 
-Plan 29 does not yet support `TYPEOF`, `USING SCOPE`, `FOR VIEW`/`FOR
-REFERENCE`/`FOR UPDATE`, `GROUP BY ROLLUP`/`CUBE`/`GROUPING()`, `FORMAT()` or
-`convertCurrency()`, configured fiscal periods, user time zones and locales,
+Plan 29 does not yet support `TYPEOF`, `USING SCOPE`, `FOR
+REFERENCE`/`FOR UPDATE`, `GROUP BY ROLLUP`/`CUBE`/`GROUPING()`, `FORMAT()`,
+configured fiscal periods, user locales,
 independent paging of child subquery results (a parent with more than 2,000
 matching child rows fails closed with `QUERY_TOO_COMPLICATED` unless the
 subquery carries a `LIMIT` of 2,000 or less; child results never carry their
@@ -111,9 +113,9 @@ endpoint and a web page, `salescompel recyclebin purge` to clear expired rows),
 and is merged. Plan 48 adds the refusal of requests over `DailyApiRequests`.
 Not yet supported: parent paths and subqueries in `queryAll` over deleted rows, a
 storage-based bin capacity, setting audit fields on create, `If-Modified-Since`
-on describe, conditional headers in Composite and Collections, and `hardDelete`.
+on describe, and conditional headers in Composite and Collections.
 See the [record lifecycle record, operator guide and gaps](docs/compat/plan-30-record-lifecycle.md).
-Plan 32 adds Bulk API 2.0 (ingest and query jobs, CSV results, abort, delete, job lists, `DailyBulkApiBatches` in `/limits`) and generic upsert by External ID or Unique fields on every record object. It passed CI acceptance and is merged. Jobs run on workers: `serve --bulk-workers=N` (default 2, `0` off) or `salescompel bulk worker [--workers N]`. Not yet supported: S3 storage, relationship columns by external ID, `resultPages` ([G32-11](docs/compat/plan-32-bulk-api.md#gaps)). Plan 48 refuses new jobs over the daily Bulk allowances. See the [Bulk API record, operator guide and gaps](docs/compat/plan-32-bulk-api.md).
+Plan 32 adds Bulk API 2.0 (ingest jobs, including `hardDelete` for users with Modify All Data, and query jobs, CSV results, abort, delete, job lists, `DailyBulkApiBatches` in `/limits`) and generic upsert by External ID or Unique fields on every record object. It passed CI acceptance and is merged. Jobs run on workers: `serve --bulk-workers=N` (default 2, `0` off) or `salescompel bulk worker [--workers N]`. Not yet supported: S3 storage, relationship columns by external ID, `resultPages` ([G32-11](docs/compat/plan-32-bulk-api.md#gaps)). Plan 48 refuses new jobs over the daily Bulk allowances. See the [Bulk API record, operator guide and gaps](docs/compat/plan-32-bulk-api.md).
 [Plan 25 foundation decisions](docs/compat/plan-25-foundation-decisions.md)
 now define the bounded REST, query and external-ID defaults and remaining gaps. See the
 [progress roadmap and estimate assumptions](docs/plans/2026-10-20-progress-and-remaining-roadmap.md)
@@ -123,7 +125,7 @@ Plan 37 adds Leads with a status path and permission-aware conversion to new
 or existing Accounts and Contacts, with an optional Opportunity and primary
 contact role. Conversion applies the caller’s record and field access in one
 transaction. The Convert page and converted Leads link to the resulting records.
-Full CI acceptance is pending. See the
+See the
 [implementation record, evidence and gaps](docs/compat/plan-37-leads-conversion.md).
 
 Plan 43 adds Tabular and Summary reports and dashboards with metrics, tables

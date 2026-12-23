@@ -1,5 +1,8 @@
 # Exploratory CRM UI walkthrough
 
+> Historical. Plan 36 replaced this prototype with the live app, and its code and
+> commands are gone. To try SalesCompel, use the [quickstart](../../quickstart.md).
+
 Plan 13 implementation, 2026-10-20. This is an Account/Contact design prototype using local synthetic data, with separate documentation of observed behavior, known routes and candidate implementation. It is not compatibility certification or a production CRM.
 
 ## Open it locally

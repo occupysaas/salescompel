@@ -14,10 +14,10 @@ report names every blocker for your data and metadata.
 - **Apex.** Classes, triggers and tests are stored and come back on
   retrieve, but never run. A deploy's `testLevel` is accepted and runs no
   tests (G35-09, [dry-run code `apex-not-run`](migration/dry-run-codes.md#apex-not-run)).
-- **Automation.** Case assignment rules, and duplicate and matching rules are
-  stored but never run. An imported active one becomes inactive, and the dry
-  run reports it as a blocker. Lead assignment rules, Workflow Rules,
-  processes (Process Builder) and approval processes run
+- **Automation.** Case assignment rules are stored but never run. An imported
+  active one becomes inactive, and the dry run reports it as a blocker. Flows,
+  Lead assignment rules, duplicate and matching rules, Workflow Rules,
+  processes (Process Builder) and approval processes run in part
   (see [What works](#what-works)). The others are on the
   [roadmap](superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
   after the first release.
@@ -63,12 +63,13 @@ report names every blocker for your data and metadata.
 - Only API version 65.0 is served. Pin your clients to it; `sf` defaults to
   a later version, so pass `--api-version 65.0` (G32-28,
   [record](compat/plan-32-bulk-api.md)).
-- Request bodies over 1 MiB are refused (G51-10,
+- Request bodies over 1 MiB are refused, except Bulk API 2.0 uploads (up to
+  100 MiB) and Metadata API deploys (G51-10,
   [record](compat/plan-51-composite-graph-batch.md)).
 - SOQL: a parent with more than 2,000 child rows in a subquery, or a result
   of more than 50,000 rows, fails with `QUERY_TOO_COMPLICATED` instead of
-  paging. `TYPEOF` and `FOR VIEW`, `FOR REFERENCE` and `FOR UPDATE` are
-  refused, and fiscal periods equal calendar ones
+  paging. Bulk API 2.0 query jobs have no such row limit. `TYPEOF`,
+  `FOR REFERENCE` and `FOR UPDATE` are refused, as is `FOR VIEW` in a subquery, and fiscal periods equal calendar ones
   ([record](compat/plan-29-soql-engine.md)).
 - SOSL: `WITH DIVISION`, `WITH SNIPPET`, `toLabel()`, `FORMAT()` and the `?`
   wildcard are refused or ignored, and accents aren't folded (G42-01 to
@@ -320,8 +321,7 @@ See the [record](compat/plan-43-reports-dashboards.md).
   carries a Warning. Load the users, then activate it in Setup → Assignment
   rules. Setup can't create or edit rules, and Case rules aren't run
   (G76-10, G76-04, [record](compat/plan-76-lead-assignment-rules.md)).
-- Workflow email alerts don't run until SalesCompel has email templates
-  ([#141](https://github.com/occupysaas/salescompel/issues/141)). Outbound
+- Workflow email alerts don't run yet. Outbound
   messages, flow actions, Knowledge publishing and tasks for a role or a team
   don't run either, and nobody is notified of an assigned task. A rule runs
   without such an action, and the deploy, Setup and the dry run name it. A
@@ -334,8 +334,7 @@ See the [record](compat/plan-43-reports-dashboards.md).
   rule (G73-05). Rules don't run on data loads or lead conversion (G73-07).
 - A process runs only when every one of its elements can run. Otherwise it is
   stored inactive, and the deploy, Setup → Flows and the dry run give the
-  reasons. Email alerts (they need templates,
-  [#141](https://github.com/occupysaas/salescompel/issues/141)), Apex, Chatter
+  reasons. Email alerts, Apex, Chatter
   posts, approvals, custom notifications, quick actions and Quip keep it
   inactive. So do org-wide values such as `$User` and `$Label`, lookups with
   several possible objects, and scheduled actions inside a process that other
@@ -382,8 +381,9 @@ restrictions are the exception, and the first item below.
 - **Sign-in restrictions:** login IP ranges, login hours, login flows and
   session settings. Users can sign in more broadly than in Salesforce
   ([`login-restriction-not-enforced`](migration/dry-run-codes.md#login-restriction-not-enforced)).
-- **Imported sharing:** sharing rules, roles, groups and territories of the
-  original territory management from an import. Enterprise Territory
+- **Imported sharing:** sharing rules, groups, role metadata files and
+  territories of the original territory management from an import. Roles in the
+  data (`UserRole.csv`) are created and enforced. Enterprise Territory
   Management is loaded and, once its model is activated, enforced. Users see fewer records until you set up SalesCompel's own
   ([`security-not-enforced`](migration/dry-run-codes.md#security-not-enforced)).
 - **Permissions** that aren't enforced, such as tab settings and Apex
@@ -392,8 +392,8 @@ restrictions are the exception, and the first item below.
   Transfer Record permission (G34-18) and a group's `DoesIncludeBosses`
   (G34-06).
 - **Code and automation:** Apex, custom UI, unsupported flow types,
-  processes with an element that can't run, Case assignment rules, and duplicate and
-  matching rules (see above).
+  processes with an element that can't run, Case assignment rules, and
+  duplicate rules with conditions (`duplicateRuleFilter`, G77-10).
 - **Workflow rules, in part:** email alerts, outbound messages and the other
   actions that don't run are stored and come back on retrieve
   ([`workflow-action-not-run`](migration/dry-run-codes.md#workflow-action-not-run),
@@ -416,9 +416,8 @@ restrictions are the exception, and the first item below.
   API. Active before- and after-save flows run on every create and update path.
   Scheduled paths and schedule-triggered flows run from the scheduler
   workers. Subflows and the Send Email action run in them, except before
-  save. Before-delete flows run when a record is deleted. Screen flows,
-  other core actions and Apex don't
-  run (see above). The dry run names, for each flow, the parts
+  save. Before-delete flows run when a record is deleted. Screen flows run in
+  the app. Other core actions and Apex don't run (see above). The dry run names, for each flow, the parts
   that can't run ([`flow-inactive`](migration/dry-run-codes.md#flow-inactive),
   [`flow-stored`](migration/dry-run-codes.md#flow-stored),
   [record](compat/plan-66-flow-storage-activation.md),
@@ -440,7 +439,8 @@ restrictions are the exception, and the first item below.
 - **Activity fields:** reminders and recurrence (G40-01, G40-03).
 - **File and email flags:** `Attachment.IsPrivate` (G45-21), sharing types
   on file links beyond the stored value (G45-09), and `EmailMessage`
-  `IsOpened` (G52-03). `IsBounced` is set only with a bounce mailbox
+  `IsOpened` (G52-03). `IsBounced` needs a bounce
+  mailbox, except for an email with large attachments that the relay refuses
   (D80-14, [record](compat/plan-80-email-deliverability.md)).
 - **Email templates:** Lightning and Visualforce templates are stored and
   returned on retrieve but never sent. Letterheads aren't applied and
@@ -506,7 +506,8 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
 - **Custom data:** custom objects and fields of the common types
   ([schema](compat/plan-27-dynamic-schema.md),
   [field types](compat/plan-28-field-types.md)), validation rules
-  ([record](compat/plan-62-validation-rules.md)) and roll-up summary fields
+  ([record](compat/plan-62-validation-rules.md)), formula fields
+  ([record](compat/plan-61-formula-fields.md)) and roll-up summary fields
   ([record](compat/plan-63-rollup-summary-fields.md)).
 - **Access:** users, profiles and permission sets, field-level security,
   org-wide defaults, the role hierarchy and manual sharing
@@ -532,6 +533,24 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   [account hierarchy](compat/plan-57-account-hierarchy.md),
   [recently viewed](compat/plan-58-recently-viewed.md),
   [translations](compat/plan-55-translations.md)).
+- **Flows:** autolaunched flows through the actions API, before-save,
+  after-save and before-delete flows, scheduled paths, schedule-triggered flows
+  and screen flows in the app, with subflows, Send Email and Custom Error
+  elements ([before save](compat/plan-68-before-save-flows.md),
+  [after save](compat/plan-69-after-save-flows.md),
+  [scheduled](compat/plan-70-scheduled-flows.md),
+  [screen flows](compat/plan-72-screen-flows.md)). Setup → Flows says why a flow
+  can't run.
+- **Duplicate and matching rules:** active rules run on create and update,
+  including the standard Account, Contact and Lead rules, which are on in every
+  organization. A save they stop answers `DUPLICATES_DETECTED`. To save anyway
+  after an alert, send `Sforce-Duplicate-Rule-Header: allowSave=true`; a block
+  can't be overridden. Data loads don't run them
+  ([record](compat/plan-77-duplicate-rules.md)).
+- **Forecasts and territories:** collaborative forecasts with quotas and
+  adjustments, and Enterprise Territory Management
+  ([forecasts](compat/plan-81-forecasting.md),
+  [territories](compat/plan-82-territories.md)).
 - **Lead assignment rules:** `Lead.assignmentRules` deploys and retrieves
   (retrieve shows each rule's real active state), a rule activates on deploy
   or in Setup → Assignment rules when SalesCompel can run it, and the active
@@ -600,7 +619,8 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   [Stored, not enforced](#stored-not-enforced)
   ([record](compat/plan-35-metadata-subset.md)).
 - **Migration:** the import dry run, data and file loads, reconciliation,
-  export and connected extraction
+  export and connected extraction. Extraction, dry run, load and
+  reconciliation also take only what changed since an earlier bundle
   ([Migrating from Salesforce](migrating-from-salesforce.md)).
 
 ## Keeping this page right
@@ -609,4 +629,4 @@ Every plan that closes or adds a gap updates this page in its documentation
 step. Found a gap that isn't listed? Open an
 [issue](https://github.com/occupysaas/salescompel/issues).
 
-Last reviewed 2026-12-20.
+Last reviewed 2026-12-22.

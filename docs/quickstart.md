@@ -88,8 +88,9 @@ docker compose up -d   # start again
 Starting again is safe: the administrator already exists, so `setup` keeps
 it as it is, even if you changed the password in `.env`.
 
-**This deletes everything**, including your records and the database
-passwords:
+**This deletes everything**, including your records and the
+database accounts. Your `.env` file stays, and the next start uses its
+passwords for a new database:
 
 ```sh
 docker compose down -v

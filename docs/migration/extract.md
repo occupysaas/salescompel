@@ -157,7 +157,7 @@ part becomes one `inaccessible` entry, `retrieve failed: <code>` (for example
 `--no-metadata` to skip the metadata calls altogether.
 
 A token that expires during the run stops it with the same message. Sign in
-again and run the command again from the start.
+again and run the command again with `--resume` (see [Resuming](#resuming)).
 
 ## Exit codes
 
@@ -266,7 +266,7 @@ salescompel import dry-run --tenant <tenant> ./acme-bundle
 ```
 
 It reports what would and would not come across, including every
-`inaccessible` entry. Loading the bundle comes with Plan 45. For a delta, add
+`inaccessible` entry. Then [load the bundle](load.md). For a delta, add
 `--base <the earlier bundle>`.
 
 ## Checking and moving a tenant

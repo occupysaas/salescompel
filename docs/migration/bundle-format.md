@@ -1,8 +1,9 @@
 # SalesCompel bundle format, version 1.1
 
 A bundle is one portable package of an org's metadata, data and files. The
-[dry run](dry-run.md) reads it today. Plan 47 (connected extraction) writes it.
-This page is for the person building that writer.
+[dry run](dry-run.md), the [load](load.md) and the [reconciliation](reconcile.md)
+read it. [Connected extraction](extract.md) and the [tenant export](export.md)
+write it. This page is for anyone building a bundle themselves.
 
 A bundle is a folder, or a ZIP of that folder with the same layout at its root:
 
