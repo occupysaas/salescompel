@@ -18,6 +18,7 @@ SalesCompel is an early `0.x` preview for new teams and simple orgs. See
 - [Migrating from Salesforce](docs/migrating-from-salesforce.md): move an
   org.
 - [Stability](docs/stability.md): what the `0.x` releases promise.
+- [Go packages](docs/packages.md): what each part of the code contains.
 
 See the [first release roadmap](docs/superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md) for the current order of work, the [compatibility roadmap](docs/plans/2026-10-14-salesforce-compatibility-roadmap.md) for the proposed architecture, migration strategy, and certification milestones, and the [parity roadmap and estimates](docs/plans/2026-12-12-parity-roadmap-and-estimates.md) for where we stand, measured pace and calendar estimates to parity.
 

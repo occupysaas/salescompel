@@ -21,6 +21,9 @@ changes and what every contribution must agree to.
    than GitHub notifications, so a claim or pull request that is only on
    GitHub can go unnoticed for days.
 
+To find your way around the code, see [what each Go package
+contains](docs/packages.md).
+
 ## Rules for every contribution
 
 These apply to everyone. The sections after them add what changes with
