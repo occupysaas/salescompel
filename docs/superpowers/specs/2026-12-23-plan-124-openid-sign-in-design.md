@@ -1,6 +1,6 @@
 # Plan 124 — Sign in with an OpenID Connect provider: design
 
-Status: draft for the maintainer's review. Closes gap
+Status: approved by the maintainer, 2026-12-23. Closes gap
 [G36-14](../../compat/plan-36-application-shell.md). The number 124 is the
 next free one.
 
