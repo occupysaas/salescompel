@@ -32,7 +32,9 @@
   daily API, Bulk and email allowances. See the
   [security review](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-48-security-review.md).
 - **Migration.** Extract an org, check the bundle before import, load its
-  records and files, apply later changes as deltas, and reconcile the result. See the [dry-run guide](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-44-dry-run-report.md)
+  records and files, apply later changes as deltas, and reconcile the result. Rehearse the whole cutover in a staging tenant with
+  [`salescompel cutover rehearse`](https://github.com/occupysaas/salescompel/blob/main/docs/migration/cutover.md).
+  See the [dry-run guide](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-44-dry-run-report.md)
   and [export and reconciliation guide](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-46-reconciliation-export.md).
 - **Distribution.** The release pipeline builds archives with checksums and
   a Linux container image. See the [pipeline record](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-49-release-pipeline.md).

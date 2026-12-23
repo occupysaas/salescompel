@@ -110,6 +110,7 @@ query goes from `platform` through `records` to `soql`.
 |---|---|
 | `internal/extract` | Reads a Salesforce org and writes a bundle |
 | `internal/bundle` | Finds and reads the files of a bundle or backup |
+| `internal/cutover` | Runs a cutover rehearsal's steps and reports their times |
 | `internal/dryrun` | Reports what an import would do, without writing to the database |
 | `internal/load` | Plans and runs the data load, and later delta loads |
 | `internal/reconcile` | Compares the loaded data with its source |

@@ -48,7 +48,7 @@ func TestReportIncompleteWindow(t *testing.T) {
 	if err := r.WriteMarkdown(&b); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), "incomplete: `reconcile` did not run to the end") || strings.Contains(b.String(), "covers only") {
+	if !strings.Contains(b.String(), "**At least 3m0s**") || !strings.Contains(b.String(), "incomplete: `reconcile` did not run to the end") || strings.Contains(b.String(), "covers only") {
 		t.Fatal(b.String())
 	}
 }
@@ -68,7 +68,7 @@ func TestReportJSON(t *testing.T) {
 	}
 }
 
-func TestExitCode(t *testing.T) {
+func TestRehearsalExitCode(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		edit func(*Report)

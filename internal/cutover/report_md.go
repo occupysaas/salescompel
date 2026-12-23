@@ -127,7 +127,11 @@ func (r Report) WriteMarkdown(w io.Writer) error {
 }
 
 func (r Report) window(b *strings.Builder) {
-	fmt.Fprintf(b, "**%s**, measured on this run: the delta extract, the delta load and reconcile. It is not a promise. It depends on the machine, the org and how much changed.\n", duration(r.Window.Seconds))
+	atLeast := ""
+	if !r.Window.Complete {
+		atLeast = "At least "
+	}
+	fmt.Fprintf(b, "**%s%s**, measured on this run: the delta extract, the delta load and reconcile. It is not a promise. It depends on the machine, the org and how much changed.\n", atLeast, duration(r.Window.Seconds))
 	if !r.Window.Complete {
 		missing := make([]string, len(r.Window.Missing))
 		for i, name := range r.Window.Missing {

@@ -96,6 +96,10 @@ as a remapped ID. Investigate anything it can't explain. See
 
 ## 6. Cut over
 
+Rehearse it first. `salescompel cutover rehearse` runs all the steps in a
+staging tenant, times them and fills in a checklist for the real weekend. See
+[Rehearsing a cutover](migration/cutover.md).
+
 1. Tell users when the source org becomes read-only, and stop writes there.
 2. Bring over what changed since your last load. With connected extraction,
    extract only the changes with `salescompel extract --since <bundle>`, dry-run
