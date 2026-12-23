@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Sidebar.** Accounts and Contacts no longer open a menu of "Planned" entries.
+  Their list pages already offer those lists, such as Recently Viewed.
+
 ## [0.1.0-rc.1]
 
 The first release candidate, for trying SalesCompel and testing its

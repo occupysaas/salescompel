@@ -30,16 +30,13 @@ const planned = (key: string, children?: NavItem[]): NavItem => ({
   state: key === 'analytics' ? 'live' : 'planned', ...(key === 'analytics' ? { path: '/analytics' } : {}), ...(destinations[key] ? { object: destinations[key] } : {}),
   ...(children ? { children } : {}),
 });
-const subitems = (key: string, extras: string[]) => planned(key, extras.map(key => planned(key)));
-const contacts = () => subitems('contacts', ['allContacts', 'recentlyViewed', 'myContacts', 'newContacts', 'birthdays']);
-const accounts = () => subitems('accounts', ['allAccounts', 'recentlyViewed', 'myAccounts', 'newAccounts']);
 export const navigation: NavItem[] = [
   planned('home'),
-  planned('sales', [planned('leads'), contacts(), accounts(),
+  planned('sales', [planned('leads'), planned('contacts'), planned('accounts'),
     ...['opportunities', 'quotes', 'campaigns', 'products', 'priceBooks', 'calendar', 'analytics', 'invoices', 'videoCalls'].map(key => planned(key))]),
-  planned('service', [planned('cases'), contacts(), accounts(),
+  planned('service', [planned('cases'), planned('contacts'), planned('accounts'),
     ...['quickText', 'messagingSessions', 'analytics', 'knowledge'].map(key => planned(key))]),
-  planned('marketing', [planned('home'), planned('campaigns'), contacts(),
+  planned('marketing', [planned('home'), planned('campaigns'), planned('contacts'),
     ...['leads', 'actionableLists', 'segments', 'flows', 'content', 'analytics', 'briefs', 'consent', 'listSends'].map(key => planned(key))]),
   planned('products'), planned('automation'),
 ];

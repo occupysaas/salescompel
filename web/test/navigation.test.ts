@@ -9,8 +9,16 @@ test('live destinations follow the queryable catalog without changing the invent
   assert.equal(items.find(i => i.key === 'leads')?.state, 'planned');
   assert.equal(items.find(i => i.key === 'home')?.state, 'planned');
   assert.equal(flatten(liveNavigation(navigation, [object('Lead')])).find(i => i.key === 'leads')?.path, '/o/Lead');
-  assert.equal(items.find(i => i.key === 'recentlyViewed')?.path, undefined);
   assert.equal(flatten(navigation).find(i => i.key === 'accounts')?.state, 'planned');
+});
+// Its list page offers an object's views (All, Recently Viewed, My …).
+test('objects are links without entries for their list views', () => {
+  const items = flatten(liveNavigation(navigation, [object('Account'), object('Contact')]));
+  for (const key of ['accounts', 'contacts']) {
+    const found = items.filter(i => i.key === key);
+    assert.ok(found.length > 1);
+    assert.ok(found.every(i => !i.children), key);
+  }
 });
 test('custom objects are sorted by plural label and nonqueryable objects stay unavailable', () => {
   const items = liveNavigation(navigation, [object('Zebra__c'), object('Alpha__c'), object('Hidden__c', false), object('Account', false)]);
