@@ -116,7 +116,7 @@ func TestFreshOperatorSetup(t *testing.T) {
 		AND has_column_privilege('salescompel_identity', attrelid, attnum, 'SELECT')`).Scan(&identityColumns); err != nil {
 		t.Fatal(err)
 	}
-	if identityColumns != "id,tenant_id,is_active,profile_id" {
+	if identityColumns != "id,tenant_id,is_active,profile_id,federation_identifier" {
 		t.Fatalf("identity reads sc_setup.users columns %q", identityColumns)
 	}
 	var executable string

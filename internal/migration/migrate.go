@@ -326,6 +326,7 @@ func manifest() []change {
 	m = append(m, sqlChange(49, "queued single email", "0049_queued_single_email.sql"))
 	m = append(m, sqlChange(50, "query indexes", "0050_query_indexes.sql"))
 	m = append(m, sqlChange(51, "rehearsal tenants", "0051_rehearsal_tenants.sql"))
+	m = append(m, sqlChange(52, "federation identifier", "0052_federation_identifier.sql"))
 	return m
 
 }

@@ -130,7 +130,7 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		}
 		// Token and login checks read exactly these User columns, nothing secret.
 		identityUser := group == "salescompel_identity" && schema == "sc_setup" && table == "users"
-		if identityUser && strings.Join(readable, ",") != "id,tenant_id,is_active,profile_id" {
+		if identityUser && strings.Join(readable, ",") != "id,tenant_id,is_active,profile_id,federation_identifier" {
 			return false, nil
 		}
 		tenantID := group == "salescompel_records" && schema == "public" && table == "tenants"
