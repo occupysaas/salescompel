@@ -15,7 +15,7 @@ import (
 func run() error { return dispatch(os.Args[1:], os.Stdout) }
 func dispatch(args []string, out io.Writer) error {
 	if len(args) < 1 {
-		return errors.New("usage: salescompel serve|migrate|metadata|bulk|user|oauth-app|org|extract|import|export|recyclebin|schema|sharing|layout|currency|person-accounts|provision|version")
+		return errors.New("usage: salescompel serve|migrate|metadata|bulk|user|oauth-app|org|extract|import|cutover|export|recyclebin|schema|sharing|layout|currency|person-accounts|provision|version")
 	}
 	if args[0] == "version" {
 		_, err := fmt.Fprintln(out, buildinfo.String())
@@ -30,6 +30,13 @@ func dispatch(args []string, out io.Writer) error {
 	}
 	if args[0] == "extract" {
 		code, err := extractEntry(args, out, os.Stderr)
+		if err == nil && code != 0 {
+			return exitError{code}
+		}
+		return err
+	}
+	if args[0] == "cutover" {
+		code, err := cutoverEntry(args, out, os.Stderr)
 		if err == nil && code != 0 {
 			return exitError{code}
 		}
