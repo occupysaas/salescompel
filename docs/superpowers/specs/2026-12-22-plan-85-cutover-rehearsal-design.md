@@ -51,15 +51,17 @@ salescompel cutover cleanup  --tenant acme-rehearsal --confirm acme-rehearsal
 
 ## The staging tenant
 
-- A migration adds a table of rehearsal tenants. The tenant, its row in that
-  table and its administrator are created in one transaction, so no
-  unmarked staging tenant can exist.
+- A migration adds a `rehearsal` column to `public.tenants`. The tenant, its
+  mark and its administrator are created in one transaction, so no unmarked
+  staging tenant can exist. (The approved draft said a separate table; a column
+  is simpler because every worker already reads this table.)
 - The administrator gets a random password that is not printed. To look
   around, an operator adds a user with `salescompel user create`.
-- Every background worker that acts for a tenant skips rehearsal tenants:
-  flows and workflow time triggers, the mail outbox, and any other worker found
-  while building. Requests by a signed-in person in a rehearsal tenant must
-  not send email either.
+- The workers that run flows and send mail skip rehearsal tenants. The mail
+  gate also refuses every message of a rehearsal tenant, whoever caused it and
+  whatever its email access level.
+- Workers that only maintain data (roll-ups, recycle bin, search, bulk jobs)
+  keep running: they reach nobody, and reconcile needs their results.
 
 ## Steps and failures
 
@@ -85,10 +87,11 @@ own report. They hold counts, names and times, never record values:
 
 ## Cleanup
 
-- Refuses a tenant that is not in the rehearsal table.
+- Refuses a tenant that is not marked as a rehearsal.
 - Deletes the tenant's custom object tables and all its rows in one
   transaction. Some foreign keys use `ON DELETE RESTRICT`, so the order is
-  explicit.
+  explicit: children of such keys go first, in an order read from the database
+  catalog.
 - A test finds every table with a `tenant_id` column from the database
   catalog and checks that none keeps a row for the deleted tenant, and that a
   second tenant's rows are unchanged. A new table can't be forgotten.
@@ -103,5 +106,5 @@ made-up durations. No test checks elapsed time.
 
 ## Left to the builder
 
-Names of the table and packages, the deletion order, the span below which a
+Names of the packages, the span below which a
 delta counts as short, and the exit codes, which follow `import load`.
