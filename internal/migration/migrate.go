@@ -361,11 +361,13 @@ func history(ctx context.Context, db interface {
 }
 
 // historicalChecksums lists pre-fix checksums for migrations whose SQL later
-// gained a guard skipping tenants without a catalog (#47) or, for 40, the
-// 'screen' source it had dropped. Databases that already applied those
+// gained a guard skipping tenants without a catalog (#47), for 40 the
+// 'screen' source it had dropped, or for 1 a schema check that no longer
+// depends on the database's text order (#43). Databases that already applied those
 // versions keep passing CheckHead and Up without rewriting
 // sc_control.schema_migrations.
 var historicalChecksums = map[int64][]string{
+	1:  {"96ec316f4a7a67c7c8707ada9ad93a0d3037a741aaa89fb332f2d7247ab8ecdb"},
 	7:  {"bdcc4cb24b54a61b64ce77bc36ed521427ab7300c4a436b3d54c4362d417fa8d"},
 	8:  {"0e3af41845e4f421a789ff34994c9bd44c6a88dfe84a13c12d9efb4302e8f935"},
 	10: {"59f09ce71f373809f37fcd1608feabbe7d2a8bb9e38cdeed13fa7eb3a60b1b21"},
