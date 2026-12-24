@@ -5,6 +5,10 @@ const objectInfos = "/services/data/v65.0/ui-api/object-info";
 const objectInfo = "/services/data/v65.0/ui-api/object-info/{objectApiName}";
 const objectInfoBatch =
   "/services/data/v65.0/ui-api/object-info/batch/{objectApiNames}";
+const picklistValues =
+  "/services/data/v65.0/ui-api/object-info/{objectApiName}/picklist-values/{recordTypeId}";
+const picklistValuesField =
+  "/services/data/v65.0/ui-api/object-info/{objectApiName}/picklist-values/{recordTypeId}/{fieldApiName}";
 export const uiApiSource = "docs/compat/plan-99-ui-api-records.md";
 export const uiApiOperations = [
   [record, "get", "uiApiRecordGet", ["200"]],
@@ -12,6 +16,8 @@ export const uiApiOperations = [
   [objectInfos, "get", "uiApiObjectInfoDirectoryGet", ["200"]],
   [objectInfo, "get", "uiApiObjectInfoGet", ["200"]],
   [objectInfoBatch, "get", "uiApiObjectInfoBatchGet", ["200"]],
+  [picklistValues, "get", "uiApiPicklistValuesGet", ["200"]],
+  [picklistValuesField, "get", "uiApiPicklistValuesFieldGet", ["200"]],
 ] as const;
 
 export function isUiApiOperation(path: string, id: string) {

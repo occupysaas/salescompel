@@ -4003,6 +4003,129 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/object-info/{objectApiName}/picklist-values/{recordTypeId}:
+    get:
+      operationId: uiApiPicklistValuesGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "The values of every picklist field the caller can read, keyed by field name, for one record type (D99-36). Every record type lists the field's active values in order; each field is answered as independent (D99-37). A hidden and an unknown object answer 404 NOT_FOUND before the id is checked; for an object the caller can read, a malformed record type id answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D99-07). A hidden and an unknown object, and an unknown record type or one of another object, answer the same 404 NOT_FOUND (D99-05)."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - name: recordTypeId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A record type id of the object, 15 or 18 characters, or the master id 012000000000000AAA.
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiPicklistFieldValues"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/object-info/{objectApiName}/picklist-values/{recordTypeId}/{fieldApiName}:
+    get:
+      operationId: uiApiPicklistValuesFieldGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "The values of one picklist field for one record type (D99-36, D99-37). A field that is hidden from the caller, unknown or not a picklist answers the same 404 NOT_FOUND (D99-05); for an object the caller can read, a malformed record type id answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D99-07); a hidden or unknown object answers 404 NOT_FOUND first."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - name: recordTypeId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A record type id of the object, 15 or 18 characters, or the master id 012000000000000AAA.
+      - name: fieldApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The picklist field's API name, in any case.
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiPicklistValues"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -19184,6 +19307,55 @@ components:
         sortable: {type: boolean}
         unique: {type: boolean}
         updateable: {type: boolean}
+    UiApiPicklistFieldValues:
+      description: "The picklist fields the caller can read, keyed by API name, for one record type (D99-36)."
+      type: object
+      additionalProperties: false
+      required: [eTag, picklistFieldValues]
+      properties:
+        eTag: {type: string, minLength: 1}
+        picklistFieldValues:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              $ref: "#/components/schemas/UiApiPicklistValues"
+    UiApiPicklistValues:
+      description: "One picklist field's active values in order, with its default or null (D99-36). Every field is answered as independent: controllerValues is empty (D99-37, G99-10)."
+      type: object
+      additionalProperties: false
+      required: [controllerValues, defaultValue, eTag, url, values]
+      properties:
+        controllerValues:
+          description: Always empty (G99-10).
+          type: object
+          additionalProperties: false
+          maxProperties: 0
+          properties: {}
+          patternProperties:
+            "^.+$":
+              description: Not served.
+        defaultValue:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/UiApiPicklistValue"
+        eTag: {type: string, minLength: 1}
+        url: {type: string, minLength: 1}
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/UiApiPicklistValue"
+    UiApiPicklistValue:
+      description: "One active picklist value (D99-36, D99-37): attributes is null and validFor is empty."
+      type: object
+      additionalProperties: false
+      required: [attributes, label, validFor, value]
+      properties:
+        attributes: {type: "null"}
+        label: {type: string}
+        validFor: {type: array, maxItems: 0, items: {type: integer}}
+        value: {type: string}
     FieldValue:
       description: "Custom field value. Text kinds are strings; Number, Currency and Percent are JSON numbers (writes also accept plain decimal strings); Date is YYYY-MM-DD; Date/Time is YYYY-MM-DDThh:mm:ss.000+0000 in UTC (writes accept RFC 3339 offsets); Checkbox is boolean; multi-select is ';'-separated; references are record IDs. The tenant catalog and server validation decide each field's type."
       anyOf:

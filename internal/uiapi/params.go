@@ -35,6 +35,10 @@ func missingSelection() error {
 // built from checked paths (D99-10).
 func InvalidField() error { return invalidField() }
 
+// MalformedID is the one refusal of an id that is not a well-formed id of
+// the kind the path names (D99-07). Its message never repeats the id.
+func MalformedID() error { return malformedID() }
+
 // NotFound is the one answer for an object, record or id the caller can't
 // see or that doesn't exist (D99-05, D99-06). Its message never repeats the
 // request (D99-04).

@@ -37,6 +37,14 @@ func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWrite
 		if method(w, r, "GET") {
 			serveUIObjectInfoBatch(s, ctx, p, w, r, parts[3])
 		}
+	case len(parts) == 5 && parts[1] == "object-info" && parts[3] == "picklist-values":
+		if method(w, r, "GET") {
+			serveUIPicklistValues(s, ctx, p, w, r, parts[2], parts[4], "")
+		}
+	case len(parts) == 6 && parts[1] == "object-info" && parts[3] == "picklist-values" && parts[5] != "":
+		if method(w, r, "GET") {
+			serveUIPicklistValues(s, ctx, p, w, r, parts[2], parts[4], parts[5])
+		}
 	default:
 		writeError(w, problem(404, "NOT_FOUND", "Resource not implemented by this candidate"))
 	}
