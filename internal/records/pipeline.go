@@ -98,6 +98,10 @@ var (
 	recursiveSaveSkipped = stagesMask(StageBeforeSaveFlows, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules)
 	maskWorkflowResave   = stagesMask(StageBeforeTriggers, StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageAfterTriggers, StageRollups, StageSharing)
 	maskMasterSave       = stagesMask(StageBeforeSaveFlows, StageBeforeTriggers, StageValidate, StageDuplicateRules, StageAfterTriggers, StageAssignmentRules, StageAutoResponseRules, StageWorkflowRules, StageEscalationRules, StageProcesses, StageAfterSaveFlows, StageEntitlementRules, StageRollups, StageSharing)
+	// What a master's before-save flows set in its save after a roll-up. The
+	// master save itself runs the triggers.
+	maskMasterFlowWrite = stagesMask(StageSystemBefore, StageValidate, StageSave, StageSystemAfter, StageRollups, StageSharing)
+
 	// System and setup writes calculate roll-ups, as insertRecord and
 	// updateRecord did before the save stages.
 	maskRecord = stagesMask(StagePrepare, StageValidate, StageSave, StageRollups)

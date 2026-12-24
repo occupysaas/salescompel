@@ -77,26 +77,43 @@ func workflowReach(ctx context.Context, db database, p Principal, o Object) ([]r
 	var keys []rollupKey
 	own, above := map[string]any{}, masterFields{}
 	for _, r := range set.Rules {
-		if !r.Active {
-			continue
-		}
-		for _, u := range workflowUpdates(set, r) {
-			t, ok := updateTarget(p, o, u)
-			switch {
-			case !ok:
-			case t.master == nil:
-				own[t.field.Name] = nil
-			default:
-				keys = addKeys(keys, rollupKey{field: *t.master, master: t.object.Name})
-				if above[t.object.Name] == nil {
-					above[t.object.Name] = map[string]any{}
-				}
-				above[t.object.Name][t.field.Name] = nil
-			}
+		if r.Active {
+			keys = updateReach(p, o, workflowUpdates(set, r), keys, own, above)
 		}
 	}
 	summarized, err := relevantKeys(p, o, own)
 	return addKeys(keys, summarized...), above, err
+}
+
+// updateReach adds what updates write when they run on a record of o: the
+// fields of o to own, and the masters they target to keys, with the fields
+// set there to above.
+func updateReach(p Principal, o Object, updates []workflow.FieldUpdate, keys []rollupKey, own map[string]any, above masterFields) []rollupKey {
+	for _, u := range updates {
+		t, ok := updateTarget(p, o, u)
+		switch {
+		case !ok:
+		case t.master == nil:
+			own[t.field.Name] = nil
+		default:
+			keys = addKeys(keys, rollupKey{field: *t.master, master: t.object.Name})
+			if above[t.object.Name] == nil {
+				above[t.object.Name] = map[string]any{}
+			}
+			above[t.object.Name][t.field.Name] = nil
+		}
+	}
+	return keys
+}
+
+// add merges the fields of more into f.
+func (f masterFields) add(more masterFields) {
+	for master, names := range more {
+		if f[master] == nil {
+			f[master] = map[string]any{}
+		}
+		maps.Copy(f[master], names)
+	}
 }
 
 // relevantKeys lists the foreign keys of the roll-ups over o when a write of
@@ -163,13 +180,12 @@ func mastersAbove(ctx context.Context, db database, p Principal, masters map[str
 			if err != nil {
 				return nil, nil, err
 			}
-			for master, names := range set {
-				if next[master] == nil {
-					next[master] = map[string]any{}
-				}
-				maps.Copy(next[master], names)
+			next.add(set)
+			written, err := flowReach(ctx, db, p, o, fields[o.Name])
+			if err != nil {
+				return nil, nil, err
 			}
-			summarized, err := relevantKeys(p, o, fields[o.Name])
+			summarized, err := relevantKeys(p, o, written)
 			if err != nil {
 				return nil, nil, err
 			}

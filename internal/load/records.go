@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"salescompel/internal/bulk"
 	"salescompel/internal/bundle"
 	"salescompel/internal/contract"
 	"salescompel/internal/metadata"
@@ -45,7 +46,7 @@ func (l *Loader) loadRecords(ctx context.Context) error {
 		if file == nil {
 			continue
 		}
-		if err := l.loadObject(ctx, &cat, step, file); err != nil {
+		if err := l.loadObject(ctx, &cat, plan, step, file); err != nil {
 			return fmt.Errorf("records %s: %w", step.Object, err)
 		}
 	}
@@ -108,17 +109,23 @@ type sourceRow struct {
 
 // objectLoad is one records step in progress.
 type objectLoad struct {
-	l          *Loader
-	step       Step
-	shape      *rowShape
-	checkpoint int64
-	counts     StepCounts
-	canRead    map[string]bool
+	personCol, accountCol int
+	delta                 *deltaShape
+	mirrorFields          []string
+	mirrorColumns         []Column
+	droppedColumns        []Column
+	l                     *Loader
+	step                  Step
+	shape                 *rowShape
+	checkpoint            int64
+	counts                StepCounts
+	canRead               map[string]bool
+	access                *accessParent
 }
 
 // loadObject loads one step: adopts the source prefix before the first
 // chunk, then streams the rows after the checkpoint in chunks.
-func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, step Step, file *bundle.ObjectFile) error {
+func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, plan Plan, step Step, file *bundle.ObjectFile) error {
 	checkpoint, counts, done, found, err := l.readStep(ctx, step.Object)
 	if err != nil || done {
 		return err
@@ -152,6 +159,47 @@ func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, step St
 	shape := newRowShape(o, header, step.Deferred)
 	counts.IgnoredColumns = shape.ignored
 	ol := &objectLoad{l: l, step: step, shape: shape, checkpoint: checkpoint, counts: counts, canRead: map[string]bool{}}
+	ol.personCol = colIndex(header, "IsPersonAccount")
+	if ol.access, err = l.newAccessParent(o.Name, header); err != nil {
+		return err
+	}
+	if l.isDelta() {
+		ol.delta = newDeltaShape(o, header, cat.PersonAccounts)
+	}
+	if o.Name == "Contact" {
+		ol.accountCol = colIndex(header, "AccountId")
+		if cat.PersonAccounts {
+			ol.mirrorFields = []string{"PersonContactId"}
+			var deferred []string
+			for _, s := range plan.Records {
+				if s.Object == "Account" {
+					deferred = s.Deferred
+					break
+				}
+			}
+			mirrored := map[string]bool{"AccountId": true}
+			for _, pair := range metadata.PersonFieldMap(*cat) {
+				mirrored[pair.Contact] = true
+				// Pass two supplies deferred values after the Contact merge.
+				if slices.Contains(deferred, pair.Account) {
+					continue
+				}
+				if i := colIndex(header, pair.Contact); i >= 0 && pair.Contact != "MailingAddress" {
+					field, err := cat.Field("Contact", pair.Contact)
+					if err != nil {
+						return err
+					}
+					ol.mirrorFields = append(ol.mirrorFields, pair.Account)
+					ol.mirrorColumns = append(ol.mirrorColumns, Column{i, field})
+				}
+			}
+			for _, col := range slices.Concat(shape.cols, shape.late) {
+				if !mirrored[col.Field.Name] && PersonContactData(col.Field.Name) {
+					ol.droppedColumns = append(ol.droppedColumns, col)
+				}
+			}
+		}
+	}
 	return l.streamChunks(file, ol.checkpoint, func(rows []sourceRow, final bool) error { return ol.commit(ctx, rows, final) })
 }
 
@@ -170,6 +218,11 @@ func (ol *objectLoad) commit(ctx context.Context, rows []sourceRow, final bool) 
 	}
 	var counts StepCounts
 	err := l.records.Within(ctx, l.principal(), func(tx pgx.Tx, ops *records.Tx) error {
+		if l.delta.Rerun && len(rows) > 0 {
+			if err := ol.delta.loadKept(ctx, tx, l, ol.step.Object, ol.checkpoint, checkpoint); err != nil {
+				return err
+			}
+		}
 		counts = ol.counts.clone()
 		outs := make([]Outcome, 0, len(rows))
 		b := &rowBuilder{tx: tx, ids: ids, shape: ol.shape, canRead: ol.canRead, actorID: l.actor.id, tenantID: l.run.Tenant}
@@ -190,8 +243,8 @@ func (ol *objectLoad) commit(ctx context.Context, rows []sourceRow, final bool) 
 		return err
 	}
 	ol.counts, ol.checkpoint = counts, checkpoint
-	if len(rows) > 0 && l.opts.Progress != nil {
-		fmt.Fprintf(l.opts.Progress, "records %s pass %d: %d rows committed\n", ol.step.Object, 1, checkpoint)
+	if len(rows) > 0 {
+		l.committed("records", ol.step.Object, fmt.Sprintf("records %s pass %d: %d rows committed\n", ol.step.Object, 1, checkpoint))
 	}
 	return nil
 }
@@ -206,6 +259,10 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 		out.Kind, out.Code, out.Fields = kind, code, fields
 		return out, nil, nil
 	}
+	if ol.l.delta.Rerun && !ol.delta.kept[r.n] {
+		out.Kind = kindUnchanged
+		return out, nil, nil
+	}
 	if s.idCol < 0 {
 		return fail(kindSkipped, codeIDColumnMissing)
 	}
@@ -216,11 +273,37 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 	if !ok {
 		return fail(kindFailed, "MALFORMED_ID", "Id")
 	}
-	if _, _, found, err := b.ids.Lookup(ctx, tx, key); err != nil || found {
-		out.Kind = kindAlready
+	target, object, found, err := b.ids.Lookup(ctx, tx, key)
+	if err != nil {
 		return out, nil, err
 	}
-	data, warns, fault, err := b.build(ctx, r.cells)
+	if found && !ol.l.isDelta() {
+		out.Kind = kindAlready
+		return out, nil, nil
+	}
+	if found && object != s.object.Name {
+		return fail(kindFailed, "INVALID_CROSS_REFERENCE_KEY", "Id")
+	}
+	person := personRow(r.cells, ol.personCol)
+	if person && s.object.Name == "Contact" {
+		if ol.mirrorFields == nil {
+			return fail(kindFailed, "FEATURENOTENABLED", "IsPersonAccount")
+		}
+		return ol.mergePerson(ctx, tx, ops, b, r, key, target, out)
+	}
+	if found {
+		return ol.deltaRow(ctx, tx, ops, b, r, key, target)
+	}
+	if ol.access != nil {
+		code, err := ol.access.skip(ctx, tx, b.ids, b.tenantID, r.cells)
+		if err != nil {
+			return out, nil, err
+		}
+		if code != "" {
+			return fail(kindSkipped, code)
+		}
+	}
+	data, warns, fault, err := ol.buildRecord(ctx, b, r, false)
 	if err != nil {
 		return out, nil, err
 	}
@@ -239,9 +322,12 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 	if _, err = tx.Exec(ctx, "SAVEPOINT load_row"); err != nil {
 		return out, nil, err
 	}
-	target, err := ops.Create(ctx, s.object.Name, data)
+	target, err = ops.Create(ctx, s.object.Name, data)
 	if err == nil {
-		if err = b.ids.Put(ctx, tx, key, s.object.Name, target); err != nil {
+		if err = b.ids.Put(ctx, tx, key, s.object.Name, target); err == nil {
+			err = b.ids.TouchClean(ctx, tx, ops.TakeStamped())
+		}
+		if err != nil {
 			return out, nil, errors.Join(err, rollbackRow(ctx, tx))
 		}
 		if _, err = tx.Exec(ctx, "RELEASE SAVEPOINT load_row"); err != nil {
@@ -258,6 +344,30 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 		return fail(kindFailed, api.Code, api.Fields...)
 	}
 	return out, nil, err
+}
+
+// buildRecord applies the same person account rules on inserts and updates.
+func (ol *objectLoad) buildRecord(ctx context.Context, b *rowBuilder, r sourceRow, update bool) (map[string]any, []warning, *bulk.RowError, error) {
+	cols := b.shape.cols
+	if update {
+		cols = ol.delta.cols
+	}
+	data, warns, fault, err := b.buildCells(ctx, r.cells, cols, update)
+	if err != nil || fault != nil || b.shape.object.Name != "Account" || !personRow(r.cells, ol.personCol) {
+		return data, warns, fault, err
+	}
+	mapped, _ := data["RecordTypeId"].(string)
+	typ, err := PersonRecordType(ctx, b.tx, b.tenantID, mapped)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, &bulk.RowError{Code: "FEATURENOTENABLED", Fields: []string{"IsPersonAccount"}}, nil
+	}
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	delete(data, "Name")
+	data["RecordTypeId"] = typ
+	warns = slices.DeleteFunc(warns, func(w warning) bool { return w.code == codeUnresolved && w.detail == "RecordTypeId" })
+	return data, warns, nil, nil
 }
 
 func rollbackRow(ctx context.Context, tx pgx.Tx) error {

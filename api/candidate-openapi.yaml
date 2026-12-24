@@ -71,6 +71,56 @@ paths:
           $ref: "#/components/responses/MethodError"
         "429":
           $ref: "#/components/responses/OAuthTooManyRequestsPage"
+  /services/authcallback/{name}:
+    x-candidate-extension: true
+    get:
+      operationId: candidateSignInCallback
+      summary: Finish a sign-in that a provider answered, and issue the authorization code
+      security: []
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The person is signed in; the page goes on to an application on this server. Needs the request's own cookie (HttpOnly, SameSite=Lax, ten minutes), which it clears.
+          content:
+            text/html:
+              schema:
+                $ref: "#/components/schemas/OAuthHTML"
+        "302":
+          description: Redirect to another application's registered callback with the authorization code; clears the request's cookie.
+          headers:
+            Location:
+              schema:
+                type: string
+        "400":
+          description: The sign-in failed or the request is unknown, expired or used. The page doesn't say which.
+          content:
+            text/html:
+              schema:
+                $ref: "#/components/schemas/OAuthHTML"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/OAuthTooManyRequestsPage"
   /candidate/session/token:
     x-candidate-extension: true
     post:
@@ -801,7 +851,7 @@ paths:
     post:
       operationId: candidateInvokeEmailSimple
       x-source: docs/compat/plan-52-activity-email.md
-      description: "Sends one email per input and returns one result per input, in order (D52-02). 200 when every input succeeds, 400 when any fails; the other inputs still send. A body without an inputs array answers 400 BAD_REQUEST, Invalid Request Body. The sender needs the Send Email permission and the daily single-email allowance applies (D52-17)."
+      description: "Sends one email per input and returns one result per input, in order (D52-02). 200 when every input succeeds, 400 when any fails; the other inputs still send. A body without an inputs array answers 400 BAD_REQUEST, Invalid Request Body. The sender needs the Send Email permission and the daily single-email allowance applies (D52-17). When email is on and the organization's email access level is not all, a valid input fails with NO_MASS_MAIL_PERMISSION, nothing is sent or logged and no allowance is used (D80-05)."
       requestBody:
         required: true
         content:
@@ -841,7 +891,7 @@ paths:
     get:
       operationId: candidateEmailSettings
       x-source: docs/compat/plan-52-activity-email.md
-      description: "Whether outbound email is configured and whether the caller has the Send Email permission. Design choice for the web app; sending still authorizes every request."
+      description: "Whether outbound email is configured, and whether the caller may send it: the caller has the Send Email permission and the organization's email access level is all. Design choice for the web app; sending still authorizes every request."
       responses:
         "200":
           description: Current candidate response
@@ -863,11 +913,74 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/process/approvals:
+    get:
+      operationId: candidateProcessApprovalsList
+      x-source: docs/compat/plan-75-approval-processes.md
+      description: "The active approval processes, by object (Plan 75)."
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessApprovalsList"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    post:
+      operationId: candidateProcessApprovalsRequest
+      x-source: docs/compat/plan-75-approval-processes.md
+      description: "Submits, approves, rejects or recalls approval requests. Each request succeeds or fails on its own (Plan 75)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessApprovalsRequest"
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProcessApprovalResult"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/limits:
     get:
       operationId: candidateLimits
       x-source: observed
-      description: "Org limits: 65 keys, each Max and Remaining. SingleEmail counts the emails sent through the emailSimple action and the platform's daily allowance (D52-17). DailyApiRequests is the tenant's real counter, enforced (D30-26, D48-23). Storage keys report 0 used (G30-07, design choice). DailyBulkApiBatches, DailyBulkV2QueryJobs and DailyBulkV2QueryFileStorageMB report real Bulk usage of the last 24 hours (D32-27); new jobs over the first two are refused (D48-25)."
+      description: "Org limits: 65 keys, each Max and Remaining. SingleEmail counts the emails sent through the emailSimple action and the platform's daily allowance (D52-17). MassEmail counts list email recipients of the UTC day against their own maximum, 5000 unless the operator set another (D80-18). DailyApiRequests is the tenant's real counter, enforced (D30-26, D48-23). Storage keys report 0 used (G30-07, design choice). DailyBulkApiBatches, DailyBulkV2QueryJobs and DailyBulkV2QueryFileStorageMB report real Bulk usage of the last 24 hours (D32-27); new jobs over the first two are refused (D48-25)."
       responses:
         "200":
           description: Current candidate response
@@ -3414,6 +3527,165 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/emailDeliverability:
+    get:
+      operationId: candidateEmailDeliverabilityGet
+      x-source: docs/compat/plan-80-email-deliverability.md
+      description: "Returns the organization's email access level and whether the operator set up a mailbox for bounces (D80-01, D80-06). none stops all email, system lets only email from SalesCompel itself out, all lets every email out. Requires Modify All Data."
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateEmailDeliverability'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    put:
+      operationId: candidateEmailDeliverabilityPut
+      x-source: docs/compat/plan-80-email-deliverability.md
+      description: "Sets the email access level and returns the settings. It holds for every email authorized afterwards, queued ones included (D80-04). A missing or unknown value or an extra field returns 400 and changes nothing. Requires Modify All Data."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateEmailDeliverabilityInput'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateEmailDeliverability'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/listEmails:
+    get:
+      operationId: candidateListEmailsList
+      x-source: docs/compat/plan-80-email-deliverability.md
+      description: "Lists the newest 50 list emails the caller may see, newest first, with their counts and without paging; older lists are read by ID (D80-16). A user sees their own lists; View All Data or Modify All Data sees every list of the organization (D80-21). No answer holds an address."
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 50
+                items:
+                  $ref: '#/components/schemas/CandidateListEmail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    post:
+      operationId: candidateListEmailsCreate
+      x-source: docs/compat/plan-80-email-deliverability.md
+      description: "Stores a list email: one Classic text, HTML or custom template for 1 to 200 Contacts or Leads of the request's object (D80-16), and returns it with a status and reason per person. The checks run in this order: email turned on (400 UNKNOWN_EXCEPTION), the access level all (403 NO_MASS_MAIL_PERMISSION), the Send Email permission (403 INSUFFICIENT_ACCESS), the body (400 JSON_PARSER_ERROR, INVALID_INPUT or MALFORMED_ID), the template as the caller reads it (400 INVALID_INPUT), then the people. A person the caller can't read, a missing one and one of another organization are skipped alike as not-found; one without a usable address the caller can read as no-address; then opted-out and bounced, or not-eligible when the caller can't read EmailBouncedDate (D80-17). The same ID in 15 or 18 characters counts once. Every eligible person is charged to the daily MassEmail limit in the same transaction; a list that doesn't fit is refused as a whole with 400 MASS_MAIL_LIMIT_EXCEEDED and nothing is stored (D80-18). The same requestId from the same caller with the same content returns the stored list and charges nothing more; with other content it returns 400 INVALID_INPUT (D80-19). No answer holds an address."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateListEmailInput'
+      responses:
+        '201':
+          description: The stored list, also when the same request was stored before
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateListEmailDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/listEmails/{id}:
+    get:
+      operationId: candidateListEmailsGet
+      x-source: docs/compat/plan-80-email-deliverability.md
+      description: "Returns one list email with a status and reason per person, by person ID only (D80-20). The ID may have 15 or 18 characters. A list is Running until nobody is pending or queued, then Sent. Only its sender and users with View All Data or Modify All Data see it; anyone else, an unknown ID and another organization's ID get 404 (D80-21)."
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateListEmailDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -3739,6 +4011,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CandidateAssignmentRuleDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/territories/runRules:
+    post:
+      operationId: candidateTerritoriesRunRules
+      x-source: candidate
+      description: Runs the active territory model's active account assignment rules over every account, in separately committed batches of up to 2000 accounts, and returns how many accounts it read. Rule-made assignments that no rule gives any more are removed; assignments made by hand stay. Without an active model it returns 400 INVALID_OPERATION; rules that can't be evaluated return 400 FIELD_INTEGRITY_EXCEPTION. Requires Manage Users or Modify All Data.
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateTerritoryRulesRun'
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -14915,6 +15215,104 @@ components:
       required:
       - recipients
       additionalProperties: false
+    CandidateEmailDeliverability:
+      type: object
+      properties:
+        accessLevel:
+          enum: [none, system, all]
+        bounceMailbox:
+          type: boolean
+      required:
+      - accessLevel
+      - bounceMailbox
+      additionalProperties: false
+    CandidateEmailDeliverabilityInput:
+      type: object
+      properties:
+        accessLevel:
+          enum: [none, system, all]
+      required:
+      - accessLevel
+      additionalProperties: false
+    CandidateListEmailInput:
+      type: object
+      properties:
+        requestId:
+          type: string
+          pattern: '^[A-Za-z0-9-]{8,64}$'
+        object:
+          enum: [Contact, Lead]
+        templateId:
+          type: string
+        recipientIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+      required:
+      - requestId
+      - object
+      - templateId
+      - recipientIds
+      additionalProperties: false
+    CandidateListEmail:
+      type: object
+      properties:
+        id: {type: string}
+        requestId: {type: string}
+        object:
+          enum: [Contact, Lead]
+        templateId: {type: string}
+        createdById: {type: string}
+        createdDate: {type: string}
+        status:
+          enum: [Running, Sent]
+        total: {type: integer}
+        pending: {type: integer}
+        queued: {type: integer}
+        sent: {type: integer}
+        failed: {type: integer}
+        skipped: {type: integer}
+        unknown: {type: integer}
+      required: [id, requestId, object, templateId, createdById, createdDate, status, total, pending, queued, sent, failed, skipped, unknown]
+      additionalProperties: false
+    CandidateListEmailDetail:
+      type: object
+      properties:
+        id: {type: string}
+        requestId: {type: string}
+        object:
+          enum: [Contact, Lead]
+        templateId: {type: string}
+        createdById: {type: string}
+        createdDate: {type: string}
+        status:
+          enum: [Running, Sent]
+        total: {type: integer}
+        pending: {type: integer}
+        queued: {type: integer}
+        sent: {type: integer}
+        failed: {type: integer}
+        skipped: {type: integer}
+        unknown: {type: integer}
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateListEmailRecipient'
+      required: [id, requestId, object, templateId, createdById, createdDate, status, total, pending, queued, sent, failed, skipped, unknown, recipients]
+      additionalProperties: false
+    CandidateListEmailRecipient:
+      type: object
+      properties:
+        id: {type: string}
+        status:
+          enum: [pending, queued, sent, failed, skipped, unknown]
+        reason:
+          type: [string, "null"]
+          enum: [null, not-found, no-address, opted-out, bounced, not-eligible, sender, access-level, error]
+      required: [id, status, reason]
+      additionalProperties: false
     CandidateWorkflowRule:
       type: object
       properties:
@@ -16654,9 +17052,65 @@ components:
     AccountCreate:
       type: object
       additionalProperties: false
-      required:
-        - Name
+      anyOf:
+        - required: [Name]
+          properties: { Name: { type: string } }
+        - required: [LastName]
+          properties: { LastName: { type: string } }
       properties:
+        RecordTypeId:
+          x-source: assumed
+          type: string
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: string
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
+        PersonHasOptedOutOfEmail:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: boolean
+        PersonEmailBouncedDate:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+        PersonEmailBouncedReason:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+          maxLength: 255
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -16773,6 +17227,9 @@ components:
             - "null"
           maxLength: 80
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
     AccountPatch:
@@ -16780,6 +17237,59 @@ components:
       additionalProperties: false
       required: []
       properties:
+        RecordTypeId:
+          x-source: assumed
+          type: string
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: string
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
+        PersonHasOptedOutOfEmail:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: boolean
+        PersonEmailBouncedDate:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+        PersonEmailBouncedReason:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+          maxLength: 255
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -16896,6 +17406,9 @@ components:
             - "null"
           maxLength: 80
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
     AccountUpsert:
@@ -16903,6 +17416,59 @@ components:
       additionalProperties: false
       required: []
       properties:
+        RecordTypeId:
+          x-source: assumed
+          type: string
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: string
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
+        PersonHasOptedOutOfEmail:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: boolean
+        PersonEmailBouncedDate:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+        PersonEmailBouncedReason:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+          maxLength: 255
         Name:
           type: string
           maxLength: 255
@@ -16920,6 +17486,20 @@ components:
       required:
         - LastName
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -17010,6 +17590,20 @@ components:
       additionalProperties: false
       required: []
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         OwnerId:
           type: string
           pattern: "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$"
@@ -17159,6 +17753,68 @@ components:
         - Name
         - Compat_Key__c
       properties:
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
+        PersonContactId:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingAddress:
+          x-source: documented
+          $ref: "#/components/schemas/AddressValue"
+        RecordTypeId:
+          x-source: assumed
+          type: [string, "null"]
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: [string, "null"]
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
+        PersonHasOptedOutOfEmail:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: boolean
+        PersonEmailBouncedDate:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+        PersonEmailBouncedReason:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+          maxLength: 255
         OwnerId:
           anyOf:
             - type: string
@@ -17280,6 +17936,9 @@ components:
         ShippingAddress:
           $ref: "#/components/schemas/AddressValue"
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
     ContactRead:
@@ -17292,6 +17951,23 @@ components:
         - LastName
         - AccountId
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
         OwnerId:
           anyOf:
             - type: string
@@ -17396,6 +18072,68 @@ components:
       required:
         - attributes
       properties:
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
+        PersonContactId:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingAddress:
+          x-source: documented
+          $ref: "#/components/schemas/AddressValue"
+        RecordTypeId:
+          x-source: assumed
+          type: [string, "null"]
+        FirstName:
+          x-source: documented
+          type: [string, "null"]
+        LastName:
+          x-source: documented
+          type: [string, "null"]
+        Salutation:
+          x-source: documented
+          type: [string, "null"]
+        PersonEmail:
+          x-source: documented
+          type: [string, "null"]
+        PersonMobilePhone:
+          x-source: documented
+          type: [string, "null"]
+        PersonBirthdate:
+          x-source: assumed
+          type: [string, "null"]
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        PersonTitle:
+          x-source: documented
+          type: [string, "null"]
+        PersonDepartment:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingStreet:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCity:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingState:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingPostalCode:
+          x-source: documented
+          type: [string, "null"]
+        PersonMailingCountry:
+          x-source: documented
+          type: [string, "null"]
+        PersonHasOptedOutOfEmail:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: boolean
+        PersonEmailBouncedDate:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+        PersonEmailBouncedReason:
+          x-source: docs/compat/plan-80-email-deliverability.md
+          type: [string, "null"]
+          maxLength: 255
         Quotes:
           x-source: assumed
           anyOf:
@@ -17538,6 +18276,9 @@ components:
             - type: "null"
             - $ref: "#/components/schemas/ChildResult"
       patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*__pc$:
+          x-source: assumed
+          $ref: "#/components/schemas/FieldValue"
         ^(?!Compat_Text__c$|Compat_Key__c$)[A-Za-z][A-Za-z0-9_]*__c$:
           $ref: "#/components/schemas/FieldValue"
         ^[A-Za-z][A-Za-z0-9_]*__r$:
@@ -17551,6 +18292,23 @@ components:
       required:
         - attributes
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
+        IsPersonAccount:
+          x-source: documented
+          type: boolean
         Quotes:
           x-source: assumed
           anyOf:
@@ -17966,7 +18724,7 @@ components:
       properties:
         childSObject:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|AssignmentRule|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|EmailMessage|EmailMessageRelation|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|FlowDefinitionView|FlowVersionView|EmailTemplate|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|AssignmentRule|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|EmailMessage|EmailMessageRelation|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|FlowDefinitionView|FlowVersionView|ProcessDefinition|ProcessInstance|ProcessInstanceStep|ProcessInstanceWorkitem|ProcessInstanceHistory|EmailTemplate|Period|ForecastingType|ForecastingQuota|ForecastingAdjustment|ForecastingItem|Territory2Model|Territory2Type|Territory2|UserTerritory2Association|ObjectTerritory2Association|ObjectTerritory2AssignmentRule|ObjectTerritory2AssignmentRuleItem|RuleTerritory2Association|[A-Za-z][A-Za-z0-9_]*__c)$
         field:
           type: string
           minLength: 1
@@ -18530,7 +19288,7 @@ components:
       properties:
         name:
           type: string
-          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|AssignmentRule|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|EmailMessage|EmailMessageRelation|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|FlowDefinitionView|FlowVersionView|EmailTemplate|[A-Za-z][A-Za-z0-9_]*__c)$
+          pattern: ^(Account|Contact|Opportunity|OpportunityContactRole|OpportunityHistory|OpportunityStage|Lead|LeadStatus|AssignmentRule|Product2|Pricebook2|PricebookEntry|OpportunityLineItem|Task|Event|Note|EmailMessage|EmailMessageRelation|Campaign|CampaignMemberStatus|CampaignMember|Quote|QuoteLineItem|Organization|User|Profile|RecordType|PermissionSet|ObjectPermissions|FieldPermissions|PermissionSetAssignment|UserRole|Group|GroupMember|AccountShare|ContactShare|OpportunityShare|Attachment|ContentDocument|ContentVersion|ContentDocumentLink|CurrencyType|RecentlyViewed|FlowDefinitionView|FlowVersionView|ProcessDefinition|ProcessInstance|ProcessInstanceStep|ProcessInstanceWorkitem|ProcessInstanceHistory|EmailTemplate|Period|ForecastingType|ForecastingQuota|ForecastingAdjustment|ForecastingItem|Territory2Model|Territory2Type|Territory2|UserTerritory2Association|ObjectTerritory2Association|ObjectTerritory2AssignmentRule|ObjectTerritory2AssignmentRuleItem|RuleTerritory2Association|[A-Za-z][A-Za-z0-9_]*__c)$
         label:
           type: string
           minLength: 1
@@ -18617,9 +19375,12 @@ components:
         - parameterizedSearch
         - composite
         - actions
+        - process
       properties:
         actions:
           const: /services/data/v65.0/actions
+        process:
+          const: /services/data/v65.0/process
         sobjects:
           const: /services/data/v65.0/sobjects
         search:
@@ -19340,20 +20101,31 @@ components:
       required:
         - token
     OAuthAuthorizeRequest:
-      type: object
-      additionalProperties: false
-      properties:
-        request_id:
-          type: string
-        decision:
-          type: string
-        username:
-          type: string
-        password:
-          type: string
-      required:
-        - request_id
-        - decision
+      oneOf:
+        - type: object
+          additionalProperties: false
+          properties:
+            request_id:
+              type: string
+            decision:
+              type: string
+            username:
+              type: string
+            password:
+              type: string
+          required:
+            - request_id
+            - decision
+        - type: object
+          additionalProperties: false
+          properties:
+            request_id:
+              type: string
+            provider:
+              type: string
+          required:
+            - request_id
+            - provider
     OAuthToken:
       type: object
       additionalProperties: false
@@ -24539,6 +25311,70 @@ components:
           type: [string, 'null']
         RelationAddress:
           type: [string, 'null']
+    ProcessApprovalsList:
+      type: object
+      additionalProperties: false
+      required: [approvals]
+      properties:
+        approvals:
+          type: object
+          properties: {}
+          additionalProperties: false
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [description, id, name, object, sortOrder]
+                properties:
+                  description: {type: [string, "null"]}
+                  id: {type: string, pattern: "^04a[0-9A-Za-z]{15}$"}
+                  name: {type: string}
+                  object: {type: string}
+                  sortOrder: {type: integer}
+    ProcessApprovalsRequest:
+      type: object
+      additionalProperties: false
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [actionType, contextId]
+            properties:
+              actionType: {type: string, enum: [Submit, Approve, Reject, Removed]}
+              contextId: {type: string}
+              contextActorId: {type: string}
+              comments: {type: string}
+              nextApproverIds: {type: array, items: {type: string}}
+              processDefinitionNameOrId: {type: string}
+              skipEntryCriteria: {oneOf: [{type: boolean}, {type: string, enum: ["true", "false"]}]}
+    ProcessApprovalResult:
+      type: object
+      additionalProperties: false
+      required: [actorIds, entityId, errors, instanceId, instanceStatus, newWorkitemIds, success]
+      properties:
+        actorIds: {type: [array, "null"], items: {type: string}}
+        entityId: {type: [string, "null"]}
+        errors:
+          type: [array, "null"]
+          items:
+            type: object
+            additionalProperties: false
+            required: [statusCode, message, fields]
+            properties:
+              statusCode: {type: string}
+              message: {type: string}
+              fields: {type: array, items: {type: string}}
+        instanceId: {type: [string, "null"]}
+        instanceStatus: {type: [string, "null"], enum: [Pending, Approved, Rejected, Removed, null]}
+        newWorkitemIds: {type: array, items: {type: string}}
+        success: {type: boolean}
     ActionsIndex:
       type: object
       additionalProperties: false
@@ -26172,6 +27008,20 @@ components:
       type: object
       additionalProperties: false
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         attributes:
           $ref: '#/components/schemas/LeadAttributes'
         Id:
@@ -26307,6 +27157,20 @@ components:
       type: object
       additionalProperties: false
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         CampaignMembers:
           anyOf:
           - type: 'null'
@@ -26446,6 +27310,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
         Salutation:
           type:
           - string
@@ -26549,6 +27416,20 @@ components:
       type: object
       additionalProperties: false
       properties:
+        HasOptedOutOfEmail:
+          type: boolean
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedDate:
+          type:
+          - string
+          - 'null'
+          x-source: docs/compat/plan-80-email-deliverability.md
+        EmailBouncedReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 255
+          x-source: docs/compat/plan-80-email-deliverability.md
         Salutation:
           type:
           - string
@@ -26705,6 +27586,16 @@ components:
           type: boolean
       required:
       - attributes
+    CandidateTerritoryRulesRun:
+      type: object
+      additionalProperties: false
+      required:
+        - accounts
+      properties:
+        accounts:
+          type: integer
+          minimum: 0
+          description: How many accounts the rules were run for.
     AssignmentRuleAttributes:
       type: object
       additionalProperties: false

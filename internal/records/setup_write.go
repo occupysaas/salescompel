@@ -44,6 +44,14 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 		}
 		return shareWrite(setupWriter{ctx: ctx, db: db, p: p}, op, object, id, data)
 	}
+	if metadata.IsForecastAdjustment(object) {
+		// Managers adjust the forecasts below them: no setup gate (D81-08).
+		return forecastAdjustmentWrite(setupWriter{ctx: ctx, db: db, p: p}, op, id, data)
+	}
+	if metadata.IsApprovalObject(object) {
+		// Approvers and admins reassign work items; nothing else is written.
+		return approvalWrite(ctx, db, p, op, object, id, data)
+	}
 	if !setupWriteAllowed(p) {
 		return "", errInsufficientAccess // D33-08
 	}
@@ -57,6 +65,16 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 		return "", err
 	}
 	w := setupWriter{ctx: ctx, db: db, p: p}
+	var keep string // the source ID a load keeps
+	if op == "create" && (object == "GroupMember" || object == "PermissionSetAssignment") {
+		o, err := p.Catalog.Object(object)
+		if err != nil {
+			return "", err
+		}
+		if keep, err = takeLoadID(p, o, data); err != nil {
+			return "", err
+		}
+	}
 	// The revision row lock also serializes the tenant's setup writes, so
 	// two concurrent demotions can't both pass the last-admin check.
 	if err = w.bumpRevision(); err != nil {
@@ -69,6 +87,8 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 		}
 	}
 	switch object {
+	case "ForecastingType", "ForecastingQuota":
+		id, err = w.forecastWrite(op, object, id, data)
 	case "User":
 		if _, err = w.reference(data, "UserRoleId", "UserRole"); err != nil {
 			return "", err
@@ -81,7 +101,7 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 	case "Group":
 		id, err = w.group(op, id, data)
 	case "GroupMember":
-		id, err = w.groupMember(op, id, data)
+		id, err = w.groupMember(op, id, keep, data)
 	case "PermissionSet":
 		id, err = w.permissionSet(op, id, data)
 	case "ObjectPermissions":
@@ -89,9 +109,12 @@ func setupWrite(ctx context.Context, db database, p Principal, op, object, id st
 	case "FieldPermissions":
 		id, err = w.fieldPermissions(op, id, data)
 	case "PermissionSetAssignment":
-		id, err = w.assignment(op, id, data)
+		id, err = w.assignment(op, id, keep, data)
 	case metadata.CurrencyTypeObject:
 		id, err = w.currencyType(op, id, data)
+	case "Territory2Model", "Territory2Type", "Territory2", "UserTerritory2Association", "ObjectTerritory2Association",
+		"ObjectTerritory2AssignmentRule", "ObjectTerritory2AssignmentRuleItem", "RuleTerritory2Association":
+		id, err = w.territoryWrite(op, object, id, data)
 	default:
 		return "", errInsufficientAccess // D33-31: Profile and Organization are read-only
 	}

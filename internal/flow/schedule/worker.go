@@ -97,7 +97,7 @@ type item struct {
 }
 
 func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
-	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE starts_with(id,$1) ORDER BY id COLLATE \"C\"", w.TenantScope)
+	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE starts_with(id,$1) AND NOT rehearsal ORDER BY id COLLATE \"C\"", w.TenantScope)
 	if e != nil {
 		return false, e
 	}

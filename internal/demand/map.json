@@ -15,9 +15,15 @@
     {"id": "12", "title": "CLI matrix: installer, Docker, plugin runner, routing proxy", "plans": [4, 8]},
     {"id": "12a", "title": "Third-party clients, starting with Jetstream", "plans": [2, 4]},
     {"id": "13", "title": "Full M1R archive, full M0 profile, M9 certification", "plans": [8, 15]},
-    {"id": "14", "title": "M10 tracks: Service Cloud and others", "plans": null}
+    {"id": "14", "title": "M10 tracks: Service Cloud and others", "plans": null},
+    {"id": "15", "title": "Calendar page", "plans": null},
+    {"id": "16", "title": "Marketing tools: segments, actionable lists, content, briefs and consent", "plans": null},
+    {"id": "17", "title": "Invoices", "plans": null},
+    {"id": "18", "title": "Video calls", "plans": null},
+    {"id": "19", "title": "Home pages with charts", "plans": null}
   ],
   "codes": {
+    "person-accounts-disabled": "4",
     "formula-not-live": "1",
     "rollup-not-live": "1",
     "validation-rule-unsupported": "1",
@@ -35,6 +41,10 @@
     "object-absent:Entitlement": "14",
     "object-absent:ServiceContract": "14",
     "object-absent:WorkOrder": "14",
+    "object-absent:DataUsePurpose": "16",
+    "object-absent:ContactPointTypeConsent": "16",
+    "object-absent:Invoice": "17",
+    "object-absent:VideoCall": "18",
     "object-absent:ForecastingItem": "4",
     "object-absent:ForecastingQuota": "4",
     "object-absent:Territory2": "4",
@@ -47,11 +57,13 @@
   "ignored": [
     "path-unsafe", "path-duplicate", "size-limit", "archive-corrupt", "encoding-not-utf8", "csv-malformed",
     "manifest-invalid", "hash-mismatch", "file-missing", "file-unlisted", "folder-unknown", "input-empty",
-    "object-split-mismatch", "metadata-invalid", "metadata-missing",
-    "flow-stored", "automation-stored", "assignment-users-missing", "assignment-email-not-sent", "workflow-action-not-run", "presentation-stored", "asset-stored", "config-stored", "settings-stored",
+    "object-split-mismatch", "metadata-invalid", "metadata-refused", "metadata-missing",
+    "flow-stored", "automation-stored", "object-calculated", "assignment-users-missing", "assignment-email-not-sent", "workflow-action-not-run", "approval-users-missing", "approval-action-not-run", "approval-approver-unsupported", "approval-submitter-unsupported", "territory-rule-inactive", "presentation-stored", "asset-stored", "config-stored", "settings-stored",
     "email-template-not-sent", "email-template-partial", "email-template-supported", "email-folder-admins-only", "email-folder-supported",
     "value-rejected", "validation-rule-rejects-rows", "object-absent-empty", "field-absent", "system-field", "computed-value-dropped",
     "field-not-exported", "extractor-inaccessible", "file-orphan", "package-object", "value-unlisted",
-    "id-column-missing", "package-column"
+    "id-column-missing", "package-column",
+    "delta-bundle", "delta-object", "delta-object-full", "delta-deletions-incomplete", "delta-deletions-unlisted",
+    "delta-base-not-given", "delta-base-mismatch", "delta-base-is-delta", "delta-base-gap", "delta-columns-changed"
   ]
 }

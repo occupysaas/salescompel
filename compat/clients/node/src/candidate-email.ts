@@ -9,6 +9,7 @@ import {
   type LeadFixtures,
 } from "./candidate-leads-cleanup.ts";
 import { emailTemplateFlows } from "./candidate-email-template-steps.ts";
+import { emailDeliverabilityFlows } from "./candidate-email-deliverability-steps.ts";
 import { withReportCleanup } from "./candidate-reports-assertions.ts";
 import {
   ACTION,
@@ -354,4 +355,5 @@ export async function emailFlows(
       }),
   );
   await emailTemplateFlows(c, o);
+  await emailDeliverabilityFlows(c, o);
 }

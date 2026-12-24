@@ -89,7 +89,7 @@ func TestDryRunEmailTemplateRefused(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			it := emailTemplateItem(t, tc.files, tc.full)
-			if it.Classification != Invalid || it.Severity != Blocker || it.Code != "metadata-invalid" || it.Message != tc.want || it.Area != "metadata" || !strings.HasPrefix(it.Path, "email/") {
+			if it.Classification != Unsupported || it.Severity != Blocker || it.Code != "metadata-refused" || it.Message != tc.want || it.Area != "metadata" || !strings.HasPrefix(it.Path, "email/") {
 				t.Fatalf("item = %+v, want message %q", it, tc.want)
 			}
 		})
@@ -116,7 +116,7 @@ func TestDryRunEmailTemplateFolderFaults(t *testing.T) {
 				files["email/"+fault.folder+"/T.email"] = "x"
 				files["email/"+fault.folder+"/T.email-meta.xml"] = textTemplate("")
 				it := emailTemplateItem(t, files, fault.folder+"/T")
-				if want := "Cannot find folder: " + fault.folder; it.Code != "metadata-invalid" || it.Severity != Blocker || it.Message != want {
+				if want := "Cannot find folder: " + fault.folder; it.Code != "metadata-refused" || it.Severity != Blocker || it.Message != want {
 					t.Fatalf("item = %+v, want message %q", it, want)
 				}
 			})

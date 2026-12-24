@@ -16,8 +16,9 @@ func Generated(s metadata.Snapshot, object string) Layout {
 	b := Body{Version: 1, Detail: []Section{section(o.Label+" Information", 2, fields...)}, Edit: []Section{}, Related: []RelatedList{}}
 	for _, r := range s.ChildRelationships(o.Name) {
 		child, e := s.Object(r.ChildSObject)
-		// Files get their own Notes & Attachments list, not a generated one.
-		if e != nil || metadata.IsFileObject(child.Name) {
+		// Files get their own Notes & Attachments list and approval requests
+		// their Approval History panel (Plan 75), not a generated one.
+		if e != nil || metadata.IsFileObject(child.Name) || metadata.IsApprovalObject(child.Name) {
 			continue
 		}
 		name := ""

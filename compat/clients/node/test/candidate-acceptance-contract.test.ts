@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { platformGateOf } from "../src/candidate-acceptance-platform.ts";
+import { goGateOf } from "./go-gate-of.ts";
 import {
   assessCoverage,
   aggregateReport,
@@ -45,49 +45,43 @@ test("acceptance publication permits the exact new offline OpenAPI skip", async 
 test("coverage requires the OpenAPI parent and database route measurement", () => {
   for (const [suite, id] of [
     ["jsforce", "candidate/openapi/traffic"],
-    [platformGateOf("TestHTTPServedOpenAPI"), "TestHTTPServedOpenAPI"],
-    [platformGateOf("TestCompositeAtomic"), "TestCompositeAtomic"],
-    [platformGateOf("TestHTTPCompositeAtomic"), "TestHTTPCompositeAtomic"],
+    [goGateOf("TestHTTPServedOpenAPI"), "TestHTTPServedOpenAPI"],
+    [goGateOf("TestCompositeAtomic"), "TestCompositeAtomic"],
+    [goGateOf("TestHTTPCompositeAtomic"), "TestHTTPCompositeAtomic"],
     ["jsforce", "candidate/composite/atomic"],
     ["jsforce", "candidate/composite/partial"],
     ["jsforce", "candidate/collections/jsforce"],
-    [
-      platformGateOf("TestCompositePartialSuccess"),
-      "TestCompositePartialSuccess",
-    ],
-    [platformGateOf("TestCollectionsAllOrNone"), "TestCollectionsAllOrNone"],
+    [goGateOf("TestCompositePartialSuccess"), "TestCompositePartialSuccess"],
+    [goGateOf("TestCollectionsAllOrNone"), "TestCollectionsAllOrNone"],
     ["jsforce", "candidate/foundation/decisions"],
     ["jsforce", "candidate/composite/graph"],
     ["jsforce", "candidate/composite/tree"],
     ["cli", "cli/tree-files"],
     ["cli", "cli/tree-plan"],
     ["jsforce", "candidate/composite/batch"],
-    [platformGateOf("TestCompositeGraphLimits"), "TestCompositeGraphLimits"],
+    [goGateOf("TestCompositeGraphLimits"), "TestCompositeGraphLimits"],
     [
-      platformGateOf("TestCompositeGraphIndependent"),
+      goGateOf("TestCompositeGraphIndependent"),
       "TestCompositeGraphIndependent",
     ],
     [
-      platformGateOf("TestCompositeGraphStorageFailure"),
+      goGateOf("TestCompositeGraphStorageFailure"),
       "TestCompositeGraphStorageFailure",
     ],
     [
-      platformGateOf("TestCompositeBatchHaltOnError"),
+      goGateOf("TestCompositeBatchHaltOnError"),
       "TestCompositeBatchHaltOnError",
     ],
     [
-      platformGateOf("TestCompositeBatchStorageFailure"),
+      goGateOf("TestCompositeBatchStorageFailure"),
       "TestCompositeBatchStorageFailure",
     ],
-    [platformGateOf("TestHTTPCompositeBatch"), "TestHTTPCompositeBatch"],
-    [platformGateOf("TestTreePlanning"), "TestTreePlanning"],
-    [platformGateOf("TestTreeNestedCreates"), "TestTreeNestedCreates"],
-    [
-      platformGateOf("TestTreeFailureWritesNothing"),
-      "TestTreeFailureWritesNothing",
-    ],
-    [platformGateOf("TestTreeHTTP"), "TestTreeHTTP"],
-    [platformGateOf("TestCompositeTreeOpenAPI"), "TestCompositeTreeOpenAPI"],
+    [goGateOf("TestHTTPCompositeBatch"), "TestHTTPCompositeBatch"],
+    [goGateOf("TestTreePlanning"), "TestTreePlanning"],
+    [goGateOf("TestTreeNestedCreates"), "TestTreeNestedCreates"],
+    [goGateOf("TestTreeFailureWritesNothing"), "TestTreeFailureWritesNothing"],
+    [goGateOf("TestTreeHTTP"), "TestTreeHTTP"],
+    [goGateOf("TestCompositeTreeOpenAPI"), "TestCompositeTreeOpenAPI"],
   ] as const) {
     const complete: ParsedResult = {
       schemaVersion: 1,
@@ -177,11 +171,8 @@ test("publication is exclusive and rejects secret-bearing extra properties", asy
 test("coverage requires query metadata regressions", () => {
   for (const [suite, ids] of [
     ["cli", ["cli/query-contact", "cli/query-empty"]],
-    [platformGateOf("TestHTTPQueryColumns"), ["TestHTTPQueryColumns"]],
-    [
-      platformGateOf("TestHTTPQueryColumnsPolicy"),
-      ["TestHTTPQueryColumnsPolicy"],
-    ],
+    [goGateOf("TestHTTPQueryColumns"), ["TestHTTPQueryColumns"]],
+    [goGateOf("TestHTTPQueryColumnsPolicy"), ["TestHTTPQueryColumnsPolicy"]],
   ] as const) {
     const tests = [...new Set([...requiredCoverage[suite], ...ids])].map(
       (id) => ({ id, outcome: "passed" as const }),
@@ -313,8 +304,9 @@ test("acceptance publication permits only the exact offline foundation skip", as
 test("OAuth acceptance requires every client and policy proof before restart", async () => {
   const { gateIDs } = await import("../src/candidate-acceptance-contract.ts");
   assert.equal(gateIDs[gateIDs.indexOf("cli") + 1], "oauth");
-  assert.equal(gateIDs[gateIDs.indexOf("cli") + 2], "schema");
-  assert.equal(gateIDs[gateIDs.indexOf("cli") + 3], "restart");
+  assert.equal(gateIDs[gateIDs.indexOf("cli") + 2], "data");
+  assert.equal(gateIDs[gateIDs.indexOf("cli") + 3], "schema");
+  assert.equal(gateIDs[gateIDs.indexOf("cli") + 4], "restart");
   const ids = [
     "oauth/provision",
     "oauth/sf-web",
@@ -365,6 +357,9 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "email-template/send",
     "email-template/attachments",
     "email-template/fls",
+    "email-deliverability/level",
+    "email-deliverability/bounce",
+    "list-email/send",
     "quotes/jsforce-lines",
     "quotes/cli-sync",
     "quotes/python-mirror",
@@ -421,6 +416,7 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "formula/jsforce-formula-field",
     "formula/default-values",
     "duplicates/jsforce-duplicate-rule",
+    "accounts/person-accounts",
     "limits/daily-allowance-jsforce",
     "limits/auth-throttle",
     "limits/user-throttle",
@@ -443,26 +439,25 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     exitCode: 0,
     tests: ids.map((id) => ({ id, outcome: "passed" })),
   };
-  assert.equal(assessCoverage("oauth", base).outcome, "passed");
-  for (const id of ids) {
-    assert.equal(
-      assessCoverage("oauth", {
-        ...base,
-        tests: base.tests.filter((t) => t.id !== id),
-      }).outcome,
-      "failed",
-      id,
-    );
-    assert.equal(
-      assessCoverage("oauth", {
-        ...base,
-        tests: base.tests.map((t) =>
-          t.id === id ? { ...t, outcome: "skipped" } : t,
+  // Every step is required by exactly one of the two gates.
+  for (const gate of ["oauth", "data"] as const) {
+    const other = gate === "oauth" ? "data" : "oauth";
+    const mine = ids.filter((id) => !requiredCoverage[other].includes(id));
+    assert.deepEqual([...requiredCoverage[gate]].sort(), [...mine].sort());
+    const tests = base.tests.filter((t) => mine.includes(t.id));
+    const outcome = (changed: ParsedResult["tests"]) =>
+      assessCoverage(gate, { ...base, suite: gate, tests: changed }).outcome;
+    assert.equal(outcome(tests), "passed");
+    for (const id of mine) {
+      assert.equal(outcome(tests.filter((t) => t.id !== id)), "failed", id);
+      assert.equal(
+        outcome(
+          tests.map((t) => (t.id === id ? { ...t, outcome: "skipped" } : t)),
         ),
-      }).outcome,
-      "failed",
-      id,
-    );
+        "failed",
+        id,
+      );
+    }
   }
   const restart: ParsedResult = {
     ...base,

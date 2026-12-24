@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { test, signIn, save, api, messagesFor } from './helpers/app-session';
+import { chooseLanguage } from './helpers/header';
 
 async function settled(page: Page, heading: string) {
   // The heading changes only with the new page, so an old page can't pass a check that expects nothing.
@@ -31,8 +32,9 @@ for (const locale of ['en_US', 'iw']) test(`product journey ${locale}`, async ({
 
   // Products and price books open from the navigation.
   await signIn(page, users.admin);
-  await page.locator('header select').first().selectOption(locale);
+  await chooseLanguage(page, locale);
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
+  await page.locator('#app-nav button[aria-controls=app-nav-menu]').first().click();
   await page.locator('nav a[href="#/o/Pricebook2"]').first().click();
   await settled(page, 'Price Books');
   await expect(page.locator(`a[href="#/r/Pricebook2/${standard}"]`)).toHaveCount(1);

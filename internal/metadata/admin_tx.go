@@ -185,7 +185,7 @@ func createFieldTx(ctx context.Context, tx pgx.Tx, tenant string, in FieldInput)
 	if ddl.ForeignKey != "" {
 		op.Constraint += ", ADD " + ddl.ForeignKey
 	}
-	if e = AlterRecordColumn(ctx, tx, o, op); e != nil {
+	if e = alterCustomColumn(ctx, tx, snapshot, o, op); e != nil {
 		return f, e
 	}
 	if ddl.ForeignKey != "" {
@@ -313,10 +313,13 @@ func DeleteFieldTx(ctx context.Context, tx pgx.Tx, tenant, object, field string)
 	if schemaFixed(o.Name) || f.NameField || !customColumn.MatchString(f.Column) {
 		return errors.New("only custom fields can be deleted")
 	}
+	if e = GuardTerritoryFieldDelete(ctx, tx, tenant, o.Name, f.Name); e != nil {
+		return e
+	}
 	if e = GuardRollupFieldDelete(snapshot, o.Name, f.Name); e != nil {
 		return e
 	}
-	if e = AlterRecordColumn(ctx, tx, o, ColumnOp{Kind: "drop", Column: f.Column}); e != nil {
+	if e = alterCustomColumn(ctx, tx, snapshot, o, ColumnOp{Kind: "drop", Column: f.Column}); e != nil {
 		return e
 	}
 	if _, e = tx.Exec(ctx, "DELETE FROM sc_catalog.fields WHERE tenant_id=$1 AND id=$2", tenant, f.ID); e != nil {
@@ -370,6 +373,9 @@ func DeleteObjectTx(ctx context.Context, tx pgx.Tx, tenant, object string) error
 		return e
 	}
 	if e = deleteWorkflowTx(ctx, tx, tenant, o.Name); e != nil {
+		return e
+	}
+	if e = deleteApprovalProcessesTx(ctx, tx, tenant, o.Name); e != nil {
 		return e
 	}
 	if e = deleteProcessItemsTx(ctx, tx, tenant, o.Prefix); e != nil {

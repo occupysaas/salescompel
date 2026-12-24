@@ -32,6 +32,13 @@ Likely to touch:
 - `internal/platform`, `internal/listviews`, `internal/recentviews`
 - `docs/compat/plan-100-ui-api-lists.md`
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Lower the page size through a seam to test paging with a few records.
+- Plan 42's tests cover list-view filters. Test here only how the UI API presents the results, on one tenant.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

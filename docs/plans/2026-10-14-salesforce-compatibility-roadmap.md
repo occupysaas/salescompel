@@ -14,7 +14,7 @@ The long-term objective is 1:1 replacement. The proposed first certification tar
 
 The repository contains the Plan 1 laboratory and the Plan 2 candidate service (`cmd/salescompel`, `internal/platform`, `web`). Team size, target org, data volumes, hosting constraints, downtime allowance, and required Salesforce versions are not yet established. Milestones below are dependency and acceptance driven, not delivery-date promises.
 
-**Branch policy (revised 2026-11-04):** all work is committed directly on `main` until Plan 49 of the [first release roadmap](../superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md) adds a release branch; publishing then happens only from that branch. This replaces the earlier rule that work stays on `main` until every milestone is complete. Until Plan 49, plans must not require feature branches or merge-based review.
+**Branch policy (superseded):** Plan 49 merged on 2026-12-12. Code now reaches `main` only through a pull request that passes `gate`; see [CONTRIBUTING.md](../../CONTRIBUTING.md#workflow). The earlier policy, revised 2026-11-04: all work is committed directly on `main` until Plan 49 of the [first release roadmap](../superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md) adds a release branch; publishing then happens only from that branch. This replaces the earlier rule that work stays on `main` until every milestone is complete. Until Plan 49, plans must not require feature branches or merge-based review.
 
 ## What “drop-in” means
 

@@ -221,26 +221,43 @@ func TestQueueOwnerMapped(t *testing.T) {
 func TestProfileMappedByName(t *testing.T) {
 	tt := newTestTenant(t)
 	p1, p2 := sfID("00e000000000Pr1"), sfID("00e000000000Pr2")
+	// Metadata names some standard profiles by another name than their rows.
+	p3, p4 := sfID("00e000000000Pr3"), sfID("00e000000000Pr4")
+	contract := tt.newID("00e")
+	tt.inTx(func(tx pgx.Tx) {
+		set := tt.newID("0PS")
+		for _, q := range []string{"INSERT INTO sc_setup.profiles(id,tenant_id,name,permission_set_id) VALUES($3,$2,'ContractManager',$1)",
+			"INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id) VALUES($1,$2,'XCM','ContractManager',true,$3)"} {
+			if _, err := tx.Exec(tt.ctx, q, set, tt.tenant, contract); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
 	s1, s2 := sfID("005000000000Pf1"), sfID("005000000000Pf2")
 	in, _ := writeCSVs(t, map[string]string{
-		"Profile.csv": "Id,Name\n" + p1 + ",standard user\n" + p2 + ",Gone Profile\n",
+		"Profile.csv": "Id,Name\n" + p1 + ",standard user\n" + p2 + ",Gone Profile\n" + p3 + ",Contract Manager\n" + p4 + ",Minimum Access - Salesforce\n",
 		"User.csv": userHeader + userRow(s1, tt.tenant+".p1@example.invalid", "p1@example.invalid", p1) +
 			userRow(s2, tt.tenant+".p2@example.invalid", "p2@example.invalid", p2),
 	})
 	l := tt.loader(in, "h", Options{})
 	tt.mustLoadUsers(l)
 	standard := tt.text("SELECT id FROM sc_setup.profiles WHERE tenant_id=$1 AND name='Standard User'")
-	admin := tt.text("SELECT profile_id FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", tt.admin)
+	least := tt.text("SELECT id FROM sc_setup.profiles WHERE tenant_id=$1 AND name='Minimum Access'")
+	for source, want := range map[string]string{p3: contract, p4: least} {
+		if got, _ := tt.mapped(l, source); got != want {
+			t.Errorf("standard profile %s: %s, want %s", source, got, want)
+		}
+	}
 	if got, _ := tt.mapped(l, p1); got != standard {
 		t.Fatalf("profile by name: %s, want %s", got, standard)
 	}
-	if got, _ := tt.mapped(l, p2); got != admin {
-		t.Fatalf("unmatched profile: %s, want the acting user's %s", got, admin)
+	if got, _ := tt.mapped(l, p2); got != least {
+		t.Fatalf("unmatched profile: %s, want Minimum Access %s", got, least)
 	}
 	if got := tt.text("SELECT profile_id FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", s1); got != standard {
 		t.Fatalf("user profile %s", got)
 	}
-	if got := tt.text("SELECT profile_id FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", s2); got != admin {
+	if got := tt.text("SELECT profile_id FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", s2); got != least {
 		t.Fatalf("fallback user profile %s", got)
 	}
 	if c := tt.userCounts(l); c.Codes["profile-mapped"] != 1 {
@@ -378,5 +395,29 @@ func TestRenamedRoleAndGroupNotRecreated(t *testing.T) {
 	}
 	if n := tt.count("SELECT count(*) FROM sc_setup.groups WHERE tenant_id=$1"); n != groups {
 		t.Fatalf("groups %d, %d before: a renamed group was created again", n, groups)
+	}
+}
+
+// Plan 124: a created user keeps the source's Federation ID. One that is
+// taken, also in another case, is left out and counted.
+func TestLoadUsersFederationID(t *testing.T) {
+	tt := newTestTenant(t)
+	tt.exec("UPDATE sc_setup.users SET federation_identifier='Taken@example.invalid' WHERE tenant_id=$1 AND id=$2", tt.tenant, tt.admin)
+	ids := []string{sfID("005000000000Fe1"), sfID("005000000000Fe2"), sfID("005000000000Fe3"), sfID("005000000000Fe4")}
+	body := strings.TrimSuffix(userHeader, "\n") + ",FederationIdentifier\n"
+	for i, fed := range []string{"ada@example.invalid", "ADA@example.invalid", "taken@example.invalid", strings.Repeat("x", 513)} {
+		name := tt.tenant + ".fed" + string(rune('a'+i)) + "@example.invalid"
+		body += strings.TrimSuffix(userRow(ids[i], name, name, ""), "\n") + "," + fed + "\n"
+	}
+	in, _ := writeCSVs(t, map[string]string{"User.csv": body})
+	l := tt.loader(in, "h", Options{})
+	tt.mustLoadUsers(l)
+	for i, want := range []string{"ada@example.invalid", "", "", ""} {
+		if got := tt.text("SELECT coalesce(federation_identifier,'') FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", ids[i]); got != want {
+			t.Errorf("user %d has %q, want %q", i, got, want)
+		}
+	}
+	if c := tt.userCounts(l); c.Created != 4 || c.Codes["user-federation-id-dropped"] != 3 {
+		t.Fatalf("counts %+v", c)
 	}
 }

@@ -1,6 +1,7 @@
 package load
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/bundle"
 )
 
 // DB is the operator pool methods the load needs; *pgxpool.Pool has them.
@@ -36,7 +38,7 @@ var (
 )
 
 // Phases are a run's phases in order (spec "Run lifecycle and resume").
-var Phases = []string{"dry-run", "metadata", "users", "records", "references", "files", "derived", "complete"}
+var Phases = []string{"dry-run", "metadata", "users", "records", "references", phaseDeletions, "files", "derived", "complete"}
 
 // loadLockClass is the first key of the tenant's session advisory lock; the
 // second is hashtext(tenant).
@@ -74,9 +76,9 @@ func withTenant(ctx context.Context, db DB, tenant string, fn func(tx pgx.Tx) er
 	return tx.Commit(ctx)
 }
 
-// lockTenant takes the tenant's load lock on a dedicated connection, held
+// LockTenant takes the tenant's load lock on a dedicated connection, held
 // until the returned func runs (safe to call more than once).
-func lockTenant(ctx context.Context, db DB, tenant string) (func(), error) {
+func LockTenant(ctx context.Context, db DB, tenant string) (func(), error) {
 	conn, err := db.Acquire(ctx)
 	if err != nil {
 		return nil, err
@@ -117,11 +119,11 @@ func scanRun(row pgx.Row) (*Run, error) {
 // process holding the tenant's lock is ErrAlreadyRunning. On success the
 // caller holds the lock until it calls the returned func.
 func OpenRun(ctx context.Context, db DB, tenant, inputHash, sourceOrg, actingUser string, opts Options) (*Run, func(), error) {
-	unlock, err := lockTenant(ctx, db, tenant)
+	unlock, err := LockTenant(ctx, db, tenant)
 	if err != nil {
 		return nil, func() {}, err
 	}
-	run, err := openRunLocked(ctx, db, tenant, inputHash, sourceOrg, actingUser, opts)
+	run, err := openRunLocked(ctx, db, tenant, inputHash, sourceOrg, actingUser, opts, nil)
 	if err != nil {
 		unlock()
 		return nil, func() {}, err
@@ -130,7 +132,7 @@ func OpenRun(ctx context.Context, db DB, tenant, inputHash, sourceOrg, actingUse
 }
 
 // openRunLocked is OpenRun for a caller that already holds the tenant's lock.
-func openRunLocked(ctx context.Context, db DB, tenant, inputHash, sourceOrg, actingUser string, opts Options) (*Run, error) {
+func openRunLocked(ctx context.Context, db DB, tenant, inputHash, sourceOrg, actingUser string, opts Options, in *bundle.Input) (*Run, error) {
 	var run *Run
 	err := withTenant(ctx, db, tenant, func(tx pgx.Tx) error {
 		r, err := scanRun(tx.QueryRow(ctx, "SELECT "+runColumns+" FROM sc_load.runs WHERE tenant_id=$1 AND state='running' FOR UPDATE", tenant))
@@ -148,8 +150,23 @@ func openRunLocked(ctx context.Context, db DB, tenant, inputHash, sourceOrg, act
 		if err != nil {
 			return err
 		}
-		options, err := json.Marshal(map[string]any{"chunk": opts.Chunk, "skipMetadata": opts.SkipMetadata,
-			"acceptBlockers": opts.AcceptBlockers, "namespace": opts.Namespace, "usersFile": opts.UsersFile != ""})
+		var manifestHash, created string
+		var delta bool
+		if in != nil && in.Manifest != nil {
+			manifestHash, created, delta = in.ManifestSHA256, in.Manifest.CreatedAt, in.Manifest.Delta != nil
+		}
+		values := map[string]any{"chunk": opts.Chunk, "skipMetadata": opts.SkipMetadata,
+			"acceptBlockers": opts.AcceptBlockers, "namespace": opts.Namespace, "usersFile": opts.UsersFile != "",
+			"manifestSha256": manifestHash, "manifestCreatedAt": created, "delta": delta,
+			"baseRun": opts.BaseRun, "onConflict": cmp.Or(opts.OnConflict, "keep")}
+		if opts.retryOf != "" {
+			values["retryOf"] = opts.retryOf
+		}
+		if delta {
+			// Status and regenerated reports need the window without the bundle.
+			values["since"], values["coveredUntil"] = in.Manifest.Delta.Since, in.Manifest.Until()
+		}
+		options, err := json.Marshal(values)
 		if err != nil {
 			return err
 		}
@@ -188,7 +205,7 @@ func newRunID() (string, error) {
 // Abandon marks the tenant's unfinished run abandoned. Loaded records and
 // their ID map rows stay. It is ErrAlreadyRunning while a loader runs.
 func Abandon(ctx context.Context, db DB, tenant string) error {
-	unlock, err := lockTenant(ctx, db, tenant)
+	unlock, err := LockTenant(ctx, db, tenant)
 	if err != nil {
 		return err
 	}

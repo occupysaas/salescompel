@@ -1,0 +1,4 @@
+Id,IsPersonAccount,LastName,PersonEmail,Tier__pc
+001000000000001,TrUe,Lee,lee@example.org,Gold
+001000000000002,false,,,
+001000000000003,1,Ray,ray@example.org,Silver

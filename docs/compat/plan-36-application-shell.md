@@ -85,7 +85,7 @@ Interactive visual acceptance remains pending the maintainer.
 | D36-05 | Layouts place fields; server describe and permissions decide visibility and editing. | Drop unreadable or removed fields and related lists; combine field and object write flags. |
 | D36-06 | First-party OAuth authorization code with PKCE; refresh token in HttpOnly cookie, access token in module memory. | Reload restores the session without tokens in browser storage, Pinia, URLs or JavaScript-readable cookies. |
 | D36-07 | Refresh 60 seconds before expiry or once after a 401. | Concurrent refreshes share a request; transient failures back off, while invalid sessions clear memory and show signed-out UI. |
-| D36-08 | Object navigation follows queryable global describe; custom objects form an Objects group after Sales. | Unavailable and future destinations remain visibly planned and disabled. |
+| D36-08 | Object navigation follows queryable global describe; custom objects form an Objects group after Sales. | Objects the user can't query are left out. Until 2026-12-23 unavailable and future destinations stayed visible as planned; the maintainer decided that the sidebar shows only pages that exist. |
 | D36-09 | The session language/locale supplies defaults; the switcher is a browser preference. | Partial catalogs fall back to English; User is not updated. |
 | D36-10 | External OpenID Connect SSO is a separate follow-up plan. | Built-in OAuth sign-in ships here; provider federation has its own scope and tests (G36-14). |
 
@@ -275,7 +275,7 @@ and where it would be fixed.
 | G36-11 | Non-rotating refresh tokens | Existing Plan 26 behavior is unchanged; token rotation belongs in a future identity/session change. |
 | G36-12 | Language preference is browser-only | The switcher does not update User; a future preference-persistence change would write `LanguageLocaleKey` through the public API. |
 | G36-13 | Limited lookup picker | Existing 200-option lookup list plus manual ID entry is retained; Plan 42 owns better lookup search. |
-| G36-14 | External SSO deferred | Maintainer chose a separate follow-up plan: OpenID Connect code/PKCE, discovery and ID-token checks, Federation ID matching to existing users without automatic creation, and zeroauthy-container E2E. Maintainer assigns its number and roadmap/path entries; no new MFA, password-reset or social-login implementation here. |
+| G36-14 | External SSO deferred. **Closed by [Plan 124](plan-124-openid-sign-in.md)** for OpenID Connect; SAML is G124-03 | Maintainer chose a separate follow-up plan: OpenID Connect code/PKCE, discovery and ID-token checks, Federation ID matching to existing users without automatic creation, and zeroauthy-container E2E. Maintainer assigns its number and roadmap/path entries; no new MFA, password-reset or social-login implementation here. |
 | G36-15 | Visual acceptance pending | Maintainer has not performed the interactive review; complete the checklist above in a later visual-acceptance commit before closing Plan 13's item. |
 | G36-16 | Edit and Delete follow object permissions, not per-record access | Describe supplies object capabilities only. Plan 34 Read shares and read-only org-wide defaults can make an individual record read-only; UserRecordAccess is not implemented, so the shell cannot preflight that access. A follow-up implementing UserRecordAccess must gate these actions per record. Until then the public API enforces access; failed writes show localized edit/delete denial messages, retain the draft or record page, and announce the failure. |
 

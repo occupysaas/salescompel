@@ -14,6 +14,16 @@ import (
 
 const sendDeadline = 30 * time.Second // hang guard
 
+// slowestRelay is the transfer rate, in bytes a second, that a large message
+// is given time for on top of sendDeadline.
+const slowestRelay = 128 << 10
+
+// sendLimit bounds one exchange that carries size bytes. The caller's context
+// can end it sooner.
+func sendLimit(size int) time.Duration {
+	return sendDeadline + time.Duration(size/slowestRelay)*time.Second
+}
+
 // SMTP sends through an SMTP server.
 type SMTP struct {
 	addr, host   string
@@ -81,10 +91,13 @@ func (s *SMTP) cfg() *tls.Config {
 func (s *SMTP) Send(ctx context.Context, m Message) error {
 	data, err := m.Bytes(time.Now())
 	if err != nil {
-		return &SendError{"invalid message"}
+		return &SendError{category: "invalid message"}
 	}
 	from := m.FromAddress
-	if s.envelopeFrom != "" {
+	switch {
+	case m.EnvelopeFrom != "":
+		from = m.EnvelopeFrom
+	case s.envelopeFrom != "":
 		from = s.envelopeFrom
 	}
 	var rcpts []string
@@ -94,17 +107,17 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 			rcpts = append(rcpts, p.Address)
 		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, sendDeadline)
+	ctx, cancel := context.WithTimeout(ctx, sendLimit(len(data)))
 	defer cancel()
-	fail := func(stage string, err error) error {
+	fail := func(stage string, err error) *SendError {
 		var reply *textproto.Error
 		switch {
 		case ctx.Err() != nil:
-			return &SendError{stage + ": timed out or cancelled"}
+			return &SendError{category: stage + ": timed out or cancelled"}
 		case errors.As(err, &reply):
-			return &SendError{fmt.Sprintf("%s (%d)", stage, reply.Code)}
+			return &SendError{category: fmt.Sprintf("%s (%d)", stage, reply.Code)}
 		}
-		return &SendError{stage}
+		return &SendError{category: stage}
 	}
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", s.addr)
 	if err != nil {
@@ -132,7 +145,7 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	}
 	if !s.implicitTLS && !s.plain {
 		if ok, _ := c.Extension("STARTTLS"); !ok {
-			return &SendError{"STARTTLS not offered"}
+			return &SendError{category: "STARTTLS not offered"}
 		}
 		if err := c.StartTLS(s.cfg()); err != nil {
 			return fail("STARTTLS failed", err)
@@ -158,8 +171,13 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	if _, err := w.Write(data); err != nil {
 		return fail("message transfer failed", err)
 	}
+	// Close sends the end of the message. From here on only a 4xx or 5xx reply
+	// says that the server didn't take it.
 	if err := w.Close(); err != nil {
-		return fail("message refused", err)
+		failed := fail("message refused", err)
+		var reply *textproto.Error
+		failed.uncertain = !errors.As(err, &reply) || reply.Code < 400
+		return failed
 	}
 	// The server accepted the message: a failed QUIT doesn't unsend it.
 	_ = c.Quit()

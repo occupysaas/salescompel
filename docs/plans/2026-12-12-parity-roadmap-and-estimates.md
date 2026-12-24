@@ -14,6 +14,12 @@ below assume that keeps up.
 
 ## Where we stand
 
+Update, 2026-12-22: the table below is the status on 2026-12-12. Since then
+Plans 48–50, 52, 57–84, 86 and 87 have merged. They cover the release work,
+deltas (M5), email, person accounts, forecasts and territories (M6), and
+formulas, rules, flows, processes and approvals (M7). Plans 88–123 are
+scheduled; see [docs/paths](../paths/README.md).
+
 | Milestone | Status on 2026-12-12 |
 | --- | --- |
 | M0 Target inventory | Partial. The first-release scope is fixed; the full Sales Cloud profile is not inventoried. |
@@ -127,8 +133,8 @@ follows what real orgs need, from two signals, without telemetry:
 works greedily: at each step it picks the item that fully unblocks the most
 orgs per plan of estimated cost, given the items already picked. An org is
 fully unblocked when every item it needs is built. Ties go to the item more
-orgs need per plan, then to votes per plan. Items with no estimate (§5 item 14)
-come last.
+orgs need per plan, then to votes per plan. Items with no estimate (§5 items
+14–18) come last.
 
 [`internal/demand/map.json`](../../internal/demand/map.json) maps reason codes
 and standard names to §5 items, and holds each item's plan range: the phase

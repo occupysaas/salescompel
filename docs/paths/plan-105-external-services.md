@@ -41,6 +41,13 @@ Likely to touch:
 
 - How the original 2.0 or 3.0 document is kept alongside the converted one.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Convert OpenAPI documents in parallel table tests without a database, with one small document per construct.
+- Test registration and invocation once each with the database.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

@@ -5,7 +5,7 @@ import { ApiError, type Field } from '../src/api.ts';
 import { CHECK_DELAY, RuleEditorState, RuleListState, displayFields, errorLocation, formatProblem, usesPriorValue } from '../src/setup/rule-state.ts';
 import { rulesApi, type Rule, type RulesApi } from '../src/setup/rules-api.ts';
 import { checkSetupAccess, resetSetupAccess, setupAllowed } from '../src/setup/setup-access.ts';
-import { setupNavigation, isCurrentNavigation } from '../src/app/navigation.ts';
+import { navigation, liveNavigation, isCurrentNavigation } from '../src/app/navigation.ts';
 import { fallbackLayers } from '../src/app/modal-layers.ts';
 
 // A translation stand-in that shows the key and its values, so tests read the exact text.
@@ -170,11 +170,10 @@ test('the Setup entry shows only when the rules endpoint answers, cached for the
   assert.equal(await checkSetupAccess(async () => { calls++; throw new ApiError(403, 'INSUFFICIENT_ACCESS'); }), false);
   assert.equal(await checkSetupAccess(async () => { calls++; return []; }), false, 'cached until the next load');
   assert.equal(calls, 1); assert.equal(setupAllowed.value, false);
-  assert.equal(setupNavigation(false), null);
   resetSetupAccess();
   assert.equal(await checkSetupAccess(async path => { assert.equal(path, 'candidate/validationRules?object=Account'); return []; }), true);
   assert.equal(setupAllowed.value, true);
-  const item = setupNavigation(true)!;
+  const item = liveNavigation(navigation, [], true).find(i => i.key === 'settings')!.children!.find(i => i.key === 'setup')!;
   assert.equal(item.path, '/setup');
   assert.equal(isCurrentNavigation(item, '/setup/objects/Account/validation-rules'), true);
   assert.equal(isCurrentNavigation(item, '/o/Account'), false);

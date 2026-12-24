@@ -1,3 +1,6 @@
+import registry from '../../../locales/languages.json' with { type: 'json' };
+import { matchLanguage } from '../i18n-core.ts';
+
 export function canonicalObject(name: string, objects: { name: string; queryable: boolean }[]): string | null {
   return objects.find(o => o.queryable && o.name.toLowerCase() === name.toLowerCase())?.name ?? null;
 }
@@ -5,8 +8,7 @@ export function signedOutRedirect(fullPath: string) {
   return { path: '/signed-out', query: { return: `#${fullPath}` } };
 }
 export function sessionLanguage(key: string, stored: string): string {
-  const map: Record<string, string> = { en_US: 'en_US', fr: 'fr', de: 'de', pt_BR: 'pt_BR', iw: 'iw', he: 'iw' };
-  return map[stored] ?? map[key] ?? 'en_US';
+  return matchLanguage(registry.languages, stored)?.code ?? matchLanguage(registry.languages, key)?.code ?? 'en_US';
 }
 interface CurrentRoute {
   path: string;

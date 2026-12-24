@@ -43,6 +43,14 @@ Likely to touch:
 
 - How async Apex shares workers with scheduled flows.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Drive the scheduler worker by hand with a fake clock. No test waits for a schedule or a retry delay.
+- Lower the batch scope size, so a few records make several batches.
+- Chaining, states and limits run against a fake queue. One case of each kind of job uses the database.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

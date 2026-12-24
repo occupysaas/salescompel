@@ -61,4 +61,4 @@ already recorded since Plan 42.
 
 - [recently_viewed_test.go](../../internal/platform/recently_viewed_test.go) — `TestCreateAndUpdateRecordViews`, `TestLastViewedDateFields`, `TestRecentlyViewedObject`, `TestRecentListViews`.
 - [recent_test.go](../../internal/platform/recent_test.go) — the Plan 42 `FOR VIEW` tests, which now start from an empty list because creating a record views it.
-- Acceptance: the `search/*` steps ([candidate-search.ts](../clients/node/src/candidate-search.ts)) also check the dates, `RecentlyViewed` and `listviews/recent`. CI only.
+- Acceptance: the `search/*` steps ([candidate-search.ts](../../compat/clients/node/src/candidate-search.ts)) also check the dates, `RecentlyViewed` and `listviews/recent`. CI only.

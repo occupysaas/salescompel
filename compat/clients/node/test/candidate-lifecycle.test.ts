@@ -16,7 +16,7 @@ test("lifecycle steps are required coverage", () => {
     "records/limits-and-conditional",
   ]);
   for (const step of lifecycleSteps)
-    assert.ok(requiredCoverage.oauth.includes(step));
+    assert.ok(requiredCoverage.data.includes(step));
   for (const locale of ["en_US", "fr", "de", "pt_BR", "iw"])
     assert.ok(
       requiredCoverage["connected-browser"].includes(

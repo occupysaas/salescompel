@@ -347,10 +347,8 @@ unobserved status.
 [Plan 36](plan-36-application-shell.md) records the live metadata-driven CRM
 shell, OAuth browser sessions and cookie contract, version-1 layout body and
 operator CLI, caller-filtered `describe/layouts` subset, decisions and gaps.
-The implementation has landed; JSforce layout acceptance (Task 12a) and live
-Playwright journeys/security (Task 12b) land in parallel. Their results await
-integration verification. Plan 13's interactive visual acceptance remains
-pending maintainer review. SSO is a separate follow-up plan.
+Plan 13's interactive visual acceptance remains
+pending maintainer review. OpenID Connect sign-in followed in Plan 124.
 
 ## Record lifecycle (Plan 30)
 
@@ -367,4 +365,16 @@ Plan 30 only counted requests; Plan 48 enforces `DailyApiRequests`.
 decisions D32-01 to D32-47, gaps G32-01 to G32-24, the operator guide
 (`serve --bulk-workers`, `salescompel bulk worker`) and the CI acceptance steps.
 Upsert keys are `Id`, External ID or Unique fields only. Plan 32 only counted
-the daily Bulk limits; Plan 48 refuses new jobs over them. CI results are pending.
+the daily Bulk limits; Plan 48 refuses new jobs over them. Plan 32 passed CI acceptance and is merged.
+
+## Cutover rehearsal (Plan 85)
+
+[Plan 85](plan-85-cutover-rehearsal.md) records decisions D85-01 to D85-11,
+gaps G85-01 to G85-06 and the test map of `salescompel cutover rehearse` and
+`cutover cleanup`. The [guide](../migration/cutover.md) is for operators.
+
+## OpenID Connect sign-in (Plan 124)
+
+[Plan 124](plan-124-openid-sign-in.md) records how the trial org treats
+`User.FederationIdentifier`, decisions D124-01 to D124-09 and gaps G124-01 to
+G124-07. The [guide](../sign-in-providers.md) is for operators.

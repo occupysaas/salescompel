@@ -25,6 +25,10 @@ func (e *Engine) validate(ctx context.Context, j job, a *mdapi.Archive, cs []mda
 // A job without an id (Check) records no progress.
 func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Archive, cs []mdapi.Component, d *mdapi.DeployDetails, seen func(Checked)) ([]operation, error) {
 	var ops []operation
+	// Approval processes name fields and workflow actions: they come after
+	// the objects and workflow files of the same deploy (Plan 75).
+	cs = slices.Clone(cs)
+	sort.SliceStable(cs, func(i, j int) bool { return cs[i].Type != "ApprovalProcess" && cs[j].Type == "ApprovalProcess" })
 	err := func() error {
 		if _, err := tx.Exec(ctx, "select set_config('salescompel.tenant_id',$1,true)", j.tenant); err != nil {
 			return err
@@ -143,7 +147,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				if !del && c.Type == "ValidationRule" && missingStandard(s, c.Parent) {
 					op.step = &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) { return writeStoredRule(ctx, tx, j, c, false) }}
 				}
-				if !del && c.Type != "ValidationRule" && c.Type != "Flow" && c.Type != "FlowDefinition" && c.Type != "AssignmentRules" && c.Type != "EmailTemplate" && c.Type != "EmailFolder" && c.Type != "EmailTemplateFolder" && c.Type != "Workflow" && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
+				if !del && c.Type != "ValidationRule" && c.Type != "Flow" && c.Type != "FlowDefinition" && c.Type != "AssignmentRules" && c.Type != "ApprovalProcess" && c.Type != "EmailTemplate" && c.Type != "EmailFolder" && c.Type != "EmailTemplateFolder" && c.Type != "Workflow" && !contains(territoryTypes, c.Type) && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
 					if c.Parent == "" && c.Type != "CustomObject" {
 						op.xml = string(s.Files[c.FileName])
 					} else {

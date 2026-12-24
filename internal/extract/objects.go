@@ -13,6 +13,9 @@ type Object struct {
 	Name   string
 	Fields []string
 	Base64 []string
+	// Replicateable is the describe's replicateable property: whether the
+	// source lists the object's deletions. Nil when the describe has none.
+	Replicateable *bool
 }
 
 // skipSuffixes and skipNames are the final skip list (D47-01). They are
@@ -23,6 +26,8 @@ var skipSuffixes = []string{
 }
 
 var skipNames = map[string]bool{
+	// Calculated in SalesCompel from opportunities and the calendar (Plan 81).
+	"ForecastingItem": true, "Period": true,
 	"ActiveFeatureLicenseMetric": true, "ActivePermSetLicenseMetric": true,
 	"ActiveProfileMetric": true, "AuthSession": true, "BackgroundOperation": true,
 	"ClientBrowser": true, "ConvDefDialogDailyMetric": true, "DeleteEvent": true,
@@ -35,6 +40,13 @@ var skipNames = map[string]bool{
 	"FlowDefinitionView": true, "FlowVersionView": true,
 	// Assignment rules, likewise: they move as metadata (Plan 76).
 	"AssignmentRule": true,
+	// Territory assignment rules, likewise (Plan 82).
+	"ObjectTerritory2AssignmentRule": true, "ObjectTerritory2AssignmentRuleItem": true, "RuleTerritory2Association": true,
+	// Approval processes move as metadata; their requests and history are
+	// written by the engine and not moved (Plan 75, G75-08).
+	"ProcessDefinition": true, "ProcessInstance": true, "ProcessInstanceStep": true,
+	"ProcessInstanceWorkitem": true, "ProcessInstanceHistory": true, "ProcessInstanceNode": true,
+	"ProcessNode": true,
 	// Email templates move as metadata (Plan 79).
 	"EmailTemplate": true,
 }
@@ -113,7 +125,8 @@ func listObjects(ctx context.Context, c *Client, only []string, kind string) (na
 // and location fields are left out; base64 fields go to Base64.
 func Describe(ctx context.Context, c *Client, name string) (Object, error) {
 	var d struct {
-		Fields []struct {
+		Replicateable *bool `json:"replicateable"`
+		Fields        []struct {
 			Name string `json:"name"`
 			Type string `json:"type"`
 		} `json:"fields"`
@@ -121,7 +134,7 @@ func Describe(ctx context.Context, c *Client, name string) (Object, error) {
 	if err := c.GetJSON(ctx, "sobjects/"+name+"/describe", &d); err != nil {
 		return Object{}, err
 	}
-	o := Object{Name: name}
+	o := Object{Name: name, Replicateable: d.Replicateable}
 	for _, f := range d.Fields {
 		switch f.Type {
 		case "address", "location":

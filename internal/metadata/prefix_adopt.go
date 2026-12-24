@@ -17,12 +17,19 @@ var SalesforcePrefixes = map[string]string{
 	"Task": "00T", "Event": "00U", "Note": "002", "EmailMessage": "02s", "EmailMessageRelation": "0CZ",
 	"Quote": "0Q0", "QuoteLineItem": "0QL",
 	"Organization": "00D", "User": "005", "Profile": "00e", "UserRole": "00E", "Group": "00G",
+	// Plan 81, assumed (G81-02): no org was available to read the prefixes from.
+	"Period": "026", "ForecastingType": "0Db", "ForecastingQuota": "0J9", "ForecastingAdjustment": "0Ja", "ForecastingItem": "0Dc",
 	"GroupMember": "011", "PermissionSet": "0PS", "PermissionSetAssignment": "0Pa",
 	"ObjectPermissions": "110", "FieldPermissions": "01k",
 	"AccountShare": "00r", "OpportunityShare": "00t", "ContactShare": "03s",
+	"ProcessDefinition": "04a", "ProcessInstance": "04g", "ProcessInstanceStep": "04h", "ProcessInstanceWorkitem": "04i", "ProcessInstanceHistory": "",
 	"OpportunityStage": "01J", "LeadStatus": "01g" /* seeded 01g; Salesforce 01J, kept by ruling (existing tenant IDs), see gaps */, "RecordType": "012", "EmailTemplate": "00X",
 	"Attachment": "00P", "ContentDocument": "069", "ContentVersion": "068", "ContentDocumentLink": "06A",
 	"AssignmentRule": "01Q", // assumed (Plan 76, D76-18): only a rule ID in Plan 32's observed Bulk error
+	// Plan 82, assumed (G82-02): no org was available to read the prefixes from.
+	"Territory2Model": "0MA", "Territory2Type": "0M5", "Territory2": "0MI",
+	"UserTerritory2Association": "0R0", "ObjectTerritory2Association": "0R1",
+	"ObjectTerritory2AssignmentRule": "0OH", "ObjectTerritory2AssignmentRuleItem": "0OL", "RuleTerritory2Association": "0OK",
 }
 
 func validPrefixShape(p string) bool {

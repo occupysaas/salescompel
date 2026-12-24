@@ -9,6 +9,7 @@ test('arrows change active descendant; Enter opens record or all results; Escape
   s.key('ArrowDown'); assert.equal(s.activeId, 'global-search-option-1');
   s.key('ArrowUp'); assert.equal(s.key('Enter'), '/r/Account/001000000000000AAA');
   s.expanded = true; s.active = -1; assert.equal(s.key('Enter'), '/search?q=acme');
+  s.expanded = true; s.setType('Account'); assert.equal(s.key('Enter'), '/search?q=acme&type=Account');
   s.expanded = true; s.key('Escape'); assert.equal(s.expanded, false); assert.equal(s.activeId, undefined);
 });
 test('combobox binds ARIA and keyboard handlers; results and header render data as text', async () => {
@@ -37,6 +38,9 @@ test('rendered combobox tracks keyboard selection and safely renders results in 
       i18n.global.setLocaleMessage(code, { ...messages }); i18n.global.locale.value = code;
       let html = await render();
       assert.ok(html.includes(messages['search.label']), code);
+      // The type drop-down has its own name and offers All first.
+      assert.match(html, new RegExp(`<select[^>]*aria-label="${messages['search.type']}"`), code);
+      assert.match(html, new RegExp(`<option value=""[^>]*>${messages['search.all']}</option>`), code);
       assert.ok(html.includes('Localized accounts'));
       assert.equal((html.match(/role="status"/g) ?? []).length, 1);
       assert.match(html, /aria-expanded="true"/); assert.match(html, /role="listbox"/); assert.doesNotMatch(html, /<img/); assert.match(html, /&lt;img/);
@@ -63,8 +67,10 @@ test('search route passes q and allows updates without changing the path', async
   await router.push('/search?q=acme');
   const route = router.currentRoute.value.matched.at(-1)!;
   assert.equal(route.components?.default, component);
-  const props = route.props.default as (to: typeof router.currentRoute.value) => { q: string };
+  const props = route.props.default as (to: typeof router.currentRoute.value) => { q: string; type: string };
   assert.equal(props(router.currentRoute.value).q, 'acme');
+  assert.equal(props(router.currentRoute.value).type, '');
+  await router.push('/search?q=acme&type=Account'); assert.equal(props(router.currentRoute.value).type, 'Account');
   await router.push('/search?q=other'); assert.equal(props(router.currentRoute.value).q, 'other');
 });
 

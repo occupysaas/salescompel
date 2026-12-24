@@ -22,6 +22,23 @@ def main():
     result = {'version': version('simple-salesforce'), 'assertions': [], 'observations': {}, 'identities': {}, 'cleanup': []}
     record_id = None
     sf = Salesforce(instance_url=os.environ['COMPAT_PROBE_URL'], session_id=os.environ['COMPAT_PROBE_TOKEN'], version=os.environ['COMPAT_API_VERSION'], session=BoundedSession())
+    if sys.argv[1:] == ['--person-accounts']:
+        try:
+            record_id = sf.Account.create(json.loads(os.environ['COMPAT_PROBE_BODY']))['id']
+            try:
+                email = 'python78@example.org'
+                sf.Account.update(record_id, {'PersonEmail': email})
+                person, = sf.query("SELECT PersonContactId FROM Account WHERE Id = '%s'" % record_id)['records']
+                contact, = sf.query("SELECT AccountId, Email, IsPersonAccount FROM Contact WHERE Id = '%s'"
+                                    % person['PersonContactId'])['records']
+                print(json.dumps({'mirrored': contact['IsPersonAccount'] and
+                                  contact['AccountId'] == record_id and contact['Email'] == email}))
+            finally:
+                sf.Account.delete(record_id)
+            return 0
+        except Exception as exc:
+            print(json.dumps({'error': type(exc).__name__}))
+            return 1
     if sys.argv[1:] == ['--record-create']:
         # One public create call; the parent checks the stored record.
         try:
@@ -217,6 +234,25 @@ def main():
                 'success': [r.get('isSuccess') for r in sent],
                 'emails': [e['Id'] for e in emails],
                 'subject': emails[0]['Subject'] if len(emails) == 1 else None,
+            }))
+            return 0
+        except Exception as exc:
+            # Exit 0 so the parent reads the error type and HTTP status.
+            print(json.dumps({'error': type(exc).__name__, 'status': getattr(exc, 'status', None)}))
+            return 0
+    if sys.argv[1:] == ['--person-fields']:
+        # Plan 80: HasOptedOutOfEmail written and read back, and
+        # EmailBouncedDate read, on a Contact the parent created, through
+        # simple-salesforce's public calls. Only flags and the date are printed.
+        try:
+            body = json.loads(os.environ['COMPAT_PROBE_BODY'])
+            status = sf.Contact.update(body['contactId'], {'HasOptedOutOfEmail': True})
+            row = sf.Contact.get(body['contactId'])
+            print(json.dumps({
+                'updated': status == 204,
+                'optedOut': row.get('HasOptedOutOfEmail'),
+                'hasBouncedDate': 'EmailBouncedDate' in row,
+                'bouncedDate': row.get('EmailBouncedDate'),
             }))
             return 0
         except Exception as exc:

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -123,10 +124,35 @@ func TestExtractSFOrg(t *testing.T) {
 	}
 }
 
+// Newer CLI versions mask the token in `sf org display` and show it with
+// `sf org auth show-access-token`.
+func TestExtractSFShowsMaskedToken(t *testing.T) {
+	srv, _ := extractFake(t, 0)
+	old, oldShow := sfOutput, sfShowToken
+	t.Cleanup(func() { sfOutput, sfShowToken = old, oldShow })
+	sfOutput = func(ctx context.Context, alias string) ([]byte, error) {
+		return []byte(`{"result":{"accessToken":"[REDACTED] Use 'sf org auth show-access-token' to view","instanceUrl":"` + srv.URL + `"}}`), nil
+	}
+	sfShowToken = func(ctx context.Context, alias string) ([]byte, error) {
+		if alias != "myorg" {
+			t.Errorf("alias %q", alias)
+		}
+		return []byte(`{"status":0,"result":{"accessToken":"` + extractToken + `"}}`), nil
+	}
+	t.Setenv("SALESCOMPEL_SOURCE_TOKEN", "")
+	code, text, err := runExtract("--out", filepath.Join(t.TempDir(), "b"), "--sf-org", "myorg", "--no-metadata")
+	if code != 0 || err != nil || strings.Contains(text, extractToken) {
+		t.Fatalf("code %d err %v\n%s", code, err, text)
+	}
+}
+
 func TestExtractSFMaskedToken(t *testing.T) {
 	srv, hits := extractFake(t, 0)
-	old := sfOutput
-	t.Cleanup(func() { sfOutput = old })
+	old, oldShow := sfOutput, sfShowToken
+	t.Cleanup(func() { sfOutput, sfShowToken = old, oldShow })
+	sfShowToken = func(ctx context.Context, alias string) ([]byte, error) {
+		return nil, errors.New("not a command")
+	}
 	for _, tok := range []string{"00D0000000000AB!AQ****", ""} {
 		sfOutput = func(ctx context.Context, alias string) ([]byte, error) {
 			return []byte(`{"result":{"accessToken":"` + tok + `","instanceUrl":"` + srv.URL + `"}}`), nil
@@ -170,5 +196,41 @@ func TestExtractConnectionErrorHint(t *testing.T) {
 	hint := "could not connect to the source; check the instance URL and, for a private certificate, SSL_CERT_FILE"
 	if code != 1 || err == nil || !strings.HasSuffix(err.Error(), "\n"+hint) {
 		t.Fatalf("code %d err %v", code, err)
+	}
+}
+
+func TestExtractDeltaAndResume(t *testing.T) {
+	srv, _ := extractFake(t, 0)
+	t.Setenv("SALESCOMPEL_SOURCE_TOKEN", extractToken)
+	dir := t.TempDir()
+	base, delta := filepath.Join(dir, "base"), filepath.Join(dir, "delta")
+	if code, text, err := runExtract("--out", base, "--instance-url", srv.URL, "--no-metadata"); code != 0 || err != nil {
+		t.Fatal(code, text, err)
+	}
+	if code, _, err := runExtract("--out", delta, "--instance-url", srv.URL, "--since", "last week"); code != 1 || err == nil || !strings.Contains(err.Error(), "--since takes a time") {
+		t.Fatal(code, err)
+	}
+	// A span older than the source lists deletions for is extracted, with a warning.
+	code, text, err := runExtract("--out", delta, "--instance-url", srv.URL, "--no-metadata", "--since", "2020-01-01")
+	if code != 0 || err != nil || !strings.Contains(text, "Delta since 2020-01-01T00:00:00Z: 0 deleted records listed.\n") ||
+		!strings.Contains(text, "Warning: the source could not list every deletion for 1 objects") || strings.Contains(text, "--base") {
+		t.Fatal(code, text, err)
+	}
+	b, err := os.ReadFile(filepath.Join(delta, "manifest.json"))
+	if err != nil || !strings.Contains(string(b), `"since": "2020-01-01T00:00:00Z"`) || !strings.Contains(string(b), `"reason": "retention"`) {
+		t.Fatal(string(b), err)
+	}
+	// The delta of a bundle names it, and the next step compares the two.
+	next := filepath.Join(dir, "next")
+	code, text, err = runExtract("--out", next, "--instance-url", srv.URL, "--no-metadata", "--since", base)
+	if code != 0 || err != nil || !strings.Contains(text, "Next: salescompel import dry-run --tenant <tenant> --base "+base+" "+next+"\n") {
+		t.Fatal(code, text, err)
+	}
+	if b, _ = os.ReadFile(filepath.Join(next, "manifest.json")); !strings.Contains(string(b), `"manifestSha256"`) {
+		t.Fatal(string(b))
+	}
+	code, _, err = runExtract("--out", filepath.Join(dir, "none"), "--instance-url", srv.URL, "--resume")
+	if code != 1 || err == nil || !strings.Contains(err.Error(), "nothing to resume") {
+		t.Fatal(code, err)
 	}
 }

@@ -267,35 +267,24 @@ func TestPassOneCSVInsideBundleDir(t *testing.T) {
 	}
 }
 
-func TestBodyReadErrorCounted(t *testing.T) {
+// A body cut off mid-download may come whole next time: the object stops
+// with a connection error, so it is not checkpointed and a resume reads it
+// again.
+func TestBodyReadErrorStops(t *testing.T) {
 	f := newFake(t)
 	f.handle(fileQuery, func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, recordsJSON(`{"Id":"00P1AAAAAAAAAAA","Name":"a"}`, `{"Id":"00P2AAAAAAAAAAA","Name":"b"}`))
 	})
 	f.handle("GET /services/data/v65.0/sobjects/Attachment/{id}/Body", func(w http.ResponseWriter, r *http.Request) {
-		if r.PathValue("id") == "00P1AAAAAAAAAAA" {
-			w.Header().Set("Content-Length", "100")
-			w.Write([]byte("par"))
-			conn, _, _ := w.(http.Hijacker).Hijack()
-			conn.Close()
-			return
-		}
-		fmt.Fprint(w, "x")
+		w.Header().Set("Content-Length", "100")
+		w.Write([]byte("par"))
+		conn, _, _ := w.(http.Hijacker).Hijack()
+		conn.Close()
 	})
-	c, w, dir := dataEnv(t, f)
-	res, entries, err := ExtractFileObject(context.Background(), c, w, attObj)
-	if err != nil || res.Files != 1 {
-		t.Fatalf("%v %+v", err, res)
-	}
-	if len(entries) != 1 || entries[0].Reason != "download failed: read error" || entries[0].Count != 1 {
-		t.Fatalf("%+v", entries)
-	}
-	if err := w.Close(); err != nil {
-		t.Fatal(err)
-	}
-	ents, err := readDir(dir + "/files")
-	if err != nil || len(ents) != 1 || ents[0] != shaOf("x") {
-		t.Fatalf("files %v %v", ents, err)
+	c, w, _ := dataEnv(t, f)
+	_, entries, err := ExtractFileObject(context.Background(), c, w, attObj)
+	if !errors.Is(err, ErrConnection) || len(entries) != 0 {
+		t.Fatalf("%v %+v", err, entries)
 	}
 }
 

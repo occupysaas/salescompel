@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { createBrowserFixture } from "./helpers/candidate-fixtures";
 import { test, signIn, save, messagesFor, type Login } from "./helpers/app-session";
+import { chooseLanguage } from './helpers/header';
 
 // Fixtures come from the field-types acceptance gate: object "Typed items"
 // (auto-number Name TI-{0000}) with one field per active type and a stored
@@ -89,7 +90,7 @@ test("connected/field-types-stored", async ({ page, users }) => {
   const note = page.getByRole("note");
   await expect(note.getByRole("heading", { name: "Stored, not enforced" })).toBeVisible();
   await expect(note.getByText("Score_Formula__c")).toBeVisible();
-  await page.locator('header select').first().selectOption('de');
+  await chooseLanguage(page, 'de');
   await expect(note.getByText(messagesFor('de')['field.storedHint'], { exact: true })).toBeVisible();
   await expect(page.getByLabel("Score formula", { exact: true })).toHaveCount(
     0,
@@ -103,12 +104,12 @@ test("connected/field-types-locale", async ({ page, users }) => {
   await expect(page.getByTestId("number-preview").first()).toHaveText(
     /^1,234\.50\s?€$|^€1,234\.50$/,
   );
-  await page.getByLabel("Language").selectOption("de");
+  await chooseLanguage(page, "de");
   await expect(page.getByTestId("number-preview").first()).toHaveText(
     /^1\.234,50\s€$/,
   );
 
-  await page.getByLabel("Sprache").selectOption("iw");
+  await chooseLanguage(page, "iw");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 });
 

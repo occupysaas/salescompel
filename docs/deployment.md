@@ -22,8 +22,9 @@ Both carry the same version. Pick a release and keep to it; see
 
 ### The image
 
-Each release is tagged with its version (`0.1.0`) and its minor line
-(`0.1`), and the newest stable release is also `latest`. Pin the version:
+Each release is tagged with its version (`0.1.0`). A stable release also moves
+its minor line (`0.1`), and the newest one is `latest`; a prerelease has only its
+version tag. Pin the version:
 
 ```sh
 image=ghcr.io/occupysaas/salescompel:0.1.0
@@ -109,6 +110,10 @@ salescompel serve --addr :8443 --public-url https://crm.example.com \
   --assets /usr/share/salescompel/web
 ```
 
+`--assets` names the web app's files. In the image they are at the path above.
+From an archive, pass the path of its `web/dist` folder, or leave `--assets` out
+and start `salescompel` from the unpacked folder.
+
 With the image, mount the certificate and replace the default command as a
 whole:
 
@@ -129,7 +134,10 @@ docker run -d --name salescompel -p 8443:8443 \
 - **Throttles.** Sign-in and token requests are limited per client address
   (`--auth-rate`, default 300 a minute; `--auth-burst`, default 100), and
   API requests per user (`--user-rate`, default 50 a second;
-  `--user-burst`, default 100). `0` turns a throttle off.
+  `--user-burst`, default 100). A rate of `0` turns that throttle off. A burst
+  must be at least 1.
+- **Token lifetime.** OAuth access tokens last 2 hours; `--access-token-ttl`
+  changes it, for example `--access-token-ttl=30m`.
 
 ### Behind a reverse proxy
 
@@ -191,14 +199,32 @@ runs once a `serve` process with a worker starts.
 
 ### Mail workers
 
+Email is off until the server knows a mail relay. Set these for `serve`:
+
+| Variable | Meaning |
+| --- | --- |
+| `SALESCOMPEL_SMTP_URL` | The relay. `smtp://user@mail.example.com:587` requires STARTTLS (default port 587); `smtps://user@mail.example.com:465` uses TLS from the start (default port 465). `?tls=none` allows plain text, for tests only |
+| `SALESCOMPEL_SMTP_PASSWORD` | The password of that user |
+| `SALESCOMPEL_SMTP_ENVELOPE_FROM` | Optional envelope sender, in place of the sending user's address |
+
+A bad value stops `serve` at its start. See the
+[email operator guide](compat/plan-52-activity-email.md) for time limits and log
+messages.
+
 Email that flows queue (Send Email actions and flow error emails) is sent by
-mail workers inside `salescompel serve`: `--mail-workers=N` sets how many
+mail workers inside `salescompel serve`. The same workers prepare and send
+list email (see [Email access level and bounces](#email-access-level-and-bounces)),
+and send single emails with more than 3 MiB of attachments. A worker can spend
+up to 6 minutes on one of those with a slow relay, and other queued mail waits
+behind it unless there are more workers. One that fails for good appears in the
+server log and sets `IsBounced` on its logged email.
+`--mail-workers=N` sets how many
 (default 1, `0` turns them off). They don't start when email is off
 (`SALESCOMPEL_SMTP_URL` unset) and use their own database pool of at least one
 connection per worker. A message is sent only after the flow's transaction
 commits. The first attempt is immediate. Retries follow after 1, 5, 15 and
-40 minutes, so a message gets five attempts. Leases last 2 minutes on the
-app clock, so keep host clocks in sync. A message from a Send Email action
+40 minutes, so a message gets five attempts. Leases last 2 minutes (12 for a
+large single email) on the app clock, so keep host clocks in sync. A message from a Send Email action
 that fails for good is logged in the flow's run log with the failure
 category. A failed flow error email appears only in the server log.
 With email on and `--mail-workers=0`, flows still queue mail, and it waits
@@ -221,6 +247,151 @@ resumed run that has been idle for a day goes back to paused. With
 Once flows send email, the request, bulk and scheduler pools each open up to
 2 more connections to `DATABASE_URL`. Allow for them in the database's
 connection limit.
+
+### Email access level and bounces
+
+**The access level.** Each organization has one email access level:
+
+- `none`: no email leaves the organization.
+- `system`: only email the server sends on its own leaves, such as flow error
+  emails. Email that users write (the app's Send Email, `emailSimple`), a
+  flow's Send Email action and list email are refused.
+- `all`: all email leaves.
+
+The level is checked when a message is queued and again right before each
+delivery. Queued mail that a lower level refuses fails for good; raising the
+level later doesn't send it. Mail already handed to the relay can't be
+called back.
+
+New and upgraded organizations start at `all`. A user with Modify All Data
+changes the level in Setup → Email access. The operator can set it with the
+operator URL:
+
+```sh
+SALESCOMPEL_TENANT=acme SALESCOMPEL_EMAIL_ACCESS=none salescompel org set
+```
+
+The value must be `none`, `system` or `all`; unset, the level stays as it is.
+
+**Test copies send real mail.** SalesCompel has no sandbox type. If you
+restore production data into a test server, its organizations keep their
+level, usually `all`, and the test server mails real customers. Lower the
+level with `org set` before that server's mail settings let anything out.
+
+**The bounce mailbox.** Without it, nothing is tracked and the server sends
+as before. With it, a message to one address that belongs to a logged email,
+Contact or Lead leaves with a one-time return address. A bounce report to
+that address marks the logged email as bounced, and a permanent failure also
+marks the Contact or Lead with the date and the reason. The app then warns
+before mail goes to that address. Mail with several recipients and flow mail
+aren't tracked.
+
+- `SALESCOMPEL_BOUNCE_ADDRESS` is the base address, for example
+  `bounces@example.com`. The part before `@` has at most 25 characters and no
+  `+`. Tracked mail leaves as `bounces+<tag>@example.com`, so the mailbox
+  must accept such `name+tag` addresses.
+- `SALESCOMPEL_BOUNCE_MAILBOX_URL` is the POP3 mailbox that receives them:
+  `pop3s://user@host` (TLS, port 995 by default) or `pop3://user@host`
+  (port 110 by default), where the server must accept `STLS` before the
+  user name is sent. `?tls=none` allows plain text, for tests only.
+- `SALESCOMPEL_BOUNCE_MAILBOX_PASSWORD` is the mailbox password.
+
+The address and the URL go together, and both need `SALESCOMPEL_SMTP_URL`.
+A missing or bad value stops `serve` at its start; the error names the
+variable, never its value. `serve` logs "bounce mailbox: on" when it polls.
+
+Use the mailbox for nothing else. The server polls it once a minute; after
+failures in a row it waits 1, 2, 4 and 8 minutes, then 15 minutes, until a
+poll works again. One `serve` process polls at a time, and a round is skipped
+while another client holds the mailbox; after 15 minutes of that the log says
+so, at most once an hour. The server deletes only mail to one
+of its tracked return addresses, once it has handled it, also when the
+message turned out not to be a failure report. Other mail stays: its number
+is logged at most once an hour, and it is never read past its header. Monitor mailbox size and remove unrelated mail regularly. Spam to
+the bare bounce address counts toward the limit for all tenants. At more than 100,000 messages the server stops
+polling and logs that the mailbox needs emptying. Return addresses are kept
+for 30 days; a report that comes later is deleted without a mark.
+
+Before you rely on it, send a test email from the app to a Contact whose
+address doesn't exist, and wait until the Contact shows the bounce.
+
+**The relay.** Tracked mail uses the return address as its envelope sender
+(`MAIL FROM`). The relay must accept any envelope sender below the bounce
+address and pass it on unchanged. A relay that accepts only one sender
+refuses all tracked mail. A relay that rewrites the envelope sender sends
+it, but the bounces never arrive, and the server can't tell. For DMARC
+(RFC 9989), keep the bounce address in the senders' own organizational
+domain so that SPF aligns with the From address, or have the relay sign the
+mail with a DKIM key of that domain.
+
+`SALESCOMPEL_SMTP_ENVELOPE_FROM` keeps its meaning for mail that isn't
+tracked: such mail uses it as the envelope sender when it is set, and the
+From address otherwise.
+
+**List email.** A user sends one template to up to 200 Contacts or Leads
+chosen in a list view. The mail workers prepare one person at a time and
+send each person a message of their own. List mail waits behind all other
+due mail. With `--mail-workers=0` lists wait until a `serve` process with a
+mail worker runs.
+
+- A person is never sent to twice. A failure the relay reports, or one before
+  the whole message was sent, is retried after 1, 5, 15 and 40 minutes.
+  When it can't be known whether the relay took the message, for example
+  because the connection broke after the end of the message or the process
+  stopped during the send, the person ends as `unknown` and isn't sent to
+  again. The app explains this state on the list's page.
+- A preparation that fails, for example during a short database outage, is
+  tried again after 1, 5, 15 and 40 minutes. The fifth failure ends the
+  person as failed.
+- List email counts against its own daily limit, `MassEmail` in `/limits`:
+  5,000 addresses per UTC day by default, apart from `SingleEmail`. Set it
+  with `SALESCOMPEL_DAILY_MASS_EMAILS=<n> salescompel org set`; `default`
+  restores 5,000. A list that doesn't fit is refused as a whole.
+- A list and its people are deleted 90 days after it was created, once no
+  person waits for delivery. After that, a repeat of its `requestId` creates
+  a new list.
+
+| Variable | Used by | Meaning |
+| --- | --- | --- |
+| `SALESCOMPEL_EMAIL_ACCESS` | `org set` | The organization's level: `none`, `system` or `all` |
+| `SALESCOMPEL_DAILY_MASS_EMAILS` | `org set` | Daily list email limit in addresses (default 5,000; `default` restores it) |
+| `SALESCOMPEL_BOUNCE_ADDRESS` | `serve` | Base return address for tracked mail |
+| `SALESCOMPEL_BOUNCE_MAILBOX_URL` | `serve` | POP3 mailbox that receives the bounces |
+| `SALESCOMPEL_BOUNCE_MAILBOX_PASSWORD` | `serve` | Password of that mailbox |
+
+With a bounce mailbox, `serve` opens 2 more connections to `DATABASE_URL`
+for the poll.
+
+## Administration and maintenance
+
+**Every day,** run `salescompel recyclebin purge` with the operator URL, for
+example from cron. It removes records that were deleted more than 15 days ago.
+They are already hidden from users, so a missed run costs only disk space.
+
+These commands also use the operator URL (`MIGRATION_DATABASE_URL`):
+
+| Command | What it does |
+| --- | --- |
+| `user create`, `user set-password`, `user deactivate` | Manage users. They read `SALESCOMPEL_USERNAME` and, except `deactivate`, `SALESCOMPEL_PASSWORD` |
+| `auth-provider` | Lets people sign in with zeroauthy or another OpenID Connect provider ([guide](sign-in-providers.md)) |
+| `user set-federation-id` | Links a user to their account at an identity provider. Reads `SALESCOMPEL_USERNAME` and `SALESCOMPEL_FEDERATION_ID`; an empty ID removes the link |
+| `oauth-app create`, `rotate-secret`, `disable` | Manage OAuth clients ([guide](compat/plan-26-oauth-login.md)) |
+| `org set` | Sets an organization's defaults and daily allowances, below |
+| `currency enable` | Turns on multiple currencies ([record](compat/plan-54-multi-currency.md)) |
+| `person-accounts enable` | Turns on person accounts ([record](compat/plan-78-person-accounts.md)) |
+| `sharing` | Sets org-wide defaults and sharing rules ([record](compat/plan-34-sharing.md)) |
+| `cutover rehearse`, `cutover cleanup` | Rehearse a move from Salesforce in a staging tenant, and delete that tenant ([guide](migration/cutover.md)) |
+| `layout` | Lists, sets and assigns page layouts ([record](compat/plan-36-application-shell.md)) |
+
+`org set` reads `SALESCOMPEL_TENANT` and changes only the values you set:
+
+| Variable | Meaning |
+| --- | --- |
+| `SALESCOMPEL_TIME_ZONE`, `SALESCOMPEL_LOCALE`, `SALESCOMPEL_LANGUAGE` | The organization's defaults |
+| `SALESCOMPEL_DAILY_API_REQUESTS` | API requests a day (default 15,000). Once they are used up, API clients are refused until the next UTC day |
+| `SALESCOMPEL_DAILY_BULK_BATCHES`, `SALESCOMPEL_DAILY_BULK_QUERY_JOBS` | Bulk API 2.0 allowances; `default` restores them |
+| `SALESCOMPEL_DAILY_SINGLE_EMAILS` | Addresses a day for single email (default 5,000; `default` restores it) |
+| `SALESCOMPEL_DAILY_MASS_EMAILS`, `SALESCOMPEL_EMAIL_ACCESS` | See [Email access level and bounces](#email-access-level-and-bounces) |
 
 ## Backups, upgrade and rollback
 
@@ -246,5 +417,6 @@ business or OAuth data; see the
 - The server has a real certificate, and `--public-url` is the address
   users open.
 - One metadata worker runs beside the server.
+- `salescompel recyclebin purge` runs every day.
 - Behind a proxy, `--trusted-proxy` names only the proxy's addresses.
 - Backups run on a schedule, and you have restored one to test it.

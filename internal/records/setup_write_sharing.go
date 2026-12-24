@@ -35,7 +35,7 @@ func (w setupWriter) userRole(op, id string, data map[string]any) (string, error
 			if err != nil {
 				return "", dbError(err)
 			}
-			if _, err = w.db.Exec(w.ctx, "INSERT INTO sc_setup.groups(id,tenant_id,name,type,related_id) VALUES($1,$2,$3,$4,$5)", gid, w.p.Tenant, name, kind, id); err != nil {
+			if _, err = w.db.Exec(w.ctx, "INSERT INTO sc_setup.groups(id,tenant_id,name,type,role_id) VALUES($1,$2,$3,$4,$5)", gid, w.p.Tenant, name, kind, id); err != nil {
 				return "", dbError(err)
 			}
 		}
@@ -61,7 +61,7 @@ func (w setupWriter) userRole(op, id string, data map[string]any) (string, error
 		}
 		if v, ok := data["Name"]; ok {
 			// The role's system groups carry its name (D34-12).
-			if _, err := w.db.Exec(w.ctx, "UPDATE sc_setup.groups SET name=$3 WHERE tenant_id=$1 AND related_id=$2", w.p.Tenant, id, roleGroupName(v)); err != nil {
+			if _, err := w.db.Exec(w.ctx, "UPDATE sc_setup.groups SET name=$3 WHERE tenant_id=$1 AND role_id=$2", w.p.Tenant, id, roleGroupName(v)); err != nil {
 				return "", dbError(err)
 			}
 		}
@@ -169,7 +169,7 @@ func (w setupWriter) regularGroup(id string) error {
 }
 
 // groupMember adds a user or a group to a Regular group, refusing cycles.
-func (w setupWriter) groupMember(op, id string, data map[string]any) (string, error) {
+func (w setupWriter) groupMember(op, id, keep string, data map[string]any) (string, error) {
 	if op == "delete" {
 		var group string
 		if err := w.db.QueryRow(w.ctx, "SELECT group_id FROM sc_setup.group_members WHERE tenant_id=$1 AND id=$2", w.p.Tenant, id).Scan(&group); err != nil {
@@ -208,7 +208,7 @@ func (w setupWriter) groupMember(op, id string, data map[string]any) (string, er
 	if err = w.duplicate("SELECT id FROM sc_setup.group_members WHERE tenant_id=$1 AND group_id=$2 AND user_or_group_id=$3", group, member); err != nil {
 		return "", err
 	}
-	id, err = insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "GroupMember", data, "", nil)
+	id, err = insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "GroupMember", data, keep, nil)
 	if err != nil {
 		return "", err
 	}

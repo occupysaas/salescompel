@@ -8,7 +8,8 @@ import { parentPrefill, formSections } from './form.ts';
 import { amountFromLines, entryOptions, isLineItem, lineItemInput, lineItemPrices, type LookupOption } from './line-item.ts';
 import { announceAction } from '../app/announcements.ts';
 import { createQuote } from './quote-sync.ts';
-import { availableTypes, type RecordTypeInfo } from './record-type.ts';
+import { accountSections, personAccountPath, personField } from './person-account.ts';
+import { isPersonType, availableTypes, type RecordTypeInfo } from './record-type.ts';
 
 /** Whether the Lead form offers to run the active assignment rule on save, and whether the box starts checked. */
 export interface AssignBox { show: boolean; default: boolean }
@@ -20,12 +21,28 @@ async function readAssignBox(): Promise<AssignBox | null> {
   } catch { return null; }
 }
 
+/** A person whose Email changes loses the old address's bounce mark, when this user may blank both fields (D80-12). */
+function clearBounceOnNewEmail(object: string, description: Description, data: Record<string, unknown>): void {
+  if (object !== 'Contact' && object !== 'Lead') return;
+  const names = ['EmailBouncedDate', 'EmailBouncedReason'];
+  if (!names.every(name => description.fields.some(f => f.name === name && f.updateable))) return;
+  for (const name of names) if (!(name in data)) data[name] = null;
+}
+
 export class FormState {
   recordTypeOptions: RecordTypeInfo[] = [];
   recordTypeId = '';
   get needsRecordType(): boolean { return this.recordTypeOptions.length > 1 && !this.recordTypeId; }
   object = ''; id = ''; description: Description | null = null;
-  record: RecordData = {}; sections: ViewSection[] = [];
+  record: RecordData = {}; private baseSections: ViewSection[] = [];
+  get person() {
+    return this.object === 'Account' && (this.id ? this.record.IsPersonAccount === true :
+      isPersonType(this.recordTypeOptions.find(t => t.recordTypeId === this.recordTypeId)));
+  }
+  get sections() {
+    if (this.object !== 'Account' || !this.description) return this.baseSections;
+    return accountSections(this.baseSections, this.description.fields, this.person, true);
+  }
   values: Record<string, ControlValue> = {}; original: Record<string, ControlValue> = {};
   lookupTargets: Record<string, string> = {};
   lookupOptions: Record<string, LookupOption[]> = {};
@@ -41,7 +58,10 @@ export class FormState {
   private version = 0; private entryVersion = 0;
   get errorCount(): number { return Object.keys(this.fieldErrors).length + (this.error ? 1 : 0); }
   get fields(): Field[] {
-    const names = new Set(this.sections.flatMap(s => s.rows.flatMap(r => r.flatMap(i => i.fields))));
+    // Initialize defaults and lookups for both choices before the picker opens.
+    const sections = this.needsRecordType && this.object === 'Account' && this.description
+      ? [...this.sections, ...accountSections([], this.description.fields, true, true)] : this.sections;
+    const names = new Set(sections.flatMap(s => s.rows.flatMap(r => r.flatMap(i => i.fields))));
     return this.description?.fields.filter(f => names.has(f.name) && (this.id || f.name !== 'RecordTypeId')) ?? [];
   }
   writable(f: Field): boolean {
@@ -70,7 +90,7 @@ export class FormState {
   async open(object: string, id = '', parent = '', defaults: Record<string, string> = {}): Promise<void> {
     const version = ++this.version;
     this.recordTypeOptions = []; this.recordTypeId = '';
-    this.object = object; this.id = id; this.description = null; this.sections = []; this.record = {};
+    this.object = object; this.id = id; this.description = null; this.baseSections = []; this.record = {};
     this.lookupTargets = {}; this.values = {}; this.original = {}; this.lookupOptions = {}; this.fieldErrors = {}; this.formulaDefaults = new Set();
     this.currency = 'USD'; this.error = ''; this.notFound = false; this.loading = true; this.saving = false;
     this.assignBox = null; this.assign = false;
@@ -85,14 +105,17 @@ export class FormState {
         object === 'Lead' ? readAssignBox() : Promise.resolve(null),
       ]);
       if (version !== this.version) return;
-      this.description = d; this.sections = formSections(l, d); this.record = record; this.currency = currency;
+      if (personAccountPath(object, record)) { this.record = record; return; }
+      if (object === 'Contact' && record.IsPersonAccount) { this.notFound = true; return; }
+      this.description = d; this.baseSections = formSections(l, d); this.record = record; this.currency = currency;
       this.assignBox = box; this.assign = box?.show === true && box.default;
+      this.recordTypeOptions = id ? [] : availableTypes(d);
+      if (this.recordTypeOptions.length === 1) this.recordTypeId = this.recordTypeOptions[0].recordTypeId;
       // Keep action defaults for createable fields omitted by the edit layout.
       const visible = new Set(this.fields.map(f => f.name));
       this.createDefaults = Object.fromEntries(Object.entries(defaults).filter(([key]) =>
         !visible.has(key) && d.fields.some(f => f.name === key && f.createable)));
-      this.recordTypeOptions = id ? [] : availableTypes(d);
-      if (this.recordTypeOptions.length === 1) this.recordTypeId = this.recordTypeOptions[0].recordTypeId;
+
       const prefill = !id ? parentPrefill(parent, d) : null;
       this.formulaDefaults = new Set(this.fields.filter(f => f.defaultValueFormula && evaluated[f.name] != null).map(f => f.name));
       for (const f of this.fields) {
@@ -146,7 +169,12 @@ export class FormState {
         if (!this.id && f.defaultedOnCreate && !this.formulaDefaults.has(f.name) && (value === '' || (Array.isArray(value) && !value.length))) continue;
         data[f.name] = toApiValue(f, value);
       }
+      if (this.object === 'Account') {
+        if (this.person) delete data.Name;
+        else for (const name of Object.keys(data)) if (personField(name)) delete data[name];
+      }
       if (!this.id && this.recordTypeId) data.RecordTypeId = this.recordTypeId;
+      if (this.id && 'Email' in data) clearBounceOnNewEmail(this.object, this.description, data);
       if (isLineItem(this.object)) lineItemPrices(data, this.fields.filter(f => this.writable(f)), this.values, changed);
       // A Lead save runs the active assignment rule when the offered box is checked, or when the layout hides
       // the box but defaults it on; api() sends FALSE otherwise.

@@ -3,6 +3,7 @@ import { queryLocator } from './query-locator.ts';
 import { errorCode } from './errors.ts';
 import { describe, layouts } from './metadata.ts';
 import { listColumns, listQuery } from './columns.ts';
+import { addColumns, relatedNames, sortByName, type RelatedName } from './related-names.ts';
 import { ListViewState, orderRecent } from './list-view-state.ts';
 import { loadViews, describeView, viewQuery } from './list-views.ts';
 interface QueryPage { records: RecordData[]; nextRecordsUrl?: string }
@@ -11,6 +12,7 @@ export class ObjectListState {
   views = new ListViewState();
   private temporarySort = false;
   private recentIds: string[] | undefined;
+  private names: RelatedName[] = [];
   description: Description | null = null;
   columns: Field[] = [];
   rows: RecordData[] = [];
@@ -104,6 +106,9 @@ export class ObjectListState {
       const f = this.description?.fields.find(f => f.name === name);
       return c && f ? [{ ...f, sortable: c.sortable }] : [];
     });
+    const names = await relatedNames(this.columns);
+    if (version !== this.version) return;
+    this.names = names;
     this.sort = view.sortField;
     this.direction = view.sortDirection;
   }
@@ -116,7 +121,10 @@ export class ObjectListState {
       : { query: listQuery(this.object, cols, this.sort, this.direction), recentIds: undefined };
     if (version !== this.version) return;
     this.recentIds = compiled.recentIds;
-    const query = compiled.query;
+    // A saved view asks for ids; the list shows names and sorts by them.
+    const named = this.views.selected
+      ? sortByName(addColumns(compiled.query, this.names.flatMap(n => n.paths)), this.names) : compiled.query;
+    const query = this.object === 'Contact' ? contactQuery(named, this.description?.fields ?? []) : named;
     const page = await api<QueryPage>(`query?q=${encodeURIComponent(query)}`);
     this.acceptPage(page, version);
     if (version !== this.version) return;
@@ -135,7 +143,7 @@ export class ObjectListState {
   }
   private acceptPage(page: QueryPage, version: number): void {
     if (version !== this.version) return;
-    this.buffered.push(...page.records);
+    this.buffered.push(...listRows(this.object, page.records, this.isRecent));
     this.next = page.nextRecordsUrl ?? '';
   }
   async more(): Promise<void> {
@@ -169,7 +177,10 @@ export class ObjectListState {
     finally { if (version === this.version) this.loading = false; }
   }
 }
-export function cell(object: string, row: RecordData, field: Field): { text: string; to?: string } {
+export function listRows(object: string, rows: RecordData[], recent: boolean) {
+  return object === 'Contact' && recent ? rows.filter(r => !r.IsPersonAccount) : rows;
+}
+export function cell(object: string, row: RecordData, field: Field): { text: string; to?: string; person?: boolean } {
   if (field.type === 'reference') {
     const related = row[field.relationshipName ?? ''] as RecordData | null;
     if (!related) {
@@ -180,10 +191,18 @@ export function cell(object: string, row: RecordData, field: Field): { text: str
     const text = String(related.Name ?? '—');
     const attributes = related.attributes as { url?: string; type?: string } | undefined;
     const match = attributes?.url?.match(/^\/services\/data\/v[\d.]+\/sobjects\/([A-Za-z_][A-Za-z0-9_]*)\/([A-Za-z0-9]+)$/);
-    const target = match?.[1] ?? attributes?.type ?? (field.referenceTo?.length === 1 ? field.referenceTo[0] : undefined);
-    const id = match?.[2] ?? related.Id;
+    // A lookup to several objects answers as the object Name; Type says which one the record is.
+    const target = (typeof related.Type === 'string' && (field.referenceTo?.length ?? 0) > 1 ? related.Type : undefined) ?? match?.[1] ?? attributes?.type ?? (field.referenceTo?.length === 1 ? field.referenceTo[0] : undefined);
+    const id = match?.[2] ?? related.Id ?? row[field.name];
     return target && id ? { text, to: `/r/${encodeURIComponent(target)}/${encodeURIComponent(String(id))}` } : { text };
   }
   const text = String(row[field.name] ?? '—');
+  if (object === 'Contact' && field.nameField && row.IsPersonAccount)
+    return { text, person: true, to: row.AccountId ? '/r/Account/' + encodeURIComponent(String(row.AccountId)) : undefined };
   return field.nameField && row.Id ? { text, to: `/r/${encodeURIComponent(object)}/${encodeURIComponent(String(row.Id))}` } : { text };
+}
+
+export function contactQuery(query: string, fields: Pick<Field, 'name'>[]) {
+  if (!fields.some(f => f.name === 'IsPersonAccount')) return query;
+  return addColumns(query, ['IsPersonAccount', 'AccountId'].filter(n => fields.some(f => f.name === n)));
 }

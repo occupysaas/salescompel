@@ -19,7 +19,7 @@ import {
   inactiveRules,
   xmlText,
 } from "../src/candidate-assignment-steps.ts";
-import { laterOauthSteps } from "../src/candidate-acceptance-oauth-steps.ts";
+import { metadataFlowSteps } from "../src/candidate-acceptance-oauth-steps.ts";
 import { requiredCoverage } from "../src/candidate-acceptance-contract.ts";
 
 type Row = Record<string, any>;
@@ -35,9 +35,9 @@ test("assignment/* are required oauth coverage after the order step", () => {
     "assignment/bulk-rule-id",
     "assignment/queue-warning",
   ]);
-  const at = laterOauthSteps.indexOf("assignment/deploy-retrieve");
-  assert.equal(laterOauthSteps[at - 1], "order/master-rule");
-  assert.deepEqual(laterOauthSteps.slice(at, at + 4), assignmentSteps);
+  const at = metadataFlowSteps.indexOf("assignment/deploy-retrieve");
+  assert.equal(metadataFlowSteps[at - 1], "order/master-rule");
+  assert.deepEqual(metadataFlowSteps.slice(at, at + 4), assignmentSteps);
   for (const step of assignmentSteps)
     assert.ok(requiredCoverage.oauth.includes(step), step);
 });

@@ -108,6 +108,9 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 		if cp.Type == "AssignmentRules" {
 			v.assignmentReasons(c, r.Files[cp.FileName], r.Catalog)
 		}
+		if cp.Type == "ApprovalProcess" {
+			v.approvalReasons(c)
+		}
 		if cp.Type == "Flow" {
 			v.flowReasons(r.Files[cp.FileName])
 		}
@@ -148,6 +151,9 @@ func (v *MetadataView) failed(c metadeploy.Checked) {
 		}
 	}
 	it.Message = m.Problem
+	if !damaged(m) {
+		it.Classification, it.Code = Unsupported, "metadata-refused"
+	}
 	if m.LineNumber > 0 {
 		it.Line = &m.LineNumber
 	}
@@ -155,6 +161,12 @@ func (v *MetadataView) failed(c metadeploy.Checked) {
 		it.Column = &m.ColumnNumber
 	}
 	v.add(it)
+}
+
+// damaged reports a file that could not be read, unlike one that was read and
+// that the deploy refuses.
+func damaged(m mdapi.DeployMessage) bool {
+	return m.Problem == "" || strings.HasPrefix(m.Problem, "Error parsing file: ")
 }
 
 // recordRule keeps an active rule for EvaluateRules, keyed by its item index.
@@ -184,6 +196,11 @@ func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool)
 	// reads them (Plan 79), not the generic applied item.
 	if cp.Type == "ValidationRule" || cp.Type == "EmailTemplate" || cp.Type == "EmailFolder" {
 		v.fromRule(cp, match(cp.Type, cp.FullName, cp.Node), hasData)
+		return
+	}
+	if cp.Type == "Territory2Rule" && c.Outcome == metadeploy.OutcomeApplied && metadeploy.TerritoryRuleInactive(c.Messages) {
+		// Plan 82 (D82-13): the rule is loaded but places no account.
+		v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: StoredNotEnforced, Severity: Warning, Code: "territory-rule-inactive"})
 		return
 	}
 	if c.Outcome == metadeploy.OutcomeApplied {

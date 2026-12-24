@@ -191,14 +191,26 @@ func beginRollupUpdate(ctx context.Context, db database, p Principal, o Object, 
 	if err != nil {
 		return nil, err
 	}
+	return lockUpdateMasters(ctx, db, p, o, id, data, rules, keys, nil)
+}
+
+// lockUpdateMasters locks the masters of keys, those of the workflow rules
+// with rules, and the masters above them that a change of fields there
+// reaches.
+func lockUpdateMasters(ctx context.Context, db database, p Principal, o Object, id string, data map[string]any, rules bool, keys []rollupKey, fields masterFields) (*rollupWrite, error) {
 	summarized := len(keys) > 0
-	var fields masterFields
 	if rules {
 		reach, set, err := workflowReach(ctx, db, p, o)
 		if err != nil {
 			return nil, err
 		}
-		keys, fields = addKeys(keys, reach...), set
+		keys = addKeys(keys, reach...)
+		if len(set) > 0 {
+			all := masterFields{}
+			all.add(fields)
+			all.add(set)
+			fields = all
+		}
 	}
 	if len(keys) == 0 {
 		return nil, nil

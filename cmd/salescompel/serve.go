@@ -17,6 +17,9 @@ import (
 	"time"
 
 	"salescompel/internal/mail"
+	"salescompel/internal/mail/bounce"
+	"salescompel/internal/mail/pop3"
+	"salescompel/internal/oidc"
 	"salescompel/internal/platform"
 	"salescompel/internal/ratelimit"
 )
@@ -75,6 +78,14 @@ func emailFromEnv(getenv func(string) string) (mail.Sender, string, error) {
 		return sender, "email: off", nil
 	}
 	return sender, "email: on (SMTP)", nil
+}
+
+// bouncesFromEnv reads the bounce settings. mailbox is nil without them.
+func bouncesFromEnv(getenv func(string) string, sender mail.Sender) (base bounce.Base, mailbox *pop3.Server, err error) {
+	if base, mailbox, err = bounce.FromEnv(getenv); err == nil && mailbox != nil && !sender.Enabled() {
+		return bounce.Base{}, nil, errors.New("the SALESCOMPEL_BOUNCE_ settings need email: SALESCOMPEL_SMTP_URL is not set")
+	}
+	return base, mailbox, err
 }
 
 func parseTrustedProxy(v string) (netip.Prefix, error) {
@@ -183,6 +194,10 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 	if err != nil {
 		return err
 	}
+	bounces, mailbox, err := bouncesFromEnv(os.Getenv, mailer)
+	if err != nil {
+		return err
+	}
 	done, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err = s.BackfillSearch(done, out); err != nil {
@@ -191,11 +206,16 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 	opts := f.options(resolvedURL)
 	s.SetMailer(mailer)
 	opts.Mailer = mailer
+	s.SetBounceBase(bounces)
+	opts.BounceMailbox = mailbox != nil
+	opts.OIDC = oidc.NewClient(nil)
+	opts.AuthSecret = authSecret
+	logAuthProviders(done, s)
 	server := &http.Server{Addr: f.addr, Handler: platform.NewHandlerWithOptions(s, f.assets, opts), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
 	// Join every started pool, including when opening the next pool fails.
 	workers, stopWorkers := context.WithCancel(done)
 
-	pool := make(chan error, 3)
+	pool := make(chan error, 4)
 	var workerCount int
 	defer func() {
 		stopWorkers()
@@ -234,10 +254,27 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 		if err != nil {
 			return err
 		}
+		// List mail is tracked like direct mail (D80-09).
+		ws.SetBounceBase(bounces)
 		workerCount++
 		go func() {
 			err := ws.RunMailWorkers(workers, f.mailWorkers)
 			ws.Close()
+			pool <- err
+		}()
+	}
+	if mailbox != nil {
+		ws, err := platform.OpenBounceWorker(done, os.Getenv("DATABASE_URL"))
+		if err != nil {
+			return err
+		}
+		workerCount++
+		go func() {
+			err := ws.RunBouncePoller(workers, bounces, mailbox)
+			ws.Close()
+			if errors.Is(err, context.Canceled) {
+				err = nil
+			}
 			pool <- err
 		}()
 	}
@@ -251,6 +288,9 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 	}()
 	log.Printf("SalesCompel candidate listening on %s", f.addr)
 	log.Print(emailLine)
+	if mailbox != nil {
+		log.Print("bounce mailbox: on")
+	}
 	if hint := f.proxyHint(resolvedURL); hint != "" {
 		log.Print(hint)
 	}

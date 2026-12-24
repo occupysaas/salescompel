@@ -75,10 +75,14 @@ func init() {
 	RegisterApplier("Flow", validator(flowVersion))
 	RegisterApplier("FlowDefinition", validator(flowDefinition))
 	RegisterApplier("AssignmentRules", validator(assignmentRules))
+	for _, kind := range territoryTypes {
+		RegisterApplier(kind, validator(territoryComponent))
+	}
 	RegisterApplier("EmailFolder", validator(emailFolder))
 	RegisterApplier("EmailTemplateFolder", validator(emailFolder))
 	RegisterApplier("EmailTemplate", validator(emailTemplate))
 	RegisterApplier("Workflow", validator(workflowRules))
+	RegisterApplier("ApprovalProcess", validator(approvalProcess))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {
 	return mdapi.DeployMessage{FullName: c.FullName, FileName: c.FileName, ComponentType: c.Type, Success: true}

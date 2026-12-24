@@ -26,6 +26,9 @@ func dbErrorFor(err error, op string) error {
 			if pe.ConstraintName == "campaign_members_lead" || pe.ConstraintName == "campaign_members_contact" {
 				return invalid("DUPLICATE_VALUE", "Already a campaign member.")
 			}
+			if pe.ConstraintName == "users_federation_identifier" { // Plan 124
+				return fieldProblem("FIELD_INTEGRITY_EXCEPTION", "This Federation ID is already in use. Use a different Federation ID.: SAML Federation ID", "FederationIdentifier")
+			}
 			if strings.Contains(pe.ConstraintName, "compat_key") {
 				return fieldProblem("DUPLICATE_VALUE", "External ID already exists", "Compat_Key__c")
 			}

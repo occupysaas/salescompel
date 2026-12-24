@@ -42,6 +42,13 @@ Likely to touch:
 
 - Which headers are honored and which are accepted and ignored, and how the ignored ones are reported.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Test header parsing and result ordering without a database. Use the database only for what each header changes, on one tenant.
+- REST already covers the record service. Check that SOAP reaches it and returns its results, and don't repeat its cases.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

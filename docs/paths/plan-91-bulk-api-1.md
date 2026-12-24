@@ -43,6 +43,14 @@ Likely to touch:
 
 - Whether 1.0 jobs appear in 2.0 job lists and count toward the same daily limits.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Test the XML, JSON and CSV forms and the batch states without a database.
+- Lower the batch and chunk sizes through a seam to reach their limits with a few records.
+- Wait for a batch on its state change, never with a fixed sleep. Plan 32's worker tests already cover the shared worker.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { test as fixtures } from './candidate-fixtures';
+import { chooseTheme } from './header';
 
 type Principal = 'admin' | 'restricted' | 'other';
 export interface Login { username: string; password: string; id: string }
@@ -43,9 +44,9 @@ export async function signIn(page: Page, user: Login, route = '#/') {
   await expect(page).toHaveURL(new RegExp(route.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'));
   await expect(page.locator('main h1')).toBeVisible();
 }
-export async function api(request: APIRequestContext, path: string, method = 'GET', data?: unknown) {
+export async function api(request: APIRequestContext, path: string, method = 'GET', data?: unknown, token = process.env.CANDIDATE_TOKEN) {
   const response = await request.fetch(`${process.env.CANDIDATE_URL}/services/data/v65.0/${path}`, {
-    method, data, headers: { Authorization: `Bearer ${process.env.CANDIDATE_TOKEN}` },
+    method, data, headers: { Authorization: `Bearer ${token}` },
   });
   expect(response.ok(), `${method} ${path}: ${response.status()}`).toBe(true);
   return response.status() === 204 ? undefined : response.json();
@@ -71,8 +72,8 @@ export async function openFresh(page: Page, route: string) {
 }
 export async function screenshots(page: Page, name: string) {
   for (const theme of ['light', 'dark']) {
-    if (await page.locator('header select').count()) {
-      await page.locator('header select').nth(1).selectOption(theme);
+    if (await page.locator('.p-user').count()) {
+      await chooseTheme(page, theme);
     } else {
       await page.evaluate(value => localStorage.setItem('salescompel.theme', value), theme);
       await page.reload();
@@ -91,4 +92,27 @@ export function messagesFor(locale: string): Record<string, string> {
 export function candidateTenant(): string {
   const scratch = dirname(process.env.CANDIDATE_FIXTURE_JOURNAL!);
   return JSON.parse(readFileSync(join(scratch, 'principals.json'), 'utf8')).tenants.first;
+}
+
+export function tenantAdmin(kind: 'person' | 'email'): { admin: Login; token: string } {
+  const run = process.env.CANDIDATE_RUN_ID!;
+  // A retry gets a new tenant: provisioning the same id twice fails.
+  const tenant = '00D' + run.slice(0, 4) + randomBytes(4).toString('hex') + (kind === 'person' ? 'LWA' : 'LXA');
+  const token = randomBytes(32).toString('hex');
+  owner(['provision'], {
+    SALESCOMPEL_TENANT: tenant, SALESCOMPEL_USER: '005000000000001AAA',
+    SALESCOMPEL_ROLE: 'admin', SALESCOMPEL_TOKEN: token,
+  });
+  if (kind === 'person') owner(['person-accounts', 'enable', '--tenant', tenant]);
+  const username = `${kind}-${run}-${randomBytes(4).toString('hex')}@example.invalid`;
+  const password = 'P78!' + randomBytes(24).toString('hex');
+  const id = owner(['user', 'create'], {
+    SALESCOMPEL_TENANT: tenant, SALESCOMPEL_USERNAME: username, SALESCOMPEL_PASSWORD: password,
+    SALESCOMPEL_PROFILE: 'System Administrator',
+  });
+  const path = join(dirname(process.env.CANDIDATE_FIXTURE_JOURNAL!), 'principals.json');
+  const retained = JSON.parse(readFileSync(path, 'utf8'));
+  retained.users.push(id);
+  writeFileSync(path, JSON.stringify(retained), { mode: 0o600 });
+  return { admin: { username, password, id }, token };
 }

@@ -15,7 +15,7 @@ import (
 // first, then roles (created when missing), then groups, which can name
 // roles.
 func (u *userPhase) naturalKeys() error {
-	steps := []func() error{u.profiles, u.roles, u.groups, u.recordTypes, u.pricebooks,
+	steps := []func() error{u.profiles, u.permissionSets, u.roles, u.groups, u.recordTypes, u.pricebooks, u.territories,
 		func() error { return u.statuses("LeadStatus", "sc_setup.lead_statuses") },
 		func() error { return u.statuses("OpportunityStage", "sc_setup.opportunity_stages") }}
 	for _, step := range steps {
@@ -23,7 +23,7 @@ func (u *userPhase) naturalKeys() error {
 			return err
 		}
 	}
-	return nil
+	return u.forecastTypes()
 }
 
 // rows reads object's rows with a valid Id, in input order.
@@ -60,29 +60,6 @@ func (u *userPhase) match(source, object, query string, args ...any) (bool, erro
 		return false, err
 	}
 	return true, u.ids.Bind(u.ctx, u.tx, source, object, target)
-}
-
-func (u *userPhase) profiles() error {
-	rows, err := u.rows("Profile")
-	for _, r := range rows {
-		ok, err := u.match(r["id"], "Profile", "SELECT id FROM sc_setup.profiles WHERE tenant_id=$1 AND lower(name COLLATE pg_c_utf8)=lower($2 COLLATE pg_c_utf8)", r["name"])
-		if err != nil {
-			return err
-		}
-		if !ok {
-			if err = u.fallbackProfile(r["id"]); err != nil {
-				return err
-			}
-		}
-	}
-	return err
-}
-
-// fallbackProfile maps an unmatched source profile to the --as user's,
-// warning profile-mapped once per source profile.
-func (u *userPhase) fallbackProfile(source string) error {
-	u.counts.code("profile-mapped")
-	return u.ids.Bind(u.ctx, u.tx, source, "Profile", u.l.actor.profile)
 }
 
 // roles matches by DeveloperName and creates the rest, then sets the

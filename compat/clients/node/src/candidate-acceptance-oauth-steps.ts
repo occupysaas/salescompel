@@ -1,3 +1,4 @@
+import type { ParsedResult } from "./candidate-acceptance-contract.ts";
 import { metadataSteps } from "./candidate-metadata-steps.ts";
 import { validationRuleSteps } from "./candidate-validation-rules-steps.ts";
 import { orderSteps } from "./candidate-order-steps.ts";
@@ -15,10 +16,9 @@ import { accountHierarchySteps } from "./candidate-account-hierarchy.ts";
 import { formulaFieldSteps } from "./candidate-formula-fields.ts";
 import { formulaDefaultSteps } from "./candidate-formula-defaults.ts";
 import { duplicateRuleSteps } from "./candidate-duplicate-rules.ts";
-import { limitSteps } from "./candidate-limits-steps.ts";
 
-/** Steps the OAuth worker records after the quote steps, in run order. */
-export const laterOauthSteps = [
+/** Steps that metadataFlows records, part of the oauth gate, in run order. */
+export const metadataFlowSteps = [
   ...metadataSteps,
   ...validationRuleSteps,
   ...rollupSteps,
@@ -27,6 +27,10 @@ export const laterOauthSteps = [
   ...assignmentSteps,
   ...workflowSteps,
   ...processSteps,
+];
+
+/** Steps of the data gate: the OAuth worker's later client flows, in run order. */
+export const laterOauthSteps = [
   ...dryRunSteps,
   ...extractSteps,
   ...loadSteps,
@@ -37,5 +41,12 @@ export const laterOauthSteps = [
   ...formulaFieldSteps,
   ...formulaDefaultSteps,
   ...duplicateRuleSteps,
-  ...limitSteps,
+  "accounts/person-accounts",
 ];
+
+/** The steps that belong to one of the two gates the OAuth worker serves. */
+export const partSteps = (
+  tests: ParsedResult["tests"],
+  part: "oauth" | "data",
+) =>
+  tests.filter(({ id }) => laterOauthSteps.includes(id) === (part === "data"));

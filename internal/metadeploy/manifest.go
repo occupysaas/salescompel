@@ -37,6 +37,11 @@ func (m members) includes(c mdapi.Component) bool {
 	if c.Type == "CustomLabels" && len(m["CustomLabel"]) > 0 {
 		return true
 	}
+	if c.Type == "Territory2" || c.Type == "Territory2Rule" {
+		// Model.* names every territory or rule of the model.
+		model, _, _ := strings.Cut(c.FullName, ".")
+		return names[model+".*"]
+	}
 	// A folder may be listed beside its templates (D79-10).
 	if (c.Type == "EmailFolder" || c.Type == "EmailTemplateFolder") && m["EmailTemplate"][c.FullName] {
 		return true

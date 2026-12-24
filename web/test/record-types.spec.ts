@@ -3,6 +3,7 @@ import { api, messagesFor, save, signIn, test } from './helpers/app-session';
 import { removeLeadFixtures, type LeadFixtures } from '../../compat/clients/node/src/candidate-leads-cleanup.ts';
 import { withReportCleanup } from '../../compat/clients/node/src/candidate-reports-assertions.ts';
 import { deployZip, destructiveZip, wrap } from '../../compat/clients/node/src/metadata-zip.ts';
+import { chooseLanguage } from './helpers/header';
 
 const OBJECT = 'Compat_P35_Web__c';
 const type = (name: string) => `<recordTypes><fullName>${name}</fullName><active>true</active><label>${name.replace(/_/g, ' ')}</label></recordTypes>`;
@@ -33,7 +34,7 @@ for (const locale of ['en_US', 'iw']) test(`record type journey ${locale}`, asyn
   await withReportCleanup(async () => {
     await deploy(request, setup);
     await signIn(page, users.admin, '#/o/' + OBJECT);
-    await page.locator('header select').first().selectOption(locale);
+    await chooseLanguage(page, locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     await page.getByRole('link', { name: text['action.new'], exact: true }).click();
     // The record type choice is the first step inside the New modal.

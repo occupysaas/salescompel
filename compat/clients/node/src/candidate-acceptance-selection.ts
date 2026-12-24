@@ -1,11 +1,11 @@
 import type { GateID } from "./candidate-acceptance-ids.ts";
-import { databaseCoverageByPackage } from "./candidate-acceptance-database-coverage.ts";
-import { isPlatformGate } from "./candidate-acceptance-platform.ts";
-
-export const platformPackage = "salescompel/internal/platform";
+import { goCoverage } from "./candidate-acceptance-go-coverage.ts";
+import { isGoGate } from "./candidate-acceptance-go-shards.ts";
 
 export interface Selection {
   goPackages?: string[];
+  /** How many Go shards share goPackages. */
+  goShards?: number;
   goSkip?: string;
   playwrightSkip?: string;
 }
@@ -16,8 +16,11 @@ function present(value: string | undefined) {
 }
 
 export function readSelection(env: NodeJS.ProcessEnv): Selection {
+  const shards = present(env.SC_GO_SHARDS);
+  if (shards && !/^[1-9][0-9]?$/.test(shards)) throw new Error("PREREQUISITE");
   return {
     goPackages: present(env.SC_GO_PACKAGES)?.split(/\s+/).filter(Boolean),
+    goShards: shards ? Number(shards) : undefined,
     goSkip: present(env.SC_GO_SKIP),
     playwrightSkip: present(env.SC_PLAYWRIGHT_SKIP),
   };
@@ -39,25 +42,11 @@ export function selectedCoverage(
   required: readonly string[],
   selection: Selection,
 ) {
-  const { goPackages, goSkip, playwrightSkip } = selection;
-  if (gate === "database" || isPlatformGate(gate)) {
-    const omitted = new Set<string>();
-    if (gate === "database" && goPackages) {
-      for (const [pkg, names] of Object.entries(databaseCoverageByPackage))
-        if (!goPackages.includes(pkg))
-          for (const name of names) omitted.add(name);
-    }
-    if (
-      isPlatformGate(gate) &&
-      goPackages &&
-      !goPackages.includes(platformPackage)
-    )
-      return [];
+  const { goSkip, playwrightSkip } = selection;
+  if (isGoGate(gate)) {
     const skip = goSkip && new RegExp(goSkip);
-    return required.filter(
-      (name) =>
-        !omitted.has(name) &&
-        (name === "database/vet" || !skip || !skip.test(name)),
+    return goCoverage(gate, selection).filter(
+      (name) => name === "go/vet" || !skip || !skip.test(name),
     );
   }
   if ((gate === "preview" || gate === "connected-browser") && playwrightSkip) {

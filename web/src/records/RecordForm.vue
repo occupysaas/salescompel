@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { personAccountPath } from './person-account.ts';
 import { errorKey, knownError } from '../error-messages.ts';
 import { computed, inject, reactive, ref, watch, nextTick, onBeforeUnmount, useId } from 'vue';
 import { routerViewLocationKey, useRouter, useRoute } from 'vue-router';
@@ -58,9 +59,14 @@ async function load() {
     if (match) {
       const today = sessionDateFormat('sv-SE').format(new Date());
       defaults = newActivityDefaults(kind, object, match[2], today);
+      const who = (view?.value ?? current).query.who;
+      if (object === 'Account' && typeof who === 'string' && /^[a-zA-Z0-9]{15,18}$/.test(who)) defaults.WhoId = who;
     }
   }
   await state.open(props.object, props.id, parent.value, defaults);
+  const redirect = personAccountPath(props.object, state.record);
+  if (redirect) return router.replace(redirect);
+  if (defaults.WhoId && object === 'Account') state.lookupTargets.WhoId = 'Contact';
   if (await updatePage()) focusFirstField();
 }
 watch(() => [props.object, props.id, parent.value, activity.value, parentObject.value], load, { immediate: true });
@@ -98,7 +104,8 @@ function cancel() { void discard(); }
         <fieldset :disabled="state.loading || state.saving">
           <p v-if="object === 'OpportunityLineItem'">{{ t('lineItem.priceHint') }}</p>
           <section v-for="(section, index) in state.sections" :key="index" class="p-panel">
-            <h3 v-if="section.useHeading"><bdi>{{ section.heading }}</bdi></h3>
+            <h3 v-if="state.person && index === 0">{{ t('record.personAccount') }}</h3>
+            <h3 v-else-if="section.useHeading"><bdi>{{ section.heading }}</bdi></h3>
             <div v-for="(row, ri) in section.rows" :key="ri" class="layout-row" :style="{ gridTemplateColumns: `repeat(${section.columns}, minmax(0, 1fr))` }">
               <div v-for="(item, ii) in row" :key="ii">
                 <template v-for="name in item.fields" :key="name">

@@ -105,6 +105,10 @@ func cascadeSet(ctx context.Context, db database, p Principal, object, id string
 // UPDATE before its own children are read; without, it is an unlocked read
 // (the roll-up preview of beginRollupDelete).
 func cascadeFrom(ctx context.Context, db database, p Principal, start binSet, lock bool) (binSet, error) {
+	return walkCascade(ctx, db, p, start, lock, nil)
+}
+
+func walkCascade(ctx context.Context, db database, p Principal, start binSet, lock bool, order *[]string) (binSet, error) {
 	set, seen := binSet{}, map[string]bool{}
 	for name, ids := range start {
 		for _, id := range ids {
@@ -114,6 +118,11 @@ func cascadeFrom(ctx context.Context, db database, p Principal, start binSet, lo
 	}
 	frontier := start
 	for len(frontier) > 0 {
+		if order != nil {
+			level := frontier.ids()
+			sort.Strings(level)
+			*order = append(*order, level...)
+		}
 		next := binSet{}
 		for _, child := range p.Catalog.Objects {
 			if !metadata.Recyclable(child) {
@@ -206,6 +215,9 @@ func restoreLinks(ctx context.Context, db database, p Principal, set binSet) ([]
 // touchLinks moves the rows whose lookups the delete cleared to the delete
 // time (D30-10); their last-modified user stays.
 func touchLinks(ctx context.Context, db database, p Principal, links []Link) error {
+	if err := noteLinks(ctx, db, p, links); err != nil {
+		return err
+	}
 	byObject := binSet{}
 	for _, l := range links {
 		byObject[l.Object] = append(byObject[l.Object], l.ID)
@@ -237,6 +249,9 @@ func moveToBin(ctx context.Context, db database, p Principal, root string, set b
 	}
 	if links == nil {
 		links = []Link{}
+	}
+	if err = noteRows(ctx, db, p, set, false); err != nil {
+		return err
 	}
 	raw, err := json.Marshal(links)
 	if err != nil {

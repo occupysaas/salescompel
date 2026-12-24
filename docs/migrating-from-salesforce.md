@@ -49,7 +49,8 @@ each one means and how to remove it.
 
 Each blocker's reason code says what to do: change the source, remove the
 item from the input, or accept the loss. Run the dry run again until the
-blockers left are ones you accept. Typical ones:
+blockers left are ones you accept. Each run needs its own `--out` directory, or
+`--force` to replace the last report. Typical ones:
 
 - `apex-not-run`, `flow-*` and `automation-*`: decide how you'll do that
   work without automation for now.
@@ -65,6 +66,10 @@ blockers left are ones you accept. Typical ones:
 salescompel import load --tenant acme --as admin@acme.example \
   --users users.csv --out ./load-report ./acme-bundle
 ```
+
+The load runs the dry run first and stops if blockers are left. Once you have
+reviewed the ones you accept, add `--accept-blockers`. Input the dry run calls
+invalid never loads.
 
 The load keeps record IDs where it can, maps owners through the users file,
 and keeps audit values. Run it again to resume after a failure: rows
@@ -91,10 +96,17 @@ as a remapped ID. Investigate anything it can't explain. See
 
 ## 6. Cut over
 
+Rehearse it first. `salescompel cutover rehearse` runs all the steps in a
+staging tenant, times them and fills in a checklist for the real weekend. See
+[Rehearsing a cutover](migration/cutover.md).
+
 1. Tell users when the source org becomes read-only, and stop writes there.
-2. Export or extract again, then run steps 2 to 5 on that final copy. A
-   load skips rows it already has but doesn't update them, so start the
-   final load in a fresh tenant if records changed after your rehearsal.
+2. Bring over what changed since your last load. With connected extraction,
+   extract only the changes with `salescompel extract --since <bundle>`, dry-run
+   them with `--base <bundle>`, load them into the same tenant and reconcile.
+   See [Loading a delta](migration/load.md#loading-a-delta). With your own
+   exports, load the final copy into a fresh tenant: loading a second full
+   bundle skips the rows it already has and doesn't update them.
 3. Create or invite your users, and give each a password with
    `salescompel user set-password`.
 4. Point API clients and integrations at SalesCompel: its URL as the
@@ -109,7 +121,11 @@ The dry run's report is the list for your org. In general:
 - Apex, custom UI and automation SalesCompel doesn't support are stored, not
   run;
 - formula values, and fields SalesCompel keeps without a column;
-- sharing rules, roles and territories (stored, not enforced);
+- sharing rules, groups and role metadata files (stored, not enforced). Roles in
+  the data (`UserRole.csv`) are created, given to the users the load creates, and
+  enforced; territories of Enterprise
+  Territory Management are loaded, and enforced once you activate the model
+  in Setup → Territories;
 - reports, dashboards, list views and layouts (stored, rebuilt by hand);
 - the recycle bin, history beyond `OpportunityHistory`, and feeds.
 

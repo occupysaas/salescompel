@@ -16,9 +16,9 @@ import (
 // came back in the same restore) and every restored row of an object that
 // carries roll-ups: a bin copy may predate a roll-up created while it was in
 // the bin, or hold a value that drifted. It locks them in lock order, then
-// calculates all their roll-ups. In load mode under a collector it would hand
-// the masters to the derived phase instead, as a write does; no undelete runs
-// under a collector today (Tx.Undelete takes no loadContext).
+// calculates all their roll-ups. In load mode under a collector it hands
+// the masters to the derived phase instead, as a write does (Tx.Undelete
+// takes loadContext).
 //
 // The restore's INSERTs took only KEY SHARE on their live masters (the
 // foreign key check), which no detail writer's FOR NO KEY UPDATE conflicts

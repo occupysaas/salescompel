@@ -17,6 +17,7 @@ import (
 	"salescompel/internal/layout"
 	"salescompel/internal/listviews"
 	"salescompel/internal/mail"
+	"salescompel/internal/mail/bounce"
 	"salescompel/internal/metadata"
 	"salescompel/internal/migration"
 	"salescompel/internal/policy"
@@ -29,6 +30,7 @@ var schema string
 type Store struct {
 	sidePool     *sidePool
 	mailer       mail.Sender
+	bounces      bounce.Base // the zero value tracks no bounces
 	pool         *pgxpool.Pool
 	auth         *pgxpool.Pool
 	tx           pgx.Tx
@@ -135,4 +137,11 @@ func (s *Store) EnableMultiCurrency(ctx context.Context, tenant string) error {
 // (operator store only).
 func (s *Store) SetOrgDefaults(ctx context.Context, tenant string, d metadata.OrgDefaults) error {
 	return metadata.SetOrgDefaults(ctx, s.pool, tenant, d)
+}
+
+func (s *Store) EnablePersonAccounts(ctx context.Context, tenant string) error {
+	if tenant == "" {
+		return errors.New("tenant required")
+	}
+	return metadata.EnablePersonAccounts(ctx, s.pool, tenant)
 }

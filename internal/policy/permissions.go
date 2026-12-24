@@ -168,12 +168,28 @@ func parentLimitedAccess(a, parent ObjectAccess) ObjectAccess {
 // permissions (an inactive or unknown user) read nothing. Writes follow the
 // setup write rules in internal/records.
 func setupObjectAccess(s SystemPerms, object string) ObjectAccess {
-	everyone := strings.EqualFold(object, "User") || strings.EqualFold(object, "Organization") || strings.EqualFold(object, "OpportunityStage") || strings.EqualFold(object, "RecordType") || strings.EqualFold(object, "LeadStatus") || strings.EqualFold(object, "EmailTemplate") || strings.EqualFold(object, metadata.CurrencyTypeObject) || metadata.IsSharingSetupObject(object)
+	everyone := strings.EqualFold(object, "User") || strings.EqualFold(object, "Organization") || strings.EqualFold(object, "OpportunityStage") || strings.EqualFold(object, "RecordType") || strings.EqualFold(object, "LeadStatus") || strings.EqualFold(object, "EmailTemplate") || strings.EqualFold(object, metadata.CurrencyTypeObject) || metadata.IsSharingSetupObject(object) || metadata.IsTerritoryObject(object)
 	if metadata.IsShareObject(object) {
 		// Every API user reads and writes share rows; the share rules
 		// (internal/records) decide which rows and writes (D34-04).
 		api := s.APIEnabled || s.ManageUsers || s.ViewAllData
 		return ObjectAccess{Read: api, Create: api, Edit: api, Delete: api}
+	}
+	if metadata.IsForecastObject(object) {
+		// Every API user reads the forecast objects; the access predicate
+		// limits the rows to the user's part of the role hierarchy. Managers
+		// write adjustments; the write rules decide which (D81-07, D81-08).
+		api := s.APIEnabled || s.ManageUsers || s.ViewAllData
+		write := api && metadata.IsForecastAdjustment(object)
+		return ObjectAccess{Read: api, Create: write, Edit: write, Delete: write, ViewAll: s.ViewAllData}
+	}
+	if metadata.IsApprovalObject(object) {
+		// Every API user reads the approval objects; the access predicate
+		// limits requests to records the user can read. An admin or the
+		// current approver reassigns a work item; the write rules decide
+		// (D75-12, D75-13).
+		api := s.APIEnabled || s.ManageUsers || s.ViewAllData
+		return ObjectAccess{Read: api, Edit: api && metadata.IsApprovalWorkitem(object), ViewAll: s.ViewAllData}
 	}
 	read := (everyone && s.APIEnabled) || s.ManageUsers || s.ViewAllData
 	return ObjectAccess{Read: read, ViewAll: s.ViewAllData}

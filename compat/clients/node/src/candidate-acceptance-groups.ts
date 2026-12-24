@@ -5,18 +5,22 @@ import {
   type Scope,
   type GroupID,
 } from "./candidate-acceptance-ids.ts";
-import { isPlatformGate } from "./candidate-acceptance-platform.ts";
+import {
+  goGates,
+  isGoGate,
+  type GoGate,
+} from "./candidate-acceptance-go-shards.ts";
 export { groupIDs, type GroupID } from "./candidate-acceptance-ids.ts";
 export const acceptanceGroups: Record<GroupID, readonly GateID[]> = {
-  database: ["database"],
-  "platform-1": ["platform-1"],
-  "platform-2": ["platform-2"],
-  "platform-3": ["platform-3"],
-  "platform-4": ["platform-4"],
+  ...(Object.fromEntries(goGates.map((g) => [g, [g]])) as Record<
+    GoGate,
+    GateID[]
+  >),
   lab: ["lab"],
   web: ["web", "preview"],
   clients: ["jsforce", "python", "cli"],
   api: ["oauth", "schema", "restart"],
+  data: ["data"],
   browser: ["connected-browser"],
 };
 export function groupOf(gate: GateID): GroupID | null {
@@ -51,7 +55,8 @@ export function includesGate(
 }
 export function needsServer(group?: GroupID): boolean {
   return (
-    group === undefined || ["web", "clients", "api", "browser"].includes(group)
+    group === undefined ||
+    ["web", "clients", "api", "data", "browser"].includes(group)
   );
 }
 
@@ -61,7 +66,5 @@ export const scopeGates = (s: Scope, group?: GroupID) =>
     : s === "full"
       ? gateIDs
       : gateIDs.filter(
-          (id) =>
-            !["database", "lab", "web", "preview"].includes(id) &&
-            !isPlatformGate(id),
+          (id) => !["lab", "web", "preview"].includes(id) && !isGoGate(id),
         );

@@ -1,3 +1,7 @@
+import {
+  approvalSource,
+  candidateApprovalOperation,
+} from "./candidate-openapi-approvals.ts";
 import { candidateAnalyticsSource } from "./candidate-openapi-reports.ts";
 import { candidateListViewSource } from "./candidate-openapi-listviews.ts";
 import { filePolicy } from "./candidate-openapi-files.ts";
@@ -7,8 +11,13 @@ import { lifecyclePolicy } from "./candidate-openapi-lifecycle.ts";
 import { candidateValidationRuleSource } from "./candidate-openapi-validation-rules.ts";
 import { candidateRollupSource } from "./candidate-openapi-rollups.ts";
 import { candidateDefaultValueSource } from "./candidate-openapi-default-values.ts";
+import {
+  deliverabilitySource,
+  isDeliverabilityOperation,
+} from "./candidate-openapi-email-deliverability.ts";
 import { candidateFlowSource } from "./candidate-openapi-flows.ts";
 import { candidateAssignmentRuleSource } from "./candidate-openapi-assignment-rules.ts";
+import { candidateTerritorySource } from "./candidate-openapi-territories.ts";
 import { candidateWorkflowRuleSource } from "./candidate-openapi-workflow-rules.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
@@ -20,6 +29,14 @@ export const sessionOperations = [
     "get",
     "candidateSessionCallback",
     ["302"],
+    [],
+  ],
+  // A sign-in provider sends the person back here (Plan 124).
+  [
+    "/services/authcallback/{name}",
+    "get",
+    "candidateSignInCallback",
+    ["200", "302"],
     [],
   ],
   [
@@ -164,11 +181,16 @@ export function operationPolicy(
     candidateDefaultValueSource(path, id) ||
     candidateFlowSource(path, id) ||
     candidateAssignmentRuleSource(path, id) ||
+    candidateTerritorySource(path, id) ||
     candidateWorkflowRuleSource(path, id) ||
     (path === leadConvertOperation[0] && id === leadConvertOperation[2]) ||
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])
   ) {
     if (source !== "candidate") throw 0;
+  } else if (isDeliverabilityOperation(path, id)) {
+    if (source !== deliverabilitySource) throw 0;
+  } else if (candidateApprovalOperation(path, id)) {
+    if (source !== approvalSource) throw 0;
   } else if (path.startsWith("/services/data/v65.0/actions/custom")) {
     if (source !== "docs/compat/plan-67-flow-runtime.md") throw 0;
   } else if (

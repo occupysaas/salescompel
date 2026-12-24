@@ -57,7 +57,7 @@ func TestSharingSize(t *testing.T) {
 		`WITH RECURSIVE tree(n,parent,depth) AS (SELECT 1,NULL::int,1 UNION ALL SELECT t.n*3+k-1,t.n,t.depth+1 FROM tree t, generate_series(0,2) k WHERE t.depth<6)
 		 INSERT INTO sc_setup.user_roles(id,tenant_id,name,developer_name,parent_role_id)
 		 SELECT '00E'||lpad(to_hex(n),12,'0')||'AAA',$1,'R'||n,'R'||n,CASE WHEN parent IS NULL THEN NULL ELSE '00E'||lpad(to_hex(parent),12,'0')||'AAA' END FROM tree ORDER BY depth`,
-		`INSERT INTO sc_setup.groups(id,tenant_id,name,type,related_id)
+		`INSERT INTO sc_setup.groups(id,tenant_id,name,type,role_id)
 		 SELECT '00G'||lpad(to_hex(row_number() OVER ()),12,'0')||'AAA',$1,r.name,k.type,r.id FROM sc_setup.user_roles r, (VALUES('Role'),('RoleAndSubordinates'),('RoleAndSubordinatesInternal')) k(type) WHERE r.tenant_id=$1`,
 		`INSERT INTO public.users(id,tenant_id,username,username_canonical,password_hash,role)
 		 SELECT '005'||lpad(to_hex(g),12,'0')||'AAA',$1,'size'||g||'@'||$1||'.example.com','size'||g||'@'||$1||'.example.com','x','restricted' FROM generate_series(1,1000) g`,

@@ -49,7 +49,7 @@ func (o Options) refuseAuth(w http.ResponseWriter, r *http.Request, requestPath 
 	}
 	o.announceThrottle(w, "auth", retryAfter)
 	switch {
-	case requestPath == "/services/oauth2/authorize", requestPath == sessionRequestPath: // a person's browser
+	case requestPath == "/services/oauth2/authorize", requestPath == sessionRequestPath, strings.HasPrefix(requestPath, AuthCallbackPath): // a person's browser
 		renderOAuthPage(w, r, http.StatusTooManyRequests, "", "", "", "oauth.throttled")
 	case strings.HasPrefix(requestPath, sessionPath+"/"):
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": throttledOAuthError.Code})

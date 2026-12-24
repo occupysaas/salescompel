@@ -59,6 +59,8 @@ func BlobQueryField(object string) (Field, bool) {
 // against the catalog (resolvePolymorphic), so custom objects join it.
 var polymorphicFields = map[string]bool{
 	"Attachment.ParentId":                   false,
+	"ProcessInstance.TargetObjectId":        false,
+	"ProcessInstanceHistory.TargetObjectId": false,
 	"ContentDocumentLink.LinkedEntityId":    true,
 	"ContentVersion.FirstPublishLocationId": true,
 }

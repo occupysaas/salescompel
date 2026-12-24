@@ -17,7 +17,7 @@ func readyDry(context.Context) (dryrun.Report, error) {
 	return dryrun.Report{Verdict: "ready", Items: []dryrun.Item{}}, nil
 }
 
-func noDeploy(context.Context, []byte) error { return nil }
+func noDeploy(context.Context, []byte) ([]LeftOut, error) { return nil, nil }
 
 // runLoader is a loader over in that runs the whole driver, writing its
 // reports to a new folder.
@@ -64,7 +64,7 @@ func TestPhasesResumeFromRecorded(t *testing.T) {
 			t.Fatal("dry run ran again")
 			return dryrun.Report{}, nil
 		},
-		func(context.Context, []byte) error { t.Fatal("metadata deployed again"); return nil })
+		func(context.Context, []byte) ([]LeftOut, error) { t.Fatal("metadata deployed again"); return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestMetadataPhaseDeploys(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []byte
-	deploy := func(_ context.Context, b []byte) error { got = b; return nil }
+	deploy := func(_ context.Context, b []byte) ([]LeftOut, error) { got = b; return nil, nil }
 	if _, err := tt.runLoader(in, Options{Metadata: zip}).Run(tt.ctx, readyDry, deploy); err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +183,7 @@ func TestMetadataPhaseDeploys(t *testing.T) {
 	}
 	tt = newTestTenant(t)
 	fail := errors.New("deploy failed")
-	res, err := tt.runLoader(in, Options{Metadata: zip}).Run(tt.ctx, readyDry, func(context.Context, []byte) error { return fail })
+	res, err := tt.runLoader(in, Options{Metadata: zip}).Run(tt.ctx, readyDry, func(context.Context, []byte) ([]LeftOut, error) { return nil, fail })
 	if !errors.Is(err, fail) || res.Exit != 1 {
 		t.Fatalf("failed deploy: exit %d err %v", res.Exit, err)
 	}
@@ -245,7 +245,7 @@ func TestNoOutboxWrites(t *testing.T) {
 func TestLockBeforeDryRun(t *testing.T) {
 	tt := newTestTenant(t)
 	in, _ := writeCSVs(t, map[string]string{"Account.csv": "Id,Name\n" + sfID("001000000000Lk1") + ",Acme\n"})
-	unlock, err := lockTenant(tt.ctx, tt.pool, tt.tenant)
+	unlock, err := LockTenant(tt.ctx, tt.pool, tt.tenant)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestLockBeforeDryRun(t *testing.T) {
 	if n := tt.count("SELECT count(*) FROM sc_load.runs WHERE tenant_id=$1"); n != 0 {
 		t.Fatalf("%d runs after a refused dry run", n)
 	}
-	unlock, err = lockTenant(tt.ctx, tt.pool, tt.tenant)
+	unlock, err = LockTenant(tt.ctx, tt.pool, tt.tenant)
 	if err != nil {
 		t.Fatalf("lock kept after a refused dry run: %v", err)
 	}

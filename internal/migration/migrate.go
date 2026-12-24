@@ -297,6 +297,38 @@ func manifest() []change {
 	}
 	sum42 := sha256.Sum256(sql42)
 	m = append(m, change{Entry{42, "process items", hex.EncodeToString(sum42[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql42)); return err }})
+	sql43, err := sources.ReadFile("migrations/0043_person_accounts.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum43 := sha256.Sum256(sql43)
+	m = append(m, change{Entry{43, "person accounts", hex.EncodeToString(sum43[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql43)); return err }})
+	sql44, err := sources.ReadFile("migrations/0044_approval_processes.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum44 := sha256.Sum256(sql44)
+	m = append(m, change{Entry{44, "approval processes", hex.EncodeToString(sum44[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql44)); return err }})
+	sql45, err := sources.ReadFile("migrations/0045_load_written_at.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum45 := sha256.Sum256(sql45)
+	m = append(m, change{Entry{45, "load written at", hex.EncodeToString(sum45[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql45)); return err }})
+	sql46, err := sources.ReadFile("migrations/0046_email_deliverability.sql")
+	if err != nil {
+		panic(err)
+	}
+	sum46 := sha256.Sum256(sql46)
+	m = append(m, change{Entry{46, "email deliverability", hex.EncodeToString(sum46[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql46)); return err }})
+	m = append(m, sqlChange(47, "forecasting", "0047_forecasting.sql"))
+	m = append(m, sqlChange(48, "territories", "0048_territories.sql"))
+	m = append(m, sqlChange(49, "queued single email", "0049_queued_single_email.sql"))
+	m = append(m, sqlChange(50, "query indexes", "0050_query_indexes.sql"))
+	m = append(m, sqlChange(51, "rehearsal tenants", "0051_rehearsal_tenants.sql"))
+	m = append(m, sqlChange(52, "federation identifier", "0052_federation_identifier.sql"))
+	m = append(m, sqlChange(53, "auth providers", "0053_auth_providers.sql"))
+	m = append(m, sqlChange(54, "person opt-out not null", "0054_person_opt_out_not_null.sql"))
 	return m
 
 }
@@ -446,6 +478,19 @@ func up(ctx context.Context, pool *pgxpool.Pool, changes []change) error {
 		}
 	}
 	return nil
+}
+
+// sqlChange is migration version, which runs migrations/file as it is.
+func sqlChange(version int64, name, file string) change {
+	sql, err := sources.ReadFile("migrations/" + file)
+	if err != nil {
+		panic(err)
+	}
+	sum := sha256.Sum256(sql)
+	return change{Entry{version, name, hex.EncodeToString(sum[:]), false}, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, string(sql))
+		return err
+	}}
 }
 
 // Quote permits generated identifiers only; user values are always parameters.

@@ -15,7 +15,7 @@ import {
   masterObjectXml,
   rollupSteps,
 } from "../src/candidate-rollup-steps.ts";
-import { laterOauthSteps } from "../src/candidate-acceptance-oauth-steps.ts";
+import { metadataFlowSteps } from "../src/candidate-acceptance-oauth-steps.ts";
 import { requiredCoverage } from "../src/candidate-acceptance-contract.ts";
 
 const count = (text: string, part: string) => text.split(part).length - 1;
@@ -30,8 +30,8 @@ const listed = (status = "ready") => ({
 
 test("rollup-summary/calculated is required oauth coverage after the validation rules", () => {
   assert.deepEqual(rollupSteps, ["rollup-summary/calculated"]);
-  const at = laterOauthSteps.indexOf("rollup-summary/calculated");
-  assert.equal(laterOauthSteps[at - 1], "validation-rules/enforced");
+  const at = metadataFlowSteps.indexOf("rollup-summary/calculated");
+  assert.equal(metadataFlowSteps[at - 1], "validation-rules/enforced");
   assert.ok(requiredCoverage.oauth.includes("rollup-summary/calculated"));
   assert.deepEqual(ROLLUP_MEMBERS, [
     `${MASTER}.Line_Count__c`,

@@ -44,7 +44,7 @@ func Describe(p Principal, object string) (Object, error) {
 		return Object{}, invalid("INVALID_TYPE", "Unsupported object")
 	}
 	access := p.Perms.Object(d.Name)
-	setup := metadata.IsSetupObject(d.Name) && !metadata.IsShareObject(d.Name)
+	setup := metadata.IsSetupObject(d.Name) && !metadata.IsShareObject(d.Name) && !metadata.IsForecastAdjustment(d.Name)
 	if setup {
 		access.Create, access.Edit, access.Delete = setupWriteAllowed(p), setupWriteAllowed(p), setupWriteAllowed(p)
 	}

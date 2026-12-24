@@ -41,6 +41,14 @@ Likely to touch:
 
 - Whether Apex runs in-process or in a separate worker process.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Lower every cap through a setting, so a test reaches it in milliseconds.
+- Tests that really exhaust memory or CPU depend on the machine. Run them only with `TIMING_TESTS=1` on a dedicated server.
+- If the design uses processes, reuse one started process for the cases that don't kill it.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

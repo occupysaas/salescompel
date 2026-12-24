@@ -4,6 +4,11 @@ Observed on 2026-12-12 at `2908480`. Paths below are repository-relative.
 Runner filenames in the evidence column are under `compat/clients/node/src/`.
 The [design](../superpowers/specs/2026-12-12-plan-49-release-pipeline-design.md) defines the proposed selection policy.
 
+Update, 2026-12-22: the groups `database` and `platform-*` in D49-01, D49-02
+and the tables below became the balanced groups `go-1` to `go-N`, and `api`
+became `api` and `data`
+([design](../superpowers/specs/2026-12-22-ci-balanced-shards-design.md)).
+
 ## Decisions
 
 | ID | Subject | Observation and evidence |

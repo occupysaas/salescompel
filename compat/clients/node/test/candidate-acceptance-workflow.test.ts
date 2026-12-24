@@ -17,6 +17,7 @@ interface Step {
   if?: string;
   env?: Record<string, string>;
   with?: Record<string, unknown>;
+  "continue-on-error"?: boolean;
 }
 interface Job {
   needs?: string | string[];
@@ -24,6 +25,7 @@ interface Job {
   outputs?: Record<string, string>;
   strategy?: { "fail-fast": boolean; matrix: Record<string, string> };
   "timeout-minutes"?: number | string;
+  env?: Record<string, string>;
   services?: { postgres: { image: string } };
   steps: Step[];
   // A job that calls a reusable workflow has uses and with instead of steps.
@@ -88,7 +90,11 @@ test("platform matrix comes from the select job", () => {
   });
   assert.equal(
     acceptance["timeout-minutes"],
-    "${{ (matrix.group == 'database' || startsWith(matrix.group, 'platform-')) && 130 || 45 }}",
+    "${{ startsWith(matrix.group, 'go-') && 130 || 45 }}",
+  );
+  assert.equal(
+    acceptance.env?.SC_GO_SHARDS,
+    "${{ fromJSON(needs.select.outputs.selection).GoShards || '' }}",
   );
   assert.equal(acceptance.services?.postgres.image, "postgres:17");
   const run = acceptance.steps.find((step) => step.run?.includes("--group"))!;
@@ -104,11 +110,45 @@ test("platform matrix comes from the select job", () => {
   assert.equal(upload.with?.name, "acceptance-${{ matrix.group }}");
   assert.equal(
     upload.with?.path,
-    "${{ runner.temp }}/acceptance-${{ matrix.group }}.json",
+    "${{ runner.temp }}/acceptance-${{ matrix.group }}.json\n${{ runner.temp }}/go-times-acceptance-${{ matrix.group }}.json\n",
   );
   const gate = platform.jobs.gate;
   assert.equal(gate.if, "always()");
   assert.deepEqual(gate.needs, ["select", "core", "acceptance"]);
+});
+
+test("both suites install Chromium through the script, and only pull requests cache it", () => {
+  for (const [name, workflow] of [
+    ["platform", platform],
+    ["full", full],
+  ] as const) {
+    const steps = workflow.jobs.acceptance.steps;
+    const at = steps.findIndex(
+      (s) => s.run === "scripts/ci-install-chromium.sh",
+    );
+    assert.ok(at > 0, name);
+    const cache = steps.filter((s) => usesAction(s, "actions/cache"));
+    if (name === "full") {
+      assert.deepEqual(cache, []);
+      continue;
+    }
+    assert.equal(cache.length, 1);
+    assert.match(cache[0].uses!, /^actions\/cache@[a-f0-9]{40}$/);
+    assert.equal(cache[0].with?.path, "~/.cache/ms-playwright");
+    assert.match(
+      String(cache[0].with?.key),
+      /hashFiles\('web\/package-lock\.json'\)/,
+    );
+    assert.ok(steps.indexOf(cache[0]) < at);
+  }
+});
+
+test("the full suite's summary step cannot fail the run", () => {
+  const step = full.jobs.combine.steps.find((s) =>
+    s.run?.includes("candidate-acceptance-summary.ts"),
+  )!;
+  assert.equal(step["continue-on-error"], true);
+  assert.equal(step.if, "always()");
 });
 
 test("workflow run strings reject all GitHub expression interpolation", () => {
@@ -310,7 +350,7 @@ test("every acceptance group retains the platform tool and dependency setup", ()
     "go mod download",
     "npm ci --prefix compat/clients/node --ignore-scripts",
     "npm ci --prefix web --ignore-scripts",
-    "playwright install --with-deps chromium",
+    "scripts/ci-install-chromium.sh",
     "python -m venv compat/clients/python/.venv",
     ".venv/bin/pip install -r compat/clients/python/requirements.lock",
   ]) {

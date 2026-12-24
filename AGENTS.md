@@ -86,6 +86,13 @@ the shared checks, including the Go tests in `ci/core-tests.txt`. The
 Add the `full-ci` label for risky changes to select all groups. A manual
 dispatch also selects all groups unless you choose a single group.
 
+The Go tests run in the groups `go-1` to `go-N`, balanced by the times in
+`ci/go-test-times.json`. A new test needs no entry. When the groups drift
+apart, or the suite has grown enough to need another group, rewrite the file
+from a green run of all groups with
+`scripts/ci-refresh-test-times.sh <run-id>` and commit it. A full run's
+summary lists the time of each group.
+
 Tier 2 runs the full suite nightly at 07:17 UTC when `main` has moved
 since the last completed full run. You can also dispatch it from Actions.
 Every release requires a full pass on its commit. The release workflow can
@@ -156,6 +163,27 @@ a measurement. Performance belongs on dedicated servers.
 - Waits for something to happen use a generous deadline (seconds, not
   milliseconds) that only a hang would reach.
 - A check that a slow machine can only make pass, never fail, is fine.
+
+## Keeping tests fast
+
+The suite grows with every plan. These are habits, not limits: never drop a
+test or a case to save time.
+
+- Test logic without a database when the behavior doesn't need one, with
+  `t.Parallel()`. Such a test takes milliseconds, and one that sends requests
+  to a database takes seconds under the race detector.
+- When a database is needed, write related cases as subtests on one tenant and
+  send few requests. Most of the time goes on the requests, not the tenant.
+- To test paging, batches and limits, lower the limit through a seam instead
+  of creating thousands of records.
+- Pass in a clock, and wait on a notification. Don't sleep or wait for a real
+  timeout, schedule or retry.
+- Put new behavior and its tests in its own package. Keep `internal/platform`
+  for its HTTP and store surface, because most changes rerun its tests.
+- Cover a client journey once in acceptance, and its variations in Go. A new
+  kind of client, or a slow set of journeys, gets its own acceptance group.
+
+A roadmap brief's "Keeping tests fast" section applies these to its plan.
 
 ## Other rules
 

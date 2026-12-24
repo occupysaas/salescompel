@@ -4,6 +4,53 @@ These rules apply to everything in `web/src`. Follow them in new work. When
 you find a screen that drifts from them, bring it into line (see "Current
 state" at the end).
 
+## Navigation
+
+- The sidebar has a tile for each area: Home, Sales, Service, Marketing and
+  Settings. A tile shows its area's menu below the tiles and leaves the page
+  alone. Home is a page and has no menu.
+- Opening a page selects its area. A page in several menus keeps the area in
+  use, also after a reload.
+- The selected tile and the current entry are green (`--p-selected`,
+  `--p-selected-text` and `--p-selected-rule`, with a shade per theme). Red
+  is for links and buttons.
+- A menu holds only pages that exist and that the person can open.
+- Use an arrow pointing into a vertical bar to hide the desktop sidebar. Its
+  tile is right of Home, a quarter as wide.
+  Mirror it in right-to-left layouts. Remember sidebar visibility separately
+  and move focus to the control that reverses the action.
+- On narrow screens, close the drawer on navigation or Escape. Escape
+  returns focus to the menu button.
+
+## Header
+
+- From the start: the logo, the area selected in the sidebar, search in the
+  middle, the documentation link, the language menu (a globe) and the user menu (a person). The
+  user menu names the user and holds the theme and Sign out.
+- A menu opens with its current choice focused. Arrow keys, Home and End move
+  in it; Escape closes it and returns focus to its button.
+- On narrow screens the area's name is hidden, and the documentation link is
+  in the drawer.
+
+## Search
+
+- The drop-down attached to the search box limits the search to one type of
+  record. It starts at All and lists what the person can search.
+- The results page keeps the type in its address, so links and reloads work.
+
+## Record IDs and autocomplete
+
+- When a person needs to supply a record ID, offer autocomplete by name
+  wherever permitted. Apply this to filters as well as forms. Show names
+  alongside IDs so people can distinguish records with the same name.
+  Submit the chosen ID and keep direct ID entry available.
+- Reuse the record lookup controls in `FieldInput.vue`. Resolve the target
+  from field metadata. For multiple targets, let the person choose the
+  object type. Respect permissions and any constraints such as price book.
+- Keep the field labeled and keyboard accessible. Show loading progress
+  and clear stale suggestions when the target changes. If suggestions
+  cannot load, keep the entered ID intact.
+
 ## Modals
 
 ### What opens in a modal

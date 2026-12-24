@@ -46,6 +46,16 @@ func DropOnQuit() Option { return func(s *Sink) { s.dropQuit = true } }
 // RejectAll makes every RCPT fail with the given SMTP code.
 func RejectAll(code int) Option { return func(s *Sink) { s.reject = code } }
 
+// ReplyToMessage answers the end of a message with code and drops it.
+func ReplyToMessage(code int) Option { return func(s *Sink) { s.endCode = code } }
+
+// DropAfterMessage accepts a message and closes the connection without the
+// reply.
+func DropAfterMessage() Option { return func(s *Sink) { s.dropEnd = true } }
+
+// DropInMessage closes the connection when the message should begin.
+func DropInMessage() Option { return func(s *Sink) { s.dropData = true } }
+
 // Sink is a minimal SMTP server.
 type Sink struct {
 	ln                 net.Listener
@@ -54,6 +64,8 @@ type Sink struct {
 	authUser, authPass string
 	dropQuit           bool
 	reject             int
+	endCode            int
+	dropEnd, dropData  bool
 	cert               tls.Certificate
 	pool               *x509.CertPool
 	mu                 sync.Mutex
@@ -69,7 +81,7 @@ func Start(t testing.TB, opts ...Option) *Sink {
 		o(s)
 	}
 	if s.useTLS || s.implicitTLS {
-		s.cert, s.pool = testCert(t)
+		s.cert, s.pool = Cert(t)
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -140,7 +152,8 @@ func (s *Sink) auth(line string) bool {
 	return s.authUser != "" && user == s.authUser && pass == s.authPass
 }
 
-func testCert(t testing.TB) (tls.Certificate, *x509.CertPool) {
+// Cert is a certificate for 127.0.0.1 and the pool that trusts it.
+func Cert(t testing.TB) (tls.Certificate, *x509.CertPool) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -221,15 +234,26 @@ func (s *Sink) serve(conn net.Conn) {
 			say("250 OK")
 		case verb == "DATA":
 			say("354 End data with <CR><LF>.<CR><LF>")
+			if s.dropData {
+				return
+			}
 			data, err := tp.ReadDotBytes()
 			if err != nil {
 				return
+			}
+			if s.endCode != 0 {
+				say("%d not taken", s.endCode)
+				cur = Received{}
+				continue
 			}
 			cur.Data = data
 			s.mu.Lock()
 			s.msgs = append(s.msgs, cur)
 			s.mu.Unlock()
 			cur = Received{}
+			if s.dropEnd {
+				return
+			}
 			say("250 OK queued")
 		case verb == "RSET":
 			cur = Received{}

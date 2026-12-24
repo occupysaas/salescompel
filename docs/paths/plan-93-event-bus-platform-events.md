@@ -48,6 +48,14 @@ Likely to touch:
 - Where events are stored (Postgres or a separate store) and how long.
 - How replay ids are formed.
 
+## Keeping tests fast
+
+See [AGENTS.md](../../AGENTS.md#keeping-tests-fast). For this plan:
+
+- Pass a clock to the event store, so retention and expiry need no waiting.
+- Subscribers in tests wait on a notification with a generous deadline, not a sleep.
+- Test publish behavior once per write path as subtests on one tenant.
+
 ## How to start
 
 1. Claim the issue (see [Claiming](README.md#claiming)).

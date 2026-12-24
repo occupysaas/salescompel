@@ -132,7 +132,7 @@ func TestCatalogUpgradeV1(t *testing.T) {
 	json.Unmarshal([]byte(before), &a)
 	json.Unmarshal([]byte(snapshot(t, c)), &b)
 	// Columns added by later migrations are expected; compare the original data.
-	for _, table := range []string{"accounts", "contacts"} {
+	for _, table := range []string{"accounts", "contacts", "tenants"} {
 		original := a[table].([]any)[0].(map[string]any)
 		for _, row := range b[table].([]any) {
 			for k := range row.(map[string]any) {
