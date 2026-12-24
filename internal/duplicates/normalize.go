@@ -1,6 +1,7 @@
 package duplicates
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -45,6 +46,34 @@ func lastName(s string) string {
 	return strings.Join(ws, "")
 }
 
+// phoneTails are what may follow a number: an extension, or a note such as
+// "cell" or "(mobile)". A note is set off by a space or punctuation, so the
+// letters of a number such as 1-800-GO-FEDEX stay.
+var phoneTails = []*regexp.Regexp{
+	regexp.MustCompile(`#.*$`),
+	regexp.MustCompile(`[\s,;]*(extension|ext\.?|x)\s*\d+\s*$`),
+	regexp.MustCompile(`(\s+|\s*[,;(\[])\s*\p{L}.*$`),
+}
+
+// leadingNumber cuts what follows a whole number: at least seven digits.
+func leadingNumber(s string) string {
+	for _, tail := range phoneTails {
+		for _, at := range tail.FindAllStringIndex(s, -1) {
+			digits := 0
+			for _, r := range s[:at[0]] {
+				if unicode.IsDigit(r) {
+					digits++
+				}
+			}
+			if digits >= 7 {
+				s = s[:at[0]]
+				break
+			}
+		}
+	}
+	return s
+}
+
 var keypad = strings.NewReplacer(
 	"a", "2", "b", "2", "c", "2", "d", "3", "e", "3", "f", "3", "g", "4", "h", "4", "i", "4",
 	"j", "5", "k", "5", "l", "5", "m", "6", "n", "6", "o", "6", "p", "7", "q", "7", "r", "7", "s", "7",
@@ -52,14 +81,10 @@ var keypad = strings.NewReplacer(
 )
 
 // phoneParts splits a phone number into its international code, area code,
-// next three digits and last four digits. An extension is ignored.
+// next three digits and last four digits. An extension and a note after the
+// number are ignored.
 func phoneParts(s string) (parts [4]string) {
-	s = strings.ToLower(s)
-	for _, mark := range []string{"ext", "x"} {
-		if at := strings.LastIndex(s, mark); at > 6 {
-			s = s[:at]
-		}
-	}
+	s = leadingNumber(strings.ToLower(s))
 	digits := strings.Map(func(r rune) rune {
 		if unicode.IsDigit(r) {
 			return r

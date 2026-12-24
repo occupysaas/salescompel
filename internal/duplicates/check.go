@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -96,8 +97,9 @@ type Env struct {
 }
 
 const (
-	candidateLimit = 200 // candidates read for one matching rule
-	matchLimit     = 100 // duplicates reported for one matching rule
+	candidatePage  = 200   // candidates read by one query
+	candidateLimit = 10000 // candidates compared for one group of a matching rule
+	matchLimit     = 100   // duplicates reported for one matching rule
 )
 
 // Check runs the duplicate rules of object for a create or an update. It
@@ -198,15 +200,9 @@ func (s *Set) find(ctx context.Context, env Env, rule DuplicateRule, link RuleMa
 		return nil, nil // an edit runs a rule only when it changes one of its fields
 	}
 	matching.Items = items
-	where := candidates(target, matching, in.values)
-	if where == "" {
+	groups := candidates(target, matching, in.values)
+	if len(groups) == 0 {
 		return nil, nil
-	}
-	if strings.EqualFold(target.Name, "Lead") {
-		where = "(" + where + ") AND IsConverted = false"
-	}
-	if same && id != "" {
-		where = "(" + where + ") AND Id != '" + quote(id) + "'"
 	}
 	fields := []string{"Id"}
 	add := func(name string) {
@@ -222,38 +218,68 @@ func (s *Set) find(ctx context.Context, env Env, rule DuplicateRule, link RuleMa
 	for _, item := range matching.Items {
 		add(item.Field)
 	}
-	records, err := env.Query(ctx, system, fmt.Sprintf("SELECT %s FROM %s WHERE %s LIMIT %d", strings.Join(fields, ", "), target.Name, where, candidateLimit))
-	if err != nil {
-		var api *contract.APIError
-		if !system && errors.As(err, &api) && slices.Contains(accessCodes, api.Code) {
-			// A user who can't read the object or a field of the matching
-			// rule gets no duplicates from it, as documented.
-			return nil, nil
-		}
-		return nil, err
-	}
+	search := "SELECT " + strings.Join(fields, ", ") + " FROM " + target.Name + " WHERE "
+	seen := map[string]bool{}
 	var out []MatchRecord
-	for _, record := range records {
-		existing := make([]string, len(matching.Items))
-		for i, item := range matching.Items {
-			existing[i] = str(lookup(record, item.Field))
+	for _, where := range groups {
+		if strings.EqualFold(target.Name, "Lead") {
+			where = "(" + where + ") AND IsConverted = false"
 		}
-		diffs, confidence, ok := matching.match(in.values, existing)
-		if !ok {
-			continue
+		if same && id != "" {
+			where = "(" + where + ") AND Id != '" + quote(id) + "'"
 		}
-		view := map[string]any{"attributes": record["attributes"], "Id": record["Id"]}
-		if system {
-			// A search without sharing names the record and nothing else:
-			// no field values and no field-by-field comparison of a record
-			// the saving user may not be able to read.
-			diffs = []FieldDiff{}
-		} else if opts.IncludeRecordDetails {
-			view = record
-		}
-		out = append(out, MatchRecord{AdditionalInformation: []any{}, FieldDiffs: diffs, MatchConfidence: confidence, Record: view})
-		if len(out) == matchLimit {
-			break
+		after := ""
+		for read := 0; ; {
+			page := where
+			if after != "" {
+				page = "(" + where + ") AND Id > '" + quote(after) + "'"
+			}
+			records, err := env.Query(ctx, system, fmt.Sprintf("%s%s ORDER BY Id LIMIT %d", search, page, candidatePage))
+			if err != nil {
+				var api *contract.APIError
+				if !system && errors.As(err, &api) && slices.Contains(accessCodes, api.Code) {
+					// A user who can't read the object or a field of the matching
+					// rule gets no duplicates from it, as documented.
+					return nil, nil
+				}
+				return nil, err
+			}
+			for _, record := range records {
+				after, _ = record["Id"].(string)
+				if seen[after] {
+					continue
+				}
+				seen[after] = true
+				existing := make([]string, len(matching.Items))
+				for i, item := range matching.Items {
+					existing[i] = canonical(env.Catalog, target, item.Field, str(lookup(record, item.Field)))
+				}
+				diffs, confidence, ok := matching.match(in.values, existing)
+				if !ok {
+					continue
+				}
+				view := map[string]any{"attributes": record["attributes"], "Id": record["Id"]}
+				if system {
+					// A search without sharing names the record and nothing else:
+					// no field values and no field-by-field comparison of a record
+					// the saving user may not be able to read.
+					diffs = []FieldDiff{}
+				} else if opts.IncludeRecordDetails {
+					view = record
+				}
+				out = append(out, MatchRecord{AdditionalInformation: []any{}, FieldDiffs: diffs, MatchConfidence: confidence, Record: view})
+				if len(out) == matchLimit {
+					return out, nil
+				}
+			}
+			read += len(records)
+			if len(records) < candidatePage || after == "" {
+				break
+			}
+			if read >= candidateLimit {
+				slog.WarnContext(ctx, "duplicate search stopped at its candidate limit", "object", target.Name, "rule", matching.Name, "compared", read)
+				break
+			}
 		}
 	}
 	return out, nil
@@ -371,8 +397,9 @@ type input struct {
 func (in *input) value(field string) (string, bool, error) {
 	relation, rest, path := strings.Cut(field, ".")
 	if !path {
-		v := str(in.row.New(field))
-		return strings.TrimSpace(v), v != str(in.row.Old(field)), nil
+		of := func(v any) string { return canonical(in.env.Catalog, in.source, field, str(v)) }
+		v := of(in.row.New(field))
+		return v, v != of(in.row.Old(field)), nil
 	}
 	for _, f := range in.source.Fields {
 		if f.RelationshipName == nil || !strings.EqualFold(*f.RelationshipName, relation) || len(f.ReferenceTo) != 1 {
@@ -391,7 +418,7 @@ func (in *input) value(field string) (string, bool, error) {
 		if err != nil || len(records) == 0 {
 			return "", moved, err
 		}
-		return strings.TrimSpace(str(lookup(records[0], rest))), moved, nil
+		return canonical(in.env.Catalog, in.source, field, str(lookup(records[0], rest))), moved, nil
 	}
 	return "", false, nil
 }

@@ -99,18 +99,18 @@ func TestCandidates(t *testing.T) {
 	account.Fields = append(account.Fields, metadata.Field{Name: "BillingStreet", Type: "textarea"})
 	standard := StandardMatchingRules()[0]
 	// Name, BillingStreet, BillingCity, BillingState, BillingPostalCode, Phone, Website
-	got := candidates(account, standard, []string{"O'Brien & Sons Ltd", "", "San Francisco", "", "94105-5188", "", ""})
+	got := strings.Join(candidates(account, standard, []string{"O'Brien & Sons Ltd", "", "San Francisco", "", "94105-5188", "", ""}), " OR ")
 	if want := `((Name LIKE '%o%' OR Name LIKE '%obs%') AND (BillingPostalCode LIKE '941%'))`; got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
-	if got = candidates(account, standard, []string{"", "", "", "", "", "", ""}); got != "" {
+	if got = strings.Join(candidates(account, standard, []string{"", "", "", "", "", "", ""}), " OR "); got != "" {
 		t.Fatal(got)
 	}
 	custom := MatchingRule{Object: "Account", Name: "C", Items: []Item{{Field: "Name", Method: Exact}, {Field: "Phone", Method: Exact, MatchBlanks: true}, {Field: "Website", Method: LastName}}, Logic: "(1 AND 2) OR 3"}
 	if err := custom.compile(); err != nil {
 		t.Fatal(err)
 	}
-	got = candidates(account, custom, []string{`50%_off\ 'x'`, "", "Smith"})
+	got = strings.Join(candidates(account, custom, []string{`50%_off\ 'x'`, "", "Smith"}), " OR ")
 	if want := `(Name = '50%_off\\ \'x\'' AND Phone = null) OR ((Website LIKE 's%'))`; got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
