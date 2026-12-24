@@ -8,9 +8,11 @@ import { startZeroauthy, type Person, type Zeroauthy } from './helpers/zeroauthy
 // knows the client secret and trusts the run's certificate from its start.
 const text = messagesFor('en_US');
 const run = process.env.CANDIDATE_RUN_ID!;
-const known: Person = { email: `Known-${run}@example.test`, password: 'P124!' + randomBytes(18).toString('hex'), verified: true };
-const stranger: Person = { ...known, email: `stranger-${run}@example.test` };
-const unverified: Person = { ...known, email: `unverified-${run}@example.test`, verified: false };
+// Playwright loads this file again after a failure, when the first addresses are taken.
+const people = `${run}-${randomBytes(3).toString('hex')}`;
+const known: Person = { email: `Known-${people}@example.test`, password: 'P124!' + randomBytes(18).toString('hex'), verified: true };
+const stranger: Person = { ...known, email: `stranger-${people}@example.test` };
+const unverified: Person = { ...known, email: `unverified-${people}@example.test`, verified: false };
 let provider: Zeroauthy | undefined;
 
 test.beforeAll(async ({ users }) => {
