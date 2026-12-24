@@ -85,13 +85,16 @@ code's.
 | Describe type | `dataType` |
 |---|---|
 | `address` | `Address` |
+| `base64` | `Base64` |
 | `boolean` | `Boolean` |
+| `combobox` | `ComboBox` |
 | `currency` | `Currency` |
 | `date` | `Date` |
 | `datetime` | `DateTime` |
 | `double` | `Double` |
 | `email` | `Email` |
 | `encryptedstring` | `EncryptedString` |
+| `id` | `Id` |
 | `int` | `Int` |
 | `location` | `Location` |
 | `multipicklist` | `MultiPicklist` |
@@ -103,6 +106,8 @@ code's.
 | `textarea` | `TextArea` |
 | `time` | `Time` |
 | `url` | `Url` |
+
+Added in Task 4, `assumed`: `id`, `combobox`, `base64`. REF, as read on 2026-12-23, names neither `ComboBox` nor `Base64`.
 
 ## Release notes
 
