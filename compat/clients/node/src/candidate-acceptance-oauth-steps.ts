@@ -16,6 +16,7 @@ import { accountHierarchySteps } from "./candidate-account-hierarchy.ts";
 import { formulaFieldSteps } from "./candidate-formula-fields.ts";
 import { formulaDefaultSteps } from "./candidate-formula-defaults.ts";
 import { duplicateRuleSteps } from "./candidate-duplicate-rules.ts";
+import { uiApiSteps } from "./candidate-ui-api-steps.ts";
 import { uiApiTrafficSteps } from "./candidate-ui-api-http.ts";
 
 /** Steps that metadataFlows records, part of the oauth gate, in run order. */
@@ -43,6 +44,7 @@ export const laterOauthSteps = [
   ...formulaDefaultSteps,
   ...duplicateRuleSteps,
   "accounts/person-accounts",
+  ...uiApiSteps,
   ...uiApiTrafficSteps,
 ];
 
