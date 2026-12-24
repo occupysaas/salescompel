@@ -91,7 +91,20 @@ func (b loadBinder) Within(ctx context.Context, p policy.Principal, fn func(tx p
 func (s *Store) deployMetadata(ctx context.Context, tenant, user string, zip []byte) error {
 	ctx, cancel := context.WithTimeout(ctx, deployDeadline)
 	defer cancel()
-	id, err := metadeploy.StartDeploy(ctx, s.pool, tenant, user, zip, mdapi.DeployOptions{RollbackOnError: true})
+	// Row security applies to the operator, so each statement names the tenant.
+	scoped := func(fn func(tx pgx.Tx) error) error {
+		return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, "SELECT set_config('salescompel.tenant_id',$1,true)", tenant); err != nil {
+				return err
+			}
+			return fn(tx)
+		})
+	}
+	var id string
+	err := scoped(func(tx pgx.Tx) (err error) {
+		id, err = metadeploy.StartDeploy(ctx, tx, tenant, user, zip, mdapi.DeployOptions{RollbackOnError: true})
+		return err
+	})
 	if err != nil {
 		return err
 	}
@@ -101,7 +114,11 @@ func (s *Store) deployMetadata(ctx context.Context, tenant, user string, zip []b
 		if err != nil {
 			return err
 		}
-		r, err := metadeploy.DeployStatus(ctx, s.pool, tenant, id, true)
+		var r mdapi.DeployResult
+		err = scoped(func(tx pgx.Tx) (err error) {
+			r, err = metadeploy.DeployStatus(ctx, tx, tenant, id, true)
+			return err
+		})
 		if err != nil {
 			return err
 		}

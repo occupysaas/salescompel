@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Loading metadata.** `import load` and `cutover rehearse` failed with a
+  row-level security error for the documented operator login. They no longer do.
+
 ## [0.1.0-rc.1.2]
 
 - **New sidebar.** Home, Sales, Service, Marketing and Settings are tiles,
