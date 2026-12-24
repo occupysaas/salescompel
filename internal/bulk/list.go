@@ -51,7 +51,7 @@ func (s *Service) List(ctx context.Context, p policy.Principal, kind Kind, f Lis
 	page := ListPage{Records: []Job{}}
 	e = s.tenantTx(ctx, p.Tenant, func(tx pgx.Tx) error {
 		rows, e := tx.Query(ctx, "SELECT "+jobColumns+` FROM sc_bulk.jobs
- WHERE tenant_id=$1 AND kind=$2 AND ($3 OR CASE WHEN $4<>'' THEN creator_role=$4 ELSE created_by_id=$5 END)
+ WHERE tenant_id=$1 AND kind=$2 AND options->>'api' IS DISTINCT FROM '1.0' AND ($3 OR CASE WHEN $4<>'' THEN creator_role=$4 ELSE created_by_id=$5 END)
  AND ($6::timestamptz IS NULL OR (created_date,id)>($6,$7)) ORDER BY created_date,id LIMIT $8`,
 			p.Tenant, string(kind), all, p.Role, p.User, after, afterID, size+1)
 		if e != nil {

@@ -79,9 +79,19 @@ func stagingKey(tenant, job string) (bulkstore.Key, error) {
 // upload and renames the staging file to the upload. A failed or oversized
 // upload keeps nothing. An empty body is an upload too (D32-19).
 func (s *Service) Upload(ctx context.Context, p policy.Principal, id string, body io.Reader) error {
+	return s.upload(ctx, p, id, body, true)
+}
+
+// upload is Upload; v2 false lets the 1.0 facade upload to its batch rows.
+func (s *Service) upload(ctx context.Context, p policy.Principal, id string, body io.Reader, v2 bool) error {
 	var j Job
 	check := func(tx pgx.Tx, lock bool) (e error) {
-		if j, e = s.load(ctx, tx, p, KindIngest, id, lock); e != nil {
+		if v2 {
+			j, e = s.load(ctx, tx, p, KindIngest, id, lock)
+		} else {
+			j, e = s.loadAny(ctx, tx, p, KindIngest, id, lock)
+		}
+		if e != nil {
 			return e
 		}
 		if j.State != StateOpen {
