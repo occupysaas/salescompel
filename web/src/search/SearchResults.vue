@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import { reactive, ref, computed, watch, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { SearchState, recordPath } from './search-state';
+import { SearchState, recordPath, searchableTypes } from './search-state';
+import { objects } from '../app/catalog';
 import RequestError from '../app/RequestError.vue';
 import { limitMessage } from '../records/errors.ts';
 import { onModalClosed } from '../app/route-modal';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
 import { loadMore } from '../app/load-more-focus.ts';
-const props = defineProps<{ q: string }>();
+const props = defineProps<{ q: string; type?: string }>();
 const { t } = useI18n();
 const state = reactive(new SearchState());
 // "Show more" keeps the results on screen and puts the spinner where its button was.
 const moreFor = ref('');
-watch(() => props.q, q => { moreFor.value = ''; void state.search(q); }, { immediate: true });
+watch(() => [props.q, props.type ?? ''] as const, ([q, type]) => { moreFor.value = ''; state.type = type; void state.search(q); }, { immediate: true });
+const typeLabel = computed(() => searchableTypes(objects.value).find(o => o.name === props.type)?.labelPlural);
 // A closed modal may have changed records: search again without clearing the results first.
 onModalClosed(() => { moreFor.value = ''; void state.refresh(); });
 onBeforeUnmount(() => state.cancel());
@@ -31,7 +33,7 @@ const refreshing = computed(() => state.loading && !moreFor.value && !!state.row
 </script>
 <template>
   <div ref="root" class="search-results" :aria-busy="state.loading">
-    <h1 tabindex="-1">{{ t('search.results', { q }) }}</h1>
+    <h1 tabindex="-1">{{ typeLabel ? t('search.resultsIn', { q, object: typeLabel }) : t('search.results', { q }) }}</h1>
     <p v-if="state.message" role="status"><RequestError v-if="limitMessage(state.message)" :code="state.message" /><template v-else>{{ t(state.message) }}</template></p>
     <LoadingSpinner v-else-if="replacing" />
     <p v-else-if="!state.rows.length">{{ t('search.empty') }}</p>

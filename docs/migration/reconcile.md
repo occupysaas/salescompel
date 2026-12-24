@@ -158,6 +158,10 @@ The mapping belongs to another input. Check its load run before treating the ext
 
 A documented loader limitation affects the comparison. Check the ignored columns and the [load gaps](load.md#known-gaps-first).
 
+### object-absent
+
+SalesCompel doesn't have the object, so its rows weren't loaded. The dry run listed it as a blocker, which the load accepted.
+
 ### source-deleted
 
 The source marks the row deleted. Confirm you intended to migrate only live records.

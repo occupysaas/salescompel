@@ -118,8 +118,7 @@ test('builder renders limit buttons, locked hidden entries, date choices and all
     const { installRouteModals } = await server.ssrLoadModule('/src/app/route-modal.ts');
     installRouteModals(router, { describe: async () => ({ fields: [] }), history: { state: {}, replaceState() {} } });
     const { navigation, liveNavigation } = await import('../src/app/navigation.ts');
-    const flatten = (items: any[]): any[] => items.flatMap(i => [i, ...flatten(i.children ?? [])]);
-    const items = flatten(liveNavigation(navigation, [])).filter(i => i.key === 'analytics');
+    const items = liveNavigation(navigation, [], false).find(i => i.key === 'sales')!.children!.filter(i => i.key === 'analytics');
     for (const path of ['/analytics/reports/new', '/analytics/reports/r/edit', '/o/Account']) {
       await router.push(path);
       const navApp = createSSRApp({ render: () => h('ul', items.map(item => h(NavItem, { item }))) }); navApp.use(createPinia()).use(i18n).use(router);

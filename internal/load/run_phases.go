@@ -40,7 +40,7 @@ type Result struct {
 // are rewritten in Options.Out after every phase. Exit is 0 or 4 for a
 // complete load, 0 for a duplicate delta, 2 or 3 for a refusal, 5 for
 // another input's unfinished run, and 1 otherwise.
-func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Report, error), deploy func(context.Context, []byte) error) (Result, error) {
+func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Report, error), deploy DeployFunc) (Result, error) {
 	res := Result{Exit: 1}
 	if l.in == nil {
 		in, err := bundle.Open(l.opts.Inputs, l.opts.Limits)
@@ -146,7 +146,7 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 }
 
 // phases runs every incomplete phase, writing the reports after each.
-func (l *Loader) phases(ctx context.Context, report *dryrun.Report, dry func(context.Context) (dryrun.Report, error), deploy func(context.Context, []byte) error) error {
+func (l *Loader) phases(ctx context.Context, report *dryrun.Report, dry func(context.Context) (dryrun.Report, error), deploy DeployFunc) error {
 	steps := []struct {
 		name string
 		run  func(context.Context) error
@@ -255,10 +255,23 @@ func (l *Loader) recordDryRun(ctx context.Context, report *dryrun.Report, dry fu
 	})
 }
 
+// LeftOut is a metadata component the deploy refused, which a load with
+// accepted blockers goes on without.
+type LeftOut struct {
+	Type    string `json:"type"`
+	Name    string `json:"name"`
+	File    string `json:"file"`
+	Problem string `json:"problem"`
+}
+
+// DeployFunc deploys a metadata ZIP and returns what it left out.
+type DeployFunc func(ctx context.Context, zip []byte) ([]LeftOut, error)
+
 // deployMetadata completes the metadata phase: it deploys the metadata ZIP
 // (--metadata, else a bundle's own) unless --skip-metadata, then checks
 // that the reloaded catalog gives a load order.
-func (l *Loader) deployMetadata(ctx context.Context, deploy func(context.Context, []byte) error) error {
+func (l *Loader) deployMetadata(ctx context.Context, deploy DeployFunc) error {
+	leftOut := []LeftOut{}
 	if !l.opts.SkipMetadata && deploy != nil {
 		zip := l.in.Metadata
 		if l.opts.Metadata != "" {
@@ -268,15 +281,30 @@ func (l *Loader) deployMetadata(ctx context.Context, deploy func(context.Context
 			}
 		}
 		if len(zip) > 0 {
-			if err := deploy(ctx, zip); err != nil {
+			var err error
+			if leftOut, err = deploy(ctx, zip); err != nil {
 				return err
+			}
+			if len(leftOut) > 0 {
+				l.progress(fmt.Sprintf("metadata: %d components left out, see the load report\n", len(leftOut)))
 			}
 		}
 	}
 	if _, _, err := l.buildPlan(ctx); err != nil {
 		return err
 	}
-	return withTenant(ctx, l.db, l.run.Tenant, func(tx pgx.Tx) error { return l.run.CompletePhase(ctx, tx, "metadata") })
+	opts, err := json.Marshal(map[string][]LeftOut{"metadataLeftOut": leftOut})
+	if err != nil {
+		return err
+	}
+	return withTenant(ctx, l.db, l.run.Tenant, func(tx pgx.Tx) error {
+		if len(leftOut) > 0 {
+			if _, err := tx.Exec(ctx, "UPDATE sc_load.runs SET options=options||$3::jsonb WHERE tenant_id=$1 AND id=$2", l.run.Tenant, l.run.ID, opts); err != nil {
+				return err
+			}
+		}
+		return l.run.CompletePhase(ctx, tx, "metadata")
+	})
 }
 
 // writeReports rebuilds the report from the database and writes it to

@@ -1,27 +1,22 @@
 import { defineStore } from "pinia";
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { language, languages, setLanguage } from "../i18n";
 import {
   browserStorage,
   readPreference,
   writePreference,
 } from "../preferences-core";
-import { GROUPS_KEY, SIDEBAR_KEY, readCollapsed, readExpandedGroups } from "../app/sidebar";
+import { AREA_KEY, SIDEBAR_KEY, readArea, readCollapsed } from "../app/sidebar";
 export type Theme = "system" | "light" | "dark";
 export const usePreferencesStore = defineStore("preferences", () => {
   const theme = ref<Theme>("light");
   const locale = language;
   const sidebarCollapsed = ref(false);
-  const expandedGroups = ref<string[]>([]);
+  const navArea = ref("");
+  watch(navArea, (value) => writePreference(browserStorage(), AREA_KEY, value));
   function setSidebarCollapsed(value: boolean) {
     sidebarCollapsed.value = value;
     writePreference(browserStorage(), SIDEBAR_KEY, value ? "collapsed" : "");
-  }
-  function toggleGroup(key: string) {
-    expandedGroups.value = expandedGroups.value.includes(key)
-      ? expandedGroups.value.filter((k) => k !== key)
-      : [...expandedGroups.value, key];
-    writePreference(browserStorage(), GROUPS_KEY, JSON.stringify(expandedGroups.value));
   }
   function setTheme(value: Theme) {
     theme.value = value;
@@ -34,7 +29,7 @@ export const usePreferencesStore = defineStore("preferences", () => {
   }
   async function initialize() {
     sidebarCollapsed.value = readCollapsed(browserStorage());
-    expandedGroups.value = readExpandedGroups(browserStorage());
+    navArea.value = readArea(browserStorage());
     setTheme(
       readPreference(
         browserStorage(),
@@ -52,5 +47,5 @@ export const usePreferencesStore = defineStore("preferences", () => {
       ),
     );
   }
-  return { theme, locale, sidebarCollapsed, expandedGroups, setSidebarCollapsed, toggleGroup, setTheme, setLocale, initialize };
+  return { theme, locale, sidebarCollapsed, navArea, setSidebarCollapsed, setTheme, setLocale, initialize };
 });

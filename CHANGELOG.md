@@ -7,6 +7,38 @@
   delete records there, with the same access rules as REST. See the
   [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-99-ui-api-records.md).
 
+## [0.1.0-rc.1.3]
+
+- **New sidebar.** Home, Sales, Service, Marketing and Settings are tiles,
+  and the menu of the chosen one shows below them. Forecasts is now under
+  Sales, and Products, Price Books, automation and Setup are under Settings.
+- **Search by type.** Choose the type of record next to the search box.
+- **Person accounts.** `PersonHasOptedOutOfEmail` is never blank; it is false
+  by default. Whoever can edit an Account can now edit it.
+- **Loading metadata.** `import load` and `cutover rehearse` failed with a
+  row-level security error for the documented operator login. They no longer do.
+- **Metadata the deploy refuses** no longer stops an import. The dry run
+  reports it as a blocker (`metadata-refused`), and with `--accept-blockers`
+  the load leaves it out and lists it. Only damaged files stay invalid input.
+- **Permission set assignments and public group members load.** They used to
+  fail on every row. Permission sets, object permissions and field permissions
+  come from the metadata, so their rows no longer count as failures.
+- **Users whose profile has no match** get Minimum Access when imported. They
+  got the profile of the person running the import, usually an administrator.
+  If you imported with an earlier version, check the profiles of the users you
+  haven't activated yet.
+- **Reconcile** explains rows of objects SalesCompel doesn't have instead of
+  reporting each as an unexplained loss.
+- **Extracting with `--sf-org`** works with Salesforce CLI versions that hide
+  the access token in `sf org display`.
+
+**Upgrading:** back up the database, then run `salescompel migrate up` with
+the new version before you start it. It applies migration 0054. With Docker
+Compose, set `SALESCOMPEL_VERSION=0.1.0-rc.1.3` in `.env` and run
+`docker compose up -d`.
+
+`0.1.0-rc.1.2` was not published. Its changes are in this version.
+
 ## [0.1.0-rc.1.1]
 
 - **Sign in with zeroauthy** or another OpenID Connect provider, next to

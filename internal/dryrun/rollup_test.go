@@ -125,7 +125,7 @@ func TestDryRunRollupInvalid(t *testing.T) {
 	v := rollupCheck(t, "<summaryForeignKey>Detail__c.Master__c</summaryForeignKey><summaryOperation>count</summaryOperation>"+
 		"<summaryFilterItems><field>Detail__c.Amount__c</field><operation>within</operation><value>1</value></summaryFilterItems>")
 	items := rollupItems(v)
-	if len(items) != 1 || items[0].Code != "metadata-invalid" || items[0].Classification != Invalid || !strings.Contains(items[0].Message, "within") {
+	if len(items) != 1 || items[0].Code != "metadata-refused" || items[0].Classification != Unsupported || !strings.Contains(items[0].Message, "within") {
 		t.Fatalf("%+v", items)
 	}
 }

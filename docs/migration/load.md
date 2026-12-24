@@ -105,7 +105,10 @@ The load runs in phases: `dry-run`, `metadata`, `users`, `records`,
 1. **dry-run.** The same checks as `import dry-run`, written to
    `<out>/dry-run/`. Blockers stop the load unless `--accept-blockers`; invalid
    input never loads.
-2. **metadata.** The metadata ZIP is deployed as a Plan 35 job.
+2. **metadata.** The metadata ZIP is deployed as a Plan 35 job. With
+   `--accept-blockers`, components the deploy refuses are left out and listed
+   in the load report. Without it, any refused component stops the load and
+   nothing of the metadata is kept.
 3. **users.** Source users are matched or created (below).
 4. **records.** Pass 1 loads every object in dependency order, 200 rows per
    chunk, one transaction per chunk. Lookups that point at rows not yet loaded
@@ -278,7 +281,7 @@ A CSV with the header `SourceUserId,Target`. Each row maps one source user
 
 Without a row, a user is matched by username, then by email when exactly one
 user has it, and otherwise created. A source profile with no matching
-SalesCompel profile gets the acting user's profile (`profile-mapped`); this is
+SalesCompel profile gets the Minimum Access profile (`profile-mapped`); this is
 often an administrator profile, so review it. Queues named as owners map to the
 acting user (`owner-queue-mapped`).
 

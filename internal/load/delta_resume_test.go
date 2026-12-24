@@ -15,7 +15,7 @@ func (tt *testTenant) stopAtMetadata(in *bundle.Input, opts Options) *Loader {
 	l := tt.runLoader(in, opts)
 	l.in.Metadata = []byte("metadata")
 	stop := errors.New("stop at metadata")
-	if _, err := l.Run(tt.ctx, readyDry, func(context.Context, []byte) error { return stop }); !errors.Is(err, stop) {
+	if _, err := l.Run(tt.ctx, readyDry, func(context.Context, []byte) ([]LeftOut, error) { return nil, stop }); !errors.Is(err, stop) {
 		tt.t.Fatalf("wanted a stop at metadata, got %v", err)
 	}
 	return l

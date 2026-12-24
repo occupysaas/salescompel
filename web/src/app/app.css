@@ -28,7 +28,7 @@
   font-weight: 700;
   cursor: pointer;
 }
-.preview-app button:not(.p-primary):hover:not(:disabled) {
+.preview-app button:not(.p-primary, .p-nav-tile):hover:not(:disabled) {
   background: var(--p-active);
 }
 .preview-app :is(h1, h2, h3) {
@@ -129,21 +129,120 @@
   gap: 3px;
   margin: 0;
 }
-.preview-app .p-sidebar nav a {
+.p-nav-tiles,
+.p-nav-menu ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.p-nav-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 6px 14px 0;
+  background: var(--p-hair);
+  border: 1px solid var(--p-hair);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.p-nav-tiles > li {
   display: flex;
-  justify-content: space-between;
-  padding: 14px 26px;
+}
+.p-nav-tiles > li:first-child {
+  grid-column: 1 / -1;
+}
+.preview-app .p-sidebar .p-nav-tile {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 4px;
+  border: 0;
+  background: var(--p-bg);
+  color: var(--p-ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.preview-app .p-sidebar li:first-child > .p-nav-tile {
+  flex-direction: row;
+  min-block-size: 48px;
+}
+.preview-app .p-sidebar .p-nav-tile:not(.p-selected):hover {
+  background: var(--p-tag);
+}
+.preview-app .p-sidebar .p-nav-tile.p-selected {
+  background: var(--p-selected);
+  color: var(--p-selected-text);
+  box-shadow: inset 0 0 0 2px var(--p-selected-rule);
+}
+.preview-app .p-sidebar .p-nav-tile:focus-visible {
+  outline-offset: -5px;
+}
+.p-nav-tile svg {
+  inline-size: 26px;
+  block-size: 26px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.p-nav-tiles > li:first-child svg {
+  inline-size: 20px;
+  block-size: 20px;
+}
+/* The corner tiles follow the cluster's corners, so the green edge isn't cut off. */
+.preview-app .p-nav-tiles > li:first-child > .p-nav-tile {
+  border-start-start-radius: 11px;
+  border-start-end-radius: 11px;
+}
+.preview-app .p-nav-tiles > li:nth-last-child(2) > .p-nav-tile {
+  border-end-start-radius: 11px;
+}
+.preview-app .p-nav-tiles > li:last-child > .p-nav-tile {
+  border-end-end-radius: 11px;
+}
+.p-nav-menu {
+  margin-block-start: 14px;
+}
+.p-nav-menu > p {
+  padding: 0 26px;
+  font-size: 13px;
+  color: var(--p-muted);
+}
+.preview-app .p-nav-menu a {
+  display: block;
+  padding: 10px 26px;
   border-inline-start: 4px solid transparent;
   color: var(--p-ink);
   font-size: 15px;
   font-weight: 700;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
-.preview-app .p-sidebar nav a[aria-current="page"] {
-  border-inline-start-color: var(--p-accent);
-  background: var(--p-active);
+.preview-app .p-nav-menu a:hover {
+  background: var(--p-tag);
 }
-.p-sidebar nav a span {
+.preview-app .p-nav-menu a[aria-current="page"] {
+  border-inline-start-color: var(--p-selected-rule);
+  background: var(--p-selected);
+  color: var(--p-selected-text);
+}
+.p-nav-heading {
+  display: block;
+  padding: 14px 30px 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 700;
   color: var(--p-muted);
 }
 .p-sidebar-bottom {
@@ -433,58 +532,6 @@
   margin: 0;
 }
 
-.p-nav-items,
-.p-nav-children {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.p-nav-row {
-  display: flex;
-  align-items: stretch;
-  min-inline-size: 0;
-}
-.preview-app .p-sidebar .p-nav-row > a {
-  flex: 1;
-  min-inline-size: 0;
-}
-.preview-app .p-sidebar .p-nav-row > button {
-  border: 0;
-  border-inline-start: 4px solid transparent;
-  background: transparent;
-  border-radius: 0;
-  color: var(--p-ink);
-  font-weight: 700;
-  font-size: 15px;
-}
-.preview-app .p-sidebar .p-nav-group {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  inline-size: 100%;
-  padding: 14px 26px;
-  text-align: start;
-}
-.p-chevron {
-  display: inline-block;
-  font-size: 22px;
-  line-height: 1;
-  transition: transform 0.15s;
-}
-.p-chevron.p-expanded,
-[dir="rtl"] .p-chevron.flip-rtl.p-expanded {
-  transform: rotate(90deg);
-}
-.p-nav-children {
-  margin-inline-start: 16px;
-  border-inline-start: 1px solid var(--p-hair);
-}
-.preview-app .p-sidebar .p-nav-children .p-nav-row > a,
-.preview-app .p-sidebar .p-nav-children .p-nav-group {
-  padding: 10px 12px;
-  font-size: 13px;
-}
 .p-sidebar-top {
   display: flex;
   align-items: start;
@@ -493,10 +540,6 @@
 .preview-app .p-sidebar-hide,
 .preview-app .p-sidebar-show {
   display: none;
-}
-.preview-app .p-sidebar .p-nav-row > .p-nav-top {
-  color: var(--p-accent);
-  font-weight: 700;
 }
 @media (min-width: 721px) {
   .preview-app .p-sidebar-hide {

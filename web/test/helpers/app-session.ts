@@ -71,8 +71,8 @@ export async function openFresh(page: Page, route: string) {
 }
 export async function screenshots(page: Page, name: string) {
   for (const theme of ['light', 'dark']) {
-    if (await page.locator('header select').count()) {
-      await page.locator('header select').nth(1).selectOption(theme);
+    if (await page.locator('.p-preferences select').count()) {
+      await page.locator('.p-preferences select').nth(1).selectOption(theme);
     } else {
       await page.evaluate(value => localStorage.setItem('salescompel.theme', value), theme);
       await page.reload();

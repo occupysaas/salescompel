@@ -82,7 +82,7 @@ test('connected/other-tenant', async ({ page, request, users }) => {
 test('connected/locales', async ({ page, users }) => {
   await signIn(page, users.admin);
   for (const [code, lang, dir] of [['en_US', 'en-US', 'ltr'], ['fr', 'fr', 'ltr'], ['de', 'de', 'ltr'], ['pt_BR', 'pt-BR', 'ltr'], ['iw', 'he', 'rtl']]) {
-    await page.locator('header select').first().selectOption(code);
+    await page.locator('.p-preferences select').first().selectOption(code);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
     await expect(page.locator('html')).toHaveAttribute('dir', dir);
   }

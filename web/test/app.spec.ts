@@ -12,12 +12,12 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     if (locale === 'en_US') for (let n = 0; n < 51; n++)
       await createBrowserFixture(request, 'Account', { Name: `${name}-page-${String(n).padStart(2, '0')}` });
     await signIn(page, users.admin);
-    await page.locator('header select').first().selectOption(locale);
-    await expect(page.locator('header select').first()).toHaveValue(locale);
+    await page.locator('.p-preferences select').first().selectOption(locale);
+    await expect(page.locator('.p-preferences select').first()).toHaveValue(locale);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('salescompel.locale'))).toBe(locale);
     await page.reload();
     await expect(page.locator('nav')).toBeVisible();
-    await expect(page.locator('header select').first()).toHaveValue(locale);
+    await expect(page.locator('.p-preferences select').first()).toHaveValue(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     if (locale === 'iw') {
       const nav = await page.locator('nav').boundingBox();
@@ -25,14 +25,14 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
       expect(nav!.x).toBeGreaterThan(main!.x + main!.width / 2);
     }
     await screenshots(page, `home-${locale}`);
-    await page.locator(".p-nav-top").first().click();
+    await page.locator("#app-nav button.p-nav-tile").first().click();
     // Every entry opens something: nothing in the sidebar is disabled.
     await expect(page.locator('nav button[disabled]')).toHaveCount(0);
     await expect(page.locator('nav a[href="#/"]')).toHaveAttribute('aria-current', 'page');
-    const products = page.locator('nav ul.p-nav-children').first().locator('a[href="#/o/Product2"]');
+    const products = page.locator('#app-nav-menu').locator('a[href="#/o/Product2"]');
     await expect(products).toBeVisible();
     await expect(products).toContainText(messagesFor(locale)['preview.nav.products']);
-    const leads = page.locator('nav ul.p-nav-children').first().locator('a[href="#/o/Lead"]');
+    const leads = page.locator('#app-nav-menu').locator('a[href="#/o/Lead"]');
     await expect(leads).toBeVisible();
     await expect(leads).toContainText(messagesFor(locale)['preview.nav.leads']);
     await page.locator('nav a[href="#/o/Account"]').first().click();
@@ -107,19 +107,34 @@ test('the sidebar can be hidden and shown, and the choice survives a reload', as
   await expect(hide).toBeFocused();
 });
 
-test('a group starts closed, remembers expansion, and opens for its current page', async ({ page, users }) => {
+test('a tile shows its menu, and a page selects its area, which a reload keeps', async ({ page, users }) => {
   await signIn(page, users.admin);
-  const sales = page.locator('.p-nav-group').first();
-  await expect(sales).toHaveAttribute('aria-expanded', 'false');
-  await sales.click();
+  const nav = page.locator('#app-nav');
+  const tile = (name: string) => nav.getByRole('button', { name, exact: true });
+  const menu = (name: string) => nav.getByRole('list', { name: `${name} navigation`, exact: true });
+  await expect(nav.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
+  for (const name of ['Sales', 'Service', 'Marketing', 'Settings']) await expect(tile(name)).toHaveAttribute('aria-expanded', 'false');
+  // Pressing a tile leaves the page alone.
+  await tile('Service').click();
+  await expect(tile('Service')).toHaveAttribute('aria-expanded', 'true');
+  await expect(tile('Service')).toHaveCSS('background-color', 'rgb(227, 245, 233)');
+  await expect(page).toHaveURL(/#\/$/);
+  await menu('Service').getByRole('link', { name: 'Contacts', exact: true }).click();
+  await expect(page).toHaveURL(/#\/o\/Contact$/);
+  await expect(tile('Service')).toHaveAttribute('aria-expanded', 'true');
+  await expect(menu('Service').getByRole('link', { name: 'Contacts', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.reload();
-  await expect(sales).toHaveAttribute('aria-expanded', 'true');
-  await sales.click();
-  await page.reload();
-  await expect(page.locator('.p-nav-group').first()).toHaveAttribute('aria-expanded', 'false');
-  await page.goto('/#/o/Lead');
-  await expect(page.locator('.p-nav-group').first()).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.locator('nav a[href="#/o/Lead"]').first()).toHaveAttribute('aria-current', 'page');
+  await expect(tile('Service')).toHaveAttribute('aria-expanded', 'true');
+  // A page of one other area selects that area.
+  await page.goto('/#/forecasts');
+  await expect(tile('Sales')).toHaveAttribute('aria-expanded', 'true');
+  await tile('Settings').click();
+  await expect(menu('Settings').getByRole('list', { name: 'Commerce', exact: true }).getByRole('link')).toHaveText(['Products', 'Price Books']);
+  await menu('Settings').getByRole('link', { name: 'Flows', exact: true }).click();
+  await expect(page).toHaveURL(/#\/setup\/flows$/);
+  await nav.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(tile('Settings')).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('the drawer button opens the navigation at 600px', async ({ page, users }) => {
@@ -135,7 +150,7 @@ test('application starts light when the browser prefers dark', async ({ page, us
   await signIn(page, users.admin);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('.preview-app')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await page.locator('header select').nth(1).selectOption('dark');
+  await page.locator('.p-preferences select').nth(1).selectOption('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('.preview-app')).toHaveCSS('background-color', 'rgb(18, 18, 18)');
 });
@@ -144,7 +159,7 @@ for (const locale of ['en_US', 'iw']) {
   test(`application narrow navigation ${locale}`, async ({ page, users }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, users.admin);
-    await page.locator('header select').first().selectOption(locale);
+    await page.locator('.p-preferences select').first().selectOption(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     const menu = page.locator('button.p-menu');
     const drawer = page.locator('#app-nav');
@@ -153,11 +168,11 @@ for (const locale of ['en_US', 'iw']) {
     await page.keyboard.press('Enter');
     await expect(menu).toHaveAttribute('aria-expanded', 'true');
     await expect(drawer).toBeVisible();
-    // Reach the Sales group and a real destination using Tab, without focus injection.
+    // Reach the Sales tile and a real destination using Tab, without focus injection.
     await page.keyboard.press('Tab');
     await expect(page.locator('nav a[href="#/"]')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.locator('.p-nav-group').first()).toBeFocused();
+    await expect(page.locator('#app-nav button.p-nav-tile').first()).toBeFocused();
     await page.keyboard.press("Enter");
     const accounts = page.locator('nav a[href="#/o/Account"]').first();
     for (let tabs = 0; tabs < 12; tabs++) {
@@ -184,7 +199,7 @@ for (const locale of ['en_US', 'iw']) {
     await menu.click(); await expect(drawer).toBeHidden();
     await menu.click(); await expect(drawer).toBeVisible();
     for (const theme of ['light', 'dark']) {
-      await page.locator('header select').nth(1).selectOption(theme);
+      await page.locator('.p-preferences select').nth(1).selectOption(theme);
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await menu.hover();
       const results = await new AxeBuilder({ page }).analyze();
@@ -206,7 +221,7 @@ for (const locale of ['en_US', 'iw']) {
     const description = 'Long'.repeat(1000);
     const { id } = await (await createBrowserFixture(request, 'Account', { Name: name, Description: description }, [name])).json();
     await signIn(page, users.admin);
-    await page.locator('header select').first().selectOption(locale);
+    await page.locator('.p-preferences select').first().selectOption(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
@@ -246,7 +261,7 @@ for (const theme of ['light', 'dark']) {
   test(`application Save hover contrast ${theme}`, async ({ page, users }) => {
     await signIn(page, users.admin, '#/o/Account/new');
     await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
-    await page.locator('header select').nth(1).selectOption(theme);
+    await page.locator('.p-preferences select').nth(1).selectOption(theme);
     const save = page.getByRole('dialog').last().locator('footer button[type=submit]');
     await expect(save).toHaveClass(/p-primary/);
     await save.hover();
@@ -284,19 +299,19 @@ test('application works with blocked storage', async ({ browser, users }) => {
     await page.getByLabel('Password', { exact: true }).fill(users.admin.password);
     await page.getByRole('button', { name: 'Allow', exact: true }).click();
     await expect(page.locator('nav')).toBeVisible();
-    await expect(page.locator('header select').first()).toHaveValue('en_US');
-    await page.locator('header select').nth(1).selectOption('dark');
+    await expect(page.locator('.p-preferences select').first()).toHaveValue('en_US');
+    await page.locator('.p-preferences select').nth(1).selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.locator('header select').first().selectOption('iw');
+    await page.locator('.p-preferences select').first().selectOption('iw');
     await expect(page.locator('html')).toHaveAttribute('lang', 'he');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await page.locator('.p-nav-top').first().click();
+    await page.locator('#app-nav button.p-nav-tile').first().click();
     await page.locator('nav a[href="#/o/Account"]').first().click();
     await expect(page).toHaveURL(/#\/o\/Account$/);
     await expect(page.locator('main h1')).toBeVisible();
     await expect(page.locator('[aria-busy=true]')).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.locator('header select').first()).toHaveValue('iw');
+    await expect(page.locator('.p-preferences select').first()).toHaveValue('iw');
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });

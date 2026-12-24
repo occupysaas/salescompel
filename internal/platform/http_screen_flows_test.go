@@ -340,7 +340,7 @@ func TestDeployScreenFlowActivates(t *testing.T) {
 		if err := z.Close(); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.s.deployMetadata(t.Context(), f.tenant, f.user, b.Bytes()); err != nil {
+		if _, err := f.s.deployMetadata(t.Context(), f.tenant, f.user, b.Bytes(), false); err != nil {
 			t.Fatal(err)
 		}
 		d := flowDetailOf(t, f, "Probe")

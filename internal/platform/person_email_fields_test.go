@@ -72,3 +72,26 @@ func TestPersonEmailFieldFlags(t *testing.T) {
 		}
 	}
 }
+
+// PersonHasOptedOutOfEmail is never blank, so like HasOptedOutOfEmail it has
+// no field-level security (G80-29): a Standard User without a field grant
+// reads false on a business account and sets it on a person account they own.
+func TestPersonOptOutAccess(t *testing.T) {
+	f, rt := personPlatform(t)
+	std := sharingUser(t, f, "optout-std", "Standard User")
+	business := mustCreate(t, f, std, "Account", map[string]any{"Name": "Acme"})
+	// The other person mirrors keep field-level security, so an admin creates
+	// the person account and gives it to the Standard User.
+	person := mustCreate(t, f, f.user, "Account", map[string]any{"RecordTypeId": rt, "LastName": "Optout", "OwnerId": std})
+	if err := updateAs(t, f, std, "Account", person, map[string]any{"PersonHasOptedOutOfEmail": true}); err != nil {
+		t.Fatal(err)
+	}
+	res := queryAs(t, f, std, "SELECT Id,PersonHasOptedOutOfEmail FROM Account WHERE Id IN ('"+business+"','"+person+"')")
+	got := map[string]any{}
+	for _, r := range res.Records {
+		got[r["Id"].(string)] = r["PersonHasOptedOutOfEmail"]
+	}
+	if got[business] != false || got[person] != true {
+		t.Fatalf("opt-out read by a Standard User: %v", got)
+	}
+}

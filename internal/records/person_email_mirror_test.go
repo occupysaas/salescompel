@@ -27,8 +27,8 @@ func TestPersonAccountEmailMirrors(t *testing.T) {
 	}
 
 	business := b.create("Account", map[string]any{"Name": "Acme", "PersonHasOptedOutOfEmail": false, "PersonEmailBouncedReason": nil})
-	if b.count("select count(*) from accounts where tenant_id=$1 and id=$2 and person_has_opted_out_of_email is null and person_email_bounced_reason is null", business) != 1 {
-		t.Fatal("a business account stored a person value")
+	if b.count("select count(*) from accounts where tenant_id=$1 and id=$2 and person_has_opted_out_of_email is false and person_email_bounced_reason is null", business) != 1 {
+		t.Fatal("a business account stored a person value or a blank opt-out")
 	}
 	personRefusal(b, "Account", business, map[string]any{"PersonEmailBouncedReason": "550"}, "INVALID_FIELD_FOR_INSERT_UPDATE", "Unable to create/update fields: PersonEmailBouncedReason")
 	personRefusal(b, "Account", business, map[string]any{"PersonHasOptedOutOfEmail": true}, "INVALID_FIELD_FOR_INSERT_UPDATE", "Unable to create/update fields: PersonHasOptedOutOfEmail")

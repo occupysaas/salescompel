@@ -24,7 +24,7 @@ for (const locale of ['en_US', 'iw']) test(`email journey ${locale}`, async ({ p
   };
   await withReportCleanup(async () => {
     await signIn(page, users.admin, route);
-    await page.locator('header select').first().selectOption(locale);
+    await page.locator('.p-preferences select').first().selectOption(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     // A Contact page has other buttons named like the field; the one that composes sits in Open Activities.
     const open = page.locator('section', { has: page.getByRole('heading', { name: text['activity.open'], exact: true }) });

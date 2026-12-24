@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -123,10 +124,35 @@ func TestExtractSFOrg(t *testing.T) {
 	}
 }
 
+// Newer CLI versions mask the token in `sf org display` and show it with
+// `sf org auth show-access-token`.
+func TestExtractSFShowsMaskedToken(t *testing.T) {
+	srv, _ := extractFake(t, 0)
+	old, oldShow := sfOutput, sfShowToken
+	t.Cleanup(func() { sfOutput, sfShowToken = old, oldShow })
+	sfOutput = func(ctx context.Context, alias string) ([]byte, error) {
+		return []byte(`{"result":{"accessToken":"[REDACTED] Use 'sf org auth show-access-token' to view","instanceUrl":"` + srv.URL + `"}}`), nil
+	}
+	sfShowToken = func(ctx context.Context, alias string) ([]byte, error) {
+		if alias != "myorg" {
+			t.Errorf("alias %q", alias)
+		}
+		return []byte(`{"status":0,"result":{"accessToken":"` + extractToken + `"}}`), nil
+	}
+	t.Setenv("SALESCOMPEL_SOURCE_TOKEN", "")
+	code, text, err := runExtract("--out", filepath.Join(t.TempDir(), "b"), "--sf-org", "myorg", "--no-metadata")
+	if code != 0 || err != nil || strings.Contains(text, extractToken) {
+		t.Fatalf("code %d err %v\n%s", code, err, text)
+	}
+}
+
 func TestExtractSFMaskedToken(t *testing.T) {
 	srv, hits := extractFake(t, 0)
-	old := sfOutput
-	t.Cleanup(func() { sfOutput = old })
+	old, oldShow := sfOutput, sfShowToken
+	t.Cleanup(func() { sfOutput, sfShowToken = old, oldShow })
+	sfShowToken = func(ctx context.Context, alias string) ([]byte, error) {
+		return nil, errors.New("not a command")
+	}
 	for _, tok := range []string{"00D0000000000AB!AQ****", ""} {
 		sfOutput = func(ctx context.Context, alias string) ([]byte, error) {
 			return []byte(`{"result":{"accessToken":"` + tok + `","instanceUrl":"` + srv.URL + `"}}`), nil

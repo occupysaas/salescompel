@@ -17408,7 +17408,7 @@ components:
           type: [string, "null"]
         PersonHasOptedOutOfEmail:
           x-source: docs/compat/plan-80-email-deliverability.md
-          type: [boolean, "null"]
+          type: boolean
         PersonEmailBouncedDate:
           x-source: docs/compat/plan-80-email-deliverability.md
           type: [string, "null"]
@@ -17587,7 +17587,7 @@ components:
           type: [string, "null"]
         PersonHasOptedOutOfEmail:
           x-source: docs/compat/plan-80-email-deliverability.md
-          type: [boolean, "null"]
+          type: boolean
         PersonEmailBouncedDate:
           x-source: docs/compat/plan-80-email-deliverability.md
           type: [string, "null"]
@@ -17766,7 +17766,7 @@ components:
           type: [string, "null"]
         PersonHasOptedOutOfEmail:
           x-source: docs/compat/plan-80-email-deliverability.md
-          type: [boolean, "null"]
+          type: boolean
         PersonEmailBouncedDate:
           x-source: docs/compat/plan-80-email-deliverability.md
           type: [string, "null"]
@@ -18112,7 +18112,7 @@ components:
           type: [string, "null"]
         PersonHasOptedOutOfEmail:
           x-source: docs/compat/plan-80-email-deliverability.md
-          type: [boolean, "null"]
+          type: boolean
         PersonEmailBouncedDate:
           x-source: docs/compat/plan-80-email-deliverability.md
           type: [string, "null"]
@@ -18431,7 +18431,7 @@ components:
           type: [string, "null"]
         PersonHasOptedOutOfEmail:
           x-source: docs/compat/plan-80-email-deliverability.md
-          type: [boolean, "null"]
+          type: boolean
         PersonEmailBouncedDate:
           x-source: docs/compat/plan-80-email-deliverability.md
           type: [string, "null"]

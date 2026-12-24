@@ -51,7 +51,7 @@ func (s *comparison) object(ctx context.Context, name string, parts []*objectPar
 	if err = s.in.prepare(ctx, parts); err != nil {
 		return err
 	}
-	c := objectCheck{comparison: s, obj: o, byValue: s.run == nil || (!mappingOnly(o.Name) && o.Name != "Pricebook2")}
+	c := objectCheck{comparison: s, obj: o, byValue: s.run == nil || (!mappingOnly(o.Name) && !load.MovesAsMetadata(o.Name) && o.Name != "Pricebook2")}
 	if _, err = s.temp.Exec(ctx, "TRUNCATE reconcile_seen,reconcile_hashes"); err != nil {
 		return err
 	}
@@ -198,8 +198,13 @@ func (c *objectCheck) chunk(ctx context.Context, tx pgx.Tx, ops *records.Tx, row
 		o.InputRows++
 		if c.onlyMapping(r) {
 			o.NotCompared++
-			if r.expected.TargetID == "" && c.obj.Name != "User" && !(c.obj.Name == "Organization" && sourceKey(fieldCell(c.header, r.cells, "Id")) == c.run.SourceOrg) {
-				if err = c.add(ctx, c.obj.Name, Difference{Row: r.n, SourceID: sourceKey(fieldCell(c.header, r.cells, "Id")), Code: CodeRecordMissing}, false); err != nil {
+			if r.expected.TargetID == "" && c.obj.Name != "User" && !load.MovesAsMetadata(c.obj.Name) && !(c.obj.Name == "Organization" && sourceKey(fieldCell(c.header, r.cells, "Id")) == c.run.SourceOrg) {
+				d := Difference{Row: r.n, SourceID: sourceKey(fieldCell(c.header, r.cells, "Id")), Code: CodeRecordMissing}
+				left := load.LeftOutAccess(c.obj.Name, func(column string) string { return fieldCell(c.header, r.cells, column) })
+				if left != "" {
+					d.Code = left
+				}
+				if err = c.add(ctx, c.obj.Name, d, left != ""); err != nil {
 					return err
 				}
 			}
@@ -213,7 +218,7 @@ func (c *objectCheck) chunk(ctx context.Context, tx pgx.Tx, ops *records.Tx, row
 }
 
 func (c *objectCheck) onlyMapping(r inputRow) bool {
-	return c.run != nil && (mappingOnly(c.obj.Name) || c.obj.Name == "Pricebook2" && truth(fieldCell(c.header, r.cells, "IsStandard")))
+	return c.run != nil && (mappingOnly(c.obj.Name) || load.MovesAsMetadata(c.obj.Name) || c.obj.Name == "Pricebook2" && truth(fieldCell(c.header, r.cells, "IsStandard")))
 }
 
 func (c *objectCheck) lookup(ctx context.Context, ops *records.Tx, ids []string, fields map[string]bool) (map[string]map[string]any, error) {
@@ -416,6 +421,9 @@ func (c *objectCheck) absent(ctx context.Context, r inputRow, d Difference, binn
 	switch {
 	case found:
 		d.Code, d.Fields = code, fields
+	case c.run != nil && c.obj.Table == "":
+		// The dry run reported the object, and the load left it out.
+		d.Code = CodeObjectAbsent
 	case truth(fieldCell(c.header, r.cells, "IsDeleted")):
 		d.Code = CodeSourceDeleted
 	case binned:
