@@ -20,6 +20,10 @@ func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWrite
 		if method(w, r, "GET") {
 			serveUIRecord(s, ctx, p, w, r, parts[2])
 		}
+	case len(parts) == 4 && parts[1] == "records" && parts[2] == "batch":
+		if method(w, r, "GET") {
+			serveUIRecordBatch(s, ctx, p, w, r, parts[3])
+		}
 	default:
 		writeError(w, problem(404, "NOT_FOUND", "Resource not implemented by this candidate"))
 	}

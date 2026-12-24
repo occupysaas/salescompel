@@ -3785,6 +3785,97 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/records/batch/{recordIds}:
+    get:
+      operationId: uiApiRecordBatchGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Reads up to 200 records as the caller, one query per object, through the query engine (D99-08, D99-10). Answers 200 with one entry per ID in request order, a repeated ID included; hasErrors is true when any entry failed. A fields name applies only to records of its object; one that is unknown or hidden fails that object's entries alone with 400 INVALID_FIELD, and one naming an object not in the batch answers 400 for the request, unless no ID names a record of an object the caller can see: then every entry is 404 (D99-08, D99-13). An entry for a record the caller can't see equals the entry for an unknown ID (D99-05)."
+      parameters:
+      - name: recordIds
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated 15- or 18-character record IDs, at most 200. More, or one malformed, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D99-07, D99-08).
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: "As on records/{recordId}; each name applies to the records of the object it starts with (D99-13)."
+      - name: optionalFields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: As fields, but a name that is unknown, hidden or of an object not in the batch is left out (D99-12, D99-13).
+      - name: layoutTypes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Full adds the fields of the caller's layout of each object in each requested mode; any other layout type answers 400 (D99-15, D99-16).
+      - name: modes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated View, Edit or Create; View when absent. Ignored without layoutTypes (D99-15).
+      - name: updateMru
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          enum: ["true", "false"]
+        description: true records a view of each record read (D99-21).
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecordBatch"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -18729,6 +18820,27 @@ components:
           maxLength: 255
         validFor:
           type: "null"
+    UiApiRecordBatch:
+      description: "The answer of a record batch read: one entry per requested ID, in order (D99-08, D99-13)."
+      type: object
+      additionalProperties: false
+      required: [hasErrors, results]
+      properties:
+        hasErrors: {type: boolean}
+        results:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [statusCode, result]
+            properties:
+              statusCode: {type: integer, enum: [200, 400, 404]}
+              result:
+                oneOf:
+                  - $ref: "#/components/schemas/UiApiRecord"
+                  - $ref: "#/components/schemas/Errors"
     UiApiRecord:
       description: "A record as the UI API returns it (D99-17 to D99-20). fields holds each requested field the caller can read; a field the caller can't read is absent, not null. childRelationships is always empty (G99-07)."
       type: object

@@ -26,24 +26,8 @@ const uiQueryBatch = 2000
 // are checked before any query, then the record is read as the caller in
 // one transaction (D99-05 to D99-22).
 func serveUIRecord(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, raw string) {
-	ids, err := uiapi.ParseIDs(raw, 1)
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	params, err := uiapi.ParseRecordParams(r.URL.Query())
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	var entries []uiapi.Entry
-	err = s.within(ctx, p, func(txStore *Store, p Principal) error {
-		var e error
-		entries, e = txStore.uiRecordsTx(ctx, p, ids, params)
-		return e
-	})
-	if err != nil {
-		writeError(w, err)
+	entries, ok := uiReadRecords(s, ctx, p, w, r, raw, 1)
+	if !ok {
 		return
 	}
 	if len(entries) != 1 {
@@ -55,6 +39,48 @@ func serveUIRecord(s *Store, ctx context.Context, p Principal, w http.ResponseWr
 		return
 	}
 	writeUITagged(w, r, entries[0].Result, uiModified(entries[0].Result))
+}
+
+// serveUIRecordBatch answers GET ui-api/records/batch/{ids}: 200 with one
+// entry per id, in order, and hasErrors when any entry failed (D99-08,
+// D99-13). Up to uiapi.MaxRecordIDs ids, checked before any query.
+func serveUIRecordBatch(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, raw string) {
+	entries, ok := uiReadRecords(s, ctx, p, w, r, raw, uiapi.MaxRecordIDs)
+	if !ok {
+		return
+	}
+	hasErrors := false
+	for _, e := range entries {
+		hasErrors = hasErrors || e.StatusCode != http.StatusOK
+	}
+	writeUITagged(w, r, map[string]any{"hasErrors": hasErrors, "results": entries}, nil)
+}
+
+// uiReadRecords checks the ids (at most limit) and the parameters before any
+// query, then reads the records as p in one transaction. When it returns
+// false it has written the error.
+func uiReadRecords(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, raw string, limit int) ([]uiapi.Entry, bool) {
+	ids, err := uiapi.ParseIDs(raw, limit)
+	if err != nil {
+		writeError(w, err)
+		return nil, false
+	}
+	params, err := uiapi.ParseRecordParams(r.URL.Query())
+	if err != nil {
+		writeError(w, err)
+		return nil, false
+	}
+	var entries []uiapi.Entry
+	err = s.within(ctx, p, func(txStore *Store, p Principal) error {
+		var e error
+		entries, e = txStore.uiRecordsTx(ctx, p, ids, params)
+		return e
+	})
+	if err != nil {
+		writeError(w, err)
+		return nil, false
+	}
+	return entries, true
 }
 
 // uiRecordsTx reads the records ids as p on the transaction s is bound to
