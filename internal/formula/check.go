@@ -40,6 +40,9 @@ func Check(snap *metadata.Snapshot, object, src string, opts Options) []Problem 
 func Compile(snap *metadata.Snapshot, object, src string, opts Options) (*Checked, []Problem) {
 	c := checker{snap: snap, opts: opts, spans: map[string]bool{}}
 	c.out.flow = opts.Context == ContextFlow
+	if opts.Type == TBlob {
+		return nil, []Problem{blobResultProblem()}
+	}
 	if !c.out.flow {
 		if obj, err := snap.Object(object); err == nil {
 			object = obj.Name

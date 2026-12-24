@@ -133,6 +133,7 @@ restate the spec.
 | D104-38 | Redirects are not followed; a 3xx is returned as the response. | assumed | Nothing documented (S16); following one could carry the credential's headers to another host |
 | D104-39 | Remote Site Settings stay on the stored-bytes path: deployed and retrieved, stored but not enforced, no table or editor. They never open an address the address rule refuses, and `disableProtocolSecurity` never turns certificate checks off. | fields and that named credential callouts don't need one documented (S3, S17); the rest assumed | Every callout here goes through a Named Credential |
 | D104-40 | The flow HTTP Callout action is not designed yet; it waits for the maintainer's answer on #200 (comment 8045017128). | assumed | S20: it is an External Service registration, which Plan 105 owns |
+| D104-41 | A header value is at most 64 KiB, and so is every value its formulas make on the way (a nested BASE64ENCODE grows by a third each time); a longer one fails without showing any part of it. One header value has at most 4,000 formula nodes, as field formulas. A `}` inside a quoted string or a comment does not close a `{!…}` formula. `$Credential` names match in any ASCII case. A Blob can only be passed to BASE64ENCODE: `&` and the result of a header formula take text. | assumed | Nothing documented (S10, S11); a header formula must not exhaust memory |
 
 ## Gaps
 

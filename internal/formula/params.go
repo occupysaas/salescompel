@@ -89,6 +89,11 @@ func UnsupportedPath(ref string) string { return "Relationship path " + ref + " 
 
 func (f *frame) bindParam(x *mergeField, t *typedNode) {
 	name := strings.ToLower(x.name)
+	if strings.HasPrefix(name, "$credential.") {
+		// Never a flow resource, whatever the flow names its resources.
+		f.fail(x.Pos(), CodeUnsupportedFunction, credentialOutsideHeader)
+		return
+	}
 	typ, ok := f.opts.Params[name]
 	if !ok && strings.Count(name, ".") > 1 {
 		f.fail(x.Pos(), CodeUnsupportedFieldType, "%s", UnsupportedPath(f.opts.displayParam(x.name)))
