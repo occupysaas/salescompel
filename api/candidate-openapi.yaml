@@ -3787,7 +3787,7 @@ paths:
         explode: true
         schema:
           type: string
-          enum: ["true", "false"]
+          pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
         description: true records a view of the record, as REST's recent items do; false by default (D99-21).
       - $ref: "#/components/parameters/IfNoneMatch"
       responses:
@@ -3970,7 +3970,7 @@ paths:
         explode: true
         schema:
           type: string
-          enum: ["true", "false"]
+          pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
         description: true records a view of each record read (D99-21).
       - $ref: "#/components/parameters/IfNoneMatch"
       responses:
@@ -4310,7 +4310,7 @@ paths:
         explode: true
         schema:
           type: string
-          enum: ["true", "false"]
+          pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
         description: true records a view of each record read (D99-21).
       - $ref: "#/components/parameters/IfNoneMatch"
       responses:
@@ -14724,7 +14724,7 @@ components:
       description: "true saves a record that an active duplicate rule only alerts on; false by default. The body member of the same name counts as well (D99-27)."
       schema:
         type: string
-        enum: ["true", "false"]
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
     UiApiUseDefaultRule:
       name: useDefaultRule
       in: query
@@ -14734,7 +14734,7 @@ components:
       description: "true runs the object's active assignment rule on the save; false by default. Sforce-Auto-Assign is ignored on a UI API write (D99-27)."
       schema:
         type: string
-        enum: ["true", "false"]
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
     UiApiHandleOwnerChange:
       name: handleOwnerChange
       in: query
@@ -14744,7 +14744,7 @@ components:
       description: "true answers 204 instead of 404 when the caller can't read the saved record, as after a transfer to an owner whose records the caller can't see; false by default. The write is kept either way (D99-26)."
       schema:
         type: string
-        enum: ["true", "false"]
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
     UiApiIncludeFieldsInBody:
       name: includeFieldsInBody
       in: query
@@ -14754,7 +14754,7 @@ components:
       description: "true adds each field of the request body that the caller can read to the answer; false by default (D99-25)."
       schema:
         type: string
-        enum: ["true", "false"]
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
     UiApiTriggerUserEmail:
       name: triggerUserEmail
       in: query
@@ -14764,7 +14764,7 @@ components:
       description: "Accepted and ignored: no email is sent because of it (D99-28, G99-12)."
       schema:
         type: string
-        enum: ["true", "false"]
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
     UiApiTriggerOtherEmail:
       name: triggerOtherEmail
       in: query
@@ -14774,7 +14774,7 @@ components:
       description: "Accepted and ignored: no email is sent because of it (D99-28, G99-12)."
       schema:
         type: string
-        enum: ["true", "false"]
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
     SessionHeader:
       name: X-SalesCompel-Session
       in: header
