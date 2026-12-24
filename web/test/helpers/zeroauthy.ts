@@ -41,8 +41,10 @@ export async function startZeroauthy(options: {
     try { docker(['rm', '-f', options.name]); } finally { rmSync(dir, { recursive: true, force: true }); }
   };
   try {
-    docker(['run', '-d', '--name', options.name, '-p', `${host}:8443`, '-v', `${dir}:/run/test:ro`,
-      '-e', 'ZEROAUTHY_SERVER__LISTEN=:8443', '-e', `ZEROAUTHY_SERVER__SYSTEM_HOST=system.localhost:${options.port}`,
+    // On the host's network: Docker adds a network interface for any other, and
+    // Chromium then aborts the page it is loading (ERR_NETWORK_CHANGED).
+    docker(['run', '-d', '--name', options.name, '--network', 'host', '-v', `${dir}:/run/test:ro`,
+      '-e', `ZEROAUTHY_SERVER__LISTEN=${host}`, '-e', `ZEROAUTHY_SERVER__SYSTEM_HOST=system.localhost:${options.port}`,
       '-e', 'ZEROAUTHY_SERVER__TLS_CERT_FILE=/run/test/cert.pem', '-e', 'ZEROAUTHY_SERVER__TLS_KEY_FILE=/run/test/key.pem',
       '-e', 'ZEROAUTHY_STORAGE__DSN=memory://', '-e', 'ZEROAUTHY_SEED=/run/test/seed.yaml', '-e', 'ZEROAUTHY_EMAIL__DRIVER=log',
       ZEROAUTHY_IMAGE]);
