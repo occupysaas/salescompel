@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- **Bulk API 1.0.** Older clients can load and query records in batches under
+  `/services/async/65.0/`, as CSV, XML or JSON. See the
+  [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-91-bulk-api-1.md).
+- **GraphQL.** Read records, counts and object info with one query at
+  `/services/data/v65.0/graphql`, with the same access rules as REST. It is
+  read-only for now. See the
+  [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-101-graphql-api.md).
 - **Databases that sort by byte value.** SalesCompel can now be installed on a
   database with the `C`, `POSIX` or `C.UTF-8` collation, which it used to
   refuse. A linguistic collation is still recommended

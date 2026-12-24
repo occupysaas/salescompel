@@ -58,6 +58,7 @@ query goes from `platform` through `records` to `soql`.
 | `internal/records` | Create, update, upsert, delete and undelete, with the save stages, roll-up calculation, record sharing, the recycle bin and the special rules of standard objects such as leads, quotes and campaigns |
 | `internal/rollup` | Decides whether a roll-up summary definition can be calculated, and runs its recalculation jobs |
 | `internal/soql` | Parses SOQL and SOSL, applies access rules and compiles them to SQL |
+| `internal/graphql` | A small read-only GraphQL engine without a database: parser, typed schema, executor and introspection |
 | `internal/search` | Fills and queries the full-text search index |
 | `internal/searchindex` | The lowest layer of the search index, separate so that `metadata` can use it too |
 | `internal/recentviews` | Each user's recently viewed records |
