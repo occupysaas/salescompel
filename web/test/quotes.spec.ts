@@ -25,7 +25,7 @@ for (const locale of ['en_US', 'iw']) test(`quote journey ${locale}`, async ({ p
     await api(request, 'sobjects/OpportunityLineItem', 'POST', { OpportunityId: opportunity, PricebookEntryId: original.entry, Quantity: 1, UnitPrice: 100 });
     const route = '#/r/Opportunity/' + opportunity;
     await signIn(page, users.admin, route);
-    await page.locator('header select').first().selectOption(locale);
+    await page.locator('.p-preferences select').first().selectOption(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     await page.getByRole('link', { name: text['quote.new'], exact: true }).click();
     await field('Quote Name').fill(name);

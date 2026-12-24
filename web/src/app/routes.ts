@@ -23,7 +23,7 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'analytics/reports/:id/edit', component: components.reportBuilder ?? {}, props: true, meta: fullForm },
       { path: 'analytics/dashboards/new', component: components.dashboardEditor ?? {}, meta: fullForm },
       { path: 'analytics/dashboards/:id/edit', component: components.dashboardEditor ?? {}, props: true, meta: fullForm },
-      { path: 'search', component: components.searchResults ?? {}, props: to => ({ q: typeof to.query.q === 'string' ? to.query.q : '' }) },
+      { path: 'search', component: components.searchResults ?? {}, props: to => ({ q: typeof to.query.q === 'string' ? to.query.q : '', type: typeof to.query.type === 'string' ? to.query.type : '' }) },
       { path: 'o/:object', component: components.objectList ?? {}, props: true },
       { path: 'o/:object/new', component: components.recordForm ?? {}, props: true, meta: form },
       { path: 'r/:object/:id', component: components.recordPage ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },

@@ -11,7 +11,7 @@ for (const locale of ['en_US', 'iw']) test(`campaign journey ${locale}`, async (
   const total = (label: string) => page.locator('dl').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
   await withReportCleanup(async () => {
     await signIn(page, users.admin, '#/o/Campaign');
-    await page.locator('header select').first().selectOption(locale);
+    await page.locator('.p-preferences select').first().selectOption(locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     await page.locator('a[href="#/o/Campaign/new"]').click();
     await page.locator('form [data-field=Name]').fill(name);

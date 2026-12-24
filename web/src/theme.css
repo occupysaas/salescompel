@@ -22,6 +22,9 @@
   --p-hover: #a50e13;
   --p-accent-text: #fff;
   --p-active: #fdecec;
+  --p-selected: #e3f5e9;
+  --p-selected-text: #14643a;
+  --p-selected-rule: #1f9d57;
   --p-header: #111;
   --p-focus: #2563eb;
   --p-tag: #f1f1f1;
@@ -36,6 +39,9 @@
   --p-hover: #ff6b6f;
   --p-accent-text: #121212;
   --p-active: #2a1213;
+  --p-selected: #12351f;
+  --p-selected-text: #8fe3b0;
+  --p-selected-rule: #3fbf74;
   --p-header: #000;
   --p-focus: #7aa7ff;
   --p-tag: #242424;
@@ -51,6 +57,9 @@
     --p-hover: #ff6b6f;
     --p-accent-text: #121212;
     --p-active: #2a1213;
+    --p-selected: #12351f;
+    --p-selected-text: #8fe3b0;
+    --p-selected-rule: #3fbf74;
     --p-header: #000;
     --p-focus: #7aa7ff;
     --p-tag: #242424;

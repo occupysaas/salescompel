@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- **New sidebar.** Home, Sales, Service, Marketing and Settings are tiles,
+  and the menu of the chosen one shows below them. Forecasts is now under
+  Sales, and Products, Price Books, automation and Setup are under Settings.
+- **Search by type.** Choose the type of record next to the search box.
+- **Person accounts.** `PersonHasOptedOutOfEmail` is never blank; it is false
+  by default. Whoever can edit an Account can now edit it.
+
 ## [0.1.0-rc.1.1]
 
 - **Sign in with zeroauthy** or another OpenID Connect provider, next to

@@ -23,7 +23,7 @@ test('report builder and dashboard journey', async ({ page, request, users }) =>
       });
     }
     await signIn(page, users.admin, '#/analytics/reports/new');
-    await page.locator('header select').first().selectOption('en_US');
+    await page.locator('.p-preferences select').first().selectOption('en_US');
     const builder = page.getByRole('dialog', { name: 'Report builder' });
     await expect(builder).toBeVisible();
     await expect(page.locator('main h1')).toHaveText('Reports');

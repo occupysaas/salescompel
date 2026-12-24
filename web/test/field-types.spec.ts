@@ -89,7 +89,7 @@ test("connected/field-types-stored", async ({ page, users }) => {
   const note = page.getByRole("note");
   await expect(note.getByRole("heading", { name: "Stored, not enforced" })).toBeVisible();
   await expect(note.getByText("Score_Formula__c")).toBeVisible();
-  await page.locator('header select').first().selectOption('de');
+  await page.locator('.p-preferences select').first().selectOption('de');
   await expect(note.getByText(messagesFor('de')['field.storedHint'], { exact: true })).toBeVisible();
   await expect(page.getByLabel("Score formula", { exact: true })).toHaveCount(
     0,

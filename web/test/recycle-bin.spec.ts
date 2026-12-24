@@ -12,7 +12,7 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     const { id } = await (await createBrowserFixture(request, 'Account', { Name: name })).json();
     try {
       await signIn(page, users.admin);
-      await page.locator('header select').first().selectOption(locale);
+      await page.locator('.p-preferences select').first().selectOption(locale);
       await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
 
       // Delete from the record; the confirmation names the 15 days.

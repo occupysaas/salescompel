@@ -177,3 +177,23 @@ test('a failed refresh or Show more drops the old results, so only the message s
   fail = false; await s.search('acme'); fail = true; await s.more('Account');
   assert.equal(s.message, 'search.failed'); assert.deepEqual(s.rows, []);
 });
+
+test('a chosen type limits the suggestions, the results and the recent records', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const calls: string[] = [];
+  const contact = { ...record('Recent contact'), attributes: { type: 'Contact', url: '' } };
+  const s = new SearchState({ objects: async () => objects, request: async p => { calls.push(p); return p.startsWith('recent') ? [record('Recent account'), contact] : { searchRecords: [] }; } });
+  const scope = () => new URLSearchParams(calls.at(-1)!.split('?')[1]).getAll('sobject');
+  s.setType('Contact'); assert.equal(calls.length, 0, 'choosing a type in a closed box asks for nothing'); assert.equal(s.expanded, false);
+  await s.focus(); assert.deepEqual(s.rows.map(r => r.Name), ['Recent contact']);
+  s.input('acme'); t.mock.timers.tick(250); await flush(); assert.deepEqual(scope(), ['Contact']);
+  s.setType('Account'); t.mock.timers.tick(250); await flush(); assert.deepEqual(scope(), ['Account'], 'an open box searches again');
+  await s.search('acme'); assert.deepEqual(scope(), ['Account']);
+  s.setType(''); await s.search('acme'); assert.deepEqual(scope(), ['Account', 'Contact']);
+});
+test('a type the user cannot search counts as All', async () => {
+  const calls: string[] = [];
+  const s = new SearchState({ objects: async () => objects, request: async p => { calls.push(p); return { searchRecords: [] }; } });
+  s.setType('Hidden__c'); await s.search('acme');
+  assert.deepEqual(new URLSearchParams(calls[0]!.split('?')[1]).getAll('sobject'), ['Account', 'Contact']);
+});
