@@ -143,7 +143,7 @@ func TestCompileProcessRefusals(t *testing.T) {
 		{pbFirst, pbFirst + "<apexPluginCalls><name>CallApex</name></apexPluginCalls>", CodeUnsupportedOption, "apexPluginCalls"},
 		{pbFirst, pbFirst + action("apex"), CodeUnsupportedOption, "apex"},
 		{pbFirst, pbFirst + action("chatterPost"), CodeUnsupportedOption, "chatterPost"},
-		{pbFirst, pbFirst + action("emailAlert"), CodeUnsupportedOption, "email templates"},
+		{pbFirst, pbFirst + action("emailAlert"), CodeUnsupportedOption, "Email alerts"},
 		{pbFirst, pbFirst + afterAssignment("beforeTicket.Name"), CodeInvalidReference, "beforeTicket.Name"},
 		{pbFirst, pbFirst + afterAssignment("ticket.Owner.Name"), CodeUnsupportedOption, "ticket.Owner.Name"},
 		{pbFirst, pbFirst + "<formulas><name>F</name><dataType>String</dataType><expression>{!ticket.NoSuch}</expression></formulas>", CodeInvalidReference, "ticket.NoSuch"},
@@ -157,7 +157,7 @@ func TestCompileProcessRefusals(t *testing.T) {
 		})
 	}
 	g, r := Compile(snap, []byte(strings.Replace(file, pbFirst, pbFirst+action("chatterPost")+action("emailAlert"), 1)))
-	if g != nil || len(r.Reasons) != 2 || r.Reasons[0].Name != "call_chatterPost" || !strings.Contains(r.Reasons[1].Message, "email templates") {
+	if g != nil || len(r.Reasons) != 2 || r.Reasons[0].Name != "call_chatterPost" || !strings.Contains(r.Reasons[1].Message, "Email alerts") {
 		t.Fatal(r)
 	}
 }

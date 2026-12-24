@@ -141,8 +141,9 @@ is never written to the bundle, to the terminal or to an error message. Any
 access token the org accepts works: one from an OAuth flow your org allows,
 or a session id.
 
-`--sf-org` reuses a Salesforce CLI login. Some CLI versions mask the access
-token in `sf org display`. The command recognizes a masked value and stops
+`--sf-org` reuses a Salesforce CLI login. Newer CLI versions mask the access
+token in `sf org display`; the command then reads it with
+`sf org auth show-access-token`. If that fails too, it stops
 before it sends anything to the org, with: "the sf CLI did not reveal an
 access token for this org (it may mask it); set SALESCOMPEL_SOURCE_TOKEN and
 use --instance-url instead". Do that.

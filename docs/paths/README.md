@@ -16,7 +16,7 @@ Open briefs have a "Keeping tests fast" section. It applies
 
 ## Where things stand
 
-As of 2026-12-22:
+As of 2026-12-23:
 
 - **Merged:** Plans 25–87. Each has a record in
   [docs/compat](../compat/) with its decisions, gaps and tests.
@@ -26,7 +26,7 @@ As of 2026-12-22:
   in parallel. The other plans up to 123 wait for one of these or for a claimed
   plan; the table below has what each needs.
 - **First release:** Plans 48–50 have merged. The clean-machine test of the
-  quickstart ([G50-01](../compat/plan-50-first-run-docs.md)) is open. None of the
+  quickstart ([G50-01](../compat/plan-50-first-run-docs.md)) is done. None of the
   plans above holds up the release.
 
 Designs of the open plans:

@@ -96,7 +96,7 @@ func TestDryRunProcessFiles(t *testing.T) {
 		"flows/Field.flow": file(update("Nowhere__c")),
 		"flows/Alert.flow": file("<actionCalls><name>First</name><actionName>Account.Mail</actionName><actionType>emailAlert</actionType></actionCalls>"),
 	})
-	want := map[string]string{"Runs": "", "Field": "Nowhere__c", "Alert": "Email alerts require email templates"}
+	want := map[string]string{"Runs": "", "Field": "Nowhere__c", "Alert": "Email alerts aren't supported yet"}
 	for _, it := range rep.Items {
 		reason, ok := want[it.Name]
 		if !ok || it.Type != "Flow" {
