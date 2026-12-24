@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Reports name the release.** Dry-run, load, reconcile and cutover reports
+  from a released build said version `dev`.
+
 ## [0.1.0-rc.1.3]
 
 - **New sidebar.** Home, Sales, Service, Marketing and Settings are tiles,
