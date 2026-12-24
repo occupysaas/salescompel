@@ -22,10 +22,20 @@ func TestDeployedMatchingRulesMergeAndGuardFields(t *testing.T) {
 	code, out := f.call("POST", "sobjects/Account", `{"Name":"Copy","Compat_Text__c":"secret"}`, nil)
 	duplicate(t, code, out)
 
-	err := metadata.OwnerTx(t.Context(), f.s.pool, f.tenant, func(tx pgx.Tx) error {
-		return metadata.DeleteFieldTx(t.Context(), tx, f.tenant, "Account", "Compat_Text__c")
+	// Built-in fields such as Compat_Text__c can't be deleted at all, so the
+	// guard needs a custom one.
+	owner := func(run func(tx pgx.Tx) error) error { return metadata.OwnerTx(t.Context(), f.s.pool, f.tenant, run) }
+	if err := owner(func(tx pgx.Tx) error {
+		_, err := metadata.CreateFieldTx(t.Context(), tx, f.tenant, metadata.FieldInput{Object: "Account", Name: "Region__c", Label: "Region", Type: "Text", Length: 40})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.deployRules(map[string]string{"matchingRules/Account.matchingRule": strings.NewReplacer("Other_Match", "Region_Match", "<fieldName>Name<", "<fieldName>Region__c<").Replace(other)})
+	err := owner(func(tx pgx.Tx) error {
+		return metadata.DeleteFieldTx(t.Context(), tx, f.tenant, "Account", "Region__c")
 	})
-	if err == nil || !strings.Contains(err.Error(), "matching rule Account.Text_Match") {
+	if err == nil || !strings.Contains(err.Error(), "matching rule Account.Region_Match") {
 		t.Fatal(err)
 	}
 }
