@@ -1,166 +1,70 @@
 # SalesCompel
 
 SalesCompel is an open-source sales CRM that speaks the Salesforce APIs, so
-standard Salesforce clients and tools work with it. It runs on Go and
-PostgreSQL, keeps each tenant's data isolated, and can import an org with a
-dry-run report that names what won't carry over.
+standard Salesforce clients and tools work with it. You host it yourself: it
+needs one server and PostgreSQL.
 
-SalesCompel is an early `0.x` preview for new teams and simple orgs. See
-[what may change between releases](docs/stability.md).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pics/dashboard-dark.png">
+  <img src="docs/pics/dashboard-light.png" alt="A SalesCompel dashboard: the pipeline's total, and bar charts by stage and by opportunity">
+</picture>
 
-## Get started
+SalesCompel is an early `0.x` preview for new teams and simple Salesforce
+orgs. Some things don't work yet, Apex and Lightning components among them, so
+read [Compatibility](docs/compatibility.md) before you move an org.
 
-- [Quickstart](docs/quickstart.md): try it on your machine with Docker
-  Compose.
+## What you get
+
+- **A sales app in the browser:** leads, accounts, contacts, opportunities,
+  quotes, campaigns, email, forecasts, reports and dashboards, in five
+  languages and light and dark themes.
+- **Salesforce-compatible APIs:** OAuth, REST, SOQL, Bulk API 2.0 and parts of
+  SOAP and the Metadata API, at version 65.0. The Salesforce CLI, JSforce and
+  simple-salesforce connect to it.
+- **Your own setup:** custom objects and fields, formulas, validation rules,
+  permissions and sharing, flows and approvals, where SalesCompel supports what
+  they use.
+- **A way to move:** check a Salesforce org first with a dry run that names
+  what won't carry over, then load it and rehearse the switch.
+
+## Try it
+
+You need Docker with Compose. It takes about ten minutes:
+
+```sh
+git clone https://github.com/occupysaas/salescompel.git
+cd salescompel
+cp .env.example .env    # then fill in every password
+docker compose up -d
+```
+
+Open <http://localhost:8080> and sign in with the username and password from
+`.env`. The [quickstart](docs/quickstart.md) explains each step and connects
+the Salesforce CLI.
+
+## Learn more
+
 - [Deployment](docs/deployment.md): run it for your team.
 - [Compatibility](docs/compatibility.md): what doesn't work yet, then what
   does.
-- [Migrating from Salesforce](docs/migrating-from-salesforce.md): move an
-  org.
-- [Stability](docs/stability.md): what the `0.x` releases promise.
-- [Go packages](docs/packages.md): what each part of the code contains.
+- [Migrating from Salesforce](docs/migrating-from-salesforce.md): move an org.
+- [Sign-in providers](docs/sign-in-providers.md): sign in with zeroauthy or
+  another OpenID Connect provider.
+- [Stability](docs/stability.md): what may change between releases.
+- [Changelog](CHANGELOG.md): what's new.
 
-See the [first release roadmap](docs/superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md) for the current order of work, the [compatibility roadmap](docs/plans/2026-10-14-salesforce-compatibility-roadmap.md) for the proposed architecture, migration strategy, and certification milestones, and the [parity roadmap and estimates](docs/plans/2026-12-12-parity-roadmap-and-estimates.md) for where we stand, measured pace and calendar estimates to parity.
+## Contribute
 
-## The app
+Start with [Contributing](CONTRIBUTING.md) and the
+[clean-room policy](CLEAN_ROOM.md). See
+[what's being worked on](docs/paths/README.md), the
+[roadmap](docs/plans/2026-12-12-parity-roadmap-and-estimates.md) and
+[what each Go package contains](docs/packages.md). You can also
+[vote for what comes next](https://github.com/occupysaas/salescompel/issues?q=is%3Aissue%20state%3Aopen%20label%3Aroadmap-vote).
 
-The web app works on live data: lists, record pages, search, reports,
-dashboards and Setup, in light and dark themes and five languages. What a
-person sees and can change follows their permissions. Try it
-with the [quickstart](docs/quickstart.md).
-
-## Roadmap and progress
-
-The first release, `0.1.0`, is an early preview for new teams and simple Salesforce orgs:
-a working sales CRM with a Salesforce-compatible API that standard clients can
-use, and an import with a dry-run report naming what will not carry over.
-
-Apex and custom UI (LWC, Aura, Visualforce) are excluded from that first
-release and come later. Orgs that rely on them will not be able to move yet.
-Formulas, validation rules, roll-ups, flows, workflow rules, processes and
-approval processes run where SalesCompel supports what they use; see
-[Compatibility](docs/compatibility.md). The
-preview is not certified and does not claim 1:1 Salesforce compatibility. See the
-[first release roadmap](docs/superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md).
-
-The table below tracks the longer-term certification milestones. Completed work
-packages include the compatibility laboratory, the Go/PostgreSQL candidate
-walking slice, an accepted eleven-scenario reference baseline, bounded
-metadata/catalog improvements, external-ID body validation, atomic Composite
-writes and the early UI prototype. These are subsystem deliveries; no full program
-milestone has a recorded exit-gate pass yet.
-
-| Milestone | Current status | Remaining focus |
-| --- | --- | --- |
-| M0 — Target inventory | Partial | Required features, integrations, packages and operating targets |
-| M1 — Behavior laboratory | Partial; pilot baseline accepted | Broader client coverage, CLI/plugin runners and repeatable evidence |
-| M1R — Release-history review | Partial | Complete source inventory and reconcile relevant changes |
-| M2 — Platform walking slice | Walking slice accepted; milestone open | Remaining milestone dependencies and exclusions |
-| M3 — Protocol and query fidelity | Early implementation | REST/query semantics, external IDs, SOAP, Bulk and identity |
-| M4 — Metadata and security | Bounded slices implemented | Dynamic schema, deployment, permissions and sharing |
-| M5 — Migration | Extraction, dry run, data load, deltas, reconciliation, export and cutover rehearsal merged | Wider certification |
-| M6 — Sales workflows and UI | Live app with the core sales objects, email, forecasts, territories and reports | Remaining gaps and localized acceptance |
-| M7 — Automation and customization | Formulas, rules, flows, processes and approvals run in part | Remaining flow features, Apex and imported component runtimes |
-| M8 — Integrations and events | Contract outlines | Integration APIs, event delivery and reconnect/retry behavior |
-| M9 — Production certification | Not reached | Migration rehearsals, security, performance, recovery and cutover |
-| M10 — Wider Salesforce coverage | Scope-dependent | Separate inventories and certification for additional clouds/profiles |
-
-Plans 25–87 have merged, including the release plans 48–50, and
-Plan 124 (OpenID Connect sign-in). The
-[parity roadmap and estimates](docs/plans/2026-12-12-parity-roadmap-and-estimates.md)
-records the status on 2026-12-12 and budgeted the rest from then at
-about **150–305 plans** to M9. Built almost entirely with AI at the measured
-pace, that is about 1.5–5 months to Sales Cloud
-parity without Apex and custom UI, and 6–20 months (most likely about a year) to
-certified core-platform parity. These are judgments, not forecasts. M10 needs
-separately bounded inventories.
-
-OAuth login and identity now support authorization code with PKCE, refresh, JWT
-bearer and client credentials. See the [Plan 26 operator guide and gaps](docs/compat/plan-26-oauth-login.md).
-Plan 27 provides explicit migrations, tenant row-level security and dynamic
-objects and fields. See the [operator guide and verification](docs/compat/plan-27-dynamic-schema.md).
-Plan 28 adds typed fields (numbers, currency, percent, dates, checkboxes,
-picklists, email, phone, URL, lookup, master-detail, auto-number), compound
-Name and Address and common standard Account/Contact fields. See the
-[field types guide and verification](docs/compat/plan-28-field-types.md).
-Plan 29 replaces the bounded query grammar with one SOQL engine. It ships
-typed string, number, date and boolean filters; parent paths up to five levels;
-one-level child subqueries; `COUNT()`, `COUNT(field)`, `SUM`, `AVG`, `MIN` and
-`MAX`, `GROUP BY` and `HAVING`; date literals and date functions; multi-key
-`ORDER BY` with null placement; `LIMIT`/`OFFSET`; `WITH SECURITY_ENFORCED` and
-`WITH USER_MODE`; column metadata for plain, parent, child and aggregate
-columns; and server-side paging with `nextRecordsUrl` and query locators.
-Unmodified `sf data query`, JSforce `autoFetch` over 4,500 rows and
-simple-salesforce `query_all` pass full candidate acceptance.
-
-Plan 29 does not yet support `TYPEOF`, `USING SCOPE`, `FOR
-REFERENCE`/`FOR UPDATE`, `GROUP BY ROLLUP`/`CUBE`/`GROUPING()`, `FORMAT()`,
-configured fiscal periods, user locales,
-independent paging of child subquery results (a parent with more than 2,000
-matching child rows fails closed with `QUERY_TOO_COMPLICATED` unless the
-subquery carries a `LIMIT` of 2,000 or less; child results never carry their
-own `nextRecordsUrl`), or results above 50,000 IDs in one locator. SOSL is
-Plan 42; Bulk query is Plan 32; Composite query
-subrequests are Plan 31. See the
-[SOQL engine record, operator limits and verification](docs/compat/plan-29-soql-engine.md).
-Plan 30 adds audit fields and `IsDeleted` on every record object, a 15-day
-Recycle Bin (delete, `undelete` and `emptyRecycleBin` through a partner SOAP
-endpoint and a web page, `salescompel recyclebin purge` to clear expired rows),
-`queryAll`, `updated` and `deleted`, 15- and 18-character IDs, `/limits` and
-`Sforce-Limit-Info`, and conditional headers with `ETag`. It passed CI acceptance
-and is merged. Plan 48 adds the refusal of requests over `DailyApiRequests`.
-Not yet supported: parent paths and subqueries in `queryAll` over deleted rows, a
-storage-based bin capacity, setting audit fields on create, `If-Modified-Since`
-on describe, and conditional headers in Composite and Collections.
-See the [record lifecycle record, operator guide and gaps](docs/compat/plan-30-record-lifecycle.md).
-Plan 32 adds Bulk API 2.0 (ingest jobs, including `hardDelete` for users with Modify All Data, and query jobs, CSV results, abort, delete, job lists, `DailyBulkApiBatches` in `/limits`) and generic upsert by External ID or Unique fields on every record object. It passed CI acceptance and is merged. Jobs run on workers: `serve --bulk-workers=N` (default 2, `0` off) or `salescompel bulk worker [--workers N]`. Not yet supported: S3 storage, relationship columns by external ID, `resultPages` ([G32-11](docs/compat/plan-32-bulk-api.md#gaps)). Plan 48 refuses new jobs over the daily Bulk allowances. See the [Bulk API record, operator guide and gaps](docs/compat/plan-32-bulk-api.md).
-[Plan 25 foundation decisions](docs/compat/plan-25-foundation-decisions.md)
-now define the bounded REST, query and external-ID defaults and remaining gaps. See the
-[progress roadmap and estimate assumptions](docs/plans/2026-10-20-progress-and-remaining-roadmap.md)
-and the [full architecture and milestone gates](docs/plans/2026-10-14-salesforce-compatibility-roadmap.md).
-
-Plan 37 adds Leads with a status path and permission-aware conversion to new
-or existing Accounts and Contacts, with an optional Opportunity and primary
-contact role. Conversion applies the caller’s record and field access in one
-transaction. The Convert page and converted Leads link to the resulting records.
-See the
-[implementation record, evidence and gaps](docs/compat/plan-37-leads-conversion.md).
-
-Plan 43 adds Tabular and Summary reports and dashboards with metrics, tables
-and bar charts. Users can save definitions in Private or Public folders.
-Public writes require Manage Reports in Public Folders or Manage Dashboards
-in Public Folders, respectively.
-Each run uses the viewer’s record and field access, including for totals.
-See the [implementation record, performance measurement and gaps](docs/compat/plan-43-reports-dashboards.md).
+To report a security problem, follow the [security policy](SECURITY.md).
 
 ## License
 
-SalesCompel is licensed under the [Apache License, Version 2.0](LICENSE) (SPDX: Apache-2.0).
-
-Contributions follow the [clean-room policy](CLEAN_ROOM.md).
-
-## Compatibility laboratory
-
-[Plan 1](docs/plans/2026-10-15-plan-1-compatibility-laboratory.md) is implemented as an offline specification and test laboratory. See [setup, live-test prerequisites, and recovery](docs/compat/README.md).
-
-```sh
-npm ci --prefix compat/clients/node --ignore-scripts
-npm --prefix compat/clients/node run check
-```
-
-The candidate supports [Composite and sObject Collections](docs/compat/plan-31-composite-collections.md) (Plans 24 and 31): Composite runs subrequests in order in one transaction, with optional `allOrNone` (default false, a savepoint per subrequest), record create, read, update, delete, Account `Compat_Key__c` upsert, query and nested Collections subrequests, and `@{ref.path}` references. sObject Collections serves create, update, upsert, delete and retrieve. [Composite Graph and Composite Batch](docs/compat/plan-51-composite-graph-batch.md) (Plan 51) are served: Graph runs each graph all-or-nothing with documented limits, and Batch runs up to 25 independent subrequests with optional `haltOnError` (a storage failure rolls back the whole Batch, see the record's gaps). QueryAll subrequests and subrequest headers remain deferred.
-
-The [candidate OpenAPI contract](api/candidate-openapi.yaml) describes the implemented routes and is served through authenticated GET `/services/data/v65.0/openapi.yaml`. The [broader proposed REST contract](api/openapi.yaml) retains future surfaces; see the [Plan 2 implementation guide](docs/compat/plan-2-implementation.md) for the candidate boundary. Official Salesforce schema fixtures retain their own licenses; see [provenance](compat/fixtures/openapi/salesforce/provenance.json). The [Plan 4 pilot baseline](docs/compat/plan-4-reference-baseline.md) records two repeatable live reference captures; no candidate Salesforce compatibility certification has been performed.
-
-## Platform walking slice
-
-[Plan 2](docs/superpowers/plans/2026-10-15-plan-2-platform-walking-slice.md) implements persistent Account/Contact CRUD, describe, limited queries, external-ID upsert, provisioned bearer authentication and a localized Vue editor. See the [setup and verification guide](docs/compat/plan-2-implementation.md). The roadmap also tracks [M1R release-history review](docs/plans/2026-10-14-salesforce-compatibility-roadmap.md#m1r--salesforce-release-notes-and-changelog-review).
-
-The [Plan 16 local candidate acceptance](docs/compat/plan-16-cli-query-column-metadata.md) records two complete sequential passing runs across database, real clients, restart and browser gates.
-
-The candidate is not production-ready or certified Salesforce-compatible. The eleven-scenario reference baseline is recorded; broader M1 obligations and the wider protocol/security/migration surfaces remain pending.
-
-## Running SalesCompel
-
-Database setup, migrations, the server, the metadata and Bulk API workers,
-reverse proxies and upgrades are in [Deployment](docs/deployment.md).
+[Apache License 2.0](LICENSE). SalesCompel isn't affiliated with or endorsed
+by Salesforce.
