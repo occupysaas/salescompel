@@ -5,6 +5,10 @@
 - **Drop-downs and text boxes.** Drop-downs are as tall as the buttons beside
   them, on lists, reports, dashboards, approvals and in Setup. Text boxes
   follow the dark theme everywhere.
+- **Reports and Dashboards.** Each has its own sidebar entry instead of sharing
+  Analytics, and "New report" and "New dashboard" are buttons.
+- **Menu button.** It is black in the light theme too, like the other buttons in
+  the top bar.
 
 ## [0.1.1]
 
