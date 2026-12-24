@@ -2,6 +2,69 @@
 
 ## [Unreleased]
 
+- **Drop-downs and text boxes.** Drop-downs are as tall as the buttons beside
+  them, on lists, reports, dashboards, approvals and in Setup. Text boxes
+  follow the dark theme everywhere.
+
+## [0.1.1]
+
+- **Names in lists.** Lists showed the ID of a related record, such as an
+  opportunity's account or owner. They now show its name, link to it and sort
+  by it. If you can't read that kind of record, you still see the ID.
+- **Quickstart.** The first `docker compose up -d` could fail at `migrate` with
+  "connection refused", because the database was reported ready too early.
+
+**Upgrading:** there are no database changes. With Docker Compose, set
+`SALESCOMPEL_VERSION=0.1.1` in `.env` and run `docker compose up -d`. The
+quickstart fix is in `compose.yaml` and matters only for a new database.
+
+## [0.1.0]
+
+The first release: an early preview for new teams and simple Salesforce orgs.
+`1.0` will be the finished product. Until then a minor version may change
+things, with upgrade steps
+([what may change](https://github.com/occupysaas/salescompel/blob/main/docs/stability.md)).
+
+- **Sales, in the browser.** Leads, accounts, contacts, opportunities, quotes,
+  campaigns, activities, email, forecasts, reports and dashboards, in five
+  languages and light and dark themes.
+- **Salesforce-compatible APIs.** OAuth, REST, SOQL, Composite, Bulk API 2.0,
+  parts of SOAP and the Metadata API, all at version 65.0, so standard clients
+  can connect.
+- **Your own setup.** Custom objects and fields, formulas, validation rules,
+  roll-ups, permissions and sharing, flows, workflow rules and approvals, where
+  SalesCompel supports what they use.
+- **Sign-in** with passwords or an OpenID Connect provider such as
+  [zeroauthy](https://github.com/occupysaas/salescompel/blob/main/docs/sign-in-providers.md).
+- **Migration.** Check an org before you move it, load it, apply later changes
+  and rehearse the cutover
+  ([guide](https://github.com/occupysaas/salescompel/blob/main/docs/migrating-from-salesforce.md)).
+
+**Not included:** Apex, Lightning components, Aura and Visualforce, the GraphQL
+API, Bulk API 1.0 and Service Cloud, among others. Read
+[Compatibility](https://github.com/occupysaas/salescompel/blob/main/docs/compatibility.md) first: it starts with
+what doesn't work yet. To try SalesCompel, follow the
+[quickstart](https://github.com/occupysaas/salescompel/blob/main/docs/quickstart.md).
+
+New since `0.1.0-rc.1.3`:
+
+- **Header.** It is slimmer. A globe holds the language, and a user menu holds
+  the theme and Sign out, which moved there from the sidebar. There is a link to
+  the documentation, and the area selected in the sidebar shows beside the
+  logo.
+- **Sidebar.** The button that hides the sidebar is now a small tile beside
+  Home, and the placeholder "Workspace / 01" is gone. Recycle Bin is under
+  Settings.
+- **Reports name the release.** Dry-run, load, reconcile and cutover reports
+  from a released build said version `dev`.
+- **Server log.** When a request fails unexpectedly, the log now names the kind
+  of failure. The client still sees only "Request failed".
+
+**Upgrading:** from `0.1.0-rc.1.3` there are no database changes. With Docker
+Compose, set `SALESCOMPEL_VERSION=0.1.0` in `.env` and run
+`docker compose up -d`. From an earlier candidate, back up the database and run
+`salescompel migrate up` with the new version before you start it.
+
 ## [0.1.0-rc.1.3]
 
 - **New sidebar.** Home, Sales, Service, Marketing and Settings are tiles,

@@ -52,5 +52,6 @@ const locale = () => languages.find(l => l.code === language.value)?.bcp47 ?? 'e
 <style scoped>
 .analytics-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-block: 1rem; }
 .analytics-filters label { display: grid; gap: .3rem; }
+.analytics-filters input { margin: 0; }
 th, td { text-align: start; }
 </style>

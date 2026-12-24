@@ -47,6 +47,7 @@ export const navigation: NavItem[] = [
     { key: 'commerce', label: 'nav.commerce', children: [products, priceBooks] },
     { key: 'automation', label: 'preview.nav.automation', children: automation },
     { key: 'setup', label: 'nav.setup', path: '/setup' },
+    { key: 'recycleBin', label: 'nav.recycleBin', path: '/recycle-bin' },
   ] },
 ];
 /** The areas with the entries this session can open. Every tile stays, also with an empty menu; custom objects close the Sales menu. */

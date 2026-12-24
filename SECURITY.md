@@ -50,7 +50,7 @@ request.
   you prefer otherwise. Please keep the issue confidential until the advisory
   is published.
 
-This is a volunteer-maintained project before its first release, so these
+This is a volunteer-maintained project in early preview, so these
 are targets, not contractual guarantees.
 
 ## Scope

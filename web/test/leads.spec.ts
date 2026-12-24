@@ -3,6 +3,7 @@ import { api, messagesFor, signIn, test } from './helpers/app-session';
 import { removeLeadFixtures, type LeadFixtures } from '../../compat/clients/node/src/candidate-leads-cleanup.ts';
 import { withReportCleanup } from '../../compat/clients/node/src/candidate-reports-assertions.ts';
 import type { LeadConvertResult } from '../src/records/lead-convert-state';
+import { chooseLanguage } from './helpers/header';
 
 test('lead conversion journey', async ({ page, request, users }) => {
   const company = 'p37-browser-' + process.env.CANDIDATE_RUN_ID;
@@ -13,7 +14,7 @@ test('lead conversion journey', async ({ page, request, users }) => {
   const cleanup: LeadFixtures = [['Lead', id]];
   await withReportCleanup(async () => {
     await signIn(page, users.admin, `#/r/Lead/${id}/convert`);
-    await page.locator('.p-preferences select').first().selectOption({ value: 'en_US' });
+    await chooseLanguage(page, 'en_US');
     const convertDialog = page.getByRole('dialog', { name: text['lead.convert'], exact: true });
     await expect(convertDialog.getByLabel(text['lead.opportunityName'], { exact: true })).toHaveValue(company);
     const converted = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/candidate/leads/${id}/convert`) && r.request().method() === 'POST');

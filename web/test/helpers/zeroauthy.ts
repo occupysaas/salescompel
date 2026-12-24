@@ -4,8 +4,8 @@ import { request } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// 1.0.0-rc.3.4, the version behind sales-auth.authrizer.com.
-export const ZEROAUTHY_IMAGE = 'ghcr.io/occupysaas/zeroauthy:1.0.0-rc.3.4@sha256:dfeff2297dad9e659fd30ddeb31ff0b17c9c9d5fe288330664ed4e46d3ded933';
+// 1.0.0, the version behind sales-auth.authrizer.com.
+export const ZEROAUTHY_IMAGE = 'ghcr.io/occupysaas/zeroauthy:1.0.0@sha256:36d37bfd24b8e4df446f4bc8cd56c1a71aad695bd6b83f74b16239eb29766dfd';
 export interface Person { email: string; password: string; verified: boolean }
 export interface Zeroauthy { issuer: string; stop(): void }
 
