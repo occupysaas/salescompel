@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.1.0-rc.1.3]
+
+- **New sidebar.** Home, Sales, Service, Marketing and Settings are tiles,
+  and the menu of the chosen one shows below them. Forecasts is now under
+  Sales, and Products, Price Books, automation and Setup are under Settings.
+- **Search by type.** Choose the type of record next to the search box.
+- **Person accounts.** `PersonHasOptedOutOfEmail` is never blank; it is false
+  by default. Whoever can edit an Account can now edit it.
 - **Loading metadata.** `import load` and `cutover rehearse` failed with a
   row-level security error for the documented operator login. They no longer do.
 - **Metadata the deploy refuses** no longer stops an import. The dry run
@@ -19,19 +27,12 @@
 - **Extracting with `--sf-org`** works with Salesforce CLI versions that hide
   the access token in `sf org display`.
 
-## [0.1.0-rc.1.2]
-
-- **New sidebar.** Home, Sales, Service, Marketing and Settings are tiles,
-  and the menu of the chosen one shows below them. Forecasts is now under
-  Sales, and Products, Price Books, automation and Setup are under Settings.
-- **Search by type.** Choose the type of record next to the search box.
-- **Person accounts.** `PersonHasOptedOutOfEmail` is never blank; it is false
-  by default. Whoever can edit an Account can now edit it.
-
 **Upgrading:** back up the database, then run `salescompel migrate up` with
 the new version before you start it. It applies migration 0054. With Docker
-Compose, set `SALESCOMPEL_VERSION=0.1.0-rc.1.2` in `.env` and run
+Compose, set `SALESCOMPEL_VERSION=0.1.0-rc.1.3` in `.env` and run
 `docker compose up -d`.
+
+`0.1.0-rc.1.2` was not published. Its changes are in this version.
 
 ## [0.1.0-rc.1.1]
 
