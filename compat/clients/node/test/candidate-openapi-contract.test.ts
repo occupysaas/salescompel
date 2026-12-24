@@ -52,10 +52,6 @@ import {
 } from "./candidate-openapi-inventory-plan45.ts";
 import { plan79Expected } from "./candidate-openapi-inventory-plan79.ts";
 import {
-  plan80Expected,
-  plan80Sources,
-} from "./candidate-openapi-inventory-plan80.ts";
-import {
   integrationExpected,
   integrationSources,
 } from "./candidate-openapi-inventory-integration.ts";
@@ -83,7 +79,6 @@ const expected = [
   ...plan66Expected,
   ...plan71Expected,
   ...plan79Expected,
-  ...plan80Expected,
   ...integrationExpected,
   ...setupExpected,
   [
@@ -238,8 +233,7 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path][method]["x-source"], plan71Sources[path]);
       continue;
     }
-    const setupSource =
-      setupSources[path] ?? plan80Sources[path] ?? integrationSources[path];
+    const setupSource = setupSources[path] ?? integrationSources[path];
     if (setupSource) {
       assert.equal(d.paths[path][method]["x-source"], setupSource);
       continue;
