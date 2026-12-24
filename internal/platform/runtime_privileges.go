@@ -44,6 +44,8 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	setupTables["forecasting_types"], setupTables["forecasting_quotas"], setupTables["forecasting_adjustments"] = true, true, true
 	// Plan 75: approval definitions (written by deploys) and requests (written by the runtime).
 	setupTables["approval_processes"], setupTables["process_instance_rows"], setupTables["process_instance_step_rows"], setupTables["process_instance_workitem_rows"] = true, true, true, true
+	// Plan 104: credentials and their parts; their secrets are credential_secrets below.
+	setupTables["external_credentials"], setupTables["external_credential_parameters"], setupTables["external_credential_principals"], setupTables["external_credential_principal_access"], setupTables["named_credentials"], setupTables["named_credential_headers"] = true, true, true, true, true, true
 	for rows.Next() {
 		var schema, table string
 		var rls, force, closed, invoker bool
@@ -67,7 +69,9 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 		readMetadata, metadataTable := metadataRead[table]
 		metadataTable = metadataTable && schema == "sc_setup"
 		setup := (schema == "sc_setup" && setupTables[table]) || (schema == "sc_sharing" && sharingTables[table])
-		if (record || loadState || history || meta || locator || setup || metadataTable || searchUI) && (!rls || !force || !closed) {
+		// Plan 104: sealed credential secrets, for the identity login only.
+		secrets := schema == "sc_setup" && table == "credential_secrets"
+		if (record || loadState || history || meta || locator || setup || metadataTable || searchUI || secrets) && (!rls || !force || !closed) {
 			return false, nil
 		}
 		if schema == "sc_control" && table == "schema_migrations" {
@@ -109,6 +113,12 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 			} else if locator {
 				// Locators are append-only from the runtime: SELECT, INSERT, DELETE.
 				want[0], want[1], want[3] = true, true, true
+			}
+		} else if secrets {
+			// The identity login reads and writes credential secrets; the
+			// records login gets nothing on them.
+			for i := 0; i < 4; i++ {
+				want[i] = true
 			}
 		} else if schema == "public" {
 			if identityRead[table] {

@@ -126,6 +126,15 @@ func run(ctx context.Context) error {
 			"sc_setup.workflow_actions":        "sc_setup.workflow_actions",
 			"sc_setup.workflow_time_triggers":  "sc_setup.workflow_time_triggers",
 			"sc_setup.workflow_action_refs":    "sc_setup.workflow_action_refs",
+
+			// Plan 104: credentials and their secrets.
+			"sc_setup.external_credentials":                 "sc_setup.external_credentials",
+			"sc_setup.external_credential_parameters":       "sc_setup.external_credential_parameters",
+			"sc_setup.external_credential_principals":       "sc_setup.external_credential_principals",
+			"sc_setup.external_credential_principal_access": "sc_setup.external_credential_principal_access",
+			"sc_setup.named_credentials":                    "sc_setup.named_credentials",
+			"sc_setup.named_credential_headers":             "sc_setup.named_credential_headers",
+			"sc_setup.credential_secrets":                   "sc_setup.credential_secrets",
 		}
 		for _, name := range []string{"Account", "Contact"} {
 			var schema, table string

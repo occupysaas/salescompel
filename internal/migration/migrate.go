@@ -324,6 +324,7 @@ func manifest() []change {
 	m = append(m, sqlChange(52, "federation identifier", "0052_federation_identifier.sql"))
 	m = append(m, sqlChange(53, "auth providers", "0053_auth_providers.sql"))
 	m = append(m, sqlChange(54, "person opt-out not null", "0054_person_opt_out_not_null.sql"))
+	m = append(m, sqlChange(55, "credentials", "0055_credentials.sql"))
 	return m
 
 }
