@@ -463,9 +463,16 @@ restrictions are the exception, and the first item below.
   ([`presentation-stored`](migration/dry-run-codes.md#presentation-stored),
   [`config-stored`](migration/dry-run-codes.md#config-stored),
   [`settings-stored`](migration/dry-run-codes.md#settings-stored), G35-08).
-- **Integrations:** custom metadata records, remote site settings, named
-  credentials, external data sources, connected apps and auth providers
+- **Integrations:** custom metadata records, external data sources,
+  connected apps and auth providers
   ([`integration-not-run`](migration/dry-run-codes.md#integration-not-run)).
+  Named and External Credentials deploy into their own tables; a part they
+  refuse is
+  [`credential-part-unsupported`](migration/dry-run-codes.md#credential-part-unsupported),
+  and secrets to enter in Setup are
+  [`credential-secrets-needed`](migration/dry-run-codes.md#credential-secrets-needed)
+  (Plan 104). Remote site settings are stored
+  ([`config-stored`](migration/dry-run-codes.md#config-stored)).
 
 ## What works
 

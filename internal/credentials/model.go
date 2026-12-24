@@ -3,7 +3,11 @@
 // tables, secrets, principal access, conversion and key rotation.
 package credentials
 
-import "salescompel/internal/formula"
+import (
+	"strings"
+
+	"salescompel/internal/formula"
+)
 
 // Named Credential kinds (namedCredentialType).
 const (
@@ -102,5 +106,13 @@ func (Secret) GoString() string { return "credentials.Secret(redacted)" }
 type Refusal struct{ Message string }
 
 func (r *Refusal) Error() string { return r.Message }
+
+// Unsupported reports a refusal of a part SalesCompel doesn't build (an
+// element, value or form it refuses), unlike a file that is invalid in any
+// case (a required field missing, a value out of range, a duplicate). The
+// dry run reports only the first as credential-part-unsupported (D104-11).
+func (r *Refusal) Unsupported() bool {
+	return strings.HasPrefix(r.Message, "Unsupported ") || strings.Contains(r.Message, " not supported")
+}
 
 func refuse(msg string) *Refusal { return &Refusal{Message: msg} }

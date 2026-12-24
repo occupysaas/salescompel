@@ -182,9 +182,12 @@ var rules = slices.Concat(
 	emailRules,
 	many(StoredNotEnforced, Warning, "presentation-stored", "ListView", "CompactLayout", "WebLink", "FieldSet", "ActionOverride", "CustomTab", "CustomApplication", "Report", "Dashboard", "ReportFolder", "DashboardFolder", "CustomLabels", "Translations", "CustomObjectTranslation", "Layout", "Letterhead"),
 	many(StoredNotEnforced, Warning, "asset-stored", "StaticResource", "Document", "ContentAsset"),
-	many(StoredNotEnforced, Warning, "config-stored", "StandardValueSet", "GlobalValueSet", "CustomPermission", "QuickAction", "PathAssistant", "BusinessProcess", "SharingReason", "RecordType", "Queue"),
+	many(StoredNotEnforced, Warning, "config-stored", "RemoteSiteSetting", "StandardValueSet", "GlobalValueSet", "CustomPermission", "QuickAction", "PathAssistant", "BusinessProcess", "SharingReason", "RecordType", "Queue"),
 	[]rule{{Type: "FlexiPage", Class: StoredNotEnforced, Severity: Warning, Code: "config-stored"}},
-	many(Unsupported, Blocker, "integration-not-run", "CustomMetadata", "RemoteSiteSetting", "NamedCredential", "ExternalDataSource", "ConnectedApp", "AuthProvider"),
+	many(Unsupported, Blocker, "integration-not-run", "CustomMetadata", "ExternalDataSource", "ConnectedApp", "AuthProvider"),
+	// Plan 104 (D104-11): classify reads a credential's facts first; this
+	// row is only reached without them.
+	many(Unsupported, Blocker, "credential-part-unsupported", "NamedCredential", "ExternalCredential"),
 	many(StoredNotEnforced, Warning, "settings-stored", settingsTypes...),
 )
 

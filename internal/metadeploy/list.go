@@ -73,6 +73,10 @@ func ListMetadata(ctx context.Context, q Querier, tenant string, qs []mdapi.List
 			"PermissionSet": "select name,id from sc_setup.permission_sets where tenant_id=$1 and not is_owned_by_profile",
 			"Profile":       "select name,id from sc_setup.profiles where tenant_id=$1",
 			"Layout":        "select o.api_name||'-'||l.name,l.id from sc_setup.layouts l join sc_catalog.objects o on (o.tenant_id,o.id)=(l.tenant_id,l.object_id) where l.tenant_id=$1",
+			// Plan 104: rows stored before it stay listed from the components
+			// above until they are converted.
+			"NamedCredential":    "select name,id from sc_setup.named_credentials where tenant_id=$1",
+			"ExternalCredential": "select name,id from sc_setup.external_credentials where tenant_id=$1",
 		}[kind]
 		if query != "" {
 			rows, err = q.Query(ctx, query, tenant)

@@ -158,7 +158,7 @@ func ParseExternalCredential(name string, root *mdapi.Node) (*ExternalCredential
 		}
 	}
 	for _, a := range root.Attr {
-		if strings.Contains(foldKey(a.Name.Local), "password") {
+		if secretName(a.Name.Local) {
 			return nil, nil, refuse("Unsupported attribute: " + a.Name.Local)
 		}
 	}

@@ -139,6 +139,11 @@ func (v *MetadataView) add(it Item) {
 
 func (v *MetadataView) failed(c metadeploy.Checked) {
 	cp := c.Component
+	if f := c.Credential; f != nil && f.Unsupported {
+		v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Unsupported, Severity: Blocker,
+			Code: "credential-part-unsupported", Message: Codes["credential-part-unsupported"] + " " + f.Refusal})
+		return
+	}
 	it := Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Invalid, Severity: Blocker, Code: "metadata-invalid"}
 	m := mdapi.DeployMessage{}
 	if len(c.Messages) > 0 {
@@ -201,6 +206,11 @@ func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool)
 	if cp.Type == "Territory2Rule" && c.Outcome == metadeploy.OutcomeApplied && metadeploy.TerritoryRuleInactive(c.Messages) {
 		// Plan 82 (D82-13): the rule is loaded but places no account.
 		v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: StoredNotEnforced, Severity: Warning, Code: "territory-rule-inactive"})
+		return
+	}
+	if f := c.Credential; f != nil && f.SecretsNeeded && c.Outcome == metadeploy.OutcomeApplied {
+		// Plan 104 (D104-11): applied, but unusable until Setup has its secrets.
+		v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Supported, Severity: Warning, Code: "credential-secrets-needed"})
 		return
 	}
 	if c.Outcome == metadeploy.OutcomeApplied {

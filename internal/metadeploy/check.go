@@ -42,6 +42,8 @@ type Checked struct {
 	// deploy takes from it, with the actions they have after the deploy, the
 	// tenant's stored ones included.
 	Workflow *workflow.Set
+	// Credential is set for a Named or External Credential (Plan 104).
+	Credential *CredentialFacts
 }
 
 // CheckResult is the result of Check.
@@ -74,6 +76,7 @@ func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip 
 	cs, failures, invalid := Components(a)
 	if invalid != "" {
 		r.ErrorMessage = invalid
+		stripCheckedCredentials(nil, r.Files)
 		return r, nil
 	}
 	r.Components = []Checked{}
@@ -86,6 +89,7 @@ func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip 
 	if err != nil {
 		return CheckResult{}, err
 	}
+	stripCheckedCredentials(r.Components, r.Files)
 	return r, nil
 }
 

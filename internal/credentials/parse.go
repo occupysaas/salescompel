@@ -48,21 +48,22 @@ func refusedLegacyField(name string) bool {
 
 // checkKept refuses an element that would be kept in the remainder but is
 // a known or refused element under another spelling, or anything whose name
-// holds "password", at any depth or in an attribute (D104-43). The
-// remainder is stored and retrieved as it is; other names are kept.
+// may carry a secret (secretName: password, token or secret), at any depth
+// or in an attribute (D104-43). The remainder is stored and retrieved as it
+// is, and retrieve strips the same names; other names are kept.
 func checkKept(c *mdapi.Node, known func(lower string) bool) *Refusal {
-	if lower := foldKey(c.Name); known(lower) || strings.Contains(lower, "password") {
+	if lower := foldKey(c.Name); known(lower) || secretName(lower) {
 		return refuse("Unsupported field: " + c.Name)
 	}
 	return checkNoPassword(c)
 }
 
 func checkNoPassword(n *mdapi.Node) *Refusal {
-	if strings.Contains(foldKey(n.Name), "password") {
+	if secretName(n.Name) {
 		return refuse("Unsupported field: " + n.Name)
 	}
 	for _, a := range n.Attr {
-		if strings.Contains(foldKey(a.Name.Local), "password") {
+		if secretName(a.Name.Local) {
 			return refuse("Unsupported attribute: " + a.Name.Local)
 		}
 	}
@@ -238,7 +239,7 @@ func ParseNamedCredential(name string, root *mdapi.Node) (*NamedCredential, []Se
 		}
 	}
 	for _, a := range root.Attr {
-		if strings.Contains(foldKey(a.Name.Local), "password") {
+		if secretName(a.Name.Local) {
 			return nil, nil, nil, refuse("Unsupported attribute: " + a.Name.Local)
 		}
 	}

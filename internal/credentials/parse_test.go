@@ -285,3 +285,41 @@ func TestParseRefusals(t *testing.T) {
 		}
 	}
 }
+
+// TestSecretNamesRefused: an element or attribute kept in the remainder may
+// not carry a name that retrieve strips (password, token, secret), so a
+// deploy and its retrieve never differ on one (D104-43).
+func TestSecretNamesRefused(t *testing.T) {
+	t.Parallel()
+	ext := `<label>E</label><authenticationProtocol>NoAuthentication</authenticationProtocol>`
+	for _, x := range []string{`<clientSecret>v</clientSecret>`, `<Detail><refreshTOKEN>v</refreshTOKEN></Detail>`, `<detail apiSecret="v">x</detail>`, `<myPassword>v</myPassword>`} {
+		_, _, err := ParseExternalCredential("Ext", tree(t, ec(ext+x)))
+		var r *Refusal
+		if !errors.As(err, &r) || !r.Unsupported() || strings.Contains(r.Message, ">v<") {
+			t.Errorf("%s: %v", x, err)
+		}
+	}
+	if _, _, err := ParseExternalCredential("Ext", tree(t, ec(ext+`<someFutureSetting>kept</someFutureSetting>`))); err != nil {
+		t.Errorf("an unknown element without such a name: %v", err)
+	}
+}
+
+// TestRefusalKind: a refused part is Unsupported, an invalid file is not
+// (D104-11).
+func TestRefusalKind(t *testing.T) {
+	t.Parallel()
+	for msg, want := range map[string]bool{
+		"Unsupported namedCredentialType: PrivateEndpoint":                         true,
+		"Invalid Url: a query string is not supported":                             true,
+		"namedCredentialParameters are not supported in a Legacy Named Credential": true,
+		"Header X-A: Function IF is not supported in header formulas":              true,
+		"Required field endpoint is missing":                                       false,
+		"Duplicate HttpHeader x-a":                                                 false,
+		"Field password is only supported in a Legacy Named Credential":            false,
+		"Invalid AdditionalRefreshStatusCode: use an HTTP status from 100 to 599":  false,
+	} {
+		if got := (&Refusal{Message: msg}).Unsupported(); got != want {
+			t.Errorf("%q: %v", msg, got)
+		}
+	}
+}

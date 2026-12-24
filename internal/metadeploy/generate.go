@@ -49,6 +49,9 @@ func generate(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.FilePropert
 	if isLeadRules(p.Type, p.FullName) {
 		return assignmentContent(ctx, tx, tenant, p)
 	}
+	if credentialType(p.Type) {
+		return credentialContent(ctx, tx, tenant, p)
+	}
 	var raw []byte
 	kinds := []string{p.Type}
 	if p.Type == "MatchingRule" || p.Type == "MatchingRules" {
