@@ -3,6 +3,7 @@ package run
 import (
 	"context"
 	"strings"
+	"time"
 
 	"salescompel/internal/records"
 )
@@ -59,11 +60,26 @@ func beforeDelete(ctx context.Context, a *records.Automation, row records.SlotRo
 		entered, err := f.entered(ctx, a, rec, nil, now)
 		o.triggerFault(a, &interview{}, err, now)
 		if err == nil && entered && f.graph.Start != "" {
-			err = RunAfterSave(ctx, a, a.FlowTx(), f.graph, o, f.key, rec, nil, now)
+			if err = RunAfterSave(ctx, a, a.FlowTx(), f.graph, o, f.key, rec, nil, now); err == nil {
+				err = stillStored(ctx, a, row.Object(), id, now)
+				o.triggerFault(a, &interview{}, err, now)
+			}
 		}
 		if err != nil {
 			return afterSaveError(f.label, err)
 		}
 	}
 	return nil
+}
+
+// stillStored refuses a flow that deleted the record it runs for by way of
+// another record, such as its parent: the delete would then find nothing to
+// delete and answer as if the record had never been there (D87-07).
+func stillStored(ctx context.Context, a *records.Automation, object, id string, now time.Time) error {
+	found, err := a.RelatedRecord(ctx, object, id, []string{"Id"}, func() time.Time { return now })
+	if err != nil || found != nil {
+		return err
+	}
+	return &FlowError{Code: "SELF_REFERENCE_FROM_TRIGGER",
+		Message: "The flow deleted a record that takes the record being deleted with it."}
 }

@@ -124,14 +124,16 @@ func TestDeployDuplicateRules(t *testing.T) {
 	}
 
 	// A standard matching rule deployed inactive keeps its criteria and its
-	// place in the file; only its status changes.
+	// place in the file; only its status changes. The object's other rule,
+	// which the deployed file leaves out, stays as it is.
 	off := `<MatchingRules><matchingRules><fullName>Standard_Account_Match_Rule</fullName><label>x</label><matchingRuleItems><fieldName>Name</fieldName><matchingMethod>Exact</matchingMethod></matchingRuleItems><ruleStatus>Inactive</ruleStatus></matchingRules></MatchingRules>`
 	if r = f.files(map[string]string{"package.xml": ruleManifest(), "matchingRules/Account.matchingRule": off}); !r.Success {
 		t.Fatal(ruleProblems(r))
 	}
 	a, _ = f.retrieve(member("MatchingRules", "Account"))
 	accounts = string(a.Files["matchingRules/Account.matchingRule"])
-	if strings.Count(accounts, "<fullName>") != 1 || !strings.Contains(accounts, "<ruleStatus>Inactive</ruleStatus>") || !strings.Contains(accounts, "<fieldName>BillingStreet</fieldName>") {
+	if strings.Count(accounts, "<fullName>") != 2 || !strings.Contains(accounts, "<fullName>Site_Match</fullName>") ||
+		strings.Count(accounts, "<ruleStatus>Active</ruleStatus>") != 1 || strings.Count(accounts, "<ruleStatus>Inactive</ruleStatus>") != 1 || !strings.Contains(accounts, "<fieldName>BillingStreet</fieldName>") {
 		t.Fatal(accounts)
 	}
 }

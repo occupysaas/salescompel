@@ -151,7 +151,11 @@ var soundPairs = strings.NewReplacer(
 	"ge", "je", "gi", "ji", "gy", "jy",
 )
 
-var soundLetters = strings.NewReplacer("c", "k", "q", "k", "z", "s", "v", "f", "x", "ks", "b", "p", "d", "t", "g", "k", "m", "n")
+var soundLetters = strings.NewReplacer("c", "k", "q", "k", "z", "s", "v", "f", "x", "ks")
+
+// minSoundKey is the shortest key that can match: a shorter one stands for
+// too many unrelated names ("Lee" and "Lowe").
+const minSoundKey = 3
 
 // soundKey is a rough key for how a name sounds: letters that sound alike
 // share a code, vowels after the first letter are dropped and repeats are
@@ -174,7 +178,7 @@ func soundKey(s string) string {
 }
 
 func soundScore(a, b string) int {
-	if x := soundKey(a); x != "" && x == soundKey(b) {
+	if x := soundKey(a); len(x) >= minSoundKey && x == soundKey(b) {
 		return 100
 	}
 	return 0

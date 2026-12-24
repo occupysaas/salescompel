@@ -224,3 +224,16 @@ func TestBeforeDeleteCascadeRunsParentOnly(t *testing.T) {
 		t.Fatal("child stored:", f.stored("Opportunity", child), deletionLogs(f, "P87 parent"), deletionLogs(f, "P87 child"))
 	}
 }
+
+// A flow can't take the record it runs for with it by deleting its parent.
+func TestBeforeDeleteParentCascade(t *testing.T) {
+	f := newReadFixture(t)
+	installDeleteFlow(t, f, "Parent", "Opportunity", "", "<recordDeletes><name>Step</name><object>Account</object>"+
+		"<filters><field>Id</field><operator>EqualTo</operator><value><elementReference>$Record.AccountId</elementReference></value></filters></recordDeletes>")
+	id := f.created("Opportunity", f.oppBody("P87 parent"))
+	code, out := f.do("DELETE", "sobjects/Opportunity/"+id, "", false)
+	errs, _ := out.([]any)
+	if code != 400 || len(errs) != 1 || errs[0].(map[string]any)["errorCode"] != "SELF_REFERENCE_FROM_TRIGGER" || !f.stored("Opportunity", id) {
+		t.Fatal(code, out)
+	}
+}

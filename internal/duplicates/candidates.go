@@ -24,12 +24,14 @@ func prefix(s string, n int) string {
 	return s
 }
 
-// candidates is the WHERE clause that finds the records worth comparing with
+// candidates are the WHERE clauses that find the records worth comparing with
 // the saved record: one AND group per group of the matching rule, narrowed by
 // what an existing record must at least share with the saved one (the same
 // text for an exact field, the first letters for a fuzzy one). It plays the
-// part match keys play in Salesforce. "" means nothing can match.
-func candidates(target metadata.Object, r MatchingRule, saved []string) string {
+// part match keys play in Salesforce. Each group is searched on its own, so a
+// broad group can't use up the candidates of a selective one. None means
+// nothing can match.
+func candidates(target metadata.Object, r MatchingRule, saved []string) []string {
 	var first string
 	for i, item := range r.Items {
 		if item.Method == FirstName {
@@ -63,13 +65,13 @@ func candidates(target metadata.Object, r MatchingRule, saved []string) string {
 			continue
 		}
 		if len(parts) == 0 {
-			return "Id != null" // a group with nothing to narrow by: compare with every record
+			return []string{"Id != null"} // a group with nothing to narrow by: compare with every record
 		}
 		if clause := "(" + strings.Join(parts, " AND ") + ")"; !slices.Contains(out, clause) {
 			out = append(out, clause)
 		}
 	}
-	return strings.Join(out, " OR ")
+	return out
 }
 
 // narrowable reports whether a field can be filtered on, and whether it

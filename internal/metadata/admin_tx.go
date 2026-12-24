@@ -313,10 +313,7 @@ func DeleteFieldTx(ctx context.Context, tx pgx.Tx, tenant, object, field string)
 	if schemaFixed(o.Name) || f.NameField || !customColumn.MatchString(f.Column) {
 		return errors.New("only custom fields can be deleted")
 	}
-	if e = GuardTerritoryFieldDelete(ctx, tx, tenant, o.Name, f.Name); e != nil {
-		return e
-	}
-	if e = GuardRollupFieldDelete(snapshot, o.Name, f.Name); e != nil {
+	if e = guardFieldUse(ctx, tx, tenant, snapshot, o.Name, f.Name); e != nil {
 		return e
 	}
 	if e = alterCustomColumn(ctx, tx, snapshot, o, ColumnOp{Kind: "drop", Column: f.Column}); e != nil {
@@ -370,6 +367,9 @@ func DeleteObjectTx(ctx context.Context, tx pgx.Tx, tenant, object string) error
 	// The object's record types and their profile and permission set
 	// visibilities (cascade) go with it.
 	if _, e = tx.Exec(ctx, "DELETE FROM sc_setup.record_types WHERE tenant_id=$1 AND sobject_type=$2", tenant, o.Name); e != nil {
+		return e
+	}
+	if e = deleteRuleComponents(ctx, tx, tenant, o.Name); e != nil {
 		return e
 	}
 	if e = deleteWorkflowTx(ctx, tx, tenant, o.Name); e != nil {
