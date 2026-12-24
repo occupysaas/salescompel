@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { api, messagesFor, save, signIn, test } from './helpers/app-session';
 import { removeLeadFixtures, type LeadFixtures } from '../../compat/clients/node/src/candidate-leads-cleanup.ts';
 import { withReportCleanup } from '../../compat/clients/node/src/candidate-reports-assertions.ts';
+import { chooseLanguage } from './helpers/header';
 
 for (const locale of ['en_US', 'iw']) test(`quote journey ${locale}`, async ({ page, request, users }) => {
   const name = `p53-browser-${locale}-${process.env.CANDIDATE_RUN_ID}`;
@@ -25,7 +26,7 @@ for (const locale of ['en_US', 'iw']) test(`quote journey ${locale}`, async ({ p
     await api(request, 'sobjects/OpportunityLineItem', 'POST', { OpportunityId: opportunity, PricebookEntryId: original.entry, Quantity: 1, UnitPrice: 100 });
     const route = '#/r/Opportunity/' + opportunity;
     await signIn(page, users.admin, route);
-    await page.locator('header select').first().selectOption(locale);
+    await chooseLanguage(page, locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     await page.getByRole('link', { name: text['quote.new'], exact: true }).click();
     await field('Quote Name').fill(name);

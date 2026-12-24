@@ -1,5 +1,5 @@
 # Builds the SalesCompel image from this checkout instead of pulling a
-# release. Use it on main, or before a release exists:
+# release. Use it to run your own changes:
 #   docker compose -f compose.yaml -f compose.build.yaml up -d --build
 # The image is tagged salescompel:local so it's never mistaken for a release.
 

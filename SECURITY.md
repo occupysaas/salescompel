@@ -5,14 +5,14 @@ vulnerability reports seriously and are grateful for them.
 
 ## Supported versions
 
-SalesCompel has not published a release yet. Security fixes land on `main`.
-Once the `0.x` early preview is released, fixes will be released for the
-latest preview release; older prereleases will not be patched separately.
+SalesCompel is an early `0.x` preview. Security fixes land on `main` and are
+released for the latest preview release or release candidate. Older ones aren't
+patched separately, so upgrade to get a fix.
 
 | Version | Supported |
 |---|---|
-| `main` (until the first release) | Yes |
-| Latest `0.x` preview release, once published | Yes |
+| `main` | Yes |
+| Latest `0.x` preview release or release candidate | Yes |
 | Earlier prereleases and old commits | No |
 
 ## Reporting a vulnerability
@@ -50,7 +50,7 @@ request.
   you prefer otherwise. Please keep the issue confidential until the advisory
   is published.
 
-This is a volunteer-maintained project before its first release, so these
+This is a volunteer-maintained project in early preview, so these
 are targets, not contractual guarantees.
 
 ## Scope

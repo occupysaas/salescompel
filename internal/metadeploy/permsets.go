@@ -8,6 +8,7 @@ import (
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
 	"salescompel/internal/recordid"
+	"slices"
 	"strings"
 )
 
@@ -56,6 +57,9 @@ func permissionEntry(ctx context.Context, s *Snapshot, n *mdapi.Node, profile bo
 			full := n.Value("field")
 			_, name, _ := strings.Cut(full, ".")
 			if _, err := s.Field(obj, name); err != nil {
+				if slices.ContainsFunc(s.Stored, func(f metadata.StoredField) bool { return f.Object == obj && f.Name == name }) {
+					return nil, true, nil // the field has no values to grant
+				}
 				if strings.HasSuffix(name, "__c") {
 					return nil, false, missing("field", "CustomField", full)
 				}

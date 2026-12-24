@@ -29,6 +29,9 @@ type Result struct {
 	Run    Run
 	Report Report
 	Exit   int
+	// Blockers counts the dry run's blockers by code, also when they stopped
+	// the load.
+	Blockers map[string]int
 }
 
 // Run runs the load's phases in order (spec "Run lifecycle and resume"),
@@ -37,7 +40,7 @@ type Result struct {
 // are rewritten in Options.Out after every phase. Exit is 0 or 4 for a
 // complete load, 0 for a duplicate delta, 2 or 3 for a refusal, 5 for
 // another input's unfinished run, and 1 otherwise.
-func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Report, error), deploy func(context.Context, []byte) error) (Result, error) {
+func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Report, error), deploy DeployFunc) (Result, error) {
 	res := Result{Exit: 1}
 	if l.in == nil {
 		in, err := bundle.Open(l.opts.Inputs, l.opts.Limits)
@@ -71,7 +74,7 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 		res.Exit = 5
 		return res, ErrOtherRun
 	}
-	unlock, err := lockTenant(ctx, l.db, l.opts.Tenant)
+	unlock, err := LockTenant(ctx, l.db, l.opts.Tenant)
 	if err != nil {
 		return res, err
 	}
@@ -106,7 +109,9 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 	}
 	var report *dryrun.Report
 	if pending == nil || !pending.Done("dry-run") {
-		if report, res.Exit, err = l.gate(ctx, dry); err != nil {
+		report, res.Exit, err = l.gate(ctx, dry)
+		res.Blockers = blockers(report)
+		if err != nil {
 			return res, err
 		}
 	}
@@ -141,7 +146,7 @@ func (l *Loader) Run(ctx context.Context, dry func(context.Context) (dryrun.Repo
 }
 
 // phases runs every incomplete phase, writing the reports after each.
-func (l *Loader) phases(ctx context.Context, report *dryrun.Report, dry func(context.Context) (dryrun.Report, error), deploy func(context.Context, []byte) error) error {
+func (l *Loader) phases(ctx context.Context, report *dryrun.Report, dry func(context.Context) (dryrun.Report, error), deploy DeployFunc) error {
 	steps := []struct {
 		name string
 		run  func(context.Context) error
@@ -168,7 +173,7 @@ func (l *Loader) phases(ctx context.Context, report *dryrun.Report, dry func(con
 		if err := s.run(ctx); err != nil {
 			return fmt.Errorf("%s phase: %w", s.name, err)
 		}
-		l.progress("phase " + s.name + " done\n")
+		l.committed(s.name, "", "phase "+s.name+" done\n")
 		if _, err := l.writeReports(ctx); err != nil {
 			return err
 		}
@@ -199,11 +204,24 @@ func (l *Loader) gate(ctx context.Context, dry func(context.Context) (dryrun.Rep
 	}
 	switch {
 	case r.Verdict == "invalid":
-		return nil, 3, ErrDryRunInvalid
+		return &r, 3, ErrDryRunInvalid
 	case r.Verdict == "blocked" && !l.opts.AcceptBlockers:
-		return nil, 2, ErrDryRunBlocked
+		return &r, 2, ErrDryRunBlocked
 	}
 	return &r, 1, nil
+}
+
+// blockers counts report's blockers by code.
+func blockers(report *dryrun.Report) map[string]int {
+	counts := map[string]int{}
+	if report != nil {
+		for _, it := range report.Items {
+			if it.Severity == dryrun.Blocker {
+				counts[it.Code]++
+			}
+		}
+	}
+	return counts
 }
 
 // recordDryRun completes the dry-run phase, storing the verdict, the
@@ -218,11 +236,7 @@ func (l *Loader) recordDryRun(ctx context.Context, report *dryrun.Report, dry fu
 	}
 	accepted := map[string]int{}
 	if report.Verdict == "blocked" {
-		for _, it := range report.Items {
-			if it.Severity == dryrun.Blocker {
-				accepted[it.Code]++
-			}
-		}
+		accepted = blockers(report)
 	}
 	acceptedJSON, err := json.Marshal(accepted)
 	if err != nil {
@@ -241,10 +255,23 @@ func (l *Loader) recordDryRun(ctx context.Context, report *dryrun.Report, dry fu
 	})
 }
 
+// LeftOut is a metadata component the deploy refused, which a load with
+// accepted blockers goes on without.
+type LeftOut struct {
+	Type    string `json:"type"`
+	Name    string `json:"name"`
+	File    string `json:"file"`
+	Problem string `json:"problem"`
+}
+
+// DeployFunc deploys a metadata ZIP and returns what it left out.
+type DeployFunc func(ctx context.Context, zip []byte) ([]LeftOut, error)
+
 // deployMetadata completes the metadata phase: it deploys the metadata ZIP
 // (--metadata, else a bundle's own) unless --skip-metadata, then checks
 // that the reloaded catalog gives a load order.
-func (l *Loader) deployMetadata(ctx context.Context, deploy func(context.Context, []byte) error) error {
+func (l *Loader) deployMetadata(ctx context.Context, deploy DeployFunc) error {
+	leftOut := []LeftOut{}
 	if !l.opts.SkipMetadata && deploy != nil {
 		zip := l.in.Metadata
 		if l.opts.Metadata != "" {
@@ -254,15 +281,30 @@ func (l *Loader) deployMetadata(ctx context.Context, deploy func(context.Context
 			}
 		}
 		if len(zip) > 0 {
-			if err := deploy(ctx, zip); err != nil {
+			var err error
+			if leftOut, err = deploy(ctx, zip); err != nil {
 				return err
+			}
+			if len(leftOut) > 0 {
+				l.progress(fmt.Sprintf("metadata: %d components left out, see the load report\n", len(leftOut)))
 			}
 		}
 	}
 	if _, _, err := l.buildPlan(ctx); err != nil {
 		return err
 	}
-	return withTenant(ctx, l.db, l.run.Tenant, func(tx pgx.Tx) error { return l.run.CompletePhase(ctx, tx, "metadata") })
+	opts, err := json.Marshal(map[string][]LeftOut{"metadataLeftOut": leftOut})
+	if err != nil {
+		return err
+	}
+	return withTenant(ctx, l.db, l.run.Tenant, func(tx pgx.Tx) error {
+		if len(leftOut) > 0 {
+			if _, err := tx.Exec(ctx, "UPDATE sc_load.runs SET options=options||$3::jsonb WHERE tenant_id=$1 AND id=$2", l.run.Tenant, l.run.ID, opts); err != nil {
+				return err
+			}
+		}
+		return l.run.CompletePhase(ctx, tx, "metadata")
+	})
 }
 
 // writeReports rebuilds the report from the database and writes it to
@@ -273,6 +315,16 @@ func (l *Loader) writeReports(ctx context.Context) (Report, error) {
 		return r, err
 	}
 	return r, WriteReports(l.opts.Out, r, RunOutcomes(ctx, l.db, l.run))
+}
+
+// committed reports a committed part of object, or with no object the end of
+// phase: to Options.Observe, and as a
+// progress line.
+func (l *Loader) committed(phase, object, line string) {
+	if l.opts.Observe != nil {
+		l.opts.Observe(phase, object)
+	}
+	l.progress(line)
 }
 
 func (l *Loader) progress(s string) {

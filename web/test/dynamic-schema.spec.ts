@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { test, signIn, save, api, owner, candidateTenant } from './helpers/app-session';
+import { signOut } from './helpers/header';
 
 test('connected/dynamic-schema', async ({ page, users }) => {
   const object = process.env.CANDIDATE_CUSTOM_OBJECT!;
@@ -21,7 +22,7 @@ test('connected/dynamic-schema', async ({ page, users }) => {
 test('connected/dynamic-isolation', async ({ page, users }) => {
   await signIn(page, users.admin);
   await expect(page.getByRole('link', { name: 'Projects', exact: true }).first()).toBeVisible();
-  await page.locator('.p-sidebar-bottom button').click();
+  await signOut(page);
   await signIn(page, users.other);
   await expect(page.getByRole('link', { name: 'Projects', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Other projects', exact: true }).first()).toBeVisible();
@@ -32,7 +33,7 @@ test('connected/dynamic-stale-response', async ({ page, users }) => {
   const held = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/sobjects/*/describe', async route => { await held; await route.continue().catch(() => {}); });
   await page.locator('main a[href="#/o/Account"]').click();
-  await page.locator('.p-sidebar-bottom button').click();
+  await signOut(page);
   release();
   await expect(page).toHaveURL(/#\/signed-out/);
   await expect(page.locator('table, form')).toHaveCount(0);

@@ -12,8 +12,7 @@ import { requiredCoverage } from "../src/candidate-acceptance-contract.ts";
 
 test("bulk steps are required coverage", () => {
   assert.equal(bulkSteps.length, 6);
-  for (const step of bulkSteps)
-    assert.ok(requiredCoverage.oauth.includes(step));
+  for (const step of bulkSteps) assert.ok(requiredCoverage.data.includes(step));
 });
 
 test("failure notes hold only the step, the check and a code", () => {

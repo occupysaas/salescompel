@@ -71,6 +71,56 @@ paths:
           $ref: "#/components/responses/MethodError"
         "429":
           $ref: "#/components/responses/OAuthTooManyRequestsPage"
+  /services/authcallback/{name}:
+    x-candidate-extension: true
+    get:
+      operationId: candidateSignInCallback
+      summary: Finish a sign-in that a provider answered, and issue the authorization code
+      security: []
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The person is signed in; the page goes on to an application on this server. Needs the request's own cookie (HttpOnly, SameSite=Lax, ten minutes), which it clears.
+          content:
+            text/html:
+              schema:
+                $ref: "#/components/schemas/OAuthHTML"
+        "302":
+          description: Redirect to another application's registered callback with the authorization code; clears the request's cookie.
+          headers:
+            Location:
+              schema:
+                type: string
+        "400":
+          description: The sign-in failed or the request is unknown, expired or used. The page doesn't say which.
+          content:
+            text/html:
+              schema:
+                $ref: "#/components/schemas/OAuthHTML"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/OAuthTooManyRequestsPage"
   /candidate/session/token:
     x-candidate-extension: true
     post:
@@ -16591,7 +16641,7 @@ components:
           type: [string, "null"]
         PersonHasOptedOutOfEmail:
           x-source: docs/compat/plan-80-email-deliverability.md
-          type: [boolean, "null"]
+          type: boolean
         PersonEmailBouncedDate:
           x-source: docs/compat/plan-80-email-deliverability.md
           type: [string, "null"]
@@ -16770,7 +16820,7 @@ components:
           type: [string, "null"]
         PersonHasOptedOutOfEmail:
           x-source: docs/compat/plan-80-email-deliverability.md
-          type: [boolean, "null"]
+          type: boolean
         PersonEmailBouncedDate:
           x-source: docs/compat/plan-80-email-deliverability.md
           type: [string, "null"]
@@ -16949,7 +16999,7 @@ components:
           type: [string, "null"]
         PersonHasOptedOutOfEmail:
           x-source: docs/compat/plan-80-email-deliverability.md
-          type: [boolean, "null"]
+          type: boolean
         PersonEmailBouncedDate:
           x-source: docs/compat/plan-80-email-deliverability.md
           type: [string, "null"]
@@ -17295,7 +17345,7 @@ components:
           type: [string, "null"]
         PersonHasOptedOutOfEmail:
           x-source: docs/compat/plan-80-email-deliverability.md
-          type: [boolean, "null"]
+          type: boolean
         PersonEmailBouncedDate:
           x-source: docs/compat/plan-80-email-deliverability.md
           type: [string, "null"]
@@ -17614,7 +17664,7 @@ components:
           type: [string, "null"]
         PersonHasOptedOutOfEmail:
           x-source: docs/compat/plan-80-email-deliverability.md
-          type: [boolean, "null"]
+          type: boolean
         PersonEmailBouncedDate:
           x-source: docs/compat/plan-80-email-deliverability.md
           type: [string, "null"]
@@ -19649,20 +19699,31 @@ components:
       required:
         - token
     OAuthAuthorizeRequest:
-      type: object
-      additionalProperties: false
-      properties:
-        request_id:
-          type: string
-        decision:
-          type: string
-        username:
-          type: string
-        password:
-          type: string
-      required:
-        - request_id
-        - decision
+      oneOf:
+        - type: object
+          additionalProperties: false
+          properties:
+            request_id:
+              type: string
+            decision:
+              type: string
+            username:
+              type: string
+            password:
+              type: string
+          required:
+            - request_id
+            - decision
+        - type: object
+          additionalProperties: false
+          properties:
+            request_id:
+              type: string
+            provider:
+              type: string
+          required:
+            - request_id
+            - provider
     OAuthToken:
       type: object
       additionalProperties: false

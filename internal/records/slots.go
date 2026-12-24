@@ -21,7 +21,8 @@ type SlotRow interface {
 	Set(field string, value any) error
 	// SetAutomation writes an automation-supplied value during a writable slot.
 	SetAutomation(field string, value any) error
-	// MasterSave reports the master save after a roll-up, which writes nothing.
+	// MasterSave reports the master save after a roll-up, which writes only
+	// what before-save flows set.
 	MasterSave() bool
 	// Repeat reports a process-made save of a record that already entered.
 	Repeat() bool
@@ -95,8 +96,8 @@ func RegisterSlotSnapshot(stage Stage, object string, fn SlotFunc, need Snapshot
 	group[len(group)-1].need = need
 }
 
-// errMasterRowReadOnly refuses a slot's Set during a master save, which does
-// not write the master record.
+// errMasterRowReadOnly refuses a slot's Set during a master save, outside its
+// before-save flows.
 var errMasterRowReadOnly = errors.New("the master record saved after a roll-up is read-only; automation cannot set its fields")
 
 func resetSlotsForTest() {
@@ -221,9 +222,9 @@ func (s *saveState) runSlots(ctx context.Context, stage Stage) error {
 			return err
 		}
 	}
-	// A save without a save stage (the master save after a roll-up) writes
-	// nothing, so its before-save row is read-only too.
-	row := &slotRow{s: s, writable: s.mask[StageSave] && s.op != "delete" && (stage == StageBeforeTriggers || stage == StageBeforeSaveFlows)}
+	// The master save after a roll-up has no save stage. It stores what its
+	// before-save flows set (master_flow.go), and nothing else.
+	row := &slotRow{s: s, writable: s.op != "delete" && (stage == StageBeforeSaveFlows || stage == StageBeforeTriggers && s.mask[StageSave])}
 	defer func() { row.writable = false }()
 	a := s.automation(ctx)
 	for _, group := range [][]registeredSlot{specific, all} {

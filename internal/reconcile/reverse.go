@@ -84,8 +84,13 @@ func (c *objectCheck) reverseLive(ctx context.Context) error {
 	if c.run != nil && c.obj.Name == "Pricebook2" {
 		fields += ",IsStandard"
 	}
+	where := ""
+	if c.run != nil && c.obj.Name == "PermissionSetAssignment" {
+		// SalesCompel assigns a profile's own set itself.
+		where = " WHERE PermissionSet.IsOwnedByProfile = false"
+	}
 	return c.rb.Within(ctx, c.actor, func(_ pgx.Tx, ops *records.Tx) error {
-		return ops.QueryEach(ctx, "SELECT "+fields+" FROM "+c.obj.Name, false, c.o.Chunk, func(_ []soql.BoundColumn, b []map[string]any) error {
+		return ops.QueryEach(ctx, "SELECT "+fields+" FROM "+c.obj.Name+where, false, c.o.Chunk, func(_ []soql.BoundColumn, b []map[string]any) error {
 			if len(b) == 0 {
 				return nil
 			}

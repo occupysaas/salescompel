@@ -64,3 +64,16 @@ so it reported nothing.
 - `compat/clients/node`: `npm run validate` reports no catalog issue. With one
   key removed from `de.json` it reports `de: missing record.edit` and fails.
 - No Go code, migration or API description changed.
+
+## Follow-up on 2026-12-22
+
+The web session and hosted authorization page now use the shared registry
+for language selection. The web app accepts regional tags and Salesforce
+language keys. Browser authorization errors use translated HTML, including
+malformed forms and invalid redirects. Token endpoint errors remain JSON.
+Ten additional API errors have catalog messages for the web app.
+
+G55-03 and G55-04 are addressed by using “Primeiro nome” in Brazilian
+Portuguese and consistent retry instructions in Hebrew. These translations
+still await fluent review. Verification used local catalogs and synthetic
+HTTP requests, with no live Salesforce observations.

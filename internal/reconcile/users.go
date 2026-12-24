@@ -9,7 +9,7 @@ import (
 
 func mappingOnly(obj string) bool {
 	switch obj {
-	case "User", "Organization", "Profile", "UserRole", "Group", "RecordType":
+	case "User", "Organization", "Profile", "PermissionSet", "UserRole", "Group", "RecordType":
 		return true
 	}
 	return false

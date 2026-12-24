@@ -32,6 +32,14 @@ export const sessionOperations = [
     ["302"],
     [],
   ],
+  // A sign-in provider sends the person back here (Plan 124).
+  [
+    "/services/authcallback/{name}",
+    "get",
+    "candidateSignInCallback",
+    ["200", "302"],
+    [],
+  ],
   [
     "/candidate/session/token",
     "post",

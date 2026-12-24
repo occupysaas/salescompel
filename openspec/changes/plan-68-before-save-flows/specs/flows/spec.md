@@ -47,8 +47,9 @@ In a record-triggered flow, `IsChanged` and `ISCHANGED` SHALL compare
 On create and update, the before-save-flows stage SHALL run the object's
 active before-save flows whose trigger and entry conditions match, in the
 D68-02a order, each seeing the changes of the ones before, and SHALL write
-their `$Record` changes with the save as automation-supplied values. No flow
-SHALL run on a roll-up master save or a data load.
+their `$Record` changes with the save as automation-supplied values. They
+SHALL also run, and their changes be stored, on a roll-up master save. No
+flow SHALL run on a data load.
 
 #### Scenario: create and update
 - **WHEN** Create-only, Update-only and both flows exist
@@ -62,9 +63,13 @@ SHALL run on a roll-up master save or a data load.
 - **WHEN** several flows run on one record
 - **THEN** they run in order and each sees the earlier ones' values (TestFlowOrder, TestFlowsSeeEarlierChanges)
 
-#### Scenario: no flow on master saves and loads
-- **WHEN** a roll-up changes a master with an active flow, or a data load writes
-- **THEN** no flow runs (TestMasterSaveRunsNoFlow, TestDataLoadRunsNoFlow)
+#### Scenario: master saves
+- **WHEN** a roll-up changes a master with an active flow
+- **THEN** the flow runs with the new total and its changes are stored (TestMasterSaveRunsBeforeSaveFlow)
+
+#### Scenario: no flow on loads
+- **WHEN** a data load writes
+- **THEN** no flow runs (TestDataLoadRunsNoFlow)
 
 #### Scenario: faults
 - **WHEN** a flow faults, or no longer compiles

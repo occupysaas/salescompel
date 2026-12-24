@@ -57,11 +57,12 @@ func allowed(level string, c Class) bool {
 
 // Check reads the tenant's access level in tx, which must be scoped to
 // tenant, and returns ErrBlocked when it doesn't allow c. A tenant without
-// settings may send nothing. Any other error says that the level could not be
+// settings may send nothing, and neither may a cutover rehearsal's tenant. Any other error says that the level could not be
 // read.
 func Check(ctx context.Context, tx pgx.Tx, tenant string, c Class) error {
 	var level string
-	err := tx.QueryRow(ctx, "SELECT access_level FROM sc_flow.email_settings WHERE tenant_id=$1", tenant).Scan(&level)
+	err := tx.QueryRow(ctx, `SELECT s.access_level FROM sc_flow.email_settings s
+		JOIN public.tenants t ON t.id=s.tenant_id WHERE s.tenant_id=$1 AND NOT t.rehearsal`, tenant).Scan(&level)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrBlocked
 	}

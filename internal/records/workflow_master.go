@@ -181,7 +181,11 @@ func mastersAbove(ctx context.Context, db database, p Principal, masters map[str
 				return nil, nil, err
 			}
 			next.add(set)
-			summarized, err := relevantKeys(p, o, fields[o.Name])
+			written, err := flowReach(ctx, db, p, o, fields[o.Name])
+			if err != nil {
+				return nil, nil, err
+			}
+			summarized, err := relevantKeys(p, o, written)
 			if err != nil {
 				return nil, nil, err
 			}

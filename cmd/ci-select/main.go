@@ -85,6 +85,21 @@ func readInputs() (ciselect.Inputs, error) {
 		}
 		in.CoreTests[fields[0]] = append(in.CoreTests[fields[0]], fields[1])
 	}
+	data, err = os.ReadFile("ci/go-test-times.json")
+	if err != nil {
+		return in, err
+	}
+	var times struct {
+		Shards int
+		Tests  map[string]float64
+	}
+	if err := json.Unmarshal(data, &times); err != nil {
+		return in, fmt.Errorf("ci/go-test-times.json: %w", err)
+	}
+	if times.Shards < 1 || len(times.Tests) == 0 {
+		return in, errors.New("ci/go-test-times.json: expected shards and tests")
+	}
+	in.Shards, in.Times = times.Shards, times.Tests
 	data, err = os.ReadFile("ci/quarantine.txt")
 	if err != nil {
 		return in, err

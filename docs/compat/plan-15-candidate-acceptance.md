@@ -62,10 +62,12 @@ The harness options are:
 - `scripts/check-candidate-acceptance.sh --group api --out /absolute/new-summary.json`:
   run that group's gates, with bindings and cleanup, and publish a
   `scope: "group"` report. Put `--group` first when using the shell wrapper.
-  `internal/platform` is split over the groups `platform-1` to `platform-4`.
-  A hash of a test's name picks its group, so a new test needs no entry
-  anywhere, and a listed test that reports no result fails its group. Each
-  group prints its slowest tests.
+  The Go tests are split over the groups `go-1` to `go-N`. Each runs two
+  sets of tests at once, each on its own database. `ci/go-test-times.json`
+  holds the tests' times, which balance the groups, and N. A new test needs
+  no entry there, and a listed test that reports no result fails its group.
+  Each group prints its slowest tests. The api client flows are split over
+  `api` and `data`.
 - `scripts/check-candidate-acceptance.sh --combine --out /absolute/new-summary.json <report…>`:
   combine group reports into one full-scope report without rerunning gates.
 

@@ -321,18 +321,14 @@ func manifest() []change {
 	}
 	sum46 := sha256.Sum256(sql46)
 	m = append(m, change{Entry{46, "email deliverability", hex.EncodeToString(sum46[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql46)); return err }})
-	sql47, err := sources.ReadFile("migrations/0047_forecasting.sql")
-	if err != nil {
-		panic(err)
-	}
-	sum47 := sha256.Sum256(sql47)
-	m = append(m, change{Entry{47, "forecasting", hex.EncodeToString(sum47[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql47)); return err }})
-	sql48, err := sources.ReadFile("migrations/0048_territories.sql")
-	if err != nil {
-		panic(err)
-	}
-	sum48 := sha256.Sum256(sql48)
-	m = append(m, change{Entry{48, "territories", hex.EncodeToString(sum48[:]), false}, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, string(sql48)); return err }})
+	m = append(m, sqlChange(47, "forecasting", "0047_forecasting.sql"))
+	m = append(m, sqlChange(48, "territories", "0048_territories.sql"))
+	m = append(m, sqlChange(49, "queued single email", "0049_queued_single_email.sql"))
+	m = append(m, sqlChange(50, "query indexes", "0050_query_indexes.sql"))
+	m = append(m, sqlChange(51, "rehearsal tenants", "0051_rehearsal_tenants.sql"))
+	m = append(m, sqlChange(52, "federation identifier", "0052_federation_identifier.sql"))
+	m = append(m, sqlChange(53, "auth providers", "0053_auth_providers.sql"))
+	m = append(m, sqlChange(54, "person opt-out not null", "0054_person_opt_out_not_null.sql"))
 	return m
 
 }
@@ -482,6 +478,19 @@ func up(ctx context.Context, pool *pgxpool.Pool, changes []change) error {
 		}
 	}
 	return nil
+}
+
+// sqlChange is migration version, which runs migrations/file as it is.
+func sqlChange(version int64, name, file string) change {
+	sql, err := sources.ReadFile("migrations/" + file)
+	if err != nil {
+		panic(err)
+	}
+	sum := sha256.Sum256(sql)
+	return change{Entry{version, name, hex.EncodeToString(sum[:]), false}, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, string(sql))
+		return err
+	}}
 }
 
 // Quote permits generated identifiers only; user values are always parameters.

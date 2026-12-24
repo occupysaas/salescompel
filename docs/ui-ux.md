@@ -6,14 +6,37 @@ state" at the end).
 
 ## Navigation
 
-- Start sidebar sections collapsed. Remember expanded sections in this
-  browser and always reveal the section containing the current page.
-  Opening a page does not change the saved preference.
-- Use an arrow pointing into a vertical bar to hide the desktop sidebar.
+- The sidebar has a tile for each area: Home, Sales, Service, Marketing and
+  Settings. A tile shows its area's menu below the tiles and leaves the page
+  alone. Home is a page and has no menu.
+- Opening a page selects its area. A page in several menus keeps the area in
+  use, also after a reload.
+- The selected tile and the current entry are green (`--p-selected`,
+  `--p-selected-text` and `--p-selected-rule`, with a shade per theme). Red
+  is for links and buttons.
+- A menu holds only pages that exist and that the person can open.
+- Use an arrow pointing into a vertical bar to hide the desktop sidebar. Its
+  tile is right of Home, a quarter as wide.
   Mirror it in right-to-left layouts. Remember sidebar visibility separately
   and move focus to the control that reverses the action.
 - On narrow screens, close the drawer on navigation or Escape. Escape
   returns focus to the menu button.
+
+## Header
+
+- From the start: the logo, the area selected in the sidebar, search in the
+  middle, the documentation link, the language menu (a globe) and the user menu (a person). The
+  user menu names the user and holds the theme and Sign out.
+- A menu opens with its current choice focused. Arrow keys, Home and End move
+  in it; Escape closes it and returns focus to its button.
+- On narrow screens the area's name is hidden, and the documentation link is
+  in the drawer.
+
+## Search
+
+- The drop-down attached to the search box limits the search to one type of
+  record. It starts at All and lists what the person can search.
+- The results page keeps the type in its address, so links and reloads work.
 
 ## Record IDs and autocomplete
 

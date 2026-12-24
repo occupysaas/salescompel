@@ -2,7 +2,9 @@
 
 Several people work on SalesCompel at once. This page splits the rest of the
 [first-release roadmap](../superpowers/specs/2026-11-04-salescompel-first-release-roadmap-design.md)
-(Plans 30–50), the optional Plans 51–59, the declarative-logic Plans 60–77 the sales and cutover Plans 78–85 the integration Plans 88–105 and the Apex Plans 106–123 into items you can claim, so two people never build the same
+(Plans 30–50), the optional Plans 51–59, the declarative-logic Plans 60–77, the
+sales and cutover Plans 78–85, the integration Plans 88–105 and the Apex Plans
+106–123 into items you can claim, so two people never build the same
 thing or start something before what it needs has merged.
 
 Each item has a one-page brief in this folder and an open GitHub issue labeled
@@ -12,286 +14,26 @@ Each item has a one-page brief in this folder and an open GitHub issue labeled
 Open briefs have a "Keeping tests fast" section. It applies
 [AGENTS.md](../../AGENTS.md#keeping-tests-fast) to that plan's own risks.
 
-## Free today
+## Where things stand
 
-Plans 106–123 (roadmap §5 item 6, Apex) were added on 2026-12-21 by maintainer decision, as track X, ahead of the first release, which they never hold up. Plan 106 (the parser and runtime architecture) needs nothing open; the core runs 106 → 108 → 109 → 110 → 111, and the other Apex plans fan out from it. Plan 19's experiment is the starting point. Voting closed for item 6. [Design](../superpowers/specs/2026-12-21-apex-paths-design.md).
+As of 2026-12-23:
 
-Plans 88–105 (roadmap §5 items 7–9: SOAP, Bulk API 1.0 and Data Loader; the event bus, Pub/Sub, Change Data Capture, Streaming and outbound messages; UI API, GraphQL, the Reports API, Chatter and Connect, Named Credentials and External Services) were added on 2026-12-21 by maintainer decision, ahead of the first release, which they never hold up. They form three new tracks, L, V and I. Plans 88, 91, 93, 98, 99, 102, 103 and 104 need nothing open and can start in parallel. Voting closed for items 7–9. [Design](../superpowers/specs/2026-12-21-integration-paths-design.md).
+- **Merged:** Plans 25–87. Each has a record in
+  [docs/compat](../compat/) with its decisions, gaps and tests.
+- **Claimed:** Plan 91 (Bulk API 1.0),
+  Plan 101 (GraphQL) and Plan 102 (Reports API).
+- **Need nothing open:** Plans 88, 93, 98, 99, 103, 104 and 106. They can start
+  in parallel. The other plans up to 123 wait for one of these or for a claimed
+  plan; the table below has what each needs.
+- **First release:** Plans 48–50 have merged. The clean-machine test of the
+  quickstart ([G50-01](../compat/plan-50-first-run-docs.md)) is done. None of the
+  plans above holds up the release.
 
-Plan 86 (Custom Error elements in record-triggered flows, independent in track
-G) merged on 2026-12-21 ([#183](https://github.com/occupysaas/salescompel/pull/183),
-closing [#158](https://github.com/occupysaas/salescompel/issues/158)). Before-save
-and after-save flows that hold the element now activate, and the element fails
-the record with its messages. Before-delete flows still refuse it. No plan in
-the Needs table needs it.
-[Decisions, gaps and tests](../compat/plan-86-flow-custom-errors.md).
-
-Plan 74 (Process Builder, independent in track H) is implemented on branch
-`plan-74-process-builder` and awaits review. Active processes run on saves,
-launch flows and queue scheduled actions, and a process that can't run says
-why. It closes [#122](https://github.com/occupysaas/salescompel/issues/122)
-when it merges.
-[Decisions, gaps and tests](../compat/plan-74-process-builder.md).
-
-Plan 78 (Person Accounts, track C) is in progress on branch
-`plan-78-person-accounts`. A PR will follow
-([#140](https://github.com/occupysaas/salescompel/issues/140)). It adds
-tenant enablement, linked Contacts, lead conversion, migration and app support.
-[Decisions and gaps](../compat/plan-78-person-accounts.md).
-
-Plan 79 (email templates and attachments, track C) is implemented on branch
-`plan-79-email-templates`, awaiting review and CI
-([#141](https://github.com/occupysaas/salescompel/issues/141)). Classic email
-templates deploy through the Metadata API and merge as the sender in
-`emailSimple` and the app's email dialog, and emails carry file attachments.
-It frees nothing new until it merges: Plan 80 needs it merged and #141 closed.
-[Decisions and gaps](../compat/plan-79-email-templates.md).
-
-Plan 80 (email deliverability and list email, track C) is implemented on
-branch `plan-80-email-deliverability` and awaits review. Each org has an
-email access level that every message passes, bounces mark the logged email
-and the Contact or Lead, and a user sends one template to up to 200 people
-chosen in a list view. It closes
-[#142](https://github.com/occupysaas/salescompel/issues/142) when it merges
-and frees nothing new.
-[Decisions, gaps and tests](../compat/plan-80-email-deliverability.md).
-
-Plan 72 (screen flows, independent in track H) merged on 2026-12-19
-([#176](https://github.com/occupysaas/salescompel/pull/176), closing
-[#120](https://github.com/occupysaas/salescompel/issues/120)). An active screen
-flow runs in a window over the page, with record choices, lookups, validation,
-Pause and Resume. A record page has a Run flow menu, and Paused flows lists a
-person's saved runs.
-[Decisions, gaps and tests](../compat/plan-72-screen-flows.md).
-
-Plan 73 (Workflow Rules, independent in track H) merged on 2026-12-19
-([#168](https://github.com/occupysaas/salescompel/pull/168), closing
-[#121](https://github.com/occupysaas/salescompel/issues/121)). Active rules
-update fields, create tasks and queue time-dependent actions. Email alerts
-wait for email templates
-([#141](https://github.com/occupysaas/salescompel/issues/141)).
-[Decisions, gaps and tests](../compat/plan-73-workflow-rules.md).
-
-Plan 71 (subflows, Send Email and flow errors, independent in track G) merged
-on 2026-12-18 ([#163](https://github.com/occupysaas/salescompel/pull/163),
-closing [#119](https://github.com/occupysaas/salescompel/issues/119)). Flows can
-call subflows and send email, and failed flow runs are listed in Setup and
-reported by email. Other core actions stay refused.
-[Decisions, gaps and tests](../compat/plan-71-subflows-actions.md).
-
-Plan 82 (Enterprise Territory Management, track C) merged on 2026-12-22
-([#174](https://github.com/occupysaas/salescompel/pull/174), closing
-[#144](https://github.com/occupysaas/salescompel/issues/144)). It was built
-without an org to observe.
-[Design](../superpowers/specs/2026-12-19-plan-82-territories-design.md),
-[decisions and gaps](../compat/plan-82-territories.md).
-
-Plan 81 (Collaborative forecasting, track C) is implemented on branch
-`plan-81-forecasting` and awaits review. It was built without an org to
-observe and with a design the maintainer has not reviewed yet.
-[Design](../superpowers/specs/2026-12-20-plan-81-forecasting-design.md),
-[decisions and gaps](../compat/plan-81-forecasting.md).
-
-Plan 83 (delta extraction, track D) merged on 2026-12-22
-([#172](https://github.com/occupysaas/salescompel/pull/172)).
-`extract --since` writes a delta bundle with the changed and deleted records,
-`--resume` continues an interrupted run, and the dry run reports a delta
-against its base. [Decisions and gaps](../compat/plan-83-delta-extraction.md).
-
-Plan 84 (delta load, track D) is in review on branch `plan-84-delta-load`
-([#146](https://github.com/occupysaas/salescompel/issues/146)).
-`import load` applies a delta to the tenant that holds its base, keeps local
-edits by default and sends deletions to the recycle bin. `import reconcile
---base` checks the combined result.
-[Decisions, gaps and tests](../compat/plan-84-delta-load.md).
-
-Plan 87 (delete-triggered flows, independent in track G) is implemented on
-branch `plan-87-delete-triggered-flows` and awaits review. Active
-before-delete flows run in the `before-delete-flows` stage. No plan in the
-Needs table needs it. [Decisions and gaps](../compat/plan-87-delete-triggered-flows.md).
-
-Plan 76 (Lead assignment rules, track H) merged on 2026-12-18
-([#162](https://github.com/occupysaas/salescompel/pull/162), closing
-[#124](https://github.com/occupysaas/salescompel/issues/124)).
-[Decisions and gaps](../compat/plan-76-lead-assignment-rules.md).
-
-Plan 70 (scheduled paths and schedule-triggered flows, track G) merged on
-2026-12-18 ([#161](https://github.com/occupysaas/salescompel/pull/161),
-closing [#118](https://github.com/occupysaas/salescompel/issues/118)).
-[Decisions and gaps](../compat/plan-70-scheduled-flows.md).
-
-Plan 69 (after-save record-triggered flows, track G) merged on 2026-12-18
-([#160](https://github.com/occupysaas/salescompel/pull/160), closing
-[#117](https://github.com/occupysaas/salescompel/issues/117)). Active after-save
-flows run on every create and update path. The independent Plans 71, 86 and 87
-are unblocked.
-[Decisions and gaps](../compat/plan-69-after-save-flows.md).
-
-Plans 86 (Custom Error elements in record-triggered flows, [#158](https://github.com/occupysaas/salescompel/issues/158)) and 87 (delete-triggered flows, [#159](https://github.com/occupysaas/salescompel/issues/159)) were added to track G on 2026-12-17 by maintainer decision, as independent items. Both need Plan 69. They never hold up the first release.
-
-Plan 68 (before-save record-triggered flows, track G) merged on 2026-12-17
-([#157](https://github.com/occupysaas/salescompel/pull/157), closing
-[#116](https://github.com/occupysaas/salescompel/issues/116)). Active fast
-field update flows run before save on every write path. Plan 69
-([#117](https://github.com/occupysaas/salescompel/issues/117)) is now
-unblocked. The roll-up master save gap is
-[#156](https://github.com/occupysaas/salescompel/issues/156).
-[Decisions and gaps](../compat/plan-68-before-save-flows.md).
-
-Plan 65 (order of execution, track G) is implemented and in review on
-`plan-65-order-of-execution` ([#113](https://github.com/occupysaas/salescompel/issues/113)).
-Reference-org observation is pending. [Decisions and gaps](../compat/plan-65-order-of-execution.md).
-
-Plans 78–85 (roadmap §5 items 4 and 5: Person Accounts, email templates and deliverability, forecasting, territories; delta extraction, delta load and cutover rehearsal) were added on 2026-12-15 by maintainer decision, ahead of the first release, which they never hold up. Plans 78, 79, 81, 82 and 83 need nothing open and can start in parallel. Voting closed for scheduled roadmap items. [Design](../superpowers/specs/2026-12-15-sales-cutover-paths-design.md).
-
-Plans 60–77 (roadmap §5 items 1–3: formulas, validation rules and roll-ups; common Flow and the order of execution; the remaining declarative automation) were added on 2026-12-12 by maintainer decision, ahead of the first release. They never hold up the release. Plans 60, 63 and 66 need nothing open and can start in parallel. Escalation rules moved to roadmap item 14, because they need Case. [Design](../superpowers/specs/2026-12-12-declarative-logic-paths-design.md).
-
-Plan 49 (two-tier CI and release pipeline) merged on 2026-12-12 ([#104](https://github.com/occupysaas/salescompel/pull/104), closing [#39](https://github.com/occupysaas/salescompel/issues/39); CI run [48980882932](https://github.com/occupysaas/salescompel/actions/runs/48980882932)). Code now reaches `main` only through a pull request that passes `gate`. The maintainer may still push docs-only changes directly. The first release
-waits for Plans 48 and 50. See the [pipeline record](../compat/plan-49-release-pipeline.md).
-
-Plans 31, 33, 34 and 36 have landed. Plan 30 has landed (merged in [#67](https://github.com/occupysaas/salescompel/pull/67), closing [#20](https://github.com/occupysaas/salescompel/issues/20)); its [compatibility record](../compat/plan-30-record-lifecycle.md) holds the decisions, gaps and operator guide. Plan 32 (Bulk API 2.0) has landed (merged in [#68](https://github.com/occupysaas/salescompel/pull/68), closing [#22](https://github.com/occupysaas/salescompel/issues/22)); its [compatibility record](../compat/plan-32-bulk-api.md) holds the decisions, gaps and operator guide. Plans 45 and 46 follow Plan 32 and the dry run in track D; this note does not change any claim. Plan 35 is claimed by the maintainer and in progress on branch `plan-35-metadata-subset`; its [compatibility record](../compat/plan-35-metadata-subset.md) holds the observation. Plan 44 is implemented on branch `plan-44-dry-run-report`, pending CI and maintainer merge; its [compatibility record](../compat/plan-44-dry-run-report.md) holds the decisions and gaps.
-Plans **37**, **38**, **40** and **42** become unblocked by Plan 36 once
-[#26](https://github.com/occupysaas/salescompel/issues/26) closes, as shown in
-the Needs table below and required by the issue-closure rule under Free items.
-Plans 37, 38 and 40 are independent track C items; Plan 42 follows 36 in
-track A. All remain subject to the live claim rules below. Plan 39 still
-needs 38, Plan 41 needs 37 and 38, and Plan 43 needs 42.
-
-[Plan 42's implementation record](../compat/plan-42-list-views-search.md)
-documents saved list views, search and recent records. Plan 43 becomes
-unblocked once Plan 42 merges and [#32](https://github.com/occupysaas/salescompel/issues/32)
-closes, subject to live claims and track A rules. Full Plan 42 CI verification
-is pending; this record does not declare Plan 43 free before that merge.
-
-Plan 47 (connected extraction, independent in track D) has landed (PR #66):
-`salescompel extract` writes a
-SalesCompel bundle from an org for the dry run. Its
-[compatibility record](../compat/plan-47-connected-extraction.md) holds the
-decisions and gaps, and the [extract guide](../migration/extract.md) the usage.
-It frees nothing new.
-
-[Plan 36's implementation record](../compat/plan-36-application-shell.md)
-tracks the parallel acceptance tasks and pending maintainer visual review;
-Plan 13's visual acceptance item remains open. This documentation update
-does not change issue claims or closure state.
-
-Plan 54 (multi-currency, independent in track O) merged on 2026-12-11
-(#70), contributed by @product-manager2. Its
-[compatibility record](../compat/plan-54-multi-currency.md) holds the
-documentation review, decisions and open gaps.
-
-Plan 40 (activities and notes, track C) merged on 2026-12-12
-([#84](https://github.com/occupysaas/salescompel/pull/84), closing [#30](https://github.com/occupysaas/salescompel/issues/30); CI run
-[48955833253](https://github.com/occupysaas/salescompel/actions/runs/48955833253)). Plan 52
-([#59](https://github.com/occupysaas/salescompel/issues/59)) is now unblocked. [Decisions, gaps and evidence](../compat/plan-40-activities-notes.md).
-
-Plan 62 (validation rules, track F) merged on 2026-12-13
-([#132](https://github.com/occupysaas/salescompel/pull/132), closing [#110](https://github.com/occupysaas/salescompel/issues/110); CI run
-[49168263287](https://github.com/occupysaas/salescompel/actions/runs/49168263287)). Active rules run on every user write; the
-web app has its first Setup page. [Decisions, gaps and deviations](../compat/plan-62-validation-rules.md).
-
-Plan 60 (formula engine, track F) merged on 2026-12-13
-([#126](https://github.com/occupysaas/salescompel/pull/126), closing [#108](https://github.com/occupysaas/salescompel/issues/108); CI run
-[49114913317](https://github.com/occupysaas/salescompel/actions/runs/49114913317)). Plans 61
-([#109](https://github.com/occupysaas/salescompel/issues/109)) and 62
-([#110](https://github.com/occupysaas/salescompel/issues/110)) are now unblocked; they consume
-`formula.Compile`, `NewTableResolver(snap, root, now, zone, firstArg)` and `Eval`. [Decisions, gaps,
-unobserved assumptions and deviations from the plan](../compat/plan-60-formula-engine.md).
-
-Plan 61 (formula fields calculated, independent in track F) is implemented on
-branch `plan-61-formula-fields` and awaits review. A formula field the engine
-accepts is calculated on every read; the others stay stored with a reason.
-Plan 64 ([#112](https://github.com/occupysaas/salescompel/issues/112)) needs
-it to merge and [#109](https://github.com/occupysaas/salescompel/issues/109)
-to close. [Decisions and gaps](../compat/plan-61-formula-fields.md).
-
-Plan 64 (default-value formulas, globals and remaining functions, track F)
-merged on 2026-12-17 ([#154](https://github.com/occupysaas/salescompel/pull/154),
-closing [#112](https://github.com/occupysaas/salescompel/issues/112)).
-Default-value formulas fill omitted fields on create and pre-fill the app's
-new-record form; formulas read `$User`, `$Profile`, `$UserRole`,
-`$Organization` and `$System.OriginDateTime`; and `INCLUDES`, `REGEX`,
-`HYPERLINK`, `IMAGE`, `VLOOKUP` and `CURRENCYRATE` work.
-[Decisions, gaps and deviations](../compat/plan-64-formula-functions-defaults.md).
-
-Plan 67 (flow runtime core, track G) merged on 2026-12-17
-([#153](https://github.com/occupysaas/salescompel/pull/153), closing
-[#115](https://github.com/occupysaas/salescompel/issues/115)). Active
-autolaunched flows run through the actions API. Plans 68
-([#116](https://github.com/occupysaas/salescompel/issues/116)) and 72
-([#120](https://github.com/occupysaas/salescompel/issues/120)) are now
-unblocked. [Decisions, gaps and operator
-guide](../compat/plan-67-flow-runtime.md).
-
-Plan 66 (flow storage, versions and activation, independent in track G)
-merged ([#149](https://github.com/occupysaas/salescompel/pull/149), closing
-[#114](https://github.com/occupysaas/salescompel/issues/114)). Flows deploy
-and retrieve with numbered versions and show their real state in Setup →
-Flows, `FlowDefinitionView`, `FlowVersionView` and the dry run.
-[Decisions, deviations and gaps](../compat/plan-66-flow-storage-activation.md).
-
-Plan 75 (approval processes, independent in track H) is implemented on
-branch `plan-75-approval-processes` and awaits review. Deployed approval
-processes that SalesCompel can run accept requests through REST
-`process/approvals`, lock their records, run their field updates and tasks,
-and show in the app's Approval History panel and Home's Items to Approve. No
-plan in the Needs table needs it, so it frees nothing; it closes
-[#123](https://github.com/occupysaas/salescompel/issues/123) when it merges.
-[Decisions, gaps and tests](../compat/plan-75-approval-processes.md).
-
-Plan 76 (Lead assignment rules, independent in track H) is implemented on
-branch `plan-76-lead-assignment-rules` and awaits review. A deployed Lead
-rule that SalesCompel can run activates and sets the owner after the after
-triggers, on REST writes as `Sforce-Auto-Assign` says, on Bulk jobs with
-`assignmentRuleId` and from the app's Lead form checkbox; Setup →
-Assignment rules shows and switches the active rule. No plan in the Needs
-table needs it, so it frees nothing; it closes
-[#124](https://github.com/occupysaas/salescompel/issues/124) when it merges.
-[Decisions, gaps and tests](../compat/plan-76-lead-assignment-rules.md).
-
-Plan 77 (duplicate and matching rules, independent in track H) is implemented
-on branch `plan-77-duplicate-rules` and awaits review. Duplicate rules run on
-create and edit, with the standard account, contact and lead rules active in
-every tenant. [Decisions and gaps](../compat/plan-77-duplicate-rules.md).
-
-Plan 56 (Composite Tree, independent in track W) merged on 2026-12-11
-([#77](https://github.com/occupysaas/salescompel/pull/77)): atomic creation of
-related records. [CI run](https://github.com/occupysaas/salescompel/actions/runs/48730053843). The [compatibility record](../compat/plan-56-composite-tree.md)
-lists the Go tests, CLI import steps and open questions.
-
-Plan 58 (recently viewed, independent in track O) is implemented on branch
-`plan-58-recently-viewed` and awaits review. Its
-[compatibility record](../compat/plan-58-recently-viewed.md) holds the
-observation, decisions and gaps.
-
-Plan 52 (outbound email from activities, independent in track C) is implemented on
-`plan-52-activity-email` and awaits review and CI. Its
-[compatibility record](../compat/plan-52-activity-email.md) holds the observation,
-decisions, gaps and the operator guide for the SMTP settings.
-
-Plan 57 (account hierarchy, independent in track C) merged in #81. Its
-[compatibility record](../compat/plan-57-account-hierarchy.md) holds the
-observation, decisions and gaps.
-
-Plan 59 (localized error messages, independent in track O) merged in #80. Its
-[record](../compat/plan-59-localized-errors.md) lists the codes, the places
-changed, decisions and gaps.
-
-Plan 55 (complete translations, independent in track O) merged on
-2026-12-11 (#69): the de, fr, pt_BR and iw catalogs now match en_US. Its
-[compatibility record](../compat/plan-55-translations.md) holds the decisions
-and gaps. It frees nothing new.
-
-Plan 51 (Composite Graph and Batch, independent in track W) merged on
-2026-12-11 (#72), contributed by @dneidig. Its
-[compatibility record](../compat/plan-51-composite-graph-batch.md) holds the
-decisions and gaps. It frees nothing new.
-
-Plan 48 (security review and hardening, track E) is implemented on branch
-`plan-48-security-review`, pending CI and maintainer merge; its
-[record](../compat/plan-48-security-review.md) holds the findings, decisions,
-gaps and the operator guide for the throttles and allowances. Plan 49 needs
-it to merge and [#38](https://github.com/occupysaas/salescompel/issues/38) to close.
+Designs of the open plans:
+[integration](../superpowers/specs/2026-12-21-integration-paths-design.md)
+(Plans 88–105) and
+[Apex](../superpowers/specs/2026-12-21-apex-paths-design.md) (Plans 106–123).
+Voting is closed for scheduled roadmap items.
 
 The live status is always the issue list:
 `gh issue list --label path --state open`.
@@ -417,7 +159,8 @@ except for items marked *independent*.
 | 122 Apex resource limits and isolation | X (independent) | 109 | [brief](plan-122-apex-isolation.md) | [#218](https://github.com/occupysaas/salescompel/issues/218) |
 | 123 Open-source Apex as acceptance workloads | X (independent) | 114 | [brief](plan-123-apex-acceptance-workloads.md) | [#219](https://github.com/occupysaas/salescompel/issues/219) |
 
-Plans 25–29 have merged, so a dependency on them is already met.
+Plans 25–87 and 124 (OpenID Connect sign-in) have merged, so a dependency on them
+is already met.
 
 Plans 51–59 are optional: the roadmap's "if ready, never waited for" items
 (§4), and Plans 56–59 close gaps recorded by merged plans. They merge whenever they are ready and never hold up the first release.

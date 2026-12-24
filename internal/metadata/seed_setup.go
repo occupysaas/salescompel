@@ -137,6 +137,7 @@ func SetupObjects() []Object {
 		setupPicklist("LanguageLocaleKey", "Language", "language_locale_key", LanguageLocaleKeys, true),
 		setupPicklist("EmailEncodingKey", "Email Encoding", "email_encoding_key", EmailEncodingKeys, true),
 		userRoleField(),
+		setupField("FederationIdentifier", "SAML Federation ID", "federation_identifier", fieldtype.Text, 512, true, true),
 	}
 	user[7].DefaultValue = true // IsActive defaults to true, as the column does
 	profile := append([]Field{id, named(255, false),

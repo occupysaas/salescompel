@@ -141,8 +141,9 @@ is never written to the bundle, to the terminal or to an error message. Any
 access token the org accepts works: one from an OAuth flow your org allows,
 or a session id.
 
-`--sf-org` reuses a Salesforce CLI login. Some CLI versions mask the access
-token in `sf org display`. The command recognizes a masked value and stops
+`--sf-org` reuses a Salesforce CLI login. Newer CLI versions mask the access
+token in `sf org display`; the command then reads it with
+`sf org auth show-access-token`. If that fails too, it stops
 before it sends anything to the org, with: "the sf CLI did not reveal an
 access token for this org (it may mask it); set SALESCOMPEL_SOURCE_TOKEN and
 use --instance-url instead". Do that.
@@ -157,7 +158,7 @@ part becomes one `inaccessible` entry, `retrieve failed: <code>` (for example
 `--no-metadata` to skip the metadata calls altogether.
 
 A token that expires during the run stops it with the same message. Sign in
-again and run the command again from the start.
+again and run the command again with `--resume` (see [Resuming](#resuming)).
 
 ## Exit codes
 
@@ -266,7 +267,7 @@ salescompel import dry-run --tenant <tenant> ./acme-bundle
 ```
 
 It reports what would and would not come across, including every
-`inaccessible` entry. Loading the bundle comes with Plan 45. For a delta, add
+`inaccessible` entry. Then [load the bundle](load.md). For a delta, add
 `--base <the earlier bundle>`.
 
 ## Checking and moving a tenant

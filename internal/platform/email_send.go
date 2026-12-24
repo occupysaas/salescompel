@@ -50,7 +50,9 @@ var testHookAttachmentsRead func()
 // records transaction that checks the log targets, writes the log, makes the
 // return address, checks the access level again, sends and commits. Any
 // failure before the send completes rolls the log back and refunds the
-// allowance; a failure after it reports errEmailUnlogged.
+// allowance; a failure after it reports errEmailUnlogged. An email with more
+// than emailQueueBytes of files is queued in that transaction instead, and a
+// mail worker sends it (issue 178).
 func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, in emailInput, now time.Time) *actionError {
 	if sender == nil || !sender.Enabled() {
 		return errEmailOff
@@ -88,6 +90,7 @@ func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, 
 			testHookAttachmentsRead()
 		}
 	}
+	queued := attachedBytes(bodies) > emailQueueBytes
 	n := len(in.To) + len(in.Cc) + len(in.Bcc)
 	reserved, err := reserveEmails(ctx, s, p.Tenant, n, now)
 	if err != nil {
@@ -137,6 +140,13 @@ func (s *Store) SendEmail(ctx context.Context, p Principal, sender mail.Sender, 
 			if message, err = s.logEmail(txCtx, p, in, msg, files, now); err != nil {
 				return err
 			}
+		}
+		if queued {
+			// The access level is checked again right before the delivery.
+			if err := gate.Check(txCtx, s.tx, p.Tenant, gate.User); err != nil {
+				return err
+			}
+			return s.queueEmail(txCtx, p, in, msg, message, n, now)
 		}
 		if msg.EnvelopeFrom, err = s.returnAddress(txCtx, p, in, msg, message); err != nil {
 			return err

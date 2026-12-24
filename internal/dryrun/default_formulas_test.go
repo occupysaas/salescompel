@@ -97,7 +97,7 @@ func textField(name, defaultValue string) string {
 
 // TestDryRunDefaultFormulas: a default the engine accepts is supported, one
 // it keeps stored for a later plan's feature is formula-not-live with the
-// check's reason, and one with a formula error is invalid.
+// check's reason, and one with a formula error is refused.
 func TestDryRunDefaultFormulas(t *testing.T) {
 	v := defaultCheck(t, textField("Ok__c", `"x"&$User.FirstName`)+textField("Later__c", "GEOLOCATION(1,2)")+textField("Bad__c", `"x"&`))
 	if items := itemsOf(v, "Account.Ok__c"); len(items) != 1 || items[0].Classification != Supported || items[0].Severity != Info {
@@ -108,8 +108,8 @@ func TestDryRunDefaultFormulas(t *testing.T) {
 		!strings.Contains(later[0].Message, "not applied") || !strings.Contains(later[0].Message, "GEOLOCATION") {
 		t.Errorf("stored: %+v", later)
 	}
-	if bad := itemsOf(v, "Account.Bad__c"); len(bad) != 1 || bad[0].Code != "metadata-invalid" || bad[0].Classification != Invalid {
-		t.Errorf("invalid: %+v", bad)
+	if bad := itemsOf(v, "Account.Bad__c"); len(bad) != 1 || bad[0].Code != "metadata-refused" || bad[0].Classification != Unsupported {
+		t.Errorf("refused: %+v", bad)
 	}
 }
 

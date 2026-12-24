@@ -100,3 +100,10 @@ test("every modal that maps an error code also shows an unknown code", async () 
   }
   assert.ok(checked >= 3, `expected the record form, close-stage and lead-convert modals, saw ${checked}`);
 });
+
+test("query, update and email failures have specific translations", () => {
+  for (const code of ["INVALID_QUERY_PARAMETER", "MATCH_PRECONDITION_FAILED", "INVALID_ARGUMENT_TYPE", "REQUEST_RUNNING_TOO_LONG", "EMAIL_NOT_PROCESSED_DUE_TO_PRIOR_ERROR"]) {
+    assert.equal(errorKey(code), "error." + code);
+    assert.equal(unknownCode(code), undefined);
+  }
+});

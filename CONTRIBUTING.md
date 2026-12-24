@@ -21,6 +21,9 @@ changes and what every contribution must agree to.
    than GitHub notifications, so a claim or pull request that is only on
    GitHub can go unnoticed for days.
 
+To find your way around the code, see [what each Go package
+contains](docs/packages.md).
+
 ## Rules for every contribution
 
 These apply to everyone. The sections after them add what changes with
@@ -197,6 +200,11 @@ the shared checks, including the Go tests in `ci/core-tests.txt`. The
 `gate` job checks the results of `select`, `core` and `acceptance`.
 Add the `full-ci` label for risky changes to select all groups. A manual
 dispatch also selects all groups unless you choose a single group.
+
+The Go tests run in the groups `go-1` to `go-N`, balanced by the times in
+`ci/go-test-times.json`. A new test needs no entry. When the groups drift
+apart, the maintainer rewrites the file with
+`scripts/ci-refresh-test-times.sh <run-id>`.
 
 Tier 2 runs the full suite nightly at 07:17 UTC when `main` has moved
 since the last completed full run. You can also dispatch it from Actions.

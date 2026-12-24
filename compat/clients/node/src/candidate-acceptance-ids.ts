@@ -1,35 +1,35 @@
-export const gateIDs = [
-  "bindings",
-  "database",
-  "platform-1",
-  "platform-2",
-  "platform-3",
-  "platform-4",
+import { goGates, type GoGate } from "./candidate-acceptance-go-shards.ts";
+
+const otherGates = [
   "lab",
   "web",
   "jsforce",
   "python",
   "cli",
   "oauth",
+  "data",
   "schema",
   "restart",
   "connected-browser",
   "preview",
-  "cleanup",
 ] as const;
-export type GateID = (typeof gateIDs)[number];
+export type GateID =
+  "bindings" | GoGate | (typeof otherGates)[number] | "cleanup";
+export const gateIDs: readonly GateID[] = [
+  "bindings",
+  ...goGates,
+  ...otherGates,
+  "cleanup",
+];
 export type Scope = "full" | "candidate-only" | "group";
 
-export const groupIDs = [
-  "database",
-  "platform-1",
-  "platform-2",
-  "platform-3",
-  "platform-4",
+const otherGroups = [
   "lab",
   "web",
   "clients",
   "api",
+  "data",
   "browser",
 ] as const;
-export type GroupID = (typeof groupIDs)[number];
+export type GroupID = GoGate | (typeof otherGroups)[number];
+export const groupIDs: readonly GroupID[] = [...goGates, ...otherGroups];

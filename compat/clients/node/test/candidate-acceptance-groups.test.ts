@@ -21,6 +21,7 @@ import {
   scopeGates,
   validateAcceptanceReport,
 } from "../src/candidate-acceptance-contract.ts";
+import { goGates } from "../src/candidate-acceptance-go-shards.ts";
 import { candidateAcceptanceMain } from "../src/candidate-acceptance-command.ts";
 
 function apiReport() {
@@ -46,15 +47,12 @@ function apiReport() {
 }
 test("every gate except bindings and cleanup is in exactly one group", () => {
   assert.deepEqual(acceptanceGroups, {
-    database: ["database"],
-    "platform-1": ["platform-1"],
-    "platform-2": ["platform-2"],
-    "platform-3": ["platform-3"],
-    "platform-4": ["platform-4"],
+    ...Object.fromEntries(goGates.map((g) => [g, [g]])),
     lab: ["lab"],
     web: ["web", "preview"],
     clients: ["jsforce", "python", "cli"],
     api: ["oauth", "schema", "restart"],
+    data: ["data"],
     browser: ["connected-browser"],
   });
   validateGroups();
@@ -73,7 +71,7 @@ test("every gate except bindings and cleanup is in exactly one group", () => {
 });
 test("validateGroups rejects a duplicated gate", () => {
   assert.throws(() =>
-    validateGroups({ ...acceptanceGroups, lab: ["lab", "database"] }),
+    validateGroups({ ...acceptanceGroups, lab: ["lab", "go-1"] }),
   );
 });
 test("validateGroups rejects missing gates and shared gates assigned to groups", () => {
@@ -152,7 +150,7 @@ test("group selection includes only its members and starts only needed servers",
       );
     assert.equal(
       needsServer(group),
-      ["web", "clients", "api", "browser"].includes(group),
+      ["web", "clients", "api", "data", "browser"].includes(group),
     );
   }
   assert.equal(needsServer(), true);
@@ -160,9 +158,7 @@ test("group selection includes only its members and starts only needed servers",
   assert.deepEqual(
     scopeGates("candidate-only"),
     gateIDs.filter(
-      (id) =>
-        !["database", "lab", "web", "preview"].includes(id) &&
-        !id.startsWith("platform-"),
+      (id) => !["lab", "web", "preview"].includes(id) && !id.startsWith("go-"),
     ),
   );
 });
@@ -180,7 +176,7 @@ test("command --json refuses an invalid registry", async (t) => {
   t.after(() => {
     acceptanceGroups.lab = original;
   });
-  acceptanceGroups.lab = ["lab", "database"];
+  acceptanceGroups.lab = ["lab", "go-1"];
   let output = "";
   t.mock.method(process.stdout, "write", (chunk: string) => {
     output += chunk;

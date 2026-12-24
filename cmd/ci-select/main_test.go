@@ -22,6 +22,9 @@ func testFull(t *testing.T, arg, reason string) {
 	if err != nil || json.Unmarshal(out.Bytes(), &s) != nil || !s.Full || len(s.CoreRegex) == 0 {
 		t.Fatalf("%s %v", out.Bytes(), err)
 	}
+	if s.GoShards < 1 || !strings.Contains(strings.Join(s.Groups, " "), "go-1") {
+		t.Fatalf("no Go shards: %+v", s)
+	}
 	data, err := os.ReadFile(summary)
 	if err != nil || !strings.Contains(string(data), reason) {
 		t.Fatalf("%s %v", data, err)

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"salescompel/internal/mail"
+	"salescompel/internal/oidc"
 	"salescompel/internal/ratelimit"
 )
 
@@ -38,7 +39,11 @@ type Options struct {
 	Mailer mail.Sender
 	// BounceMailbox says that the operator set up a mailbox for bounces.
 	BounceMailbox bool
-	throttleLog   *ratelimit.Limiter
+	// OIDC talks to the sign-in providers (Plan 124); nil turns them off.
+	OIDC *oidc.Client
+	// AuthSecret is the client secret of the named provider, "" without one.
+	AuthSecret  func(name string) string
+	throttleLog *ratelimit.Limiter
 	// forwardedIgnored guards the one log line of logForwardedIgnored.
 	forwardedIgnored *sync.Once
 }
@@ -107,19 +112,25 @@ func oauthForm(w http.ResponseWriter, r *http.Request) (url.Values, bool) {
 		writeJSON(w, 405, grantError("invalid_request"))
 		return nil, false
 	}
+	v, ok := parseOAuthForm(w, r)
+	if !ok {
+		writeOAuthError(w, grantError("invalid_request"))
+	}
+	return v, ok
+}
+
+// The browser and token endpoints report malformed forms in different formats.
+func parseOAuthForm(w http.ResponseWriter, r *http.Request) (url.Values, bool) {
 	mt, _, e := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if e != nil || mt != "application/x-www-form-urlencoded" {
-		writeOAuthError(w, grantError("invalid_request"))
 		return nil, false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if e = r.ParseForm(); e != nil {
-		writeOAuthError(w, grantError("invalid_request"))
 		return nil, false
 	}
 	for _, vs := range r.Form {
 		if len(vs) != 1 {
-			writeOAuthError(w, grantError("invalid_request"))
 			return nil, false
 		}
 	}

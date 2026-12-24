@@ -16,6 +16,16 @@
   font: inherit;
   border-radius: 0;
 }
+/* Drop-downs are as tall as buttons: a line of text, padding and border. The
+   height is in rem because a label around them may have smaller text. :where()
+   lets forms and components set their own size. */
+:where(.preview-app) select {
+  min-block-size: calc(1.5rem + 22px);
+  padding: 10px 12px;
+  border: 1px solid var(--p-rule);
+  background: var(--p-bg);
+  color: var(--p-ink);
+}
 .preview-app :is(button, input, select, a):focus-visible {
   outline: 3px solid var(--p-focus);
   outline-offset: 4px;
@@ -28,7 +38,7 @@
   font-weight: 700;
   cursor: pointer;
 }
-.preview-app button:not(.p-primary):hover:not(:disabled) {
+.preview-app button:not(.p-primary, .p-nav-tile, .header-control, [aria-checked="true"]):hover:not(:disabled) {
   background: var(--p-active);
 }
 .preview-app :is(h1, h2, h3) {
@@ -58,14 +68,20 @@
   unicode-bidi: isolate;
 }
 .preview-app .p-header {
-  min-block-size: 90px;
-  padding: 18px 32px;
+  min-block-size: 68px;
+  padding: 10px 32px;
   background: var(--p-header);
   color: #fff;
   border-block-end: 3px solid var(--p-rule);
+  /* Equal ends keep search in the middle while there is room. */
+  display: grid;
+  grid-template-columns: 1fr minmax(10rem, 27rem) 1fr;
+  align-items: center;
+  gap: 22px;
+}
+.p-header-start {
   display: flex;
   align-items: center;
-  justify-content: start;
   gap: 22px;
 }
 .preview-app .p-brand {
@@ -82,87 +98,157 @@
 .preview-app .p-brand .p-brand-dot {
   color: #fff;
 }
-.p-preferences {
-  display: flex;
-  margin-inline-start: auto;
-  align-items: center;
-  gap: 16px;
+.preview-app .p-area {
+  margin: 0;
+  padding-inline-start: 22px;
+  border-inline-start: 1px solid #777;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
 }
-.preview-app .p-preferences label {
-  color: #fff;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 400;
-}
-.preview-app .p-preferences select {
-  background: #111;
-  color: #fff;
-  border: 1px solid #777;
-  padding: 7px;
-  max-inline-size: 160px;
+.p-drawer-docs {
+  display: none;
 }
 .p-frame {
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr);
-  min-block-size: calc(100vh - 90px);
+  min-block-size: calc(100vh - 68px);
 }
 .p-sidebar {
   border-inline-end: 3px solid var(--p-rule);
-  padding: 34px 0 24px;
+  padding: 22px 0 24px;
   display: flex;
   flex-direction: column;
 }
 .p-note-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
-.p-nav-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  font-weight: 700;
-  color: var(--p-muted);
-  padding: 0 26px 22px;
-}
 .preview-app .p-sidebar nav {
   display: flex;
   flex-direction: column;
   gap: 3px;
   margin: 0;
 }
-.preview-app .p-sidebar nav a {
+.p-nav-tiles,
+.p-nav-menu ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.p-nav-tiles {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 1px;
+  margin: 6px 14px 0;
+  background: var(--p-hair);
+  border: 1px solid var(--p-hair);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.p-nav-tiles > li {
   display: flex;
-  justify-content: space-between;
-  padding: 14px 26px;
+  grid-column: span 5;
+}
+/* Home shares its row with the hide tile, a quarter of its width. */
+.p-nav-tiles > li:first-child {
+  grid-column: span 8;
+}
+.p-nav-tiles > .p-nav-hide {
+  grid-column: span 2;
+}
+.preview-app .p-sidebar .p-nav-tile {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 2px;
+  border: 0;
+  background: var(--p-bg);
+  color: var(--p-ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.preview-app .p-sidebar :is(li:first-child, .p-nav-hide) > .p-nav-tile {
+  flex-direction: row;
+  min-block-size: 48px;
+}
+.preview-app .p-sidebar .p-nav-tile:not(.p-selected):hover {
+  background: var(--p-tag);
+}
+.preview-app .p-sidebar .p-nav-tile.p-selected {
+  background: var(--p-selected);
+  color: var(--p-selected-text);
+  box-shadow: inset 0 0 0 2px var(--p-selected-rule);
+}
+.preview-app .p-sidebar .p-nav-tile:focus-visible {
+  outline-offset: -5px;
+}
+.p-nav-tile svg {
+  inline-size: 26px;
+  block-size: 26px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.p-nav-tiles > :is(li:first-child, .p-nav-hide) svg {
+  inline-size: 20px;
+  block-size: 20px;
+}
+/* The corner tiles follow the cluster's corners, so the green edge isn't cut off. */
+.preview-app .p-nav-tiles > li:first-child > .p-nav-tile {
+  border-start-start-radius: 11px;
+}
+.preview-app .p-nav-tiles > .p-nav-hide > .p-nav-tile {
+  border-start-end-radius: 11px;
+}
+.preview-app .p-nav-tiles > li:nth-last-child(2) > .p-nav-tile {
+  border-end-start-radius: 11px;
+}
+.preview-app .p-nav-tiles > li:last-child > .p-nav-tile {
+  border-end-end-radius: 11px;
+}
+.p-nav-menu {
+  margin-block-start: 14px;
+}
+.p-nav-menu > p {
+  padding: 0 26px;
+  font-size: 13px;
+  color: var(--p-muted);
+}
+.preview-app .p-nav-menu a {
+  display: block;
+  padding: 10px 26px;
   border-inline-start: 4px solid transparent;
   color: var(--p-ink);
   font-size: 15px;
   font-weight: 700;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
-.preview-app .p-sidebar nav a[aria-current="page"] {
-  border-inline-start-color: var(--p-accent);
-  background: var(--p-active);
+.preview-app .p-nav-menu a:hover {
+  background: var(--p-tag);
 }
-.p-sidebar nav a span {
+.preview-app .p-nav-menu a[aria-current="page"] {
+  border-inline-start-color: var(--p-selected-rule);
+  background: var(--p-selected);
+  color: var(--p-selected-text);
+}
+.p-nav-heading {
+  display: block;
+  padding: 14px 30px 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 700;
   color: var(--p-muted);
-}
-.p-sidebar-bottom {
-  padding: 24px 26px 0;
-  margin-block-start: auto;
-  display: grid;
-  gap: 18px;
-}
-.p-sidebar-bottom p {
-  font-size: 13px;
-  color: var(--p-muted);
-  max-inline-size: 145px;
-}
-.p-sidebar-bottom a {
-  font-size: 12px;
-}
-.preview-app .p-sidebar-bottom button {
-  font-size: 12px;
-  padding: 8px;
 }
 .preview-app .p-main {
   padding: 28px clamp(24px, 4vw, 64px) 24px;
@@ -352,12 +438,8 @@
 }
 @media (max-width: 1000px) {
   .preview-app .p-header {
-    flex-wrap: wrap;
     gap: 14px;
-    padding: 18px 24px;
-  }
-  .p-preferences {
-    margin-inline-start: 0;
+    padding: 10px 24px;
   }
   .p-detail-grid {
     grid-template-columns: 1fr;
@@ -368,24 +450,25 @@
     display: block;
   }
   .preview-app .p-header {
-    padding: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    padding: 12px 16px;
     gap: 12px;
   }
   .preview-app .p-brand {
     font-size: 22px;
   }
-  .p-preferences {
-    order: 3;
-    inline-size: 100%;
-    gap: 12px;
-    flex-wrap: wrap;
+  .preview-app .p-area {
+    display: none;
   }
-  .preview-app .p-preferences select {
-    max-inline-size: 125px;
+  .p-drawer-docs {
+    display: block;
+    padding: 20px 26px 0;
+    font-size: 14px;
   }
   .preview-app .p-menu {
     display: block;
-    margin-inline-start: auto;
+    min-block-size: 38px;
     padding: 7px 10px;
   }
   .p-sidebar {
@@ -396,12 +479,6 @@
   }
   .p-sidebar.p-open {
     display: flex;
-  }
-  .p-sidebar-bottom {
-    margin-block-start: 20px;
-  }
-  .p-sidebar-bottom p {
-    max-inline-size: none;
   }
   .preview-app .p-main {
     padding: 20px 16px;
@@ -433,99 +510,10 @@
   margin: 0;
 }
 
-.p-nav-items,
-.p-nav-children {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.p-nav-row {
-  display: flex;
-  align-items: stretch;
-  min-inline-size: 0;
-}
-.preview-app .p-sidebar .p-nav-row > a {
-  flex: 1;
-  min-inline-size: 0;
-}
-.preview-app .p-sidebar .p-nav-row > button {
-  border: 0;
-  border-inline-start: 4px solid transparent;
-  background: transparent;
-  border-radius: 0;
-  color: var(--p-ink);
-  font-weight: 700;
-  font-size: 15px;
-}
-.preview-app .p-sidebar .p-nav-group,
-.preview-app .p-sidebar .p-nav-planned {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  inline-size: 100%;
-  padding: 14px 26px;
-  text-align: start;
-}
-.preview-app .p-sidebar .p-nav-planned {
-  opacity: 1;
-  cursor: not-allowed;
-}
-.preview-app .p-sidebar .p-nav-expand:not(.p-nav-group) {
-  padding: 10px 15px;
-}
-.p-chevron {
-  display: inline-block;
-  font-size: 22px;
-  line-height: 1;
-  transition: transform 0.15s;
-}
-.p-chevron.p-expanded,
-[dir="rtl"] .p-chevron.flip-rtl.p-expanded {
-  transform: rotate(90deg);
-}
-.p-planned-tag {
-  color: var(--p-muted);
-  background: var(--p-tag);
-  border: 1px solid var(--p-hair);
-  padding: 1px 5px;
-  font-size: 9px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-.p-nav-children {
-  margin-inline-start: 16px;
-  border-inline-start: 1px solid var(--p-hair);
-}
-.preview-app .p-sidebar .p-nav-children .p-nav-row > a,
-.preview-app .p-sidebar .p-nav-children .p-nav-group,
-.preview-app .p-sidebar .p-nav-children .p-nav-planned {
-  padding: 10px 12px;
-  font-size: 13px;
-}
-.preview-app .p-sidebar .p-nav-children .p-nav-children .p-nav-planned {
-  flex-wrap: wrap;
-}
-.p-sidebar-top {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-}
-.preview-app .p-sidebar-hide,
 .preview-app .p-sidebar-show {
   display: none;
 }
-.preview-app .p-sidebar .p-nav-row > .p-nav-top {
-  color: var(--p-accent);
-  font-weight: 700;
-}
 @media (min-width: 721px) {
-  .preview-app .p-sidebar-hide {
-    display: block;
-    margin-inline-end: 16px;
-    padding: 2px 8px;
-  }
   .preview-app.p-sidebar-hidden .p-sidebar-show {
     display: block;
     padding: 4px 10px;
@@ -535,5 +523,17 @@
   }
   .preview-app.p-sidebar-hidden .p-sidebar {
     display: none;
+  }
+}
+/* Small screens close the sidebar with the menu button instead. */
+@media (max-width: 720px) {
+  .p-nav-tiles > li:first-child {
+    grid-column: 1 / -1;
+  }
+  .p-nav-tiles > .p-nav-hide {
+    display: none;
+  }
+  .preview-app .p-nav-tiles > li:first-child > .p-nav-tile {
+    border-start-end-radius: 11px;
   }
 }

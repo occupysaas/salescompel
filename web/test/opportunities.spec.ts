@@ -5,13 +5,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test, signIn, save, api, owner, candidateTenant, messagesFor } from './helpers/app-session';
 import { createBrowserFixture } from './helpers/candidate-fixtures';
+import { chooseLanguage, signOut } from './helpers/header';
 
 for (const locale of ['en_US', 'iw']) test(`opportunity journey ${locale}`, async ({ page, request, users }) => {
   const name = `p38-browser-${locale}-${process.env.CANDIDATE_RUN_ID}`;
   const { id: account } = await (await createBrowserFixture(request, 'Account', { Name: name + ' account' })).json();
   const { id: contact } = await (await createBrowserFixture(request, 'Contact', { LastName: name + ' contact', AccountId: account })).json();
   await signIn(page, users.admin, '#/o/Opportunity/new');
-  await page.locator('header select').first().selectOption(locale);
+  await chooseLanguage(page, locale);
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
   const text = messagesFor(locale);
   await page.getByLabel('Opportunity Name', { exact: true }).fill(name);
@@ -83,10 +84,10 @@ test('opportunity read-only path', async ({ page, users }) => {
   const opportunity = page.url().split('/').at(-1)!;
   // Sign out is behind the record modal: close it first.
   await page.getByRole('dialog', { name: tag, exact: true }).getByRole('button', { name: 'Close', exact: true }).click();
-  await page.locator('.p-sidebar-bottom button').click();
+  await signOut(page);
   await expect(page).toHaveURL(/#\/signed-out/);
   await signIn(page, { id, username, password }, `#/r/Opportunity/${opportunity}`);
-  await page.locator('header select').first().selectOption('en_US');
+  await chooseLanguage(page, 'en_US');
   const path = page.getByRole('region', { name: messagesFor('en_US')['path.label'], exact: true });
   await expect(path).toBeVisible();
   await expect(path.locator('ol button')).toHaveCount(5);

@@ -9,5 +9,8 @@
 <label for="username">{{index .M "oauth.username"}}</label><input id="username" name="username" autocomplete="username" maxlength="80">
 <label for="password">{{index .M "oauth.password"}}</label><input id="password" type="password" name="password" autocomplete="current-password" maxlength="1024">
 <div class="actions"><button name="decision" value="allow" type="submit">{{index .M "oauth.allow"}}</button><button class="secondary" name="decision" value="deny" type="submit">{{index .M "oauth.deny"}}</button></div>
-</form><p class="note">{{index .M "oauth.notice"}}</p>{{end}}
+</form>
+{{if .Providers}}<form class="providers" method="post" action="/services/oauth2/authorize"><input type="hidden" name="request_id" value="{{.ID}}">{{range .Providers}}<button class="secondary" name="provider" value="{{.Name}}" type="submit">{{.Text}}</button>{{end}}</form>{{end}}
+<p class="note">{{index .M "oauth.notice"}}</p>{{end}}
+{{if .Next}}<p role="status">{{index .M "oauth.signedIn"}}</p><p><a href="{{.Next}}">{{index .M "oauth.continue"}}</a></p>{{end}}
 </main></body></html>

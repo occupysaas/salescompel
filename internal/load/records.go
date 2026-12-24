@@ -120,6 +120,7 @@ type objectLoad struct {
 	checkpoint            int64
 	counts                StepCounts
 	canRead               map[string]bool
+	access                *accessParent
 }
 
 // loadObject loads one step: adopts the source prefix before the first
@@ -159,6 +160,9 @@ func (l *Loader) loadObject(ctx context.Context, cat *metadata.Snapshot, plan Pl
 	counts.IgnoredColumns = shape.ignored
 	ol := &objectLoad{l: l, step: step, shape: shape, checkpoint: checkpoint, counts: counts, canRead: map[string]bool{}}
 	ol.personCol = colIndex(header, "IsPersonAccount")
+	if ol.access, err = l.newAccessParent(o.Name, header); err != nil {
+		return err
+	}
 	if l.isDelta() {
 		ol.delta = newDeltaShape(o, header, cat.PersonAccounts)
 	}
@@ -239,8 +243,8 @@ func (ol *objectLoad) commit(ctx context.Context, rows []sourceRow, final bool) 
 		return err
 	}
 	ol.counts, ol.checkpoint = counts, checkpoint
-	if len(rows) > 0 && l.opts.Progress != nil {
-		fmt.Fprintf(l.opts.Progress, "records %s pass %d: %d rows committed\n", ol.step.Object, 1, checkpoint)
+	if len(rows) > 0 {
+		l.committed("records", ol.step.Object, fmt.Sprintf("records %s pass %d: %d rows committed\n", ol.step.Object, 1, checkpoint))
 	}
 	return nil
 }
@@ -289,6 +293,15 @@ func (ol *objectLoad) row(ctx context.Context, tx pgx.Tx, ops *records.Tx, b *ro
 	}
 	if found {
 		return ol.deltaRow(ctx, tx, ops, b, r, key, target)
+	}
+	if ol.access != nil {
+		code, err := ol.access.skip(ctx, tx, b.ids, b.tenantID, r.cells)
+		if err != nil {
+			return out, nil, err
+		}
+		if code != "" {
+			return fail(kindSkipped, code)
+		}
 	}
 	data, warns, fault, err := ol.buildRecord(ctx, b, r, false)
 	if err != nil {

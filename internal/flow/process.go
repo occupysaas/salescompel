@@ -247,7 +247,7 @@ func (c *compiler) checkProcessElement(e *xmlOption) bool {
 		return true
 	case "actionCalls":
 		if e.field("actionType") == "emailAlert" {
-			c.reason(e, CodeUnsupportedOption, "Email alerts require email templates")
+			c.reason(e, CodeUnsupportedOption, "Email alerts aren't supported yet")
 			return true
 		}
 	}

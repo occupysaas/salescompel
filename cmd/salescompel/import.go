@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"salescompel/internal/buildinfo"
 	"salescompel/internal/bundle"
 	"salescompel/internal/dryrun"
 	"salescompel/internal/platform"
@@ -121,7 +122,12 @@ func executeImport(ctx context.Context, run dryRunFunc, a importArgs, out io.Wri
 	return report.ExitCode(), nil
 }
 
+// buildInfo is the version and commit reports name: those the release build
+// set, or what Go recorded for any other build.
 func buildInfo() (version, commit string) {
+	if buildinfo.Version != "" {
+		return buildinfo.Version, buildinfo.Commit
+	}
 	version = "dev"
 	if bi, ok := debug.ReadBuildInfo(); ok {
 		if v := bi.Main.Version; v != "" && v != "(devel)" {

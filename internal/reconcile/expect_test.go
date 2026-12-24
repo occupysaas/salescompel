@@ -250,7 +250,8 @@ func TestExpectPersonContactGap(t *testing.T) {
 }
 
 // A business Account stores no person checkbox, so false or blank reads
-// empty; true and a person row keep their value.
+// empty, or false for the opt-out, which is never blank (D80-23); true and a
+// person row keep their value.
 func TestExpectBusinessAccountPersonCheckbox(t *testing.T) {
 	f := setupExpect(t)
 	f.cat.PersonAccounts = true
@@ -259,17 +260,29 @@ func TestExpectBusinessAccountPersonCheckbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	opt.Name, opt.Column = "PersonHasOptedOutOfEmail", "person_"+opt.Column
+	// A Contact checkbox that the test catalog lacks, so that Account
+	// mirrors it as PersonDoNotCall, which can be blank.
+	dnc := opt
+	dnc.Name, dnc.Column = "DoNotCall", "do_not_call"
+	call := opt
+	call.Name, call.Column, call.Nillable = "PersonDoNotCall", "person_do_not_call", true
 	for i, o := range f.cat.Objects {
+		if o.Name == "Contact" {
+			f.cat.Objects[i].Fields = append(o.Fields, dnc)
+		}
 		if o.Name == "Account" {
-			f.cat.Objects[i].Fields = append(o.Fields, metadata.Field{Name: "IsPersonAccount", Type: "boolean"}, opt)
+			f.cat.Objects[i].Fields = append(o.Fields, metadata.Field{Name: "IsPersonAccount", Type: "boolean"}, opt, call)
 		}
 	}
-	header := []string{"IsPersonAccount", "PersonHasOptedOutOfEmail"}
-	for _, c := range []struct{ person, cell, want string }{
-		{"false", "false", ""}, {"", "", ""}, {"false", "true", "true"}, {"true", "false", "false"}, {"true", "true", "true"},
+	header := []string{"IsPersonAccount", "PersonHasOptedOutOfEmail", "PersonDoNotCall"}
+	for _, c := range []struct{ person, cell, optOut, doNotCall string }{
+		{"false", "false", "false", ""}, {"", "", "false", ""}, {"false", "true", "true", "true"}, {"true", "false", "false", "false"}, {"true", "true", "true", "true"},
 	} {
-		got := f.row(t, "Account", "load", header, []string{c.person, c.cell})
-		if v, ok := got.Values["PersonHasOptedOutOfEmail"]; !ok || v != c.want {
+		got := f.row(t, "Account", "load", header, []string{c.person, c.cell, c.cell})
+		if v, ok := got.Values["PersonHasOptedOutOfEmail"]; !ok || v != c.optOut {
+			t.Fatal(c, got)
+		}
+		if v, ok := got.Values["PersonDoNotCall"]; !ok || v != c.doNotCall {
 			t.Fatal(c, got)
 		}
 	}

@@ -10,6 +10,26 @@ import {
 } from "../src/external-id-contract.ts";
 import { profile } from "../src/validate.ts";
 import { base, type Transport } from "../src/external-id-recovery.ts";
+// The quoted literals of a query, unescaped, read in one pass.
+function soqlStrings(q: string): string[] {
+  const out: string[] = [];
+  let open = false;
+  let text = "";
+  for (let i = 0; i < q.length; i++) {
+    if (!open) {
+      open = q[i] === "'";
+      text = "";
+    } else if (q[i] === "'") {
+      out.push(text);
+      open = false;
+    } else if (q[i] === "\\" && (q[i + 1] === "'" || q[i + 1] === "\\")) {
+      text += q[++i];
+    } else {
+      text += q[i];
+    }
+  }
+  return out;
+}
 export async function localProbe(t: TestContext) {
   const config = parseExternalIdConfig({
     schemaVersion: 1,
@@ -59,9 +79,7 @@ export async function localProbe(t: TestContext) {
     if (url.pathname.endsWith("query")) {
       const q = url.searchParams.get("q")!;
       const marker = q.match(/Name = '([^']+)'/)?.[1];
-      const variants = [...q.matchAll(/'((?:\\.|[^'])*)'/g)].map((m) =>
-        m[1].replace(/\\(['\\])/g, "$1"),
-      );
+      const variants = soqlStrings(q);
       const selected = [...rows.values()].filter(
         (r) =>
           r.Name === marker ||

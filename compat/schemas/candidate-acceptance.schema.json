@@ -17,38 +17,26 @@
     },
     "group": {
       "type": "string",
-      "enum": [
-        "database",
-        "platform-1",
-        "platform-2",
-        "platform-3",
-        "platform-4",
-        "lab",
-        "web",
-        "clients",
-        "api",
-        "browser"
+      "anyOf": [
+        { "type": "string", "pattern": "^go-[1-9][0-9]?$" },
+        {
+          "enum": ["lab", "web", "clients", "api", "data", "browser"]
+        }
       ]
     },
     "groups": {
       "type": "array",
-      "maxItems": 10,
+      "maxItems": 110,
       "items": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
           "group": {
-            "enum": [
-              "database",
-              "platform-1",
-              "platform-2",
-              "platform-3",
-              "platform-4",
-              "lab",
-              "web",
-              "clients",
-              "api",
-              "browser"
+            "anyOf": [
+              { "type": "string", "pattern": "^go-[1-9][0-9]?$" },
+              {
+                "enum": ["lab", "web", "clients", "api", "data", "browser"]
+              }
             ]
           },
           "runId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
@@ -124,24 +112,25 @@
         "additionalProperties": false,
         "properties": {
           "id": {
-            "enum": [
-              "bindings",
-              "database",
-              "platform-1",
-              "platform-2",
-              "platform-3",
-              "platform-4",
-              "lab",
-              "web",
-              "jsforce",
-              "python",
-              "cli",
-              "oauth",
-              "schema",
-              "restart",
-              "connected-browser",
-              "preview",
-              "cleanup"
+            "anyOf": [
+              { "type": "string", "pattern": "^go-[1-9][0-9]?$" },
+              {
+                "enum": [
+                  "bindings",
+                  "lab",
+                  "web",
+                  "jsforce",
+                  "python",
+                  "cli",
+                  "oauth",
+                  "data",
+                  "schema",
+                  "restart",
+                  "connected-browser",
+                  "preview",
+                  "cleanup"
+                ]
+              }
             ]
           },
           "outcome": {
@@ -282,24 +271,25 @@
         "additionalProperties": false,
         "properties": {
           "gate": {
-            "enum": [
-              "bindings",
-              "database",
-              "platform-1",
-              "platform-2",
-              "platform-3",
-              "platform-4",
-              "lab",
-              "web",
-              "jsforce",
-              "python",
-              "cli",
-              "oauth",
-              "schema",
-              "restart",
-              "connected-browser",
-              "preview",
-              "cleanup"
+            "anyOf": [
+              { "type": "string", "pattern": "^go-[1-9][0-9]?$" },
+              {
+                "enum": [
+                  "bindings",
+                  "lab",
+                  "web",
+                  "jsforce",
+                  "python",
+                  "cli",
+                  "oauth",
+                  "data",
+                  "schema",
+                  "restart",
+                  "connected-browser",
+                  "preview",
+                  "cleanup"
+                ]
+              }
             ]
           },
           "sha256": {

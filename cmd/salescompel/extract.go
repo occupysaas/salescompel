@@ -37,6 +37,16 @@ var sfOutput = func(ctx context.Context, alias string) ([]byte, error) {
 	return exec.CommandContext(ctx, "sf", "org", "display", "--target-org", alias, "--json").Output()
 }
 
+// sfShowToken runs `sf org auth show-access-token` for the alias, which CLI
+// versions that mask the token in `sf org display` have. Tests replace it.
+var sfShowToken = func(ctx context.Context, alias string) ([]byte, error) {
+	return exec.CommandContext(ctx, "sf", "org", "auth", "show-access-token", "--target-org", alias, "--json").Output()
+}
+
+func isSessionID(t string) bool {
+	return !strings.Contains(t, "*") && sessionIDRE.MatchString(t)
+}
+
 // runSF returns the access token and instance URL of a Salesforce CLI org
 // alias. Tests replace it.
 var runSF = func(ctx context.Context, alias string) (token, instanceURL string, err error) {
@@ -61,10 +71,49 @@ var runSF = func(ctx context.Context, alias string) (token, instanceURL string, 
 		return "", "", errors.New("sf org display returned no instance URL")
 	}
 	// The CLI may mask the token; a masked value is not a session id.
-	if t := r.Result.AccessToken; strings.Contains(t, "*") || !sessionIDRE.MatchString(t) {
-		return "", "", errors.New(noTokenMsg)
+	base := r.Result.InstanceURL
+	if !isSessionID(r.Result.AccessToken) {
+		r.Result.AccessToken = ""
+		if out, err = sfShowToken(ctx, alias); err != nil || json.Unmarshal(out, &r) != nil || !isSessionID(r.Result.AccessToken) {
+			return "", "", errors.New(noTokenMsg)
+		}
 	}
-	return r.Result.AccessToken, r.Result.InstanceURL, nil
+	return r.Result.AccessToken, base, nil
+}
+
+// sourceClient signs in to the source: with a Salesforce CLI alias, or with an
+// instance URL and SALESCOMPEL_SOURCE_TOKEN.
+func sourceClient(ctx context.Context, instance, sfOrg, version string) (*extract.Client, error) {
+	token, base := os.Getenv("SALESCOMPEL_SOURCE_TOKEN"), instance
+	if sfOrg != "" {
+		var err error
+		if token, base, err = runSF(ctx, sfOrg); err != nil {
+			return nil, err
+		}
+	} else if token == "" {
+		return nil, errors.New("SALESCOMPEL_SOURCE_TOKEN is not set")
+	}
+	return extract.NewClient(base, token, version, nil)
+}
+
+// hinted shows text for err.
+type hinted struct {
+	text string
+	err  error
+}
+
+func (h hinted) Error() string { return h.text }
+func (h hinted) Unwrap() error { return h.err }
+
+// explainExtract adds what to do to an extract's error.
+func explainExtract(err error) error {
+	switch {
+	case errors.Is(err, extract.ErrUnauthorized):
+		return hinted{sessionExpiredHint, err}
+	case errors.Is(err, extract.ErrConnection):
+		return fmt.Errorf("%w\n%s", err, connectHint)
+	}
+	return err
 }
 
 // extractEntry runs `salescompel extract`. It has no timeout: a metadata
@@ -98,16 +147,7 @@ func extractEntry(args []string, stdout, stderr io.Writer) (int, error) {
 		return 1, err
 	}
 	ctx := context.Background()
-	token, base := os.Getenv("SALESCOMPEL_SOURCE_TOKEN"), *instance
-	if *sfOrg != "" {
-		var err error
-		if token, base, err = runSF(ctx, *sfOrg); err != nil {
-			return 1, err
-		}
-	} else if token == "" {
-		return 1, errors.New("SALESCOMPEL_SOURCE_TOKEN is not set")
-	}
-	c, err := extract.NewClient(base, token, *version, nil)
+	c, err := sourceClient(ctx, *instance, *sfOrg, *version)
 	if err != nil {
 		return 1, err
 	}
@@ -124,12 +164,7 @@ func extractEntry(args []string, stdout, stderr io.Writer) (int, error) {
 	if err != nil {
 		var kept *extract.InterruptedError
 		interrupted := errors.As(err, &kept)
-		switch {
-		case errors.Is(err, extract.ErrUnauthorized):
-			err = errors.New(sessionExpiredHint)
-		case errors.Is(err, extract.ErrConnection):
-			err = fmt.Errorf("%w\n%s", err, connectHint)
-		}
+		err = explainExtract(err)
 		if interrupted {
 			err = fmt.Errorf("%w\n"+resumeHint, err, kept.Partial)
 		}

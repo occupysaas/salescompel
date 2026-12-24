@@ -14,6 +14,30 @@ import (
 
 func init() {
 	records.RegisterSlot(records.StageBeforeSaveFlows, "*", beforeSave, records.DeferredSnapshot)
+	records.RegisterFlowFields(beforeSaveFields)
+}
+
+// beforeSaveFields lists the fields that the object's active before-save flows
+// can set on an updated record.
+func beforeSaveFields(ctx context.Context, a *records.Automation, object string) ([]string, error) {
+	list, err := activeFlows(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, f := range list.before[strings.ToLower(object)] {
+		if f.problem != "" || !f.runsOn("update") {
+			continue
+		}
+		for _, n := range f.graph.Nodes {
+			for _, item := range n.Assign {
+				if field, ok := f.graph.Fields[item.Target]; ok && strings.HasPrefix(item.Target, "$Record.") {
+					names = append(names, field.Name)
+				}
+			}
+		}
+	}
+	return names, nil
 }
 
 func beforeSave(ctx context.Context, a *records.Automation, row records.SlotRow) error {

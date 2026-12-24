@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { test, signIn } from './helpers/app-session';
 import { createBrowserFixture } from './helpers/candidate-fixtures';
 import { isSearchResponse, isViewedRecordResponse } from './helpers/search-responses';
+import { chooseLanguage } from './helpers/header';
 
 test('search keyboard and recent journey', async ({ page, request, users }) => {
   const name = `p42search${process.env.CANDIDATE_RUN_ID}`;
@@ -11,7 +12,7 @@ test('search keyboard and recent journey', async ({ page, request, users }) => {
     ids.push(id);
   }
   await signIn(page, users.admin);
-  await page.locator('header select').first().selectOption('en_US');
+  await chooseLanguage(page, 'en_US');
   const box = page.getByRole('combobox', { name: 'Search records', exact: true });
   const searchResponse = page.waitForResponse(response => isSearchResponse(response, name));
   await box.fill(name);
@@ -58,4 +59,34 @@ test('search keyboard and recent journey', async ({ page, request, users }) => {
   await expect(page.getByText('Recently viewed', { exact: true })).toBeVisible();
   await expect(options.filter({ hasText: `${name} B` })).toHaveCount(1);
   await expect(options.nth(0)).toContainText(`${name} B`);
+});
+
+test('search limited to one type', async ({ page, request, users }) => {
+  const name = `p42type${process.env.CANDIDATE_RUN_ID}`;
+  await createBrowserFixture(request, 'Account', { Name: `${name} account` });
+  await createBrowserFixture(request, 'Contact', { LastName: `${name} contact` });
+  await signIn(page, users.admin);
+  await chooseLanguage(page, 'en_US');
+  const box = page.getByRole('combobox', { name: 'Search records', exact: true });
+  const type = page.getByRole('combobox', { name: 'Search in', exact: true });
+  const options = page.getByRole('listbox', { name: 'Search records', exact: true }).getByRole('option');
+  await expect(type).toHaveValue('');
+  await expect(type.locator('option').first()).toHaveText('All');
+  await box.fill(name);
+  await expect(options).toHaveCount(2);
+  await type.selectOption({ label: 'Contacts' });
+  await expect(options).toHaveCount(1);
+  await expect(options.first()).toContainText(`${name} contact`);
+  await box.press('Enter');
+  await expect(page).toHaveURL(url => url.hash === `#/search?q=${name}&type=Contact`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Search results for “${name}” in Contacts`);
+  const links = page.getByRole('main').getByRole('listitem').getByRole('link');
+  await expect(links).toHaveText([`${name} contact`]);
+  // The address holds the type, and changing it there searches again.
+  await page.reload();
+  await expect(type).toHaveValue('Contact');
+  await type.selectOption('Account');
+  await expect(links).toHaveText([`${name} account`]);
+  await type.selectOption('');
+  await expect(links).toHaveCount(2);
 });

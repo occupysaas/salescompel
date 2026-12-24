@@ -164,7 +164,7 @@ test("candidateContractProvenance", async () => {
         assert.ok(registered.has(key));
       continue;
     }
-    if (path.startsWith("/candidate/session/")) {
+    if (d.paths[path]["x-candidate-extension"]) {
       assert.equal(d.paths[path]["x-candidate-extension"], true);
       continue;
     }

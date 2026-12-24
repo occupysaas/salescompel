@@ -20,6 +20,14 @@ var userRequired = []string{"Username", "LastName", "Alias", "Email", "ProfileId
 // sc_setup.rename_identity; a ProfileId change moves that assignment. Users
 // are never deleted (D33-31; writeAccess refuses it from the describe flag).
 func (w setupWriter) user(op, id string, data map[string]any) (string, error) {
+	// Stored without spaces around it, as Salesforce does; blank is none.
+	if v, ok := data["FederationIdentifier"].(string); ok {
+		if v = strings.TrimSpace(v); v == "" {
+			data["FederationIdentifier"] = nil
+		} else {
+			data["FederationIdentifier"] = v
+		}
+	}
 	switch op {
 	case "create":
 		return w.createUser(data)

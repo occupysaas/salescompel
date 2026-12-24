@@ -163,3 +163,14 @@ test("OAuth flows and secured scope failures cannot be removed from the contract
     await assert.rejects(validateCandidateOpenAPI(x, await urls()));
   }
 });
+
+test("the sign-in page's form sends a decision or a provider", async () => {
+  const d = await doc();
+  const check = new Ajv2020({ strict: false }).compile(
+    d.components.schemas.OAuthAuthorizeRequest,
+  );
+  assert.ok(check({ request_id: "x", provider: "zeroauthy" }));
+  assert.ok(check({ request_id: "x", decision: "deny" }));
+  assert.ok(!check({ request_id: "x" }));
+  assert.ok(!check({ provider: "zeroauthy" }));
+});

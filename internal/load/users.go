@@ -93,8 +93,8 @@ func findActor(ctx context.Context, db DB, tenant, username string) (*actingUser
 
 // sourceUser is one User.csv row.
 type sourceUser struct {
-	id, username, first, last, email, alias, tz, locale, lang, encoding, profile, role string
-	deltaFields                                                                        map[string]string
+	id, username, first, last, email, alias, tz, locale, lang, encoding, profile, role, federation string
+	deltaFields                                                                                    map[string]string
 }
 
 // userPhase is the state of one users phase transaction.
@@ -245,7 +245,7 @@ func (u *userPhase) checkUserChange(target string, fields map[string]string) err
 	err := u.tx.QueryRow(u.ctx, `SELECT jsonb_build_object(
 		'username',username,'firstname',first_name,'lastname',last_name,'email',email,'alias',alias,
 		'timezonesidkey',time_zone_sid_key,'localesidkey',locale_sid_key,'languagelocalekey',language_locale_key,
-		'emailencodingkey',email_encoding_key,'profileid',profile_id,'userroleid',user_role_id,'isactive',is_active::text)
+		'emailencodingkey',email_encoding_key,'profileid',profile_id,'userroleid',user_role_id,'isactive',is_active::text,'federationidentifier',federation_identifier)
 		FROM sc_setup.users WHERE tenant_id=$1 AND id=$2`, u.l.run.Tenant, target).Scan(&current)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
@@ -325,6 +325,9 @@ func (u *userPhase) create(s sourceUser) error {
 			data["UserRoleId"] = target
 		}
 	}
+	if data["FederationIdentifier"], err = u.freeFederationID(s.federation); err != nil {
+		return err
+	}
 	free, err := u.idFree(s.id)
 	if err != nil {
 		return err
@@ -345,24 +348,6 @@ func (u *userPhase) create(s sourceUser) error {
 		u.counts.Created++
 	}
 	return u.ids.Bind(u.ctx, u.tx, s.id, "User", id)
-}
-
-// profileFor maps a source profile ID, falling back to the --as user's
-// profile (profile-mapped once per source profile).
-func (u *userPhase) profileFor(source string) (string, error) {
-	if source == "" {
-		return u.l.actor.profile, nil
-	}
-	target, object, ok, err := u.ids.Lookup(u.ctx, u.tx, source)
-	if err != nil || ok && object == "Profile" {
-		return target, err
-	}
-	if _, valid := normalizeID(source); valid && !ok {
-		if err = u.fallbackProfile(source); err != nil {
-			return "", err
-		}
-	}
-	return u.l.actor.profile, nil
 }
 
 // freeUsername is base, or base suffixed .migrated1, .migrated2 … when a
@@ -432,7 +417,7 @@ func sourceUsers(in *bundle.Input) ([]sourceUser, error) {
 		}
 		s := sourceUser{id: id, username: r["username"], first: r["firstname"], last: r["lastname"],
 			email: r["email"], alias: r["alias"], tz: r["timezonesidkey"], locale: r["localesidkey"],
-			lang: r["languagelocalekey"], encoding: r["emailencodingkey"], profile: r["profileid"], role: r["userroleid"]}
+			lang: r["languagelocalekey"], encoding: r["emailencodingkey"], profile: r["profileid"], role: r["userroleid"], federation: r["federationidentifier"]}
 		if in.Manifest != nil && in.Manifest.Delta != nil {
 			s.deltaFields = r
 		}

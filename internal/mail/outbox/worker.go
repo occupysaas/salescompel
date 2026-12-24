@@ -48,6 +48,9 @@ type Worker struct {
 	TenantScope string      // Scans the tenants whose id starts with it; empty scans all.
 	Bounces     bounce.Base // Gives list mail a return address; unset, nothing is tracked.
 	Prepare     Preparer    // Prepares list mail, one person per tenant turn; nil prepares none.
+	// Undelivered marks the logged EmailMessage of a single email that will
+	// not be sent; nil marks nothing.
+	Undelivered func(ctx context.Context, tenant, message, category string, now time.Time) error
 	pruned      map[string]time.Time
 	last        string
 }
@@ -65,6 +68,19 @@ func (w *Worker) leaseDuration() time.Duration {
 	}
 	return 2 * time.Minute
 }
+
+// leaseFor is the lease of a row of kind. Half of it bounds the send, and a
+// single email in the queue is a large one.
+func (w *Worker) leaseFor(kind string) time.Duration {
+	if kind == "single" {
+		return 6 * w.leaseDuration()
+	}
+	return w.leaseDuration()
+}
+
+// once says whether a message of kind must never go out twice, so that an
+// unknown outcome ends it. Other kinds are tried again.
+func once(kind string) bool { return kind == "list" || kind == "single" }
 
 // Run sends rows until ctx ends.
 func (w *Worker) Run(ctx context.Context) error {
@@ -115,7 +131,7 @@ func (w *Worker) scoped(ctx context.Context, tenant string, fn func(pgx.Tx) erro
 // it last served, and first prepares at most one list email person there. It
 // reports whether it handled a row or a person.
 func (w *Worker) RunOnce(ctx context.Context) (bool, error) {
-	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE starts_with(id,$1) ORDER BY id COLLATE \"C\"", w.TenantScope)
+	rows, e := w.Pool.Query(ctx, "SELECT id FROM public.tenants WHERE starts_with(id,$1) AND NOT rehearsal ORDER BY id COLLATE \"C\"", w.TenantScope)
 	if e != nil {
 		return false, e
 	}
@@ -200,9 +216,10 @@ const rowColumns = `o.id,o.kind,o.attempts,o.message,coalesce(o.definition_id,''
  coalesce(o.element,''),coalesce(o.element_kind,''),coalesce(o.record_id,''),coalesce(o.run_as,''),coalesce(o.interview_guid,''),
  coalesce(o.list_email_id,''),coalesce(o.person_id,''),coalesce(o.email_message_id,'')`
 
-// claim leases the oldest due row, list rows after all others. A row whose
-// lease expired counts that attempt, and fails for good when it was the last;
-// a list row that was handed over ends as unknown instead (expireHanded). It
+// claim leases the oldest due row: single emails after the mail of flows, list
+// rows after all others. A row whose lease expired counts that attempt, and
+// fails for good when it was the last; a list row or single email that was
+// handed over ends as unknown instead (expireHanded). It
 // returns did with a nil row when it only ended one.
 func (w *Worker) claim(ctx context.Context, tenant, token string) (*claimed, bool, error) {
 	var c claimed
@@ -215,17 +232,17 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) (*claimed, boo
 			return e
 		}
 		rows, e := tx.Query(ctx, `WITH due AS (SELECT id,state FROM sc_flow.email_outbox WHERE tenant_id=$1 AND
- ((state='pending' AND due_at<=$2) OR (state='sending' AND lease_until<=$2 AND (kind<>'list' OR handed_at IS NULL)))
- ORDER BY kind='list',due_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
+ ((state='pending' AND due_at<=$2) OR (state='sending' AND lease_until<=$2 AND (kind NOT IN ('list','single') OR handed_at IS NULL)))
+ ORDER BY CASE kind WHEN 'list' THEN 2 WHEN 'single' THEN 1 ELSE 0 END,due_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
  UPDATE sc_flow.email_outbox o SET attempts=o.attempts+(d.state='sending')::int,
  state=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN 'failed' ELSE 'sending' END,
  message=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN NULL ELSE o.message END,
  last_error=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN $6 ELSE o.last_error END,
  lease_owner=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN NULL ELSE $3 END,
- lease_until=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN NULL ELSE $4::timestamptz END,
+ lease_until=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN NULL WHEN o.kind='single' THEN $7::timestamptz ELSE $4::timestamptz END,
  handed_at=CASE WHEN d.state='sending' AND o.attempts+1>=$5 THEN o.handed_at END,updated_at=$2
  FROM due d WHERE o.tenant_id=$1 AND o.id=d.id RETURNING `+rowColumns+`,o.state`,
-			tenant, now, token, now.Add(w.leaseDuration()), MaxAttempts, categoryExpired)
+			tenant, now, token, now.Add(w.leaseDuration()), MaxAttempts, categoryExpired, now.Add(w.leaseFor("single")))
 		if e != nil {
 			return e
 		}
@@ -243,7 +260,7 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) (*claimed, boo
 			return e
 		}
 		rows.Close()
-		c.leaseEnd = now.Add(w.leaseDuration())
+		c.leaseEnd = now.Add(w.leaseFor(c.kind))
 		if found && state == "failed" {
 			failedNow = true
 			return w.logFailure(ctx, tx, tenant, &c, categoryExpired, now)
@@ -254,17 +271,24 @@ func (w *Worker) claim(ctx context.Context, tenant, token string) (*claimed, boo
 		return nil, false, err
 	}
 	if failedNow {
+		if c.kind == "single" {
+			w.undelivered(ctx, tenant, &c, categoryExpired)
+		}
 		return nil, true, nil
 	}
 	return &c, true, nil
 }
 
 // logFailure records a message that will not be sent: an action's failure
-// goes to the flow run log, an error mail only to the server log, a list
+// goes to the flow run log, an error mail or single email to the server log, a list
 // message to its person's row and the server log.
 func (w *Worker) logFailure(ctx context.Context, tx pgx.Tx, tenant string, c *claimed, category string, now time.Time) error {
 	if c.kind == "list" {
 		return w.listResult(ctx, tx, tenant, c, category)
+	}
+	if c.kind == "single" {
+		log.Printf("mail worker %s: email %s for tenant %s failed: %s", w.Name, c.id, tenant, category)
+		return nil
 	}
 	if c.kind != "action" {
 		log.Printf("mail worker %s: flow error email %s for tenant %s failed: %s", w.Name, c.id, tenant, category)
@@ -278,7 +302,7 @@ func (w *Worker) logFailure(ctx context.Context, tx pgx.Tx, tenant string, c *cl
 
 // classes is the access class of each kind of queued mail. A kind that isn't
 // here has the zero class, which the gate refuses.
-var classes = map[string]gate.Class{"action": gate.User, "list": gate.User, "error": gate.System}
+var classes = map[string]gate.Class{"action": gate.User, "list": gate.User, "single": gate.User, "error": gate.System}
 
 // errLeaseLost means that the row is no longer this worker's to send.
 var errLeaseLost = errors.New("lease lost before the handover")
@@ -299,6 +323,11 @@ func (w *Worker) authorize(ctx context.Context, tenant, token string, c *claimed
 		}
 		if c.kind == "list" {
 			if skipped, err = w.listHandover(ctx, tx, tenant, token, c); err != nil || skipped {
+				return err
+			}
+		}
+		if c.kind == "single" {
+			if err = w.singleHandover(ctx, tx, tenant, c); err != nil {
 				return err
 			}
 		}
@@ -339,15 +368,15 @@ func (w *Worker) deliver(ctx context.Context, tenant, token string, c *claimed) 
 		return fmt.Errorf("authorize email %s for tenant %s: %w", c.id, tenant, err)
 	}
 	m.EnvelopeFrom = c.envelope
-	sendCtx, cancel := context.WithTimeout(ctx, w.leaseDuration()/2)
+	sendCtx, cancel := context.WithTimeout(ctx, w.leaseFor(c.kind)/2)
 	err = w.send(sendCtx, permit, m)
 	cancel()
 	if err == nil {
 		return w.finish(ctx, tenant, token, c, "", false)
 	}
-	if c.kind == "list" {
-		// Recorded also on shutdown, so a list message is never sent twice.
-		category, final := listFailure(err)
+	if once(c.kind) {
+		// Recorded also on shutdown, so the message is never sent twice.
+		category, final := onceFailure(err)
 		return w.finish(ctx, tenant, token, c, category, final)
 	}
 	if ctx.Err() != nil {
@@ -419,7 +448,8 @@ func (w *Worker) finish(ctx context.Context, tenant, token string, c *claimed, c
 func (w *Worker) mark(ctx context.Context, tenant, token string, c *claimed, category string, final bool) error {
 	cleanup, cancel := context.WithTimeout(ctx, markLimit)
 	defer cancel()
-	return w.scoped(cleanup, tenant, func(tx pgx.Tx) error {
+	failed := false
+	err := w.scoped(cleanup, tenant, func(tx pgx.Tx) error {
 		now := w.now()
 		attempts := c.attempts + 1
 		var tag int64
@@ -440,6 +470,7 @@ func (w *Worker) mark(ctx context.Context, tenant, token string, c *claimed, cat
 				return e
 			}
 			if tag = t.RowsAffected(); tag > 0 {
+				failed = true
 				return w.logFailure(cleanup, tx, tenant, c, category, now)
 			}
 		default:
@@ -456,4 +487,8 @@ func (w *Worker) mark(ctx context.Context, tenant, token string, c *claimed, cat
 		}
 		return nil
 	})
+	if err == nil && failed && c.kind == "single" {
+		w.undelivered(cleanup, tenant, c, category)
+	}
+	return err
 }

@@ -4,8 +4,9 @@ import {
 } from "./candidate-acceptance-selection.ts";
 import { candidateNodeTestArgs } from "./candidate-acceptance-names.ts";
 import { playwrightFailures } from "./candidate-acceptance-browser-failures.ts";
-import { goFailures, goSlowest } from "./candidate-acceptance-go-failures.ts";
-import { platformGates } from "./candidate-acceptance-platform.ts";
+import { reportGo } from "./candidate-acceptance-go-times.ts";
+import { goGates } from "./candidate-acceptance-go-shards.ts";
+import { runGoGate } from "./candidate-acceptance-go-lanes.ts";
 import { includesGate, needsServer } from "./candidate-acceptance-groups.ts";
 import {
   provisionGroupFixtures,
@@ -66,10 +67,7 @@ import {
   seedRestartFixture,
   verifyRestartFixture,
 } from "./candidate-acceptance-clients.ts";
-import {
-  runGoTests,
-  databaseCommandTimeout,
-} from "./candidate-acceptance-database.ts";
+import { goCommandTimeout } from "./candidate-acceptance-go-run.ts";
 // Mocked frame specs need the served assets and reporter, never live credentials.
 export function mockedBrowserEnvironment(
   env: NodeJS.ProcessEnv,
@@ -93,7 +91,7 @@ export function mockedBrowserEnvironment(
 // Step results use a separate namespace from persistence fixtures (restart.json).
 export async function publishStepResult(
   c: GateContext,
-  id: "cli" | "oauth" | "schema" | "restart",
+  id: "cli" | "oauth" | "data" | "schema" | "restart",
   parsed: ParsedResult,
 ) {
   const path = join(c.scratch, id + "-result.json");
@@ -183,7 +181,13 @@ export async function runAcceptance(
     const startedAt = new Date().toISOString();
     report.gates.find((g) => g.id === id)!.startedAt = startedAt;
     let parsed = await fn();
-    if (id === "cli" || id === "oauth" || id === "schema" || id === "restart") {
+    if (
+      id === "cli" ||
+      id === "oauth" ||
+      id === "data" ||
+      id === "schema" ||
+      id === "restart"
+    ) {
       const saved = await publishStepResult(c!, id, parsed);
       parsed = saved.parsed;
       report.evidence.push({ gate: id, sha256: saved.sha256 });
@@ -223,7 +227,7 @@ export async function runAcceptance(
           argv,
           cwd,
           env: { ...ctx.env, ...extra },
-          timeout: databaseCommandTimeout(gate),
+          timeout: goCommandTimeout(gate),
         },
         ctx.processes,
         gate,
@@ -255,11 +259,7 @@ export async function runAcceptance(
       if (kind === "playwright")
         for (const line of playwrightFailures(await readFile(path, "utf8")))
           console.error(line);
-      if (kind === "go") {
-        const text = await readFile(path, "utf8");
-        for (const line of [...goFailures(text), ...goSlowest(text)])
-          console.error(line);
-      }
+      if (kind === "go") await reportGo(ctx.out, await readFile(path, "utf8"));
       const result = await readGateResult(
         kind,
         path,
@@ -296,18 +296,8 @@ export async function runAcceptance(
     if (options.scope === "group")
       await prepareGroupBindings(options, ctx, bindCandidate);
     if (options.scope !== "candidate-only") {
-      const goSelection = { ...selection, runId: ctx.runId };
-      await step("database", async () => {
-        const parsed = await runGoTests("database", command, load, goSelection);
-        const vet = await command("go", ["vet", "./..."], "database");
-        done(vet);
-        return mergeGateResults("database", [
-          parsed,
-          stepResult(ctx, "database", ["database/vet"]),
-        ]);
-      });
-      for (const gate of platformGates)
-        await step(gate, () => runGoTests(gate, command, load, goSelection));
+      for (const gate of goGates)
+        await step(gate, () => runGoGate(ctx, gate, command, load, selection));
       await step("lab", async () => {
         const path = join(ctx.scratch, "lab.jsonl"),
           r = await command(
@@ -390,7 +380,10 @@ export async function runAcceptance(
       return load("steps", path, "python");
     });
     await step("cli", () => runNativeCLI(ctx));
-    await step("oauth", () => runOAuthGate(ctx));
+    await step("oauth", () =>
+      runOAuthGate(ctx, "oauth", options.scope !== "group"),
+    );
+    await step("data", () => runOAuthGate(ctx, "data"));
     await step("schema", () => runSchemaGate(ctx));
     await step("restart", async () => {
       await seedRestartFixture(ctx);

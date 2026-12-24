@@ -76,3 +76,25 @@ func TestUserCreateShortPassword(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+// Plan 124: the first administrator is linked to an identity provider from
+// the command line.
+func TestUserSetFederationID(t *testing.T) {
+	pool := adminFixture(t)
+	id, e := createUser(t)
+	if e != nil {
+		t.Fatal(e)
+	}
+	var out bytes.Buffer
+	if e = dispatch([]string{"user", "set-federation-id"}, &out); e == nil || !strings.Contains(e.Error(), "SALESCOMPEL_FEDERATION_ID") {
+		t.Fatalf("unset variable: %v", e)
+	}
+	t.Setenv("SALESCOMPEL_FEDERATION_ID", "ada@example.com")
+	if e = dispatch([]string{"user", "set-federation-id"}, &out); e != nil {
+		t.Fatal(e)
+	}
+	var got string
+	if e = pool.QueryRow(context.Background(), "SELECT federation_identifier FROM sc_setup.users WHERE id=$1", id).Scan(&got); e != nil || got != "ada@example.com" {
+		t.Fatalf("%q %v", got, e)
+	}
+}

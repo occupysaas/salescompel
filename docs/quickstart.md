@@ -88,17 +88,18 @@ docker compose up -d   # start again
 Starting again is safe: the administrator already exists, so `setup` keeps
 it as it is, even if you changed the password in `.env`.
 
-**This deletes everything**, including your records and the database
-passwords:
+**This deletes everything**, including your records and the
+database accounts. Your `.env` file stays, and the next start uses its
+passwords for a new database:
 
 ```sh
 docker compose down -v
 ```
 
-## Before 0.1.0 or on main
+## Build from source
 
-Until the first release is published, or to run the code in your checkout,
-build the image yourself. This takes several minutes the first time:
+To run the code in your checkout instead of a release, build the image
+yourself. This takes several minutes the first time:
 
 ```sh
 docker compose -f compose.yaml -f compose.build.yaml up -d --build
@@ -110,9 +111,8 @@ every other `docker compose` command, for example `ps`, `stop` and `down`.
 ## Troubleshooting
 
 **`denied`, `unauthorized`, `pull access denied` or `manifest unknown`
-for `ghcr.io/occupysaas/salescompel`.** That release isn't published yet,
-its package isn't public yet, or `SALESCOMPEL_VERSION` in `.env` names a
-version that doesn't exist. Check the
+for `ghcr.io/occupysaas/salescompel`.** `SALESCOMPEL_VERSION` in `.env` names a
+version that doesn't exist, or its package isn't public yet. Check the
 [releases](https://github.com/occupysaas/salescompel/releases), or build
 from source as above.
 

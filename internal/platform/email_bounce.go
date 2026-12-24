@@ -23,23 +23,31 @@ func (s *Store) SetBounceBase(b bounce.Base) { s.bounces = b }
 // message or goes to the Email of the Contact or Lead it was sent to (D80-09).
 // The person counts only when p can read that Email.
 func (s *Store) returnAddress(ctx context.Context, p Principal, in emailInput, m mail.Message, message string) (string, error) {
-	recipients := slices.Concat(m.To, m.Cc, m.Bcc)
-	if !s.bounces.Set() || len(recipients) != 1 {
+	if !s.bounces.Set() || len(m.To)+len(m.Cc)+len(m.Bcc) != 1 {
 		return "", nil
 	}
-	target := bounce.Target{Address: recipients[0], EmailMessageID: message}
+	target, err := s.bounceTarget(ctx, p, in, m, message)
+	if err != nil {
+		return "", err
+	}
+	return s.bounces.Mint(ctx, s.tx, p.Tenant, target)
+}
+
+// bounceTarget is what a delivery report on m, sent to one address, marks.
+func (s *Store) bounceTarget(ctx context.Context, p Principal, in emailInput, m mail.Message, message string) (bounce.Target, error) {
+	target := bounce.Target{Address: slices.Concat(m.To, m.Cc, m.Bcc)[0], EmailMessageID: message}
 	if object, _ := objectOf(p, in.RecipientID); object == "Contact" || object == "Lead" {
 		email, err := recipientAddress(ctx, s.recordTx(p), p, in.RecipientID)
 		if err != nil {
-			return "", err
+			return target, err
 		}
 		if email != "" && strings.EqualFold(email, target.Address) {
 			if target.PersonID, err = recordid.Normalize("", in.RecipientID); err != nil {
-				return "", err
+				return target, err
 			}
 		}
 	}
-	return s.bounces.Mint(ctx, s.tx, p.Tenant, target)
+	return target, nil
 }
 
 // BounceResult is what became of a delivery report.

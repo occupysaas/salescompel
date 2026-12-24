@@ -128,11 +128,19 @@ An object appears in more than one input, and the headers differ. Parts of one o
 
 ## metadata-invalid
 
-The metadata ZIP failed Plan 35's checks: it is not a ZIP, a file is not well-formed XML, a package.xml is missing or a component is malformed. The message, line and column come from Plan 35.
+The metadata ZIP failed Plan 35's checks: it is not a ZIP, a file is not well-formed XML or a package.xml is missing. The message, line and column come from Plan 35.
 
 **After a load:** Nothing loads. The input is invalid.
 
 **To remove it:** Fix the file named in the message, or retrieve the metadata again.
+
+## metadata-refused
+
+A metadata file was read, but the deploy refuses a component in it: for example a profile that names a custom field which isn't in the export, an email template whose folder is missing, or a formula with an error. The message says why.
+
+**After a load:** This is a blocker. With `--accept-blockers` the load leaves the component out, goes on with the rest, and lists it in the load report under "Metadata left out".
+
+**To remove it:** Fix the component in Salesforce and export again, or leave it out of the export.
 
 ## metadata-missing
 
@@ -174,7 +182,7 @@ The metadata holds a flow whose status is Active, or a flow definition (`FlowDef
 
 This also covers the flows that a subflow calls: the calling flow is reported when one of them is missing, calls itself, or can't be called because it has a trigger or screens. The import's version of a called flow counts before the one already stored.
 
-A process (Process Builder) is a flow too. One that can't run is reported with the reasons, up to three, for example an email alert, which needs email templates. A process that launches a flow is also reported when that flow is missing, isn't active or can't run.
+A process (Process Builder) is a flow too. One that can't run is reported with the reasons, up to three, for example an email alert. A process that launches a flow is also reported when that flow is missing, isn't active or can't run.
 
 **To remove it:** Replace the flow with manual steps, or accept the loss. Deactivating it in the source org turns this into `flow-stored`.
 
@@ -222,7 +230,7 @@ The metadata holds an active workflow rule that SalesCompel can run, but not wit
 
 **After a load:** The rule is active and its other actions run. The named ones don't. This is a warning.
 
-**To remove it:** Replace the named actions another way, or remove them from the rule. Email alerts can't run until SalesCompel has email templates ([#141](https://github.com/occupysaas/salescompel/issues/141)). Setup → Workflow rules shows why each action doesn't run.
+**To remove it:** Replace the named actions another way, or remove them from the rule. SalesCompel doesn't run email alerts yet. Setup → Workflow rules shows why each action doesn't run.
 
 ## assignment-email-not-sent
 
@@ -246,7 +254,7 @@ The metadata holds an approval process with an action SalesCompel stores but doe
 
 **After a load:** The process runs and its field updates and tasks run. The named actions don't. This is a warning.
 
-**To remove it:** Replace the named actions another way, or remove them from the process. Email alerts can't run until SalesCompel has email templates ([#141](https://github.com/occupysaas/salescompel/issues/141)).
+**To remove it:** Replace the named actions another way, or remove them from the process. SalesCompel doesn't run email alerts yet.
 
 ## approval-approver-unsupported
 
@@ -266,7 +274,7 @@ The metadata holds an approval process that allows a kind of submitter SalesComp
 
 ## validation-rule-unsupported
 
-The metadata holds an active validation rule that the SalesCompel rule engine cannot compile, for example because its formula uses `$Profile` or a field that does not exist.
+The metadata holds an active validation rule that the SalesCompel rule engine cannot compile, for example because its formula uses `$Setup` or a field that does not exist.
 
 **After a load:** The rule is stored but not enforced, so records that Salesforce would have refused are accepted. This is a blocker. The message names the engine's problem with the formula.
 
@@ -298,7 +306,7 @@ A custom field is a roll-up summary that SalesCompel cannot calculate yet. Sales
 - a filter field is kept only as a stored definition (a Time field, a picklist on a global value set);
 - a price book entry cascade can delete the detail rows.
 
-A definition that is not valid at all (an unknown field, an unknown filter operation) shows as `metadata-invalid` instead.
+A definition that is not valid at all (an unknown field, an unknown filter operation) shows as `metadata-refused` instead.
 
 **After a load:** The definition is stored but the total is never calculated. This is a blocker. The data column, if any, shows as `computed-value-dropped`.
 
@@ -539,7 +547,7 @@ A bundle's manifest lists something the extractor could not read, such as a fiel
 
 The input is a delta bundle: `salescompel extract --since` wrote it, and it holds only the records changed, and the records deleted, in the time span the message gives. This is information.
 
-**After a load:** This build can't load a delta; `import load` refuses it. Load the full bundle it continues.
+**After a load:** `import load` applies the changes and deletions to the tenant that holds the delta's base. See [Loading a delta](load.md#loading-a-delta).
 
 **To remove it:** Nothing is needed.
 
@@ -547,7 +555,7 @@ The input is a delta bundle: `salescompel extract --since` wrote it, and it hold
 
 One line per object the delta touches, with the number of changed or new records and of deleted records. With `--base`, the line splits changed from new, gives the size of the object in the base, and says how many deleted records the base never held. This is information.
 
-**After a load:** Nothing; see `delta-bundle`.
+**After a load:** See [`delta-bundle`](#delta-bundle).
 
 **To remove it:** Nothing is needed.
 
@@ -555,7 +563,7 @@ One line per object the delta touches, with the number of changed or new records
 
 The object has no `SystemModstamp` or `LastModifiedDate`, so the extractor can't tell which of its records changed and the delta holds all of them. This is information.
 
-**After a load:** Nothing; see `delta-bundle`.
+**After a load:** See [`delta-bundle`](#delta-bundle).
 
 **To remove it:** Nothing is needed.
 
@@ -579,7 +587,7 @@ The source never lists deletions for these objects (their describe says `replica
 
 The delta was read alone. Its rows and files were checked, but not compared with the bundle it continues. This is information.
 
-**After a load:** Nothing; see `delta-bundle`.
+**After a load:** See [`delta-bundle`](#delta-bundle).
 
 **To remove it:** Pass `--base <bundle>` with the earlier bundle.
 
@@ -595,7 +603,7 @@ The bundle given with `--base` can't be compared with this delta: it is not a va
 
 The bundle given with `--base` is the one this delta continues, and it is a delta too (a chain: full bundle, delta, delta). It holds only a part of the org's records, so the report does not split changed records from new ones or count against it. This is information.
 
-**After a load:** Nothing; see `delta-bundle`.
+**After a load:** See [`delta-bundle`](#delta-bundle).
 
 **To remove it:** Nothing is needed.
 
@@ -611,7 +619,7 @@ The delta was extracted with a time, not a bundle, and that time is later than t
 
 The object's CSV header in the delta differs from the base's: fields were added to or removed from the object, or became visible or hidden to the extracting user, since the base. The message names them. This is a warning.
 
-**After a load:** Nothing; see `delta-bundle`. The delta's metadata is a full copy and describes the new fields.
+**After a load:** See [`delta-bundle`](#delta-bundle). The delta's metadata is a full copy and describes the new fields.
 
 **To remove it:** Nothing is needed if the change was intended.
 
@@ -722,9 +730,9 @@ A forecast type in the input has no match. SalesCompel forecasts opportunity rev
 
 A source user's profile has no match in SalesCompel.
 
-**After a load:** The user gets the acting user's profile, which is often an administrator profile. This is a warning, counted once per source profile.
+**After a load:** The user gets the Minimum Access profile, which grants no access to records. This is a warning, counted once per source profile.
 
-**To remove it:** Create the profile first (deploy the metadata) so it matches, then load.
+**To remove it:** Create the profile first (deploy the metadata) so it matches, then load. Or give the user the right profile before you activate them.
 
 ## territory-unmapped
 
@@ -733,6 +741,46 @@ A territory in the input belongs to a territory model or a territory type that i
 **After a load:** The territory is not created, and the user and account assignments that name it fail as rows with an unknown reference. This is a warning, counted once per territory.
 
 **To remove it:** Export `Territory2Model` and `Territory2Type` with `Territory2`, or deploy the territory metadata before the load so the territories match by name.
+
+## permission-set-managed
+
+A permission set has a namespace (it belongs to Salesforce or a package) and is not in the loaded metadata.
+
+**After a load:** The set is not created, and its assignments are skipped. This is a warning.
+
+**To remove it:** Nothing, if users don't need it here. Otherwise create a permission set with the access they need and assign it.
+
+## permission-set-group
+
+The permission set stands for a permission set group. SalesCompel has no permission set groups.
+
+**After a load:** Its assignments are skipped, so the users miss what the group grants (exit 4).
+
+**To remove it:** Assign the group's permission sets to those users directly.
+
+## permission-set-unmatched
+
+A permission set, or the profile that owns it, is not in the loaded metadata.
+
+**After a load:** The set is not created, because its row holds only part of what it grants. Its assignments fail with `INVALID_CROSS_REFERENCE_KEY` in `errors/PermissionSetAssignment.csv`.
+
+**To remove it:** Export the permission set with the metadata and load again.
+
+## profile-permission-set
+
+The assignment is to a profile's own permission set, which every user of the profile has.
+
+**After a load:** The row is skipped, because SalesCompel makes the assignment with the user. Nothing is lost.
+
+**To remove it:** Nothing is needed.
+
+## group-type-unsupported
+
+The group is of a type SalesCompel does not have, such as a queue or a site's group. Public groups and role groups load.
+
+**After a load:** The group's members are skipped. This is a warning.
+
+**To remove it:** Create a public group with those members if a sharing rule needs it.
 
 ## owner-queue-mapped
 
@@ -746,7 +794,7 @@ A record's owner is a queue.
 
 A record's owner has no read access to the object.
 
-**After a load:** The owner is kept anyway, since a load keeps the source's owner, so the owner may not see their own record. This is a warning.
+**After a load:** The owner is kept anyway, since a load keeps the source's owner, so the owner may not see their own record. This is a warning. Users the load creates are inactive and can read nothing, so all their records show it; it goes away when you activate them.
 
 **To remove it:** Give the owner's profile or permission set read access to the object.
 
@@ -770,7 +818,7 @@ The row's file is damaged, shorter than its recorded size, or does not match its
 
 A previous run loaded the row.
 
-**After a load:** The row is skipped and counted as already loaded. A rerun never updates it.
+**After a load:** The row is skipped and counted as already loaded. A rerun never updates it; a later [delta](load.md#loading-a-delta) can.
 
 **To remove it:** Nothing is needed.
 

@@ -127,3 +127,52 @@ test('saved-view reference IDs remain navigable when SOQL returns the raw foreig
   assert.deepEqual(cell('Contact', { AccountId: '001000000000001AAA' }, account), { text: '001000000000001AAA', to: '/r/Account/001000000000001AAA' });
   assert.deepEqual(cell('Contact', {}, account), { text: '—' });
 });
+
+// A saved view asks for ids. The list shows names, so it adds each related record's name to the query.
+async function related(options: { account?: 'hidden' | 'nameless'; columns?: string[] } = {}) {
+  const queries: string[] = [];
+  const columns = options.columns ?? ['Name', 'AccountId', 'OwnerId'];
+  globalThis.fetch = async path => {
+    const url = decodeURIComponent(String(path));
+    if (url === '/candidate/session/token') return Response.json({ accessToken: 'secret', expiresIn: 300, user: { id: 'u' } });
+    if (url.endsWith('/listviews')) return Response.json({ listviews: [{ id: 'v', builtin: 'All', ownedByMe: false, label: 'v', developerName: 'v', visibility: 'Everyone', filterScope: 'Everything', filters: [], columns, sortField: 'Name', sortDirection: 'ASC' }] });
+    if (url.includes('/listviews/') && url.endsWith('/describe')) return Response.json({ columns: columns.map(fieldNameOrPath => ({ fieldNameOrPath, hidden: false, sortable: true })) });
+    if (url.includes('/soql')) {
+      const sort = new URL(url, 'https://x.test').searchParams.get('sort') ?? 'Name';
+      return Response.json({ query: `SELECT ${columns.join(', ')}, Id FROM Deal__c WHERE Name != 'x ORDER BY AccountId ASC NULLS FIRST' ORDER BY ${sort} ASC NULLS FIRST, Id ASC NULLS FIRST` });
+    }
+    if (url.endsWith('/describe/layouts')) return Response.json({ layouts: [{ detailLayoutSections: [{ layoutRows: [] }] }] });
+    if (url.endsWith('/sobjects')) return Response.json({ sobjects: [{ name: 'Deal__c', queryable: true }, { name: 'User', queryable: true }, ...(options.account === 'hidden' ? [] : [{ name: 'Account', queryable: true }])] });
+    if (url.endsWith('/Account/describe') || url.endsWith('/User/describe')) return Response.json({ name: 'X', fields: options.account === 'nameless' && url.includes('Account') ? [{ name: 'Id', type: 'id' }] : [{ name: 'Name', type: 'string', nameField: true }] });
+    if (url.endsWith('/describe')) return Response.json({ name: 'Deal__c', fields: [{ name: 'Name', nameField: true, type: 'string' },
+      { name: 'AccountId', type: 'reference', relationshipName: 'Account', referenceTo: ['Account'] },
+      { name: 'OwnerId', type: 'reference', relationshipName: 'Owner', referenceTo: ['User'] },
+      { name: 'WhatId', type: 'reference', relationshipName: 'What', referenceTo: ['Account', 'Deal__c'] }] });
+    queries.push(new URL(url, 'https://x.test').searchParams.get('q')!);
+    return Response.json({ records: [{ Id: '1', Name: 'Deal', AccountId: '001A', Account: { Name: 'Acme', attributes: { type: 'Account' } } }] });
+  };
+  await bootstrap();
+  const state = new ObjectListState(); await state.open('Deal__c');
+  return { state, queries };
+}
+test('a view shows the names of related records and sorts by them', async () => {
+  const { state, queries } = await related();
+  assert.equal(state.error, '');
+  assert.match(queries[0]!, /^SELECT Name, AccountId, OwnerId, Id,Account\.Name,Owner\.Name FROM Deal__c /);
+  assert.match(queries[0]!, / ORDER BY Name ASC NULLS FIRST, Id ASC NULLS FIRST$/);
+  assert.deepEqual(cell('Deal__c', state.rows[0]!, state.columns[1]!), { text: 'Acme', to: '/r/Account/001A' });
+  await state.sortBy('AccountId');
+  assert.match(queries[1]!, /'x ORDER BY AccountId ASC NULLS FIRST' ORDER BY Account\.Name ASC NULLS FIRST, Id ASC NULLS FIRST$/);
+});
+for (const account of ['hidden', 'nameless'] as const) test(`a related object that is ${account} keeps its id and does not break the list`, async () => {
+  const { state, queries } = await related({ account });
+  assert.match(queries[0]!, /^SELECT Name, AccountId, OwnerId, Id,Owner\.Name FROM /);
+  await state.sortBy('AccountId');
+  assert.match(queries[1]!, / ORDER BY AccountId ASC NULLS FIRST, Id ASC NULLS FIRST$/);
+});
+test('a lookup to several objects also asks for the type, which its link needs', async () => {
+  const { state, queries } = await related({ columns: ['Name', 'WhatId'] });
+  assert.match(queries[0]!, /Id,What\.Name,What\.Type FROM /);
+  const row = { Id: '1', WhatId: '001A', What: { Name: 'Acme', Type: 'Account', attributes: { type: 'Name' } } };
+  assert.deepEqual(cell('Task', row, state.columns[1]!), { text: 'Acme', to: '/r/Account/001A' });
+});

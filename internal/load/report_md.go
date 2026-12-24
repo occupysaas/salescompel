@@ -30,8 +30,13 @@ var codeMessages = map[string]string{
 	codeMissingAccount:       "AccountId does not map to a loaded person account.",
 	"user-placeholder":       "An owner or audit column names a user missing from User.csv; an inactive placeholder user was created.",
 	"user-skipped":           "The users file skips this user; its records belong to the acting user.",
-	"profile-mapped":         "A source profile has no match; users get the acting user's profile.",
+	"profile-mapped":         "A source profile has no match; users get the Minimum Access profile.",
 	"territory-unmapped":     "A territory's model or type is not in the input; the territory and its assignments are not loaded.",
+	codeSetManaged:           "The permission set belongs to Salesforce or a package and is not in the loaded metadata. It and its assignments are not loaded.",
+	codeSetGroup:             "SalesCompel has no permission set groups. Assign the group's permission sets to its users instead.",
+	codeSetOfProfile:         "The assignment belongs to a profile. SalesCompel makes it with the user.",
+	codeSetUnmatched:         "A permission set is not in the loaded metadata, so its assignments cannot load.",
+	codeGroupType:            "SalesCompel has no groups of this type, so their members are not loaded.",
 	"owner-queue-mapped":     "A queue owner was replaced by the acting user.",
 	codeFileMissing:          "The row's file is missing from the input.",
 	codeFileCorrupt:          "The row's file is damaged or does not match its size or hash.",
@@ -116,6 +121,18 @@ func renderMarkdown(r Report) string {
 	}
 	if failures == 0 {
 		p("None.\n")
+	}
+
+	if len(r.MetadataLeftOut) > 0 {
+		p("\n## Metadata left out\n\nThe deploy refused these components, so the load went on without them.\n\n| Type | Component | Reason |\n| --- | --- | --- |\n")
+		cell := strings.NewReplacer("|", "\\|", "\n", " ", "\r", " ")
+		for _, c := range r.MetadataLeftOut {
+			name := c.Name
+			if name == "" {
+				name = c.File
+			}
+			p("| %s | %s | %s |\n", cell.Replace(c.Type), cell.Replace(name), cell.Replace(c.Problem))
+		}
 	}
 
 	p("\n## Warnings\n\n")

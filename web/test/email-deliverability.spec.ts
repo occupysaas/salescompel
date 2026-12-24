@@ -3,6 +3,7 @@ import { api as requestApi, tenantAdmin, messagesFor, signIn, test } from './hel
 import { withReportCleanup } from '../../compat/clients/node/src/candidate-reports-assertions.ts';
 import { deployZip, destructiveZip, wrap } from '../../compat/clients/node/src/metadata-zip.ts';
 import { sinkHeader, waitForSinkMessages } from '../../compat/clients/node/src/smtp-sink-messages.ts';
+import { chooseLanguage } from './helpers/header';
 
 // Plan 80: in Setup, lower the email access level to system and raise it again; on a Contact whose address
 // bounced, see the warning and confirm the address; choose two Contacts in a list, send them a template as a list
@@ -96,7 +97,7 @@ for (const locale of ['en_US', 'iw']) test(`email deliverability journey ${local
     await expect(page).toHaveURL(/#\/setup\/email-deliverability$/);
     // The heading is still in the default language here; the locale is chosen next.
     await expect(page.locator('main h1')).toBeVisible();
-    await page.locator('header select').first().selectOption(locale);
+    await chooseLanguage(page, locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     const current = page.locator('[data-current] strong');
     await expect(current).toHaveText(text['setup.emailDeliverability.level.all']);
