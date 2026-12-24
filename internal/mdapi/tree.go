@@ -58,6 +58,7 @@ var permissionIdentities = map[string]string{
 	"userPermissions": "name", "customPermissions": "name",
 	"tabVisibilities": "tab", "tabSettings": "tab", "applicationVisibilities": "application",
 	"classAccesses": "apexClass", "pageAccesses": "apexPage",
+	"externalCredentialPrincipalAccesses": "externalCredentialPrincipal",
 }
 
 func keys(nodes []*Node) []mergeKey {

@@ -12,12 +12,19 @@ import (
 
 func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.DeployResult) error {
 	return metadata.OwnerTx(ctx, e.Pool, j.tenant, func(tx pgx.Tx) error {
+		// OwnerTx holds the revision lock; the credential lock comes second,
+		// once, before any write. Task 10's conversion is to take the two in
+		// this same order.
+		if err := lockCredentials(ctx, tx, j.tenant, ops); err != nil {
+			return err
+		}
 		for _, op := range ops {
 			changed, created, err := op.step.Apply(ctx, tx)
 			if err != nil {
 				var api *contract.APIError
-				// A flow's write gives one only when a save queued an action after validation.
-				if (op.deletion || op.c.Type == "Flow") && errors.As(err, &api) {
+				// A flow's write gives one only when a save queued an action after validation;
+				// a credential's when no key seals its password (Plan 104).
+				if (op.deletion || op.c.Type == "Flow" || credentialType(op.c.Type)) && errors.As(err, &api) {
 					m := r.Details.ComponentSuccesses[op.index]
 					m.Success = false
 					m.ProblemType = "Error"

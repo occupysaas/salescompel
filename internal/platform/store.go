@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/credkeys"
 	"salescompel/internal/files"
 	"salescompel/internal/layout"
 	"salescompel/internal/listviews"
@@ -39,6 +40,9 @@ type Store struct {
 	// uncounted is set only on the copy that the operator's export reads
 	// through in-process: its requests use no daily allowance (D48-24).
 	uncounted bool
+	// keys are the operator's credential keys (D104-05), nil when none are
+	// set. The metadata worker and import load seal a legacy password with them.
+	keys *credkeys.Ring
 }
 
 func OpenOperator(ctx context.Context, url string) (*Store, error) {

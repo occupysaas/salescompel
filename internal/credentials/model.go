@@ -90,6 +90,13 @@ type Secret struct {
 	Name, Value string
 }
 
+// String keeps the value out of formatted output (%v, %s, and %v of a
+// struct or slice that holds a Secret).
+func (Secret) String() string { return "credentials.Secret(redacted)" }
+
+// GoString keeps the value out of %#v output.
+func (Secret) GoString() string { return "credentials.Secret(redacted)" }
+
 // Refusal is a deploy-time refusal of a component (D104-09). Its message
 // names the element and never holds a secret.
 type Refusal struct{ Message string }
