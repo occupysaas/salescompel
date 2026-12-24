@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"time"
 
@@ -24,6 +25,18 @@ func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWrite
 		if method(w, r, "GET") {
 			serveUIRecordBatch(s, ctx, p, w, r, parts[3])
 		}
+	case len(parts) == 2 && parts[1] == "object-info":
+		if method(w, r, "GET") {
+			serveUIObjectDirectory(s, ctx, p, w, r)
+		}
+	case len(parts) == 3 && parts[1] == "object-info" && parts[2] != "batch":
+		if method(w, r, "GET") {
+			serveUIObjectInfo(s, ctx, p, w, r, parts[2])
+		}
+	case len(parts) == 4 && parts[1] == "object-info" && parts[2] == "batch":
+		if method(w, r, "GET") {
+			serveUIObjectInfoBatch(s, ctx, p, w, r, parts[3])
+		}
 	default:
 		writeError(w, problem(404, "NOT_FOUND", "Resource not implemented by this candidate"))
 	}
@@ -40,6 +53,15 @@ func writeUITagged(w http.ResponseWriter, r *http.Request, v any, modified *time
 		return
 	}
 	sum := sha256.Sum256(raw)
+	if uiTagHeaders(w, r, sum, modified) {
+		_, _ = w.Write(append(raw, '\n'))
+	}
+}
+
+// uiTagHeaders writes the headers of a tagged answer whose body hashes to
+// sum: the ETag, Last-Modified when modified is set, and 304 for a matching
+// If-None-Match. It reports whether the caller is to write the body.
+func uiTagHeaders(w http.ResponseWriter, r *http.Request, sum [sha256.Size]byte, modified *time.Time) bool {
 	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
 	w.Header().Set("ETag", etag)
 	if modified != nil {
@@ -47,11 +69,36 @@ func writeUITagged(w http.ResponseWriter, r *http.Request, v any, modified *time
 	}
 	if h := r.Header.Get("If-None-Match"); h != "" && tagMatches(h, etag) {
 		w.WriteHeader(http.StatusNotModified)
-		return
+		return false
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(append(raw, '\n'))
+	return true
+}
+
+// writeUIResults answers {"results": [...]} byte for byte as writeUITagged
+// would, from pieces, the JSON of each entry in order. Repeated entries may
+// share one slice, so the body is never held whole: a batch that repeats a
+// name holds that object's answer once (D99-33).
+func writeUIResults(w http.ResponseWriter, r *http.Request, pieces [][]byte) {
+	body := func(out io.Writer) {
+		_, _ = io.WriteString(out, `{"results":[`)
+		for i, piece := range pieces {
+			if i > 0 {
+				_, _ = io.WriteString(out, ",")
+			}
+			_, _ = out.Write(piece)
+		}
+		_, _ = io.WriteString(out, "]}")
+	}
+	h := sha256.New()
+	body(h)
+	var sum [sha256.Size]byte
+	h.Sum(sum[:0])
+	if uiTagHeaders(w, r, sum, nil) {
+		body(w)
+		_, _ = io.WriteString(w, "\n")
+	}
 }
 
 // uiErrorEntry is err as a batch entry: the status and body writeError

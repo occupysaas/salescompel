@@ -3876,6 +3876,133 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/object-info:
+    get:
+      operationId: uiApiObjectInfoDirectoryGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Lists the objects the caller can read, keyed by name, each from the caller's own describe (D99-32). A hidden object is not listed."
+      parameters:
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiObjectInfoDirectory"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/object-info/{objectApiName}:
+    get:
+      operationId: uiApiObjectInfoGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "The object's metadata as the caller sees it, built from the caller's describe (D99-31): a hidden field is absent from fields, nameFields and every referenceToInfos entry's nameFields; createable and updateable follow the caller's permissions. A hidden and an unknown object answer the same 404 NOT_FOUND, whose message never repeats the name (D99-04, D99-05)."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiObjectInfo"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/object-info/batch/{objectApiNames}:
+    get:
+      operationId: uiApiObjectInfoBatchGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "The metadata of up to 2,000 objects (D99-08, D99-33): 200 with one entry per name in request order, a repeated name included. A hidden object's entry equals an unknown one's (D99-05)."
+      parameters:
+      - name: objectApiNames
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated object API names, at most 2,000. More, or an empty name, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D99-08).
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiObjectInfoBatch"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -18895,6 +19022,168 @@ components:
         master: {type: boolean}
         name: {type: string}
         recordTypeId: {type: string, minLength: 15, maxLength: 18}
+    UiApiObjectInfoDirectory:
+      description: "The objects the caller can read, keyed by API name (D99-32)."
+      type: object
+      additionalProperties: false
+      required: [objects]
+      properties:
+        objects:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              type: object
+              additionalProperties: false
+              required: [apiName, keyPrefix, label, labelPlural, nameFields, objectInfoUrl]
+              properties:
+                apiName: {type: string, minLength: 1}
+                keyPrefix: {type: [string, "null"]}
+                label: {type: string}
+                labelPlural: {type: string}
+                nameFields: {type: array, items: {type: string}}
+                objectInfoUrl: {type: string, minLength: 1}
+    UiApiObjectInfoBatch:
+      description: "The answer of an object info batch: one entry per requested name, in order (D99-33)."
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            type: object
+            additionalProperties: false
+            required: [statusCode, result]
+            properties:
+              statusCode: {type: integer, enum: [200, 404]}
+              result:
+                oneOf:
+                  - $ref: "#/components/schemas/UiApiObjectInfo"
+                  - $ref: "#/components/schemas/Errors"
+    UiApiObjectInfo:
+      description: "An object's metadata as the caller sees it (D99-31, D99-35, D99-37). Keys SalesCompel has no data for are false, null or empty: childRelationships is empty (G99-07), dependentFields is empty (G99-10), themeInfo is null."
+      type: object
+      additionalProperties: false
+      required: [apiName, associateEntityType, associateParentEntity, childRelationships, compactLayoutable, createable, custom, defaultRecordTypeId, deletable, deleteable, dependentFields, eTag, feedEnabled, fields, keyPrefix, label, labelPlural, layoutable, mruEnabled, nameFields, queryable, recordTypeInfos, searchLayoutable, searchable, themeInfo, updateable]
+      properties:
+        apiName: {type: string, minLength: 1}
+        associateEntityType: {type: "null"}
+        associateParentEntity: {type: "null"}
+        childRelationships:
+          description: Always empty (G99-07).
+          type: array
+          maxItems: 0
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              childObjectApiName: {type: string}
+              fieldName: {type: string}
+              junctionIdListNames: {type: array, items: {type: string}}
+              junctionReferenceTo: {type: array, items: {type: string}}
+              relationshipName: {type: string}
+        compactLayoutable: {type: boolean}
+        createable: {type: boolean}
+        custom: {type: boolean}
+        defaultRecordTypeId: {type: string, minLength: 15, maxLength: 18}
+        deletable: {type: boolean}
+        deleteable: {type: boolean}
+        dependentFields:
+          description: Always empty (G99-10).
+          type: object
+          additionalProperties: false
+          maxProperties: 0
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              description: Not served.
+        eTag: {type: string, minLength: 1}
+        feedEnabled: {type: boolean}
+        fields:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              $ref: "#/components/schemas/UiApiObjectInfoField"
+        keyPrefix: {type: [string, "null"]}
+        label: {type: string}
+        labelPlural: {type: string}
+        layoutable: {type: boolean}
+        mruEnabled: {type: boolean}
+        nameFields: {type: array, items: {type: string}}
+        queryable: {type: boolean}
+        recordTypeInfos:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^012[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$":
+              $ref: "#/components/schemas/UiApiRecordTypeInfo"
+        searchLayoutable: {type: boolean}
+        searchable: {type: boolean}
+        themeInfo: {type: "null"}
+        updateable: {type: boolean}
+    UiApiObjectInfoField:
+      description: "One field of object info, from the caller's describe of it (D99-31, D99-34, D99-37). createable and updateable follow the caller's permissions; dataType is null for a describe type the table doesn't name."
+      type: object
+      additionalProperties: false
+      required: [apiName, calculated, compound, compoundComponentName, compoundFieldName, controllerName, controllingFields, createable, custom, dataType, defaultValue, defaultedOnCreate, digits, externalId, extraTypeInfo, filterable, filteredLookupInfo, highScaleNumber, htmlFormatted, inlineHelpText, label, length, maskType, nameField, polymorphicForeignKey, precision, reference, referenceTargetField, referenceToInfos, relationshipName, required, scale, searchPrefilterable, sortable, unique, updateable]
+      properties:
+        apiName: {type: string, minLength: 1}
+        calculated: {type: boolean}
+        compound: {type: boolean}
+        compoundComponentName: {type: "null"}
+        compoundFieldName: {type: [string, "null"]}
+        controllerName: {type: "null"}
+        controllingFields: {type: array, maxItems: 0, items: {type: string}}
+        createable: {type: boolean}
+        custom: {type: boolean}
+        dataType: {type: [string, "null"]}
+        defaultValue:
+          description: The field's default value as REST describe reports it.
+          anyOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: "null"
+        defaultedOnCreate: {type: boolean}
+        digits: {type: integer}
+        externalId: {type: boolean}
+        extraTypeInfo: {type: "null"}
+        filterable: {type: boolean}
+        filteredLookupInfo: {type: "null"}
+        highScaleNumber: {type: boolean}
+        htmlFormatted: {type: boolean}
+        inlineHelpText: {type: "null"}
+        label: {type: string}
+        length: {type: integer}
+        maskType: {type: "null"}
+        nameField: {type: boolean}
+        polymorphicForeignKey: {type: boolean}
+        precision: {type: integer}
+        reference: {type: boolean}
+        referenceTargetField: {type: "null"}
+        referenceToInfos:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [apiName, nameFields]
+            properties:
+              apiName: {type: string, minLength: 1}
+              nameFields: {type: array, items: {type: string}}
+        relationshipName: {type: [string, "null"]}
+        required: {type: boolean}
+        scale: {type: integer}
+        searchPrefilterable: {type: boolean}
+        sortable: {type: boolean}
+        unique: {type: boolean}
+        updateable: {type: boolean}
     FieldValue:
       description: "Custom field value. Text kinds are strings; Number, Currency and Percent are JSON numbers (writes also accept plain decimal strings); Date is YYYY-MM-DD; Date/Time is YYYY-MM-DDThh:mm:ss.000+0000 in UTC (writes accept RFC 3339 offsets); Checkbox is boolean; multi-select is ';'-separated; references are record IDs. The tenant catalog and server validation decide each field's type."
       anyOf:

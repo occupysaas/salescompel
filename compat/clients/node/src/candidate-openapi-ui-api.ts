@@ -1,10 +1,17 @@
 // Plan 99: the User Interface API (records, object info, layouts).
 const record = "/services/data/v65.0/ui-api/records/{recordId}";
 const recordBatch = "/services/data/v65.0/ui-api/records/batch/{recordIds}";
+const objectInfos = "/services/data/v65.0/ui-api/object-info";
+const objectInfo = "/services/data/v65.0/ui-api/object-info/{objectApiName}";
+const objectInfoBatch =
+  "/services/data/v65.0/ui-api/object-info/batch/{objectApiNames}";
 export const uiApiSource = "docs/compat/plan-99-ui-api-records.md";
 export const uiApiOperations = [
   [record, "get", "uiApiRecordGet", ["200"]],
   [recordBatch, "get", "uiApiRecordBatchGet", ["200"]],
+  [objectInfos, "get", "uiApiObjectInfoDirectoryGet", ["200"]],
+  [objectInfo, "get", "uiApiObjectInfoGet", ["200"]],
+  [objectInfoBatch, "get", "uiApiObjectInfoBatchGet", ["200"]],
 ] as const;
 
 export function isUiApiOperation(path: string, id: string) {

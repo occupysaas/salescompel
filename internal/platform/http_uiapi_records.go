@@ -264,13 +264,7 @@ func uiRecordType(row map[string]any, infos []metadata.RecordTypeInfo) *uiapi.Re
 	}
 	for _, info := range infos {
 		if info.RecordTypeID == id {
-			return &uiapi.RecordTypeRef{ID: id, Info: map[string]any{
-				"available":                info.Available,
-				"defaultRecordTypeMapping": info.Default,
-				"master":                   info.Master,
-				"name":                     info.Name,
-				"recordTypeId":             info.RecordTypeID,
-			}}
+			return &uiapi.RecordTypeRef{ID: id, Info: uiapi.RecordTypeInfo(info)}
 		}
 	}
 	return &uiapi.RecordTypeRef{ID: id}

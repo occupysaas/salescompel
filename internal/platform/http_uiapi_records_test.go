@@ -187,6 +187,7 @@ func TestUIRecordRead(t *testing.T) {
 }
 
 func TestUIHiddenLooksMissing(t *testing.T) {
+	t.Run("objects", uiHiddenObjects)
 	t.Run("records", func(t *testing.T) {
 		f := newWriteFixture(t)
 		contact := f.created("Contact", `{"LastName":"Hidden object"}`)
