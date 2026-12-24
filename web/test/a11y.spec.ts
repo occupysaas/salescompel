@@ -53,7 +53,7 @@ for (const theme of ['light', 'dark']) for (const language of ['en_US', 'iw']) {
       // Open the Sales menu, so its entries and the groups in it are scanned as well.
       // With a modal open the navigation is inert behind it, so the scan covers the open dialog instead.
       if (modals.has(name)) await expect(page.getByRole('dialog').last()).toBeVisible();
-      else if (name !== 'signed-out') await page.locator('#app-nav button.p-nav-tile').first().click();
+      else if (name !== 'signed-out') await page.locator('#app-nav button[aria-controls="app-nav-menu"]').first().click();
       const results = await new AxeBuilder({ page }).analyze();
       const failures = results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
       await testInfo.attach('axe-results', { body: JSON.stringify(results, null, 2), contentType: 'application/json' });

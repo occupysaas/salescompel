@@ -15,7 +15,8 @@ state" at the end).
   `--p-selected-text` and `--p-selected-rule`, with a shade per theme). Red
   is for links and buttons.
 - A menu holds only pages that exist and that the person can open.
-- Use an arrow pointing into a vertical bar to hide the desktop sidebar.
+- Use an arrow pointing into a vertical bar to hide the desktop sidebar. Its
+  tile is right of Home, a quarter as wide.
   Mirror it in right-to-left layouts. Remember sidebar visibility separately
   and move focus to the control that reverses the action.
 - On narrow screens, close the drawer on navigation or Escape. Escape

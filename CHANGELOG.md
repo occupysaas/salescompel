@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Sidebar.** The button that hides the sidebar is now a small tile beside
+  Home, and the placeholder "Workspace / 01" is gone.
+
 ## [0.1.0-rc.1.3]
 
 - **New sidebar.** Home, Sales, Service, Marketing and Settings are tiles,

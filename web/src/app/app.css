@@ -110,19 +110,11 @@
 }
 .p-sidebar {
   border-inline-end: 3px solid var(--p-rule);
-  padding: 34px 0 24px;
+  padding: 22px 0 24px;
   display: flex;
   flex-direction: column;
 }
 .p-note-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
-.p-nav-label {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  font-weight: 700;
-  color: var(--p-muted);
-  padding: 0 26px 22px;
-}
 .preview-app .p-sidebar nav {
   display: flex;
   flex-direction: column;
@@ -137,7 +129,7 @@
 }
 .p-nav-tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 1px;
   margin: 6px 14px 0;
   background: var(--p-hair);
@@ -147,9 +139,14 @@
 }
 .p-nav-tiles > li {
   display: flex;
+  grid-column: span 5;
 }
+/* Home shares its row with the hide tile, a quarter of its width. */
 .p-nav-tiles > li:first-child {
-  grid-column: 1 / -1;
+  grid-column: span 8;
+}
+.p-nav-tiles > .p-nav-hide {
+  grid-column: span 2;
 }
 .preview-app .p-sidebar .p-nav-tile {
   flex: 1;
@@ -170,7 +167,7 @@
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.preview-app .p-sidebar li:first-child > .p-nav-tile {
+.preview-app .p-sidebar :is(li:first-child, .p-nav-hide) > .p-nav-tile {
   flex-direction: row;
   min-block-size: 48px;
 }
@@ -195,13 +192,15 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.p-nav-tiles > li:first-child svg {
+.p-nav-tiles > :is(li:first-child, .p-nav-hide) svg {
   inline-size: 20px;
   block-size: 20px;
 }
 /* The corner tiles follow the cluster's corners, so the green edge isn't cut off. */
 .preview-app .p-nav-tiles > li:first-child > .p-nav-tile {
   border-start-start-radius: 11px;
+}
+.preview-app .p-nav-tiles > .p-nav-hide > .p-nav-tile {
   border-start-end-radius: 11px;
 }
 .preview-app .p-nav-tiles > li:nth-last-child(2) > .p-nav-tile {
@@ -532,21 +531,10 @@
   margin: 0;
 }
 
-.p-sidebar-top {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-}
-.preview-app .p-sidebar-hide,
 .preview-app .p-sidebar-show {
   display: none;
 }
 @media (min-width: 721px) {
-  .preview-app .p-sidebar-hide {
-    display: block;
-    margin-inline-end: 16px;
-    padding: 2px 8px;
-  }
   .preview-app.p-sidebar-hidden .p-sidebar-show {
     display: block;
     padding: 4px 10px;
@@ -556,5 +544,17 @@
   }
   .preview-app.p-sidebar-hidden .p-sidebar {
     display: none;
+  }
+}
+/* Small screens close the sidebar with the menu button instead. */
+@media (max-width: 720px) {
+  .p-nav-tiles > li:first-child {
+    grid-column: 1 / -1;
+  }
+  .p-nav-tiles > .p-nav-hide {
+    display: none;
+  }
+  .preview-app .p-nav-tiles > li:first-child > .p-nav-tile {
+    border-start-end-radius: 11px;
   }
 }

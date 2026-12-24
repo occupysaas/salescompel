@@ -25,7 +25,7 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
       expect(nav!.x).toBeGreaterThan(main!.x + main!.width / 2);
     }
     await screenshots(page, `home-${locale}`);
-    await page.locator("#app-nav button.p-nav-tile").first().click();
+    await page.locator("#app-nav button[aria-controls=app-nav-menu]").first().click();
     // Every entry opens something: nothing in the sidebar is disabled.
     await expect(page.locator('nav button[disabled]')).toHaveCount(0);
     await expect(page.locator('nav a[href="#/"]')).toHaveAttribute('aria-current', 'page');
@@ -96,6 +96,13 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
 test('the sidebar can be hidden and shown, and the choice survives a reload', async ({ page, users }) => {
   await signIn(page, users.admin);
   const hide = page.getByRole('button', { name: 'Hide navigation' });
+  // It sits right of Home, as tall and a quarter as wide.
+  const home = (await page.locator('#app-nav').getByRole('link', { name: 'Home', exact: true }).boundingBox())!;
+  const box = (await hide.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(home.x + home.width);
+  expect(box.y).toBe(home.y);
+  expect(box.height).toBe(home.height);
+  expect(Math.abs(box.width - home.width / 4)).toBeLessThan(3);
   await hide.click();
   await expect(page.locator('#app-nav')).toBeHidden();
   const show = page.getByRole('button', { name: 'Show navigation' });
@@ -172,7 +179,7 @@ for (const locale of ['en_US', 'iw']) {
     await page.keyboard.press('Tab');
     await expect(page.locator('nav a[href="#/"]')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.locator('#app-nav button.p-nav-tile').first()).toBeFocused();
+    await expect(page.locator('#app-nav button[aria-controls=app-nav-menu]').first()).toBeFocused();
     await page.keyboard.press("Enter");
     const accounts = page.locator('nav a[href="#/o/Account"]').first();
     for (let tabs = 0; tabs < 12; tabs++) {
@@ -305,7 +312,7 @@ test('application works with blocked storage', async ({ browser, users }) => {
     await page.locator('.p-preferences select').first().selectOption('iw');
     await expect(page.locator('html')).toHaveAttribute('lang', 'he');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await page.locator('#app-nav button.p-nav-tile').first().click();
+    await page.locator('#app-nav button[aria-controls=app-nav-menu]').first().click();
     await page.locator('nav a[href="#/o/Account"]').first().click();
     await expect(page).toHaveURL(/#\/o\/Account$/);
     await expect(page.locator('main h1')).toBeVisible();

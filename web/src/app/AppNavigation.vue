@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// The sidebar's navigation: a tile for each area, and the menu of the selected one below them.
-import { computed, onMounted, toRef } from "vue";
+// The sidebar's navigation: a tile for each area, a small one beside Home that hides the sidebar,
+// and the menu of the selected area below them.
+import { computed, onMounted, ref, toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { objects, catalogLoading } from "./catalog";
 import { isCurrentNavigation, liveNavigation, navigation } from "./navigation";
@@ -10,6 +11,9 @@ import { usePreferencesStore } from "../stores/preferences";
 import { checkSetupAccess, setupAllowed } from "../setup/setup-access";
 import LoadingSpinner from "./LoadingSpinner.vue";
 import NavItem from "./NavItem.vue";
+defineEmits<{ hide: [] }>();
+const hideButton = ref<HTMLButtonElement[]>();
+defineExpose({ focusHide: () => hideButton.value?.[0]?.focus() });
 const { t } = useI18n({ useScope: "global" });
 const areas = computed(() => liveNavigation(navigation, objects.value, setupAllowed.value));
 const path = computed(() => pageRoute.value.path);
@@ -28,18 +32,26 @@ const icons: Record<string, string> = {
 <template>
   <nav :aria-label="t('preview.navigation')" :aria-busy="catalogLoading">
     <ul class="p-nav-tiles">
-      <li v-for="item in areas" :key="item.key">
-        <RouterLink v-if="item.path" custom v-slot="{ href, navigate }" :to="item.path">
-          <a :href="href" class="p-nav-tile" :class="{ 'p-selected': area === item.key }"
-            :aria-current="isCurrentNavigation(item, path) ? 'page' : undefined" @click="select(item.key); navigate($event)">
+      <template v-for="item in areas" :key="item.key">
+        <li>
+          <RouterLink v-if="item.path" custom v-slot="{ href, navigate }" :to="item.path">
+            <a :href="href" class="p-nav-tile" :class="{ 'p-selected': area === item.key }"
+              :aria-current="isCurrentNavigation(item, path) ? 'page' : undefined" @click="select(item.key); navigate($event)">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons[item.key]" /></svg><span>{{ t(item.label) }}</span>
+            </a>
+          </RouterLink>
+          <button v-else type="button" class="p-nav-tile" :class="{ 'p-selected': area === item.key }"
+            :aria-expanded="area === item.key" aria-controls="app-nav-menu" @click="select(item.key)">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons[item.key]" /></svg><span>{{ t(item.label) }}</span>
-          </a>
-        </RouterLink>
-        <button v-else type="button" class="p-nav-tile" :class="{ 'p-selected': area === item.key }"
-          :aria-expanded="area === item.key" aria-controls="app-nav-menu" @click="select(item.key)">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="icons[item.key]" /></svg><span>{{ t(item.label) }}</span>
-        </button>
-      </li>
+          </button>
+        </li>
+        <li v-if="item.key === 'home'" class="p-nav-hide">
+          <button ref="hideButton" type="button" class="p-nav-tile" aria-expanded="true" aria-controls="app-nav"
+            :aria-label="t('app.hideNavigation')" @click="$emit('hide')">
+            <svg class="flip-rtl" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4v16M21 12H9M15 6l-6 6 6 6" /></svg>
+          </button>
+        </li>
+      </template>
     </ul>
     <div id="app-nav-menu" class="p-nav-menu">
       <LoadingSpinner v-if="catalogLoading" inline />
