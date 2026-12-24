@@ -4253,6 +4253,98 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/record-ui/{recordIds}:
+    get:
+      operationId: uiApiRecordUiGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Reads up to 200 records as the caller with the fields of the caller's Full layout in each requested mode and optionalFields, as records/batch reads them (D99-10, D99-15), and answers them with the object info of their objects and of the objects their lookups point to, where the caller can read both the lookup field and the target, and the caller's layouts by object, record type id, layout type and mode (D99-40). layoutUserStates is always empty (G99-13). The ids and the parameters are checked before anything is read. One id the caller can't see, an unknown one, another tenant's or one of an object the caller can't read fails the whole request with the same 404 NOT_FOUND (D99-05). It takes no fields parameter; fields is ignored."
+      parameters:
+      - name: recordIds
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated 15- or 18-character record IDs, at most 200; a repeated ID gives one entry. More, or one malformed, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D99-07, D99-08).
+      - name: optionalFields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated Object.Field names added to the layout's fields; a name that is unknown, hidden or of an object not among the records is left out (D99-12, D99-13).
+      - name: layoutTypes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Full, in any case, and Full when absent; any other layout type answers 400 (D99-16, D99-40).
+      - name: modes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated View, Edit or Create, in any case; View when absent. Any other mode answers 400 (D99-15).
+      - name: formFactor
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+        description: Large, in any case, and Large when absent; any other value, or the parameter given twice, answers 400 (D99-38).
+      - name: updateMru
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          enum: ["true", "false"]
+        description: true records a view of each record read (D99-21).
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecordUi"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/ui-api/layout/{objectApiName}:
     get:
       operationId: uiApiLayoutGet
@@ -19657,6 +19749,58 @@ components:
         label: {type: string}
         validFor: {type: array, maxItems: 0, items: {type: integer}}
         value: {type: string}
+    UiApiRecordUi:
+      description: "The answer of record-ui (D99-40): records by ID, object infos by object name, layouts by object, record type ID, layout type and mode. layoutUserStates is always empty (G99-13)."
+      type: object
+      additionalProperties: false
+      required: [eTag, layouts, layoutUserStates, objectInfos, records]
+      properties:
+        eTag: {type: string, minLength: 1}
+        layouts:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              type: object
+              additionalProperties: false
+              properties: {}
+              patternProperties:
+                "^012[A-Za-z0-9]{15}$":
+                  type: object
+                  additionalProperties: false
+                  required: [Full]
+                  properties:
+                    Full:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        View: {$ref: "#/components/schemas/UiApiRecordLayout"}
+                        Edit: {$ref: "#/components/schemas/UiApiRecordLayout"}
+                        Create: {$ref: "#/components/schemas/UiApiRecordLayout"}
+        layoutUserStates:
+          description: Always empty (G99-13).
+          type: object
+          additionalProperties: false
+          maxProperties: 0
+          properties: {}
+          patternProperties:
+            "^[A-Za-z0-9]+$":
+              description: Not served.
+        objectInfos:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              $ref: "#/components/schemas/UiApiObjectInfo"
+        records:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z0-9]{18}$":
+              $ref: "#/components/schemas/UiApiRecord"
     UiApiRecordLayout:
       description: "The caller's Full layout of an object in one mode (D99-38, D99-42). saveOptions is always empty."
       type: object

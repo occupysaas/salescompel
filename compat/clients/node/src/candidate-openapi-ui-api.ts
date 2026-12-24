@@ -10,6 +10,7 @@ const picklistValues =
   "/services/data/v65.0/ui-api/object-info/{objectApiName}/picklist-values/{recordTypeId}";
 const picklistValuesField =
   "/services/data/v65.0/ui-api/object-info/{objectApiName}/picklist-values/{recordTypeId}/{fieldApiName}";
+const recordUi = "/services/data/v65.0/ui-api/record-ui/{recordIds}";
 const layout = "/services/data/v65.0/ui-api/layout/{objectApiName}";
 export const uiApiSource = "docs/compat/plan-99-ui-api-records.md";
 export const uiApiOperations = [
@@ -23,6 +24,7 @@ export const uiApiOperations = [
   [objectInfoBatch, "get", "uiApiObjectInfoBatchGet", ["200"]],
   [picklistValues, "get", "uiApiPicklistValuesGet", ["200"]],
   [picklistValuesField, "get", "uiApiPicklistValuesFieldGet", ["200"]],
+  [recordUi, "get", "uiApiRecordUiGet", ["200"]],
   [layout, "get", "uiApiLayoutGet", ["200"]],
 ] as const;
 

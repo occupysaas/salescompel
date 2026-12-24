@@ -125,22 +125,30 @@ func ParseRecordParams(q url.Values) (RecordParams, error) {
 			p.Modes = []string{"View"}
 		}
 	}
-	if values, ok := q["updateMru"]; ok {
-		for _, v := range values {
-			switch strings.ToLower(v) {
-			case "true":
-				p.UpdateMRU = true
-			case "false":
-				p.UpdateMRU = false
-			default:
-				return RecordParams{}, illegalValue()
-			}
-		}
+	if p.UpdateMRU, err = parseUpdateMRU(q); err != nil {
+		return RecordParams{}, err
 	}
 	if len(p.Fields) == 0 && len(p.Optional) == 0 && len(p.LayoutTypes) == 0 {
 		return RecordParams{}, missingSelection()
 	}
 	return p, nil
+}
+
+// parseUpdateMRU reads updateMru: true or false in any case, the last value
+// counting; false when absent; any other value is refused.
+func parseUpdateMRU(q url.Values) (bool, error) {
+	on := false
+	for _, v := range q["updateMru"] {
+		switch strings.ToLower(v) {
+		case "true":
+			on = true
+		case "false":
+			on = false
+		default:
+			return false, illegalValue()
+		}
+	}
+	return on, nil
 }
 
 // ParseObjectNames splits the object names of object-info/batch. The names

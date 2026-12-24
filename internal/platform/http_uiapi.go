@@ -57,6 +57,10 @@ func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWrite
 		if method(w, r, "GET") {
 			serveUIPicklistValues(s, ctx, p, w, r, parts[2], parts[4], parts[5])
 		}
+	case len(parts) == 3 && parts[1] == "record-ui":
+		if method(w, r, "GET") {
+			serveUIRecordUI(s, ctx, p, w, r, parts[2])
+		}
 	case len(parts) == 3 && parts[1] == "layout" && parts[2] != "":
 		if method(w, r, "GET") {
 			serveUILayout(s, ctx, p, w, r, parts[2])
