@@ -31,7 +31,7 @@ with the [quickstart](docs/quickstart.md).
 
 ## Roadmap and progress
 
-The next goal is a `0.x` early preview for new teams and simple Salesforce orgs:
+The first release, `0.1.0`, is an early preview for new teams and simple Salesforce orgs:
 a working sales CRM with a Salesforce-compatible API that standard clients can
 use, and an import with a dry-run report naming what will not carry over.
 
@@ -70,7 +70,7 @@ Plan 124 (OpenID Connect sign-in). The
 [parity roadmap and estimates](docs/plans/2026-12-12-parity-roadmap-and-estimates.md)
 records the status on 2026-12-12 and budgeted the rest from then at
 about **150–305 plans** to M9. Built almost entirely with AI at the measured
-pace, that is about 1–3 weeks to the first release, 1.5–5 months to Sales Cloud
+pace, that is about 1.5–5 months to Sales Cloud
 parity without Apex and custom UI, and 6–20 months (most likely about a year) to
 certified core-platform parity. These are judgments, not forecasts. M10 needs
 separately bounded inventories.
