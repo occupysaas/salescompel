@@ -46,6 +46,9 @@ test('list view sharing journey', async ({ page, request, users }) => {
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText(`${name} Z`);
   await expect(rows.nth(1)).toContainText(`${name} A`);
+  // The owner shows by name, linked, never as an id.
+  await expect(rows.nth(0)).not.toContainText(users.restricted.id);
+  await expect(rows.nth(0).locator(`a[href$="/r/User/${users.restricted.id}"]`)).toBeVisible();
   await signOut(page);
   await expect(page).toHaveURL(/#\/signed-out/);
   await signIn(page, users.restricted, '#/o/Opportunity');

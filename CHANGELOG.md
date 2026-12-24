@@ -2,8 +2,17 @@
 
 ## [Unreleased]
 
+## [0.1.1]
+
+- **Names in lists.** Lists showed the ID of a related record, such as an
+  opportunity's account or owner. They now show its name, link to it and sort
+  by it. If you can't read that kind of record, you still see the ID.
 - **Quickstart.** The first `docker compose up -d` could fail at `migrate` with
   "connection refused", because the database was reported ready too early.
+
+**Upgrading:** there are no database changes. With Docker Compose, set
+`SALESCOMPEL_VERSION=0.1.1` in `.env` and run `docker compose up -d`. The
+quickstart fix is in `compose.yaml` and matters only for a new database.
 
 ## [0.1.0]
 
