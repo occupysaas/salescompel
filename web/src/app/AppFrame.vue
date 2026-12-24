@@ -55,18 +55,20 @@ async function logout() {
       t("preview.skip")
     }}</a>
     <header class="p-header">
-      <button
-        ref="showButton"
-        class="p-sidebar-show"
-        aria-expanded="false"
-        aria-controls="app-nav"
-        :aria-label="t('app.showNavigation')"
-        @click="setSidebar(false)"
-      >☰</button>
-      <RouterLink class="p-brand" to="/"
-        >SALES<span>COMPEL</span><span class="p-brand-dot">.</span></RouterLink
-      >
-      <p v-if="navigation?.areaLabel" class="p-area">{{ t(navigation.areaLabel) }}</p>
+      <div class="p-header-start">
+        <button
+          ref="showButton"
+          class="p-sidebar-show"
+          aria-expanded="false"
+          aria-controls="app-nav"
+          :aria-label="t('app.showNavigation')"
+          @click="setSidebar(false)"
+        >☰</button>
+        <RouterLink class="p-brand" to="/"
+          >SALES<span>COMPEL</span><span class="p-brand-dot">.</span></RouterLink
+        >
+        <p v-if="navigation?.areaLabel" class="p-area">{{ t(navigation.areaLabel) }}</p>
+      </div>
       <GlobalSearch />
       <HeaderControls @sign-out="logout" @error="loadError = $event" />
       <button

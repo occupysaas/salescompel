@@ -24,9 +24,9 @@ state" at the end).
 
 ## Header
 
-- From the start: the logo, the area selected in the sidebar, search, the
-  documentation link, the language menu (a globe) and the user menu. The user
-  menu names the user and holds the theme and Sign out.
+- From the start: the logo, the area selected in the sidebar, search in the
+  middle, the documentation link, the language menu (a globe) and the user menu (a person). The
+  user menu names the user and holds the theme and Sign out.
 - A menu opens with its current choice focused. Arrow keys, Home and End move
   in it; Escape closes it and returns focus to its button.
 - On narrow screens the area's name is hidden, and the documentation link is

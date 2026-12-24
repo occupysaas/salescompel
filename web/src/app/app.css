@@ -63,9 +63,15 @@
   background: var(--p-header);
   color: #fff;
   border-block-end: 3px solid var(--p-rule);
+  /* Equal ends keep search in the middle while there is room. */
+  display: grid;
+  grid-template-columns: 1fr minmax(10rem, 27rem) 1fr;
+  align-items: center;
+  gap: 22px;
+}
+.p-header-start {
   display: flex;
   align-items: center;
-  justify-content: start;
   gap: 22px;
 }
 .preview-app .p-brand {
@@ -436,7 +442,6 @@
 }
 @media (max-width: 1000px) {
   .preview-app .p-header {
-    flex-wrap: wrap;
     gap: 14px;
     padding: 10px 24px;
   }
@@ -449,6 +454,8 @@
     display: block;
   }
   .preview-app .p-header {
+    display: flex;
+    flex-wrap: wrap;
     padding: 12px 16px;
     gap: 12px;
   }
