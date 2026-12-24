@@ -217,27 +217,64 @@ func writeAccess(p Principal, object, op string, data map[string]any) (Object, e
 	return o, fieldWriteAccess(p, o, data)
 }
 
-// fieldWriteAccess refuses a field the caller can't read as nonexistent
-// (D33-04) and a readable one they can't edit (D33-05). Names the catalog
-// doesn't know, and fields no one can write, are left to Validate.
+// fieldWriteAccess checks the names in data in sorted order, after the object
+// checks and before any check of a value. A name the caller can't read and a
+// name the catalog doesn't know get the same refusal, the one Validate gives
+// (D33-04), so neither the body nor the order of the checks tells a hidden
+// field from a missing one. A readable field the caller can't edit is refused
+// as D33-05. A person name on Account without person accounts is refused as
+// FEATURENOTENABLED first (D78-01), the blob of a file object outside the
+// catalog is left to takeBlob, and fields no one can write to Validate.
 func fieldWriteAccess(p Principal, o Object, data map[string]any) error {
 	keys := make([]string, 0, len(data))
 	for k := range data {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
+	if err := personAccountsDisabled(p, o.Name, data); err != nil {
+		return err
+	}
 	for _, k := range keys {
-		for _, f := range o.Fields {
-			if !strings.EqualFold(f.Name, k) {
+		f, err := field(p, o.Name, k)
+		if err != nil {
+			if blobOutsideCatalog(o, k) {
 				continue
 			}
-			if !p.Perms.FieldRead(o.Name, f) {
-				return fieldProblem("INVALID_FIELD", "No such column '"+k+"' on sobject of type "+o.Name, k) // D33-04
-			}
-			if (f.Createable || f.Updateable) && !p.Perms.FieldEdit(o.Name, f) {
-				return fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Unable to create/update fields: "+f.Name+
-					". Please check the security settings of this field and verify that it is read-only for this user.", f.Name) // D33-05
-			}
+			return err // D33-04
+		}
+		if (f.Createable || f.Updateable) && !p.Perms.FieldEdit(o.Name, f) {
+			return fieldProblem("INVALID_FIELD_FOR_INSERT_UPDATE", "Unable to create/update fields: "+f.Name+
+				". Please check the security settings of this field and verify that it is read-only for this user.", f.Name) // D33-05
+		}
+	}
+	return nil
+}
+
+// blobOutsideCatalog reports whether name is the blob field of a file object
+// that the catalog doesn't list; takeBlob removes it from data.
+func blobOutsideCatalog(o Object, name string) bool {
+	b, ok := metadata.BlobField(o.Name)
+	if !ok || !strings.EqualFold(b.Name, name) {
+		return false
+	}
+	for _, f := range o.Fields {
+		if strings.EqualFold(f.Name, name) {
+			return false
+		}
+	}
+	return true
+}
+
+// personAccountsDisabled refuses FirstName or LastName on Account while person
+// accounts are off (D78-01). No caller can read them then, so the refusal
+// tells nothing about a hidden field.
+func personAccountsDisabled(p Principal, object string, data map[string]any) error {
+	if object != "Account" || p.Catalog == nil || p.Catalog.PersonAccounts {
+		return nil
+	}
+	for key := range data {
+		if strings.EqualFold(key, "LastName") || strings.EqualFold(key, "FirstName") {
+			return invalid("FEATURENOTENABLED", "Person accounts are not enabled for this organization.")
 		}
 	}
 	return nil
