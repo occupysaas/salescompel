@@ -27,8 +27,10 @@ services:
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./deploy/compose/init-db.sh:/docker-entrypoint-initdb.d/salescompel.sh:ro
+    # Over TCP: on the first start, a temporary server that answers only on the
+    # socket runs init-db.sh, then stops. The socket would say ready too early.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d salescompel"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d salescompel"]
       interval: 2s
       timeout: 5s
       retries: 60

@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Quickstart.** The first `docker compose up -d` could fail at `migrate` with
+  "connection refused", because the database was reported ready too early.
+
 ## [0.1.0]
 
 The first release: an early preview for new teams and simple Salesforce orgs.
