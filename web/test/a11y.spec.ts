@@ -130,3 +130,38 @@ test('the report filters line up and follow the dark theme', async ({ page }) =>
   const background = (e: Element) => getComputedStyle(e).backgroundColor;
   expect(await input.evaluate(background)).toBe(await filters.locator('select').evaluate(background));
 });
+
+for (const theme of ['light', 'dark']) test(`Reports and Dashboards are separate pages with a real new button: ${theme}`, async ({ page }) => {
+  await page.addInitScript(theme => localStorage.setItem('salescompel.theme', theme), theme);
+  await publicApi(page, 'en_US');
+  await page.route('**/analytics/permissions', route => route.fulfill({ json: { createCustomizeDashboards: true } }));
+  await page.goto('/#/analytics/reports');
+  const menu = page.locator('#app-nav-menu'), main = page.locator('main');
+  for (const [name, other, create] of [['Dashboards', 'Reports', 'New dashboard'], ['Reports', 'Dashboards', 'New report']]) {
+    await menu.getByRole('link', { name, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+    await expect(menu.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(menu.getByRole('link', { name: other, exact: true })).not.toHaveAttribute('aria-current');
+    await expect(main.getByRole('link', { name: other, exact: true })).toHaveCount(0);
+    await expect(main.getByRole('link', { name: create, exact: true })).toHaveClass(/p-primary/);
+    const failures = (await new AxeBuilder({ page }).analyze()).violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
+    expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
+  }
+});
+
+test('the menu buttons look like the other header buttons in the light theme', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('salescompel.theme', 'light'); localStorage.setItem('salescompel.sidebar', 'collapsed'); });
+  await publicApi(page, 'en_US');
+  await page.goto('/#/');
+  const look = (e: Element) => { const s = getComputedStyle(e); return [s.backgroundColor, s.color, s.borderTopColor, e.getBoundingClientRect().height]; };
+  const expected = await page.locator('.header-control').first().evaluate(look);
+  for (const [name, width] of [['Show navigation', 1280], ['Open navigation', 600]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    const button = page.getByRole('button', { name, exact: true });
+    await expect(button).toBeVisible();
+    expect(await button.evaluate(look)).toEqual(expected);
+    await button.hover();
+    expect((await button.evaluate(look))[0]).toBe('rgb(51, 51, 51)');
+    await page.mouse.move(0, 700);
+  }
+});
