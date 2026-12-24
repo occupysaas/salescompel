@@ -72,12 +72,8 @@ func (s *saveState) prepareHook(ctx context.Context) error {
 			return dbError(pgx.ErrNoRows)
 		}
 	}
-	if s.object == "Account" && !s.p.Catalog.PersonAccounts {
-		for key := range s.data {
-			if strings.EqualFold(key, "LastName") || strings.EqualFold(key, "FirstName") {
-				return invalid("FEATURENOTENABLED", "Person accounts are not enabled for this organization.")
-			}
-		}
+	if err = personAccountsDisabled(s.p, s.object, s.data); err != nil {
+		return err
 	}
 	if s.data, err = canonicalFields(s.p, s.object, s.data); err != nil {
 		return err
