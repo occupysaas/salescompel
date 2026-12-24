@@ -8,6 +8,9 @@
   ([Deployment](https://github.com/occupysaas/salescompel/blob/main/docs/deployment.md#database)).
   A database that doesn't store UTF-8 is refused with a clear message.
   Reported by thebardan; TheShinySylveon worked out the fix.
+- **Drop-downs and text boxes.** Drop-downs are as tall as the buttons beside
+  them, on lists, reports, dashboards, approvals and in Setup. Text boxes
+  follow the dark theme everywhere.
 
 ## [0.1.1]
 

@@ -16,6 +16,16 @@
   font: inherit;
   border-radius: 0;
 }
+/* Drop-downs are as tall as buttons: a line of text, padding and border. The
+   height is in rem because a label around them may have smaller text. :where()
+   lets forms and components set their own size. */
+:where(.preview-app) select {
+  min-block-size: calc(1.5rem + 22px);
+  padding: 10px 12px;
+  border: 1px solid var(--p-rule);
+  background: var(--p-bg);
+  color: var(--p-ink);
+}
 .preview-app :is(button, input, select, a):focus-visible {
   outline: 3px solid var(--p-focus);
   outline-offset: 4px;

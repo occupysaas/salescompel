@@ -151,12 +151,12 @@ label {
 input {
   display: block;
   inline-size: 100%;
-  border: 1px solid #cbd7cd;
-  background: #fbfcfa;
+  border: 1px solid var(--p-rule);
+  background: var(--p-bg);
   border-radius: 7px;
   padding: 12px;
   margin-block-start: 8px;
-  color: #173d33;
+  color: var(--p-ink);
 }
 .primary {
   background: #245747;
