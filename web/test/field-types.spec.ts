@@ -104,12 +104,12 @@ test("connected/field-types-locale", async ({ page, users }) => {
   await expect(page.getByTestId("number-preview").first()).toHaveText(
     /^1,234\.50\s?€$|^€1,234\.50$/,
   );
-  await page.getByLabel("Language").selectOption("de");
+  await chooseLanguage(page, "de");
   await expect(page.getByTestId("number-preview").first()).toHaveText(
     /^1\.234,50\s€$/,
   );
 
-  await page.getByLabel("Sprache").selectOption("iw");
+  await chooseLanguage(page, "iw");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 });
 
