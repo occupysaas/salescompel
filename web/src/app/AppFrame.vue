@@ -83,7 +83,7 @@ async function logout() {
     <div class="p-frame">
       <aside id="app-nav" class="p-sidebar" :class="{ 'p-open': open }">
         <AppNavigation ref="navigation" @hide="setSidebar(true)" />
-        <div class="p-sidebar-bottom"><RouterLink to="/recycle-bin">{{ t("nav.recycleBin") }}</RouterLink><a class="p-drawer-docs" :href="docsURL" target="_blank" rel="noopener noreferrer">{{ t("nav.docs") }}</a></div>
+        <a class="p-drawer-docs" :href="docsURL" target="_blank" rel="noopener noreferrer">{{ t("nav.docs") }}</a>
       </aside>
       <main id="main" ref="main" class="p-main" tabindex="-1">
         <p v-if="loadError" role="alert" class="p-error">{{ t(loadError) }}</p>

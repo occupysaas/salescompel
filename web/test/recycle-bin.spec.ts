@@ -28,7 +28,8 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
       await confirm.getByRole('button').last().click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
 
-      // The Recycle Bin link is in the sidebar footer.
+      // Recycle Bin is in the Settings menu.
+      await page.locator('#app-nav').getByRole('button', { name: text['nav.settings'], exact: true }).click();
       await page.getByRole('link', { name: text['nav.recycleBin'], exact: true }).click();
       await expect(page.locator('main h1')).toHaveText(text['nav.recycleBin']);
       await expect(page.locator('[aria-busy=true]')).toHaveCount(0);

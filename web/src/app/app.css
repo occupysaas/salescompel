@@ -153,7 +153,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 8px 4px;
+  padding: 8px 2px;
   border: 0;
   background: var(--p-bg);
   color: var(--p-ink);
@@ -239,20 +239,6 @@
   letter-spacing: 0.1em;
   font-weight: 700;
   color: var(--p-muted);
-}
-.p-sidebar-bottom {
-  padding: 24px 26px 0;
-  margin-block-start: auto;
-  display: grid;
-  gap: 18px;
-}
-.p-sidebar-bottom p {
-  font-size: 13px;
-  color: var(--p-muted);
-  max-inline-size: 145px;
-}
-.p-sidebar-bottom a {
-  font-size: 12px;
 }
 .preview-app .p-main {
   padding: 28px clamp(24px, 4vw, 64px) 24px;
@@ -467,6 +453,8 @@
   }
   .p-drawer-docs {
     display: block;
+    padding: 20px 26px 0;
+    font-size: 14px;
   }
   .preview-app .p-menu {
     display: block;
@@ -481,12 +469,6 @@
   }
   .p-sidebar.p-open {
     display: flex;
-  }
-  .p-sidebar-bottom {
-    margin-block-start: 20px;
-  }
-  .p-sidebar-bottom p {
-    max-inline-size: none;
   }
   .preview-app .p-main {
     padding: 20px 16px;
