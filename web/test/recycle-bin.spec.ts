@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test, signIn, api, messagesFor } from './helpers/app-session';
 import { createBrowserFixture } from './helpers/candidate-fixtures';
+import { chooseLanguage } from './helpers/header';
 
 // Delete a record, find it in the Recycle Bin, restore it and see it again, in
 // every catalog language. Each run empties the bin of what it made.
@@ -12,7 +13,7 @@ for (const locale of ['en_US', 'fr', 'de', 'pt_BR', 'iw']) {
     const { id } = await (await createBrowserFixture(request, 'Account', { Name: name })).json();
     try {
       await signIn(page, users.admin);
-      await page.locator('.p-preferences select').first().selectOption(locale);
+      await chooseLanguage(page, locale);
       await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
 
       // Delete from the record; the confirmation names the 15 days.

@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { createBrowserFixture } from "./helpers/candidate-fixtures";
 import { test, signIn, save, messagesFor, type Login } from "./helpers/app-session";
+import { chooseLanguage } from './helpers/header';
 
 // Fixtures come from the field-types acceptance gate: object "Typed items"
 // (auto-number Name TI-{0000}) with one field per active type and a stored
@@ -89,7 +90,7 @@ test("connected/field-types-stored", async ({ page, users }) => {
   const note = page.getByRole("note");
   await expect(note.getByRole("heading", { name: "Stored, not enforced" })).toBeVisible();
   await expect(note.getByText("Score_Formula__c")).toBeVisible();
-  await page.locator('.p-preferences select').first().selectOption('de');
+  await chooseLanguage(page, 'de');
   await expect(note.getByText(messagesFor('de')['field.storedHint'], { exact: true })).toBeVisible();
   await expect(page.getByLabel("Score formula", { exact: true })).toHaveCount(
     0,

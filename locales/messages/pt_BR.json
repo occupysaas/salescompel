@@ -333,6 +333,8 @@
   "lead.back": "Voltar ao lead",
   "app.hideNavigation": "Ocultar navegação",
   "app.showNavigation": "Mostrar navegação",
+  "nav.docs": "Documentação",
+  "app.userMenu": "Menu do usuário",
   "nav.recycleBin": "Lixeira",
   "record.deleteRecycleNote": "O registro vai para a Lixeira e pode ser restaurado por 15 dias.",
   "recycleBin.retention": "Os registros excluídos ficam aqui por 15 dias. Depois disso, são removidos definitivamente.",

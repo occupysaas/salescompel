@@ -3,6 +3,7 @@ import { test, signIn, api, owner, candidateTenant } from './helpers/app-session
 import { createBrowserFixture } from './helpers/candidate-fixtures';
 import { reportsCleanup } from '../../compat/clients/node/src/candidate-reports-assertions.ts';
 import type { Result, DashboardRun } from '../src/analytics/api.ts';
+import { chooseLanguage, signOut } from './helpers/header';
 
 test('report builder and dashboard journey', async ({ page, request, users }) => {
   const run = process.env.CANDIDATE_RUN_ID!;
@@ -23,7 +24,7 @@ test('report builder and dashboard journey', async ({ page, request, users }) =>
       });
     }
     await signIn(page, users.admin, '#/analytics/reports/new');
-    await page.locator('.p-preferences select').first().selectOption('en_US');
+    await chooseLanguage(page, 'en_US');
     const builder = page.getByRole('dialog', { name: 'Report builder' });
     await expect(builder).toBeVisible();
     await expect(page.locator('main h1')).toHaveText('Reports');
@@ -92,7 +93,7 @@ test('report builder and dashboard journey', async ({ page, request, users }) =>
     expect(admin.components[1]).toMatchObject({ status: 'ok', value: '300.3' });
     await expect(page.locator('.metric')).toContainText('300.30');
     await expect(page.getByRole('img', { name: /^Bar chart:/ })).toHaveAccessibleName(/Qualify.*200\.20/);
-    await page.locator('.p-sidebar-bottom button').click();
+    await signOut(page);
     await expect(page).toHaveURL(/#\/signed-out/);
     const secondRun = page.waitForResponse(r => r.url().endsWith(`/candidate/dashboards/${dashboardId}/run`) && r.request().method() === 'POST');
     await signIn(page, users.restricted, `#/analytics/dashboards/${dashboardId}`);

@@ -333,6 +333,8 @@
   "lead.back": "Retour à la piste",
   "app.hideNavigation": "Masquer la navigation",
   "app.showNavigation": "Afficher la navigation",
+  "nav.docs": "Documentation",
+  "app.userMenu": "Menu utilisateur",
   "nav.recycleBin": "Corbeille",
   "record.deleteRecycleNote": "L'enregistrement va dans la corbeille et peut être restauré pendant 15 jours.",
   "recycleBin.retention": "Les enregistrements supprimés restent ici 15 jours. Ensuite, ils sont supprimés définitivement.",

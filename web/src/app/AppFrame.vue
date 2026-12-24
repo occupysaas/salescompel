@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { ref, watch, nextTick, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { t, languages } from "../i18n";
-import { usePreferencesStore, type Theme } from "../stores/preferences";
+import { t } from "../i18n";
+import { usePreferencesStore } from "../stores/preferences";
 import { sessionEndedRedirect } from './routing';
 import { signOut } from "../session";
 import "./app.css";
 import GlobalSearch from "../search/GlobalSearch.vue";
 import AppNavigation from "./AppNavigation.vue";
+import HeaderControls from "./HeaderControls.vue";
+import { docsURL } from "./links";
 import { layers, pageRoute, detailRoute } from "./route-modal";
 import { isModal, type RouteLike } from "./modal-layers";
 const route = useRoute(),
@@ -32,13 +34,6 @@ async function setSidebar(collapsed: boolean) {
   else navigation.value?.focusHide();
 }
 const loadError = ref("");
-const names: Record<string, string> = {
-  en_US: "English",
-  fr: "Français",
-  de: "Deutsch",
-  pt_BR: "Português (Brasil)",
-  iw: "עברית",
-};
 async function close() {
   open.value = false;
   await nextTick();
@@ -48,14 +43,6 @@ watch(
   () => route.fullPath,
   () => { open.value = false; },
 );
-async function chooseLocale(event: Event) {
-  try {
-    await preferences.setLocale((event.target as HTMLSelectElement).value);
-    loadError.value = "";
-  } catch {
-    loadError.value = "preview.languageError";
-  }
-}
 async function logout() {
   const target = sessionEndedRedirect(route, 'signedOut', true);
   try { await signOut(); }
@@ -79,37 +66,9 @@ async function logout() {
       <RouterLink class="p-brand" to="/"
         >SALES<span>COMPEL</span><span class="p-brand-dot">.</span></RouterLink
       >
-
+      <p v-if="navigation?.areaLabel" class="p-area">{{ t(navigation.areaLabel) }}</p>
       <GlobalSearch />
-      <div class="p-preferences">
-        <label
-          ><span aria-hidden="true">◎ </span>{{ t("language.label")
-          }}<select :value="preferences.locale" @change="chooseLocale">
-            <option
-              v-for="lang in languages"
-              :key="lang.code"
-              :value="lang.code"
-            >
-              {{ names[lang.code] ?? lang.code }}
-            </option>
-          </select></label
-        >
-        <label
-          >{{ t("preview.theme")
-          }}<select
-            :value="preferences.theme"
-            @change="
-              preferences.setTheme(
-                ($event.target as HTMLSelectElement).value as Theme,
-              )
-            "
-          >
-            <option value="system">{{ t("preview.system") }}</option>
-            <option value="light">{{ t("preview.light") }}</option>
-            <option value="dark">{{ t("preview.dark") }}</option>
-          </select></label
-        >
-      </div>
+      <HeaderControls @sign-out="logout" @error="loadError = $event" />
       <button
         ref="menuButton"
         class="p-menu"
@@ -122,7 +81,7 @@ async function logout() {
     <div class="p-frame">
       <aside id="app-nav" class="p-sidebar" :class="{ 'p-open': open }">
         <AppNavigation ref="navigation" @hide="setSidebar(true)" />
-        <div class="p-sidebar-bottom"><RouterLink to="/recycle-bin">{{ t("nav.recycleBin") }}</RouterLink><button @click="logout">{{ t("app.signOut") }}</button></div>
+        <div class="p-sidebar-bottom"><RouterLink to="/recycle-bin">{{ t("nav.recycleBin") }}</RouterLink><a class="p-drawer-docs" :href="docsURL" target="_blank" rel="noopener noreferrer">{{ t("nav.docs") }}</a></div>
       </aside>
       <main id="main" ref="main" class="p-main" tabindex="-1">
         <p v-if="loadError" role="alert" class="p-error">{{ t(loadError) }}</p>

@@ -22,6 +22,16 @@ state" at the end).
 - On narrow screens, close the drawer on navigation or Escape. Escape
   returns focus to the menu button.
 
+## Header
+
+- From the start: the logo, the area selected in the sidebar, search, the
+  documentation link, the language menu (a globe) and the user menu. The user
+  menu names the user and holds the theme and Sign out.
+- A menu opens with its current choice focused. Arrow keys, Home and End move
+  in it; Escape closes it and returns focus to its button.
+- On narrow screens the area's name is hidden, and the documentation link is
+  in the drawer.
+
 ## Search
 
 - The drop-down attached to the search box limits the search to one type of

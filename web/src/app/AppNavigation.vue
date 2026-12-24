@@ -13,11 +13,13 @@ import LoadingSpinner from "./LoadingSpinner.vue";
 import NavItem from "./NavItem.vue";
 defineEmits<{ hide: [] }>();
 const hideButton = ref<HTMLButtonElement[]>();
-defineExpose({ focusHide: () => hideButton.value?.[0]?.focus() });
 const { t } = useI18n({ useScope: "global" });
 const areas = computed(() => liveNavigation(navigation, objects.value, setupAllowed.value));
 const path = computed(() => pageRoute.value.path);
 const { area, select } = useNavArea(areas, path, toRef(usePreferencesStore(), "navArea"));
+// The header names the selected area.
+const areaLabel = computed(() => areas.value.find((a) => a.key === area.value)?.label);
+defineExpose({ areaLabel, focusHide: () => hideButton.value?.[0]?.focus() });
 const open = computed(() => areas.value.find((a) => a.key === area.value && a.children));
 onMounted(() => { void checkSetupAccess(); });
 // The maintainer's own drawings.

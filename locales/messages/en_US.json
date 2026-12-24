@@ -333,6 +333,8 @@
   "lead.back": "Back to lead",
   "app.hideNavigation": "Hide navigation",
   "app.showNavigation": "Show navigation",
+  "nav.docs": "Docs",
+  "app.userMenu": "User menu",
   "nav.recycleBin": "Recycle Bin",
   "record.deleteRecycleNote": "The record goes to the Recycle Bin and can be restored for 15 days.",
   "recycleBin.retention": "Deleted records stay here for 15 days. After that they are removed for good.",
