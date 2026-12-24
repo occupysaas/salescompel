@@ -59,6 +59,8 @@ import {
   plan99Expected,
   plan99Sources,
 } from "./candidate-openapi-inventory-plan99.ts";
+import { plan101Expected } from "./candidate-openapi-inventory-plan101.ts";
+import { plan91Expected } from "./candidate-openapi-inventory-plan91.ts";
 const expected = [
   ...earlier,
   ...plan30Expected,
@@ -85,6 +87,8 @@ const expected = [
   ...plan79Expected,
   ...plan80Expected,
   ...plan99Expected,
+  ...plan101Expected,
+  ...plan91Expected,
   ...setupExpected,
   [
     "/services/data/v65.0/composite/tree/{sObject}",
@@ -169,6 +173,10 @@ test("candidateContractProvenance", async () => {
     }
     if (d.paths[path]["x-candidate-extension"]) {
       assert.equal(d.paths[path]["x-candidate-extension"], true);
+      continue;
+    }
+    if (path === "/services/data/v65.0/graphql") {
+      assert.equal(d.paths[path][method]["x-source"], "candidate");
       continue;
     }
     if (
@@ -454,6 +462,7 @@ test("candidateContractShapes", async () => {
       actions: "/services/data/v65.0/actions",
       composite: "/services/data/v65.0/composite",
       process: "/services/data/v65.0/process",
+      graphql: "/services/data/v65.0/graphql",
     }),
     true,
   );

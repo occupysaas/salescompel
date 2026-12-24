@@ -22,7 +22,10 @@ export function previewDestination(path: string): string {
 const list = (key: string, object: string, label = `preview.nav.${key}`): NavItem => ({ key, label, object, path: `/o/${object}` });
 const leads = list('leads', 'Lead'), campaigns = list('campaigns', 'Campaign'), products = list('products', 'Product2'), priceBooks = list('priceBooks', 'Pricebook2');
 const contacts = list('contacts', 'Contact', 'nav.contacts'), accounts = list('accounts', 'Account', 'nav.accounts');
-const analytics: NavItem = { key: 'analytics', label: 'preview.nav.analytics', path: '/analytics' };
+const analytics: NavItem[] = [
+  { key: 'reports', label: 'analytics.reports', path: '/analytics/reports' },
+  { key: 'dashboards', label: 'analytics.dashboards', path: '/analytics/dashboards' },
+];
 /** Setup pages with an entry of their own, which is current there in place of Setup. */
 const automation: NavItem[] = [
   { key: 'flows', label: 'setup.flows.title', path: '/setup/flows' },
@@ -38,11 +41,11 @@ const needsSetup = new Set(['automation', 'setup']);
 export const navigation: NavItem[] = [
   { key: 'home', label: 'preview.nav.home', path: '/' },
   { key: 'sales', label: 'preview.nav.sales', children: [leads, contacts, accounts, list('opportunities', 'Opportunity'), list('quotes', 'Quote'),
-    campaigns, products, priceBooks, { key: 'forecasts', label: 'nav.forecasts', object: 'ForecastingItem', path: '/forecasts' }, analytics] },
+    campaigns, products, priceBooks, { key: 'forecasts', label: 'nav.forecasts', object: 'ForecastingItem', path: '/forecasts' }, ...analytics] },
   // Until Cases exist (roadmap item 14), Service offers the people it is for.
   { key: 'service', label: 'nav.service', children: [contacts, accounts] },
   { key: 'marketing', label: 'preview.nav.marketing', children: [campaigns, contacts, leads,
-    { key: 'listEmails', label: 'listEmail.historyTitle', path: '/list-emails' }, analytics] },
+    { key: 'listEmails', label: 'listEmail.historyTitle', path: '/list-emails' }, ...analytics] },
   { key: 'settings', label: 'nav.settings', children: [
     { key: 'commerce', label: 'nav.commerce', children: [products, priceBooks] },
     { key: 'automation', label: 'preview.nav.automation', children: automation },

@@ -38,7 +38,7 @@
   font-weight: 700;
   cursor: pointer;
 }
-.preview-app button:not(.p-primary, .p-nav-tile, .header-control, [aria-checked="true"]):hover:not(:disabled) {
+.preview-app button:not(.p-primary, .p-nav-tile, .header-control, .p-menu, .p-sidebar-show, [aria-checked="true"]):hover:not(:disabled) {
   background: var(--p-active);
 }
 .preview-app :is(h1, h2, h3) {
@@ -425,6 +425,17 @@
   display: none;
   font-size: 12px;
 }
+/* The header is black in both themes, so its buttons don't follow the page's. */
+.preview-app .p-header :is(.p-menu, .p-sidebar-show) {
+  min-block-size: 38px;
+  background: transparent;
+  color: #fff;
+  border-color: #777;
+}
+.preview-app .p-header :is(.p-menu, .p-sidebar-show):hover {
+  background: #333;
+  border-color: #fff;
+}
 .p-skip {
   position: absolute;
   inset-inline-start: 10px;
@@ -468,7 +479,6 @@
   }
   .preview-app .p-menu {
     display: block;
-    min-block-size: 38px;
     padding: 7px 10px;
   }
   .p-sidebar {

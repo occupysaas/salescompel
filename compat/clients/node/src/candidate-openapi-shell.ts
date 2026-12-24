@@ -20,6 +20,7 @@ import { candidateAssignmentRuleSource } from "./candidate-openapi-assignment-ru
 import { candidateTerritorySource } from "./candidate-openapi-territories.ts";
 import { candidateWorkflowRuleSource } from "./candidate-openapi-workflow-rules.ts";
 import { isUiApiOperation, uiApiSource } from "./candidate-openapi-ui-api.ts";
+import { candidateGraphQLSource } from "./candidate-openapi-graphql.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
 // use the extension marker; it cannot exempt arbitrary public API operations.
@@ -184,6 +185,7 @@ export function operationPolicy(
     candidateAssignmentRuleSource(path, id) ||
     candidateTerritorySource(path, id) ||
     candidateWorkflowRuleSource(path, id) ||
+    candidateGraphQLSource(path, id) ||
     (path === leadConvertOperation[0] && id === leadConvertOperation[2]) ||
     (path === leadPermissionsOperation[0] && id === leadPermissionsOperation[2])
   ) {

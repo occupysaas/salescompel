@@ -13,6 +13,37 @@ func (f fixture) count(query string, args ...any) (n int) {
 	return n
 }
 
+// A 1.0 parent stays Open while its batches run, so the abort sweep must not
+// take it for abandoned and drop its queued batches.
+func TestHousekeepKeepsV1JobsWithUnfinishedBatches(t *testing.T) {
+	f := setup(t)
+	clock := useClock(f)
+	j := f.createV1(V1JobSpec{Operation: "insert", Object: "Account", ContentType: "CSV", ConcurrencyMode: "Serial"})
+	f.addV1(j.ID, "text/csv", "Name\nOne\n")
+	held := f.addV1(j.ID, "text/csv", "Name\nTwo\n") // waits behind the first
+	clock.advance(OpenExpiry + time.Minute)
+	if c, e := f.svc.Housekeep(f.ctx, clock.now()); e != nil || c.Aborted != 0 {
+		t.Fatalf("sweep of an active job: %+v %v", c, e)
+	}
+	if got := f.raw(j.ID); got.State != StateOpen {
+		t.Fatalf("parent aborted: %s", got.State)
+	}
+	if got := f.raw(held.ID); got.State != StateUploadComplete {
+		t.Fatalf("held batch: %s", got.State)
+	}
+	// A closed job waits for its batches too.
+	if _, e := f.svc.UpdateV1(f.ctx, f.a, j.ID, "Closed"); e != nil {
+		t.Fatal(e)
+	}
+	clock.advance(OpenExpiry + time.Minute)
+	if c, e := f.svc.Housekeep(f.ctx, clock.now()); e != nil || c.Aborted != 0 {
+		t.Fatalf("sweep of a closed job: %+v %v", c, e)
+	}
+	if got := f.raw(j.ID); got.State != StateOpen {
+		t.Fatalf("closed parent aborted: %s", got.State)
+	}
+}
+
 func TestHousekeep(t *testing.T) {
 	f := setup(t)
 	clock := useClock(f)

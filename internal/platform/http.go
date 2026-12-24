@@ -97,6 +97,7 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		// CLI joins its trailing-slash instance URL with absolute service paths.
 		// Preserve RawPath so encoded slashes inside external IDs remain data.
 		requestPath := "/" + strings.TrimLeft(r.URL.Path, "/")
+		fail := func(e error) { writePathError(w, r, requestPath, e) }
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
@@ -153,24 +154,19 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			serveSOAP(s, o, w, r)
 			return
 		}
-		limit := int64(1 << 20)
-		if strings.HasPrefix(requestPath, deployRequestPath) {
-			limit = restBodyLimit()
-		} else if bulkUploadRoute(r, requestPath) {
-			limit = bulkBodyLimit
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, limit)
+		r.Body = http.MaxBytesReader(w, r.Body, requestBodyLimit(r, requestPath))
 		auth := r.Header.Get("Authorization")
 		token := ""
 		if strings.HasPrefix(auth, "Bearer ") {
 			token = strings.TrimPrefix(auth, "Bearer ")
 		}
+		token = bulk1SessionToken(r, requestPath, token)
 		p, err := s.AuthenticateAt(ctx, token, o.now())
 		if err != nil {
-			writeError(w, err)
+			writeAuthError(w, r, requestPath, err)
 			return
 		}
-		if o.refuseUser(w, p, func(code, msg string) { writeError(w, problem(http.StatusTooManyRequests, code, msg)) }) {
+		if o.refuseUser(w, p, func(code, msg string) { fail(problem(http.StatusTooManyRequests, code, msg)) }) {
 			return
 		}
 		path := strings.TrimSuffix("/"+strings.TrimLeft(r.URL.EscapedPath(), "/"), "/")
@@ -179,22 +175,22 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 			class = routeIdentity
 		}
 		if !scopeAllows(p, class) {
-			writeError(w, problem(403, "INSUFFICIENT_ACCESS", "Insufficient access"))
+			fail(problem(403, "INSUFFICIENT_ACCESS", "Insufficient access"))
 			return
 		}
 		if strings.HasPrefix(path, "/id/") {
 			handleIdentity(p, o, w, r)
 			return
 		}
-		if path == "/services/data" || strings.HasPrefix(path, "/services/data/") {
+		if path == "/services/data" || strings.HasPrefix(path, "/services/data/") || strings.HasPrefix(path, bulk1Prefix) {
 			// Before the charge: a user without API access can't use up
 			// the tenant's allowance.
 			if e := requireAPIEnabled(p, r); e != nil {
-				writeError(w, e)
+				fail(e)
 				return
 			}
 			if refused := chargeRequests(ctx, s, p, w, 1); refused != nil {
-				writeError(w, refused)
+				fail(refused)
 				return
 			}
 		}
@@ -240,12 +236,14 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if path == strings.TrimSuffix(apiBase, "/") {
 			if method(w, r, "GET") {
-				writeJSON(w, 200, map[string]string{"sobjects": apiBase + "sobjects", "query": apiBase + "query", "recent": apiBase + "recent", "search": apiBase + "search", "parameterizedSearch": apiBase + "parameterizedSearch", "openapi": apicontract.CandidateOpenAPIPath, "composite": apiBase + "composite", "actions": apiBase + "actions", "process": apiBase + "process"})
+				writeJSON(w, 200, map[string]string{"sobjects": apiBase + "sobjects", "query": apiBase + "query", "recent": apiBase + "recent", "search": apiBase + "search", "parameterizedSearch": apiBase + "parameterizedSearch", "openapi": apicontract.CandidateOpenAPIPath, "composite": apiBase + "composite", "actions": apiBase + "actions", "process": apiBase + "process", "graphql": apiBase + "graphql"})
 			}
 			return
 		}
 		if !strings.HasPrefix(path, apiBase) {
-			writeError(w, problem(404, "NOT_FOUND", "Unsupported API version or resource"))
+			if !serveBulk1(s, ctx, p, w, r, path) {
+				writeError(w, problem(404, "NOT_FOUND", "Unsupported API version or resource"))
+			}
 			return
 		}
 		parts := strings.Split(strings.TrimPrefix(path, apiBase), "/")
@@ -308,6 +306,9 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		if parts[0] == "query" || parts[0] == "queryAll" {
 			serveQuery(s, ctx, p, w, r, parts)
+			return
+		}
+		if routeGraphQL(s, ctx, p, w, r, parts) {
 			return
 		}
 		if parts[0] == "jobs" {

@@ -10,9 +10,9 @@ const commerce = { commerce: ['products /o/Product2', 'priceBooks /o/Pricebook2'
 test('every sidebar entry opens a page', () => {
   assert.deepEqual(shape(liveNavigation(navigation, all, true)), [
     'home /',
-    { sales: ['leads /o/Lead', 'contacts /o/Contact', 'accounts /o/Account', 'opportunities /o/Opportunity', 'quotes /o/Quote', 'campaigns /o/Campaign', 'products /o/Product2', 'priceBooks /o/Pricebook2', 'forecasts /forecasts', 'analytics /analytics'] },
+    { sales: ['leads /o/Lead', 'contacts /o/Contact', 'accounts /o/Account', 'opportunities /o/Opportunity', 'quotes /o/Quote', 'campaigns /o/Campaign', 'products /o/Product2', 'priceBooks /o/Pricebook2', 'forecasts /forecasts', 'reports /analytics/reports', 'dashboards /analytics/dashboards'] },
     { service: ['contacts /o/Contact', 'accounts /o/Account'] },
-    { marketing: ['campaigns /o/Campaign', 'contacts /o/Contact', 'leads /o/Lead', 'listEmails /list-emails', 'analytics /analytics'] },
+    { marketing: ['campaigns /o/Campaign', 'contacts /o/Contact', 'leads /o/Lead', 'listEmails /list-emails', 'reports /analytics/reports', 'dashboards /analytics/dashboards'] },
     { settings: [commerce, { automation: ['flows /setup/flows', 'workflowRules /setup/workflow-rules', 'assignmentRules /setup/assignment-rules'] }, 'setup /setup', 'recycleBin /recycle-bin'] },
   ]);
 });
@@ -63,24 +63,25 @@ test('a page in no menu keeps the area, but not Home', () => {
   assert.equal(areaFor(areas, 'unknown', '/search'), '');
 });
 
-test('analytics routes resolve lists and saved report runs under one tab shell', async () => {
+test('analytics routes resolve lists and saved report runs as pages of their own', async () => {
   const { appRoutes } = await import('../src/app/routes.ts');
   const { createRouter, createMemoryHistory } = await import('vue-router');
-  const shell = {}, reports = {}, dashboards = {}, report = {};
-  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes({ analytics: shell, reports, dashboards, report }) });
+  const frame = {}, reports = {}, dashboards = {}, report = {};
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes({ frame, reports, dashboards, report }) });
   await router.push('/analytics');
   assert.equal(router.currentRoute.value.path, '/analytics/reports');
   for (const [path, component] of [['/analytics/reports', reports], ['/analytics/dashboards', dashboards], ['/analytics/reports/00O1', report]] as const) {
     const matched = router.resolve(path).matched;
-    assert.equal(matched.at(-2)?.components?.default, shell);
+    assert.equal(matched.at(-2)?.components?.default, frame);
     assert.equal(matched.at(-1)?.components?.default, component);
   }
 });
 
-test('the Analytics entry is current on nested Analytics pages', () => {
-  const analytics = area(liveNavigation(navigation, [], false), 'sales').children!.find(i => i.key === 'analytics')!;
-  for (const path of ['/analytics', '/analytics/reports/new', '/analytics/reports/r/edit', '/analytics/dashboards']) assert.equal(isCurrentNavigation(analytics, path), true);
-  assert.equal(isCurrentNavigation(analytics, '/analytics-other'), false);
+test('Reports and Dashboards are each current on their own pages only', () => {
+  const menu = area(liveNavigation(navigation, [], false), 'sales').children!;
+  const current = (path: string) => menu.filter(i => isCurrentNavigation(i, path)).map(i => i.key);
+  for (const kind of ['reports', 'dashboards']) for (const rest of ['', '/new', '/x', '/x/edit']) assert.deepEqual(current(`/analytics/${kind}${rest}`), [kind]);
+  assert.deepEqual(current('/analytics/reports-other'), []);
 });
 
 test('report creation and editing resolve to the builder', async () => {
