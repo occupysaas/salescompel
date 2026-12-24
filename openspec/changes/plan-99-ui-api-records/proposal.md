@@ -29,8 +29,7 @@ answers 404, so such a client can't work against SalesCompel.
   answer.
 - **Hidden looks like missing.** A hidden object, record, field, picklist
   field or record type answers exactly as an unknown one, on every resource
-  and in every batch entry, except a field named in a write body, where
-  REST's message tells the two apart (G99-15); no error body of a read or a
+  and in every batch entry; no error body of a read or a
   lookup repeats a name or an id from the request.
 
 The [compatibility record](../../../docs/compat/plan-99-ui-api-records.md)

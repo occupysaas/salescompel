@@ -263,21 +263,17 @@ func TestUIHiddenLooksMissingWrites(t *testing.T) {
 	})
 	t.Run("hidden field", func(t *testing.T) {
 		// Compat_Text__c is hidden from Standard User. The write path's
-		// refusal keeps REST's status and body (D99-04), which differ for a
-		// hidden and an unknown field (G99-15).
+		// refusal keeps REST's status and body (D99-04), the same for a hidden
+		// and an unknown field (D33-04).
 		mine := uiCreated(t, other, "", `{"apiName":"Account","fields":{"Name":"UI hidden field"}}`)
-		messages := map[string]string{
-			"Compat_Text__c": "No such column 'Compat_Text__c' on sobject of type Account",
-			"NoSuch__c":      "Field is unavailable",
-		}
-		for field, message := range messages {
+		for _, field := range []string{"Compat_Text__c", "NoSuch__c"} {
 			fields := `"Name":"UI hidden field 2","` + field + `":"x"`
 			restCode, restBody := other.do("POST", "sobjects/Account", `{`+fields+`}`, false)
 			code, body := other.call("POST", "ui-api/records", `{"apiName":"Account","fields":{`+fields+`}}`, nil)
 			if restCode != 400 || code != restCode || !reflect.DeepEqual(body, restBody) {
 				t.Fatal("POST", field, code, body, restCode, restBody)
 			}
-			want := []any{map[string]any{"errorCode": "INVALID_FIELD", "fields": []any{field}, "message": message}}
+			want := []any{map[string]any{"errorCode": "INVALID_FIELD", "fields": []any{field}, "message": "Field is unavailable"}}
 			if !reflect.DeepEqual(body, want) {
 				t.Fatal("POST", field, body)
 			}

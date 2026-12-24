@@ -87,9 +87,8 @@ report names every blocker for your data and metadata.
   defaults, idempotent or conditional writes, compact layouts, `Clone` mode
   or `Medium` and `Small` form factors: each answers 400 or 404, never an
   empty answer. A record's `childRelationships` is always empty, every
-  picklist is answered as independent, `displayValue` is set only for
-  picklists, and a write refuses a hidden field with REST's message, not an
-  unknown field's (G99-01 to G99-15, [record](compat/plan-99-ui-api-records.md)).
+  picklist is answered as independent, and `displayValue` is set only
+  for picklists (G99-01 to G99-14, [record](compat/plan-99-ui-api-records.md)).
 - Files can't be created with a multipart request; send JSON with a
   base64 body (G45-17, [record](compat/plan-45-data-load.md)).
 - Lead assignment rules: once a Lead rule is active, every REST create

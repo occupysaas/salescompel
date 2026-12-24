@@ -124,8 +124,8 @@ change in them that REF doesn't show would be missed (`assumed`: none).
 | D99-01 | Served only as `/services/data/v65.0/ui-api/`, the one version the server serves. Each resource and parameter used here appeared at v65.0 or earlier. | the versions documented; one version only assumed | REF; the server serves only v65.0 elsewhere too |
 | D99-02 | Every error body is a JSON array of `{errorCode, message}`, written by the writer REST uses. | documented | ERR |
 | D99-03 | Create answers 201, update 200, delete 204. | documented on ERR; which a real org sends assumed | ERR. **Conflict:** REF lists 200 for create and for delete. We follow ERR |
-| D99-04 | No error body of a UI API read, of an id check or of the object or record lookup of a write repeats a name or an id from the request; each such refusal has a fixed message. A refusal by the write path itself (D99-24) keeps REST's status and body (required fields, validation rules, flow faults and duplicate rules included), other than a 404, which answers the fixed body (D99-47); for a field named in the caller's own body, a hidden and an unknown field get REST's two different messages (G99-15). | assumed | So that a hidden and an unknown object, record, field (a field named in a write body excepted, G99-15) or record type give byte-equal bodies (D99-05) without a second set of write-path messages |
-| D99-05 | Hidden looks like missing: a hidden object, record, field, picklist field or record type gives the status and body an unknown one gives, on every resource and in every batch entry. A refusal of the write path itself, other than a 404 (D99-47), keeps REST's body instead (D99-04); for a field named in a write body, REST's message tells a hidden field from an unknown one (G99-15). | assumed | The pages are silent on hidden against missing. **Differs from ERR,** which names 403 for a refusal by permission: a 403 would tell a hidden object from a missing one |
+| D99-04 | No error body of a UI API read, of an id check or of the object or record lookup of a write repeats a name or an id from the request; each such refusal has a fixed message. A refusal by the write path itself (D99-24) keeps REST's status and body (required fields, validation rules, flow faults and duplicate rules included), other than a 404, which answers the fixed body (D99-47); for a field named in the caller's own body, a hidden and an unknown field get REST's one message, which names the field (D33-04). | assumed | So that a hidden and an unknown object, record, field or record type give byte-equal bodies (D99-05) without a second set of write-path messages |
+| D99-05 | Hidden looks like missing: a hidden object, record, field, picklist field or record type gives the status and body an unknown one gives, on every resource and in every batch entry. A refusal of the write path itself, other than a 404 (D99-47), keeps REST's body instead (D99-04), which is also the same for a hidden and an unknown field (D33-04). | assumed | The pages are silent on hidden against missing. **Differs from ERR,** which names 403 for a refusal by permission: a 403 would tell a hidden object from a missing one |
 | D99-06 | A well-formed id that matches nothing the caller can see, also another tenant's, answers 404 `NOT_FOUND`. | 404 for not found documented; for a hidden record assumed | ERR; REST answers the same, so the two APIs can't be told apart |
 | D99-07 | A malformed id (wrong length or characters) answers 400 `ILLEGAL_QUERY_PARAMETER_VALUE` on every resource that takes one, record type ids included; so does a comma list on a resource of one record. REST keeps its own answer (404 on `describe/layouts`). | documented for `record-ui`; the rest assumed | ERR's example |
 | D99-08 | Fixed limits, checked before any query, as constants: 200 record ids per `records/batch` and `record-ui`; 2,000 object names per `object-info/batch`; 5 relationship hops per path; 1,000 entries across `fields` and `optionalFields`. More answers 400 `ILLEGAL_QUERY_PARAMETER_VALUE`. A repeated record id counts toward the limit and gets its own entry. | 2,000 documented; 200, 5, 1,000, repeated ids and the code assumed | REF states 200 only for batch writes; 5 hops is SOQL's limit. **Differs from REF** on entries: it sets no count limit; ours bounds the work of one request |
@@ -190,7 +190,7 @@ What a client sees for each part of the UI API this plan doesn't serve.
 | G99-12 | `triggerUserEmail` and `triggerOtherEmail` are accepted and ignored: no email goes out because of them (D99-28). |
 | G99-13 | No layout user states: `layoutUserStates` is always `{}`, since no collapsed section is stored (D99-40). |
 | G99-14 | No `ui-api` in Composite: such a subrequest answers 404 (D99-41). |
-| G99-15 | A write body naming a field the caller can't read answers REST's `No such column '<Field>' on sobject of type <Object>` (D33-04); one naming an unknown field answers REST's `Field is unavailable`. Both are 400 `INVALID_FIELD`, but the message tells a hidden field from a missing one, on REST as here (D99-04). |
+| G99-15 | Closed by #262. REST used to answer a hidden and an unknown field in a write body with different messages; both now answer 400 `INVALID_FIELD` with `Field is unavailable` (D33-04), here as on REST. |
 
 ## Not checked
 
@@ -232,7 +232,8 @@ Each change is in the decision it names; the design is not rewritten.
   has none" (Task 14).
 - The final review's test of a hidden field in a write body found that
   REST's messages for a hidden and an unknown field differ, so D99-04 no
-  longer says they match, and G99-15 records it (Task 14).
+  longer says they match, and G99-15 records it (Task 14). Pull request #262
+  then gave both REST's `Field is unavailable`, which closed G99-15.
 
 ## Tests
 
@@ -256,7 +257,7 @@ Go, on a throwaway PostgreSQL 17 (`internal/platform`):
 | Test | What it shows |
 |---|---|
 | `TestUIRecordRead`, `TestUIRecordType`, `TestUIRecordBatch` | One record and batches, record types, ETags and 304 (D99-17 to D99-22) |
-| `TestUIHiddenLooksMissing`, `TestUIHiddenLooksMissingBatch`, `TestUIHiddenLooksMissingRecordUI`, `TestUIHiddenLooksMissingWrites` | Hidden and unknown answer byte for byte alike on every resource, except a field named in a write body (D99-04, D99-05, G99-15) |
+| `TestUIHiddenLooksMissing`, `TestUIHiddenLooksMissingBatch`, `TestUIHiddenLooksMissingRecordUI`, `TestUIHiddenLooksMissingWrites` | Hidden and unknown answer byte for byte alike on every resource; for a field named in a write body, both get REST's body (D99-04, D99-05, D33-04) |
 | `TestUIRecordHiddenPaths` | No hidden field through a relationship path |
 | `TestUITenantIsolation`, `TestUITenantIsolationRecordUI`, `TestUITenantIsolationWrites` | Another tenant's ids answer 404 (D99-06) |
 | `TestUIRefusedOptions`, `TestUIRefusedWriteOptions` | Refused options answer 400 and write nothing (D99-16, D99-29, D99-30) |
