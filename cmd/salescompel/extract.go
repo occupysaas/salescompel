@@ -37,6 +37,16 @@ var sfOutput = func(ctx context.Context, alias string) ([]byte, error) {
 	return exec.CommandContext(ctx, "sf", "org", "display", "--target-org", alias, "--json").Output()
 }
 
+// sfShowToken runs `sf org auth show-access-token` for the alias, which CLI
+// versions that mask the token in `sf org display` have. Tests replace it.
+var sfShowToken = func(ctx context.Context, alias string) ([]byte, error) {
+	return exec.CommandContext(ctx, "sf", "org", "auth", "show-access-token", "--target-org", alias, "--json").Output()
+}
+
+func isSessionID(t string) bool {
+	return !strings.Contains(t, "*") && sessionIDRE.MatchString(t)
+}
+
 // runSF returns the access token and instance URL of a Salesforce CLI org
 // alias. Tests replace it.
 var runSF = func(ctx context.Context, alias string) (token, instanceURL string, err error) {
@@ -61,10 +71,14 @@ var runSF = func(ctx context.Context, alias string) (token, instanceURL string, 
 		return "", "", errors.New("sf org display returned no instance URL")
 	}
 	// The CLI may mask the token; a masked value is not a session id.
-	if t := r.Result.AccessToken; strings.Contains(t, "*") || !sessionIDRE.MatchString(t) {
-		return "", "", errors.New(noTokenMsg)
+	base := r.Result.InstanceURL
+	if !isSessionID(r.Result.AccessToken) {
+		r.Result.AccessToken = ""
+		if out, err = sfShowToken(ctx, alias); err != nil || json.Unmarshal(out, &r) != nil || !isSessionID(r.Result.AccessToken) {
+			return "", "", errors.New(noTokenMsg)
+		}
 	}
-	return r.Result.AccessToken, r.Result.InstanceURL, nil
+	return r.Result.AccessToken, base, nil
 }
 
 // sourceClient signs in to the source: with a Salesforce CLI alias, or with an

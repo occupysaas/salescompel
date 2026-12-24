@@ -37,14 +37,14 @@ func TestDryRunProcess(t *testing.T) {
 	}
 	good := "<decisions><name>First</name></decisions>"
 	alert := action("First", "emailAlert")
-	alertReason := " It can't run: actionCalls First: Email alerts require email templates."
+	alertReason := " It can't run: actionCalls First: Email alerts aren't supported yet."
 	many := good + action("A", "emailAlert") + action("B", "chatterPost") + action("C", "emailAlert") + action("D", "emailAlert") + action("E", "emailAlert")
 	for _, tc := range []struct{ name, kind, xml, reasons string }{
 		{"process", "Flow", dryProcess("Workflow", good), ""},
 		{"invocable", "Flow", dryProcess("InvocableProcess", good), ""},
 		{"email alert", "Flow", dryProcess("Workflow", alert), alertReason},
 		{"invocable with email alert", "Flow", dryProcess("InvocableProcess", alert), alertReason},
-		{"many", "Flow", dryProcess("Workflow", many), " It can't run: actionCalls A: Email alerts require email templates; actionCalls B: chatterPost actions aren't supported in flows yet; actionCalls C: Email alerts require email templates; and 2 more."},
+		{"many", "Flow", dryProcess("Workflow", many), " It can't run: actionCalls A: Email alerts aren't supported yet; actionCalls B: chatterPost actions aren't supported in flows yet; actionCalls C: Email alerts aren't supported yet; and 2 more."},
 		{"definition", "FlowDefinition", dryProcess("Workflow", alert), alertReason},
 		{"definition of a process that runs", "FlowDefinition", dryProcess("Workflow", good), ""},
 	} {

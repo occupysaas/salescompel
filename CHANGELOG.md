@@ -7,6 +7,8 @@
 - **Metadata the deploy refuses** no longer stops an import. The dry run
   reports it as a blocker (`metadata-refused`), and with `--accept-blockers`
   the load leaves it out and lists it. Only damaged files stay invalid input.
+- **Extracting with `--sf-org`** works with Salesforce CLI versions that hide
+  the access token in `sf org display`.
 
 ## [0.1.0-rc.1.2]
 
