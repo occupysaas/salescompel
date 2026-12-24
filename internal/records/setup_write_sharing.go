@@ -169,7 +169,7 @@ func (w setupWriter) regularGroup(id string) error {
 }
 
 // groupMember adds a user or a group to a Regular group, refusing cycles.
-func (w setupWriter) groupMember(op, id string, data map[string]any) (string, error) {
+func (w setupWriter) groupMember(op, id, keep string, data map[string]any) (string, error) {
 	if op == "delete" {
 		var group string
 		if err := w.db.QueryRow(w.ctx, "SELECT group_id FROM sc_setup.group_members WHERE tenant_id=$1 AND id=$2", w.p.Tenant, id).Scan(&group); err != nil {
@@ -208,7 +208,7 @@ func (w setupWriter) groupMember(op, id string, data map[string]any) (string, er
 	if err = w.duplicate("SELECT id FROM sc_setup.group_members WHERE tenant_id=$1 AND group_id=$2 AND user_or_group_id=$3", group, member); err != nil {
 		return "", err
 	}
-	id, err = insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "GroupMember", data, "", nil)
+	id, err = insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "GroupMember", data, keep, nil)
 	if err != nil {
 		return "", err
 	}

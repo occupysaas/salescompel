@@ -128,11 +128,19 @@ An object appears in more than one input, and the headers differ. Parts of one o
 
 ## metadata-invalid
 
-The metadata ZIP failed Plan 35's checks: it is not a ZIP, a file is not well-formed XML, a package.xml is missing or a component is malformed. The message, line and column come from Plan 35.
+The metadata ZIP failed Plan 35's checks: it is not a ZIP, a file is not well-formed XML or a package.xml is missing. The message, line and column come from Plan 35.
 
 **After a load:** Nothing loads. The input is invalid.
 
 **To remove it:** Fix the file named in the message, or retrieve the metadata again.
+
+## metadata-refused
+
+A metadata file was read, but the deploy refuses a component in it: for example a profile that names a custom field which isn't in the export, an email template whose folder is missing, or a formula with an error. The message says why.
+
+**After a load:** This is a blocker. With `--accept-blockers` the load leaves the component out, goes on with the rest, and lists it in the load report under "Metadata left out".
+
+**To remove it:** Fix the component in Salesforce and export again, or leave it out of the export.
 
 ## metadata-missing
 
@@ -298,7 +306,7 @@ A custom field is a roll-up summary that SalesCompel cannot calculate yet. Sales
 - a filter field is kept only as a stored definition (a Time field, a picklist on a global value set);
 - a price book entry cascade can delete the detail rows.
 
-A definition that is not valid at all (an unknown field, an unknown filter operation) shows as `metadata-invalid` instead.
+A definition that is not valid at all (an unknown field, an unknown filter operation) shows as `metadata-refused` instead.
 
 **After a load:** The definition is stored but the total is never calculated. This is a blocker. The data column, if any, shows as `computed-value-dropped`.
 
@@ -722,9 +730,9 @@ A forecast type in the input has no match. SalesCompel forecasts opportunity rev
 
 A source user's profile has no match in SalesCompel.
 
-**After a load:** The user gets the acting user's profile, which is often an administrator profile. This is a warning, counted once per source profile.
+**After a load:** The user gets the Minimum Access profile, which grants no access to records. This is a warning, counted once per source profile.
 
-**To remove it:** Create the profile first (deploy the metadata) so it matches, then load.
+**To remove it:** Create the profile first (deploy the metadata) so it matches, then load. Or give the user the right profile before you activate them.
 
 ## territory-unmapped
 
@@ -733,6 +741,46 @@ A territory in the input belongs to a territory model or a territory type that i
 **After a load:** The territory is not created, and the user and account assignments that name it fail as rows with an unknown reference. This is a warning, counted once per territory.
 
 **To remove it:** Export `Territory2Model` and `Territory2Type` with `Territory2`, or deploy the territory metadata before the load so the territories match by name.
+
+## permission-set-managed
+
+A permission set has a namespace (it belongs to Salesforce or a package) and is not in the loaded metadata.
+
+**After a load:** The set is not created, and its assignments are skipped. This is a warning.
+
+**To remove it:** Nothing, if users don't need it here. Otherwise create a permission set with the access they need and assign it.
+
+## permission-set-group
+
+The permission set stands for a permission set group. SalesCompel has no permission set groups.
+
+**After a load:** Its assignments are skipped, so the users miss what the group grants (exit 4).
+
+**To remove it:** Assign the group's permission sets to those users directly.
+
+## permission-set-unmatched
+
+A permission set, or the profile that owns it, is not in the loaded metadata.
+
+**After a load:** The set is not created, because its row holds only part of what it grants. Its assignments fail with `INVALID_CROSS_REFERENCE_KEY` in `errors/PermissionSetAssignment.csv`.
+
+**To remove it:** Export the permission set with the metadata and load again.
+
+## profile-permission-set
+
+The assignment is to a profile's own permission set, which every user of the profile has.
+
+**After a load:** The row is skipped, because SalesCompel makes the assignment with the user. Nothing is lost.
+
+**To remove it:** Nothing is needed.
+
+## group-type-unsupported
+
+The group is of a type SalesCompel does not have, such as a queue or a site's group. Public groups and role groups load.
+
+**After a load:** The group's members are skipped. This is a warning.
+
+**To remove it:** Create a public group with those members if a sharing rule needs it.
 
 ## owner-queue-mapped
 
@@ -746,7 +794,7 @@ A record's owner is a queue.
 
 A record's owner has no read access to the object.
 
-**After a load:** The owner is kept anyway, since a load keeps the source's owner, so the owner may not see their own record. This is a warning.
+**After a load:** The owner is kept anyway, since a load keeps the source's owner, so the owner may not see their own record. This is a warning. Users the load creates are inactive and can read nothing, so all their records show it; it goes away when you activate them.
 
 **To remove it:** Give the owner's profile or permission set read access to the object.
 

@@ -350,24 +350,6 @@ func (u *userPhase) create(s sourceUser) error {
 	return u.ids.Bind(u.ctx, u.tx, s.id, "User", id)
 }
 
-// profileFor maps a source profile ID, falling back to the --as user's
-// profile (profile-mapped once per source profile).
-func (u *userPhase) profileFor(source string) (string, error) {
-	if source == "" {
-		return u.l.actor.profile, nil
-	}
-	target, object, ok, err := u.ids.Lookup(u.ctx, u.tx, source)
-	if err != nil || ok && object == "Profile" {
-		return target, err
-	}
-	if _, valid := normalizeID(source); valid && !ok {
-		if err = u.fallbackProfile(source); err != nil {
-			return "", err
-		}
-	}
-	return u.l.actor.profile, nil
-}
-
 // freeUsername is base, or base suffixed .migrated1, .migrated2 … when a
 // user in any tenant has it. Usernames are global, so the check reads the
 // operator pool's credential table.

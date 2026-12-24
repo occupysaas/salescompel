@@ -151,6 +151,9 @@ func (v *MetadataView) failed(c metadeploy.Checked) {
 		}
 	}
 	it.Message = m.Problem
+	if !damaged(m) {
+		it.Classification, it.Code = Unsupported, "metadata-refused"
+	}
 	if m.LineNumber > 0 {
 		it.Line = &m.LineNumber
 	}
@@ -158,6 +161,12 @@ func (v *MetadataView) failed(c metadeploy.Checked) {
 		it.Column = &m.ColumnNumber
 	}
 	v.add(it)
+}
+
+// damaged reports a file that could not be read, unlike one that was read and
+// that the deploy refuses.
+func damaged(m mdapi.DeployMessage) bool {
+	return m.Problem == "" || strings.HasPrefix(m.Problem, "Error parsing file: ")
 }
 
 // recordRule keeps an active rule for EvaluateRules, keyed by its item index.
