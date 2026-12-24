@@ -35,6 +35,9 @@ func missingSelection() error {
 // built from checked paths (D99-10).
 func InvalidField() error { return invalidField() }
 
+// TooMany is the refusal of more values than a fixed limit allows (D99-08).
+func TooMany() error { return tooMany() }
+
 // MalformedID is the one refusal of an id that is not a well-formed id of
 // the kind the path names (D99-07). Its message never repeats the id.
 func MalformedID() error { return malformedID() }

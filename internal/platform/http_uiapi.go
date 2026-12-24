@@ -17,9 +17,21 @@ import (
 // path it does not serve answers as REST answers a path it does not serve.
 func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, parts []string) {
 	switch {
+	// Only POST is served on records itself; any other method keeps the
+	// answer of an unserved path. Batch writes are not served (G99-04).
+	case len(parts) == 2 && parts[1] == "records" && r.Method == "POST":
+		serveUIRecordCreate(s, ctx, p, w, r)
 	case len(parts) == 3 && parts[1] == "records" && parts[2] != "batch":
-		if method(w, r, "GET") {
+		if !method(w, r, "GET", "PATCH", "DELETE") {
+			return
+		}
+		switch r.Method {
+		case "GET":
 			serveUIRecord(s, ctx, p, w, r, parts[2])
+		case "PATCH":
+			serveUIRecordUpdate(s, ctx, p, w, r, parts[2])
+		default:
+			serveUIRecordDelete(s, ctx, p, w, r, parts[2])
 		}
 	case len(parts) == 4 && parts[1] == "records" && parts[2] == "batch":
 		if method(w, r, "GET") {

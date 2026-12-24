@@ -3686,6 +3686,49 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/ui-api/records:
+    post:
+      operationId: uiApiRecordCreate
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Creates one record through the same write path as REST, so permissions, validation, automation, history and sharing apply, and a refusal keeps REST's status and errorCode (D99-23, D99-24). Every check of the request runs before the write; the read-back after the commit can still fail (400 or 500) although the record is saved (D99-48). Idempotency-Key, If-Match, If-None-Match, If-Modified-Since and If-Unmodified-Since answer 400 BAD_HEADER and nothing is written (D99-29, D99-30). Sforce-Auto-Assign and Sforce-Duplicate-Rule-Header are ignored (D99-27). An unknown and a hidden apiName answer the same 404 NOT_FOUND (D99-05). The write commits, then the record is read as the caller: 201 with the fields of the caller's Full layout in View mode (D99-25). When the caller can't read it, handleOwnerChange=true answers 204 and otherwise 404; the record is kept either way (D99-26). Batch writes are not served (G99-04)."
+      parameters:
+      - $ref: "#/components/parameters/UiApiAllowSaveOnDuplicate"
+      - $ref: "#/components/parameters/UiApiUseDefaultRule"
+      - $ref: "#/components/parameters/UiApiHandleOwnerChange"
+      - $ref: "#/components/parameters/UiApiIncludeFieldsInBody"
+      - $ref: "#/components/parameters/UiApiTriggerUserEmail"
+      - $ref: "#/components/parameters/UiApiTriggerOtherEmail"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UiApiRecordCreateInput"
+      responses:
+        "201":
+          description: The saved record as the caller reads it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecord"
+        "204":
+          description: Saved, and handleOwnerChange=true while the caller can't read the record (D99-26).
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/ui-api/records/{recordId}:
     get:
       operationId: uiApiRecordGet
@@ -3769,6 +3812,90 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UiApiRecord"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    patch:
+      operationId: uiApiRecordUpdate
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Updates one record through the same write path as REST, so permissions, validation, automation, history and sharing apply, and a refusal keeps REST's status and errorCode (D99-23, D99-24). Every check of the request runs before the write; the read-back after the commit can still fail (400 or 500) although the record is saved (D99-48). Idempotency-Key, If-Match, If-None-Match, If-Modified-Since and If-Unmodified-Since answer 400 BAD_HEADER and nothing is written (D99-29, D99-30). Sforce-Auto-Assign and Sforce-Duplicate-Rule-Header are ignored (D99-27). A malformed ID answers 400 ILLEGAL_QUERY_PARAMETER_VALUE; an unknown, hidden or not retrieveable object, a record the caller can't see and another organization's ID answer the same 404 NOT_FOUND (D99-05 to D99-07). The write commits, then the record is read as the caller: 200 with the fields of the caller's Full layout in View mode (D99-25). When the caller can no longer read it, handleOwnerChange=true answers 204 and otherwise 404; the write is kept either way (D99-26)."
+      parameters:
+      - name: recordId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A 15-character (case-sensitive) or 18-character record ID. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is written (D99-07).
+      - $ref: "#/components/parameters/UiApiAllowSaveOnDuplicate"
+      - $ref: "#/components/parameters/UiApiUseDefaultRule"
+      - $ref: "#/components/parameters/UiApiHandleOwnerChange"
+      - $ref: "#/components/parameters/UiApiIncludeFieldsInBody"
+      - $ref: "#/components/parameters/UiApiTriggerUserEmail"
+      - $ref: "#/components/parameters/UiApiTriggerOtherEmail"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UiApiRecordUpdateInput"
+      responses:
+        "200":
+          description: The saved record as the caller reads it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecord"
+        "204":
+          description: Saved, and handleOwnerChange=true while the caller can no longer read the record (D99-26).
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    delete:
+      operationId: uiApiRecordDelete
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Deletes one record into the recycle bin through the same write path as REST, and answers 204 with no body (D99-24). Idempotency-Key, If-Match, If-None-Match, If-Modified-Since and If-Unmodified-Since answer 400 BAD_HEADER and nothing is deleted (D99-29, D99-30). A malformed ID answers 400 ILLEGAL_QUERY_PARAMETER_VALUE; an unknown, hidden or not retrieveable object, a record the caller can't see and another organization's ID answer the same 404 NOT_FOUND (D99-05 to D99-07)."
+      parameters:
+      - name: recordId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A 15-character (case-sensitive) or 18-character record ID. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is deleted (D99-07).
+      responses:
+        "204":
+          description: Deleted; no body
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -14496,6 +14623,66 @@ components:
       description: "Lead assignment on create and update, read once per request (Plan 76, D76-09): absent, empty or TRUE (any case) runs the active Lead rule, FALSE runs none, the active Lead rule's AssignmentRule ID runs that rule; an ID naming no active Lead rule of the tenant (an inactive rule included) fails each Lead write with 400 INVALID_CROSS_REFERENCE_KEY. Other objects ignore it. Provenance: documented, REST API Developer Guide, Assignment Rule Header (https://developer.salesforce.com/docs/platform/api-rest/guide/headers-autoassign.html), for absent, TRUE, FALSE and an ID on create; assumed: surrounding spaces ignored, an empty value read as absent, an ID on update and the error; deviation: an inactive named rule is refused, so that the caller can't choose a rule whose entries pick the new owner without the caller's transfer right."
       schema:
         type: string
+    UiApiAllowSaveOnDuplicate:
+      name: allowSaveOnDuplicate
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "true saves a record that an active duplicate rule only alerts on; false by default. The body member of the same name counts as well (D99-27)."
+      schema:
+        type: string
+        enum: ["true", "false"]
+    UiApiUseDefaultRule:
+      name: useDefaultRule
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "true runs the object's active assignment rule on the save; false by default. Sforce-Auto-Assign is ignored on a UI API write (D99-27)."
+      schema:
+        type: string
+        enum: ["true", "false"]
+    UiApiHandleOwnerChange:
+      name: handleOwnerChange
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "true answers 204 instead of 404 when the caller can't read the saved record, as after a transfer to an owner whose records the caller can't see; false by default. The write is kept either way (D99-26)."
+      schema:
+        type: string
+        enum: ["true", "false"]
+    UiApiIncludeFieldsInBody:
+      name: includeFieldsInBody
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "true adds each field of the request body that the caller can read to the answer; false by default (D99-25)."
+      schema:
+        type: string
+        enum: ["true", "false"]
+    UiApiTriggerUserEmail:
+      name: triggerUserEmail
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "Accepted and ignored: no email is sent because of it (D99-28, G99-12)."
+      schema:
+        type: string
+        enum: ["true", "false"]
+    UiApiTriggerOtherEmail:
+      name: triggerOtherEmail
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "Accepted and ignored: no email is sent because of it (D99-28, G99-12)."
+      schema:
+        type: string
+        enum: ["true", "false"]
     SessionHeader:
       name: X-SalesCompel-Session
       in: header
@@ -19214,6 +19401,40 @@ components:
         displayValue: {type: [string, "null"]}
         value:
           description: The field's value, or the nested record of a relationship.
+    UiApiRecordCreateInput:
+      description: "The body of a UI API create (D99-23). Member names match exactly; any other member answers 400 INVALID_INPUT."
+      type: object
+      additionalProperties: false
+      required: [apiName, fields]
+      properties:
+        apiName:
+          description: The API name of the object to create a record of.
+          type: string
+          minLength: 1
+        fields:
+          $ref: "#/components/schemas/UiApiRecordInputFields"
+        allowSaveOnDuplicate:
+          description: As the query parameter of the same name; either one set to true counts (D99-27).
+          type: boolean
+    UiApiRecordUpdateInput:
+      description: "The body of a UI API update (D99-23). apiName is refused; any other member than these answers 400 INVALID_INPUT."
+      type: object
+      additionalProperties: false
+      required: [fields]
+      properties:
+        fields:
+          $ref: "#/components/schemas/UiApiRecordInputFields"
+        allowSaveOnDuplicate:
+          description: As the query parameter of the same name; either one set to true counts (D99-27).
+          type: boolean
+    UiApiRecordInputFields:
+      description: "The field values to save, by field API name, in REST's encodings; names are matched as on REST, without regard to case (D99-23)."
+      type: object
+      additionalProperties: false
+      properties: {}
+      patternProperties:
+        "^[A-Za-z][A-Za-z0-9_]*$":
+          $ref: "#/components/schemas/FieldValue"
     UiApiRecordTypeInfo:
       description: The record type of a UI API record (D99-19).
       type: object

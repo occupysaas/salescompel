@@ -1,4 +1,5 @@
 // Plan 99 User Interface API (candidate design).
+const records = "/services/data/v65.0/ui-api/records";
 const record = "/services/data/v65.0/ui-api/records/{recordId}";
 const recordBatch = "/services/data/v65.0/ui-api/records/batch/{recordIds}";
 const objectInfos = "/services/data/v65.0/ui-api/object-info";
@@ -12,6 +13,7 @@ const picklistValuesField =
 const layout = "/services/data/v65.0/ui-api/layout/{objectApiName}";
 const plan99Source = "docs/compat/plan-99-ui-api-records.md";
 export const plan99Sources: Record<string, string> = {
+  [records]: plan99Source,
   [record]: plan99Source,
   [recordBatch]: plan99Source,
   [objectInfos]: plan99Source,
@@ -22,7 +24,10 @@ export const plan99Sources: Record<string, string> = {
   [layout]: plan99Source,
 };
 export const plan99Expected = [
+  [records, "post", "uiApiRecordCreate"],
   [record, "get", "uiApiRecordGet"],
+  [record, "patch", "uiApiRecordUpdate"],
+  [record, "delete", "uiApiRecordDelete"],
   [recordBatch, "get", "uiApiRecordBatchGet"],
   [objectInfos, "get", "uiApiObjectInfoDirectoryGet"],
   [objectInfo, "get", "uiApiObjectInfoGet"],

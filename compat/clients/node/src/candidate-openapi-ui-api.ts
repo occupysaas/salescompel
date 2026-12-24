@@ -1,4 +1,5 @@
 // Plan 99: the User Interface API (records, object info, layouts).
+const records = "/services/data/v65.0/ui-api/records";
 const record = "/services/data/v65.0/ui-api/records/{recordId}";
 const recordBatch = "/services/data/v65.0/ui-api/records/batch/{recordIds}";
 const objectInfos = "/services/data/v65.0/ui-api/object-info";
@@ -12,7 +13,10 @@ const picklistValuesField =
 const layout = "/services/data/v65.0/ui-api/layout/{objectApiName}";
 export const uiApiSource = "docs/compat/plan-99-ui-api-records.md";
 export const uiApiOperations = [
+  [records, "post", "uiApiRecordCreate", ["201", "204"]],
   [record, "get", "uiApiRecordGet", ["200"]],
+  [record, "patch", "uiApiRecordUpdate", ["200", "204"]],
+  [record, "delete", "uiApiRecordDelete", ["204"]],
   [recordBatch, "get", "uiApiRecordBatchGet", ["200"]],
   [objectInfos, "get", "uiApiObjectInfoDirectoryGet", ["200"]],
   [objectInfo, "get", "uiApiObjectInfoGet", ["200"]],
