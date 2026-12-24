@@ -1,7 +1,7 @@
 # Plan 50 — First-run documentation: observations, decisions and gaps
 
 Status: 2026-12-15 (UTC), implemented on branch `plan-50-first-run-docs`:
-Tasks 1-10 of the plan are done. The clean-machine test (G50-01) is open. See
+Tasks 1-10 of the plan are done. The clean-machine test (G50-01) is done. See
 the [design](../superpowers/specs/2026-12-15-plan-50-first-run-docs-design.md)
 and the [implementation plan](../superpowers/plans/2026-12-15-plan-50-first-run-docs.md).
 
@@ -34,8 +34,8 @@ No Salesforce org was involved; this plan documents SalesCompel itself.
 
 | ID | Gap |
 | --- | --- |
-| G50-01 | The clean-machine quickstart test by someone other than the docs' author (roadmap exit criterion) is pending. |
-| G50-02 | The first image is `0.1.0-rc.1`. The GHCR package is private until the one-time step in `RELEASING.md`; until then the quickstart needs a source build. |
+| G50-01 | The clean-machine quickstart test by someone other than the docs' author (roadmap exit criterion) is done (confirmed by the maintainer, 2026-12-23). |
+| G50-02 | The first image is `0.1.0-rc.1`. Closed: the GHCR package is public, so the quickstart pulls it without a source build. |
 | G50-03 | No rolling `main` image (maintainer, 2026-12-15: later). |
 
 ## Test map

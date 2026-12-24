@@ -26,8 +26,8 @@ See the [first release roadmap](docs/superpowers/specs/2026-11-04-salescompel-fi
 
 The web app works on live data: lists, record pages, search, reports,
 dashboards and Setup, in light and dark themes and five languages. What a
-person sees and can change follows their permissions. Navigation items marked
-**Planned** aren't built yet. Try it with the [quickstart](docs/quickstart.md).
+person sees and can change follows their permissions. Try it
+with the [quickstart](docs/quickstart.md).
 
 ## Roadmap and progress
 
@@ -65,10 +65,8 @@ milestone has a recorded exit-gate pass yet.
 | M9 — Production certification | Not reached | Migration rehearsals, security, performance, recovery and cutover |
 | M10 — Wider Salesforce coverage | Scope-dependent | Separate inventories and certification for additional clouds/profiles |
 
-Plans 25–87 have merged, including the release plans 48–50. Before
-`0.1.0`, someone other than the docs' author still has to follow the quickstart
-on a clean machine
-([G50-01](docs/compat/plan-50-first-run-docs.md)). The
+Plans 25–87 have merged, including the release plans 48–50, and
+Plan 124 (OpenID Connect sign-in). The
 [parity roadmap and estimates](docs/plans/2026-12-12-parity-roadmap-and-estimates.md)
 records the status on 2026-12-12 and budgeted the rest from then at
 about **150–305 plans** to M9. Built almost entirely with AI at the measured

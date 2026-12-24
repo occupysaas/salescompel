@@ -361,6 +361,6 @@ Automation is deferred, not ignored. Plans 27 and 29–33 must keep these seams,
 ## 10. Maintainer decisions (2026-11-04)
 
 1. **Version label:** the first release is a `0.x` early preview, not `1.0`. Far more of the product is still missing than at zeroauthy's 1.0.
-2. **Branch policy.** Plan 49 merged in [#104](https://github.com/occupysaas/salescompel/pull/104). Code reaches `main` only through a PR that passes `gate`. The maintainer may push docs-only changes directly. Publish from `release` or a `release/**` patch branch with maintainer approval. Plans 48 and 50 have merged; the clean-machine test ([G50-01](../../compat/plan-50-first-run-docs.md)) is open.
+2. **Branch policy.** Plan 49 merged in [#104](https://github.com/occupysaas/salescompel/pull/104). Code reaches `main` only through a PR that passes `gate`. The maintainer may push docs-only changes directly. Publish from `release` or a `release/**` patch branch with maintainer approval. Plans 48 and 50 have merged; the clean-machine test ([G50-01](../../compat/plan-50-first-run-docs.md)) is done.
 3. **Older roadmaps:** both older roadmaps and the README point to this document for the current order of work.
 4. **Optional items and later work (2026-12-05):** the "if ready, never waited for" items in §4 are open to contributors now, as Plans 51–55 in [docs/paths](../../paths/README.md). Formulas, Flow and the rest of §5 were to stay after the first `0.x` release; the maintainer later scheduled items 1–9 early (see [docs/paths](../../paths/README.md)), and items 1–3 have merged.

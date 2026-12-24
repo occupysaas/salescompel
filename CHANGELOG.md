@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Extracting with `--sf-org`** works with Salesforce CLI versions that hide
+  the access token in `sf org display`.
+
 ## [0.1.0-rc.1.2]
 
 - **New sidebar.** Home, Sales, Service, Marketing and Settings are tiles,
