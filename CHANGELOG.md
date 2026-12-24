@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- **Drop-downs and text boxes.** Drop-downs are as tall as the buttons beside
+  them, on lists, reports, dashboards, approvals and in Setup. Text boxes
+  follow the dark theme everywhere.
+
 ## [0.1.1]
 
 - **Names in lists.** Lists showed the ID of a related record, such as an

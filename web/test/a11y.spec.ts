@@ -98,3 +98,35 @@ test('an open record dialog and the edit form dialog over it pass axe', async ({
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   await scan('form-dialog');
 });
+
+// Without a shared style a drop-down shrinks to the browser's default size.
+test('drop-downs match the buttons and inputs beside them', async ({ page }) => {
+  await publicApi(page, 'en_US');
+  const view = { id: '00B000000000001AAA', label: 'All Things', developerName: 'All', builtin: 'All', ownedByMe: false, visibility: 'Everyone', columns: ['Name'], filters: [] };
+  await page.route('**/listviews', route => route.fulfill({ json: { listviews: [view] } }));
+  await page.route('**/listviews/*/describe', route => route.fulfill({ json: { columns: [{ fieldNameOrPath: 'Name', hidden: false, sortable: true }] } }));
+  await page.goto('/#/o/Thing__c');
+  const picker = page.getByLabel('List view', { exact: true });
+  await expect(picker).toBeEnabled();
+  const select = (await picker.boundingBox())!;
+  const button = (await page.getByRole('button', { name: 'New view', exact: true }).boundingBox())!;
+  expect(Math.abs(select.height - button.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(select.y - button.y)).toBeLessThanOrEqual(1);
+  // The header's search keeps its own, lower height.
+  const type = (await page.locator('.global-search select').boundingBox())!;
+  const search = (await page.locator('.global-search input').boundingBox())!;
+  expect([type.height, type.y]).toEqual([search.height, search.y]);
+});
+
+test('the report filters line up and follow the dark theme', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('salescompel.theme', 'dark'));
+  await publicApi(page, 'en_US');
+  await page.goto('/#/analytics/reports');
+  const filters = page.locator('.analytics-filters');
+  const input = filters.locator('input');
+  await expect(input).toBeVisible();
+  const top = async (index: number) => (await filters.locator('label').nth(index).boundingBox())!.y;
+  expect(Math.abs(await top(0) - await top(1))).toBeLessThanOrEqual(1);
+  const background = (e: Element) => getComputedStyle(e).backgroundColor;
+  expect(await input.evaluate(background)).toBe(await filters.locator('select').evaluate(background));
+});
