@@ -4126,6 +4126,86 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/layout/{objectApiName}:
+    get:
+      operationId: uiApiLayoutGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "The caller's Full layout of an object in one mode, for one record type (D99-38, D99-39, D99-42). View uses the detail sections, Edit and Create the edit sections, or the detail sections where the layout has none; Create leaves out fields no one can create. Only fields the caller can read appear. A refused parameter answers 400 ILLEGAL_QUERY_PARAMETER_VALUE first; then a hidden and an unknown object answer the same 404 NOT_FOUND before the record type id is checked (D99-05). For an object the caller can read, a malformed or empty recordTypeId answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D99-07), and an unknown record type, another object's or another tenant's answers 404 NOT_FOUND."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - name: layoutType
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+        description: Full, in any case, and Full when absent; any other value, or the parameter given twice, answers 400 (D99-38, D99-42).
+      - name: mode
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+        description: View, Edit or Create, in any case, and View when absent; any other value, or the parameter given twice, answers 400 (D99-38, D99-42).
+      - name: formFactor
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+        description: Large, in any case, and Large when absent; any other value, or the parameter given twice, answers 400 (D99-38, D99-42).
+      - name: recordTypeId
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+        description: A record type id of the object, 15 or 18 characters, or the master id 012000000000000AAA; the caller's default record type of the object when absent, the master when there is none. Given twice it answers 400 (D99-42).
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecordLayout"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -19356,6 +19436,77 @@ components:
         label: {type: string}
         validFor: {type: array, maxItems: 0, items: {type: integer}}
         value: {type: string}
+    UiApiRecordLayout:
+      description: "The caller's Full layout of an object in one mode (D99-38, D99-42). saveOptions is always empty."
+      type: object
+      additionalProperties: false
+      required: [eTag, id, layoutType, mode, objectApiName, recordTypeId, saveOptions, sections]
+      properties:
+        eTag: {type: string, minLength: 1}
+        id: {type: string, minLength: 1}
+        layoutType: {type: string, enum: [Full]}
+        mode: {type: string, enum: [View, Edit, Create]}
+        objectApiName: {type: string, minLength: 1}
+        recordTypeId: {type: string, minLength: 1}
+        saveOptions: {type: array, maxItems: 0}
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/UiApiLayoutSection"
+    UiApiLayoutSection:
+      description: "One section of a RecordLayout with at least one row (D99-42): id is the layout id, D or E for a detail or an edit section, and its 1-based place among those sections."
+      type: object
+      additionalProperties: false
+      required: [collapsible, columns, heading, id, layoutRows, rows, tabOrder, useHeading]
+      properties:
+        collapsible: {type: boolean}
+        columns: {type: integer}
+        heading: {type: string}
+        id: {type: string, minLength: 1}
+        layoutRows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [layoutItems]
+            properties:
+              layoutItems:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UiApiLayoutItem"
+        rows: {type: integer, minimum: 1}
+        tabOrder: {type: string, enum: [LeftRight]}
+        useHeading: {type: boolean}
+    UiApiLayoutItem:
+      description: "One field of a layout section, with its editability for the caller (D99-38, D99-42)."
+      type: object
+      additionalProperties: false
+      required: [editableForNew, editableForUpdate, label, layoutComponents, lookupIdApiName, required, sortable, uiBehavior]
+      properties:
+        editableForNew: {type: boolean}
+        editableForUpdate: {type: boolean}
+        label: {type: string}
+        layoutComponents:
+          type: array
+          items:
+            $ref: "#/components/schemas/UiApiLayoutComponent"
+        lookupIdApiName:
+          anyOf:
+            - type: "null"
+            - type: string
+              minLength: 1
+        required: {type: boolean}
+        sortable: {type: boolean}
+        uiBehavior: {type: string, enum: [Required, Edit, Readonly]}
+    UiApiLayoutComponent:
+      description: "The field an item places (D99-39)."
+      type: object
+      additionalProperties: false
+      required: [apiName, componentType, label]
+      properties:
+        apiName: {type: string, minLength: 1}
+        componentType: {type: string, enum: [Field]}
+        label: {type: string}
     FieldValue:
       description: "Custom field value. Text kinds are strings; Number, Currency and Percent are JSON numbers (writes also accept plain decimal strings); Date is YYYY-MM-DD; Date/Time is YYYY-MM-DDThh:mm:ss.000+0000 in UTC (writes accept RFC 3339 offsets); Checkbox is boolean; multi-select is ';'-separated; references are record IDs. The tenant catalog and server validation decide each field's type."
       anyOf:

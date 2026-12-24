@@ -43,7 +43,10 @@ func TestLayoutPaths(t *testing.T) {
 		{"edit then view keeps the order", l, []string{"Edit", "View"}, []string{"Account.Name", "Account.Industry", "Account.phone", "Account.OwnerId"}},
 		{"unknown mode ignored", l, []string{"Clone", "View"}, []string{"Account.Name", "Account.Phone", "Account.OwnerId"}},
 		{"no modes", l, nil, nil},
-		{"no edit sections", layout.DescribeLayout{DetailLayoutSections: l.DetailLayoutSections}, []string{"Edit"}, nil},
+		// Without edit sections, Edit and Create read the detail sections,
+		// as the app's forms do (D99-38).
+		{"no edit sections", layout.DescribeLayout{DetailLayoutSections: l.DetailLayoutSections}, []string{"Edit"}, []string{"Account.Name", "Account.Phone", "Account.OwnerId"}},
+		{"no edit sections, create", layout.DescribeLayout{DetailLayoutSections: l.DetailLayoutSections}, []string{"Create"}, []string{"Account.Name", "Account.Phone", "Account.OwnerId"}},
 		{"no detail sections", layout.DescribeLayout{EditLayoutSections: l.EditLayoutSections}, []string{"View"}, nil},
 	}
 	for _, c := range cases {

@@ -189,6 +189,7 @@ func TestUIRecordRead(t *testing.T) {
 func TestUIHiddenLooksMissing(t *testing.T) {
 	t.Run("objects", uiHiddenObjects)
 	t.Run("picklists", uiHiddenPicklists)
+	t.Run("layouts", uiHiddenLayouts)
 	t.Run("records", func(t *testing.T) {
 		f := newWriteFixture(t)
 		contact := f.created("Contact", `{"LastName":"Hidden object"}`)
@@ -319,6 +320,7 @@ func TestUITenantIsolation(t *testing.T) {
 		wantUIBody(t, "another tenant's id", code, body, 404, uiNotFound)
 	})
 	t.Run("picklists", uiTenantPicklists)
+	t.Run("layouts", uiTenantLayouts)
 }
 
 // TestUIEngineErrorsMappedOnRead: a refusal of the engine on the read path
