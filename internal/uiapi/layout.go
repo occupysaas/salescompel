@@ -51,8 +51,11 @@ func ParseLayoutParams(q url.Values) (LayoutParams, error) {
 // ModeSections are the sections of l that mode shows, and their kind for
 // section ids: View shows the detail sections ("D"); Edit and Create show
 // the edit sections ("E"), or the detail sections where l has no edit
-// section, as the app's own forms do (seeded layouts store none). An
-// unknown mode shows nothing (D99-38).
+// section, as the app's own forms do (seeded layouts store none). l is the
+// caller's layout (layout.ForCaller), which drops a section whose fields are
+// all hidden from the caller, so the fallback goes by the edit sections the
+// caller sees, not by those the layout stores. An unknown mode shows nothing
+// (D99-38).
 func ModeSections(l layout.DescribeLayout, mode string) ([]layout.LayoutSection, string) {
 	switch mode {
 	case "View":
@@ -71,7 +74,7 @@ func ModeSections(l layout.DescribeLayout, mode string) ([]layout.LayoutSection,
 // already holds only the fields the caller can read, with editability
 // masked for the caller; catalog is the catalog's own object. View uses the
 // detail sections, Edit and Create the edit sections, or the detail
-// sections where the layout has none (ModeSections). Create leaves out an
+// sections where the caller sees none (ModeSections). Create leaves out an
 // item whose field the catalog marks as not createable, since no one can
 // create it; a field only this caller can't create stays, read-only. A row
 // left without items is dropped, and a section left without rows.
@@ -132,10 +135,8 @@ func layoutItem(item layout.LayoutItem, mode string, d, catalog records.Object) 
 	if name == "" {
 		return nil, false
 	}
-	if mode == "Create" {
-		if f, ok := layoutField(catalog, name); !ok || !f.Createable {
-			return nil, false
-		}
+	if mode == "Create" && createSkips(catalog, name) {
+		return nil, false
 	}
 	var lookup any
 	sortable := false
@@ -170,6 +171,14 @@ func layoutItem(item layout.LayoutItem, mode string, d, catalog records.Object) 
 		"sortable":        sortable,
 		"uiBehavior":      behavior,
 	}, true
+}
+
+// createSkips reports whether Create leaves out the field name: catalog,
+// the catalog's own object, doesn't know it or marks it as not createable,
+// so no one can create it (D99-38).
+func createSkips(catalog records.Object, name string) bool {
+	f, ok := layoutField(catalog, name)
+	return !ok || !f.Createable
 }
 
 // layoutField is o's field name, matched without regard to case.

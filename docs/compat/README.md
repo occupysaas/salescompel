@@ -382,7 +382,7 @@ G124-07. The [guide](../sign-in-providers.md) is for operators.
 ## User Interface API (Plan 99)
 
 [Plan 99](plan-99-ui-api-records.md) records the public pages it was built
-from, decisions D99-01 to D99-48, gaps G99-01 to G99-14 and the tests. No org
+from, decisions D99-01 to D99-48, gaps G99-01 to G99-15 and the tests. No org
 was authorized, so nothing in it is `observed`. The CI acceptance drives the
 API with JSforce (`ui-api/object-info`, `ui-api/write`) and validates a real
 answer of every UI API operation against the OpenAPI document

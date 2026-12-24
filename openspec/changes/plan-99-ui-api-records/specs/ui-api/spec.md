@@ -192,11 +192,13 @@ layouts in one body (D99-40).
 
 A hidden object, record, field, picklist field or record type SHALL give the
 status and body that an unknown one gives, on every resource and in every
-batch entry (D99-05). No error body of a read, an id check or a lookup SHALL
-repeat a name or an id from the request; a refusal by the write path keeps
-REST's message (D99-04). A well-formed id of another tenant SHALL answer as an
-unknown one, and a malformed id SHALL answer 400
-`ILLEGAL_QUERY_PARAMETER_VALUE` on every resource (D99-06, D99-07).
+batch entry, except a field named in a write body (D99-05, G99-15). No error
+body of a read, an id check or a lookup SHALL repeat a name or an id from the
+request; a refusal by the write path keeps REST's status and body, other than
+a 404, which SHALL answer the fixed body (D99-04, D99-47). For a field named
+in a write body, REST's message tells a hidden field from an unknown one.
+A well-formed id of another tenant SHALL answer as an unknown one, and a
+malformed id SHALL answer 400 `ILLEGAL_QUERY_PARAMETER_VALUE` on every resource (D99-06, D99-07).
 
 #### Scenario: hidden record
 

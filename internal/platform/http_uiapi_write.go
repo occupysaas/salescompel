@@ -85,7 +85,9 @@ func serveUIRecordDelete(s *Store, ctx context.Context, p Principal, w http.Resp
 		writeError(w, uiapi.NotFound())
 		return
 	}
-	if err = s.Delete(ctx, p, obj, ids[0]); err != nil {
+	// A delete takes no write options, but the saves its automation makes
+	// ignore the headers all the same (D99-27).
+	if err = s.Delete(uiWriteOptions(ctx, uiapi.WriteRequest{}), p, obj, ids[0]); err != nil {
 		writeUIWriteError(w, err)
 		return
 	}

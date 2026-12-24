@@ -3,6 +3,7 @@ package platform
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -119,6 +120,22 @@ func TestUIRecordRead(t *testing.T) {
 		code, body := uiRecord(f, f.account, "layoutTypes=Full&modes=View,Edit")
 		if name, _ := uiFields(t, body)["Name"].(map[string]any); code != 200 || name["value"] != "Read fixture" {
 			t.Fatal(code, body)
+		}
+		// Each mode reads the fields layout/{object} places in it: Create
+		// leaves out the fields no one can create (D99-15, D99-38).
+		sizes := map[string]int{}
+		for _, mode := range []string{"Edit", "Create"} {
+			_, l := uiLayout(f, "Account?mode="+mode)
+			want := slices.Sorted(maps.Keys(uiLayoutFields(t, l)))
+			code, body := uiRecord(f, f.account, "layoutTypes=Full&modes="+mode)
+			got := slices.Sorted(maps.Keys(uiFields(t, body)))
+			if code != 200 || !slices.Equal(got, want) {
+				t.Fatal(mode, code, got, want)
+			}
+			sizes[mode] = len(got)
+		}
+		if sizes["Create"] >= sizes["Edit"] {
+			t.Fatal("the Account layout has no field Create leaves out", sizes)
 		}
 	})
 	t.Run("etag", func(t *testing.T) {
@@ -318,6 +335,15 @@ func TestUITenantIsolation(t *testing.T) {
 		}
 		code, body := uiRecord(f, g.account, "fields=Account.Name")
 		wantUIBody(t, "another tenant's id", code, body, 404, uiNotFound)
+		// In a batch, the other tenant's id is the fixed 404 entry beside
+		// f's own record.
+		results, hasErrors := uiBatchResults(t, f, []string{f.account, g.account}, "fields=Account.Name")
+		if status, _ := uiEntry(t, results, 0); status != 200 || len(results) != 2 || !hasErrors {
+			t.Fatal(results, hasErrors)
+		}
+		if !reflect.DeepEqual(results[1], map[string]any{"statusCode": float64(404), "result": uiNotFound}) {
+			t.Fatal("another tenant's id in a batch", results[1])
+		}
 	})
 	t.Run("picklists", uiTenantPicklists)
 	t.Run("layouts", uiTenantLayouts)

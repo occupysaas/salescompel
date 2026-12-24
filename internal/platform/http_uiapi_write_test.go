@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"reflect"
 	"testing"
+
+	"salescompel/internal/duplicates"
 )
 
 // uiBadHeader is the fixed body of a write header the candidate refuses
@@ -180,6 +182,27 @@ func TestUIWritesUseWritePath(t *testing.T) {
 			t.Fatal("stored", n)
 		}
 	})
+	t.Run("flow view", func(t *testing.T) {
+		// Create finds the object by describe, where a flow view is listed,
+		// so its write is refused as on REST; update and delete find no
+		// object for an id of one, which has no key prefix (D99-47).
+		def, versions := deployFlowVersions(t, f.readFixture, "UI_Flow_View", "One")
+		before := flowViewCounts(f.readFixture)
+		restCode, restBody := f.do("POST", "sobjects/FlowVersionView", `{"Label":"UI view"}`, false)
+		code, body := f.call("POST", "ui-api/records", `{"apiName":"FlowVersionView","fields":{"Label":"UI view"}}`, nil)
+		if restCode != 403 || code != restCode || !reflect.DeepEqual(body, restBody) {
+			t.Fatal(code, body, restCode, restBody)
+		}
+		for _, id := range []string{def, versions[0]} {
+			code, body = f.call("PATCH", "ui-api/records/"+id, `{"fields":{"Label":"UI view"}}`, nil)
+			wantUIBody(t, "PATCH "+id, code, body, 404, uiNotFound)
+			code, body = f.call("DELETE", "ui-api/records/"+id, "", nil)
+			wantUIBody(t, "DELETE "+id, code, body, 404, uiNotFound)
+		}
+		if after := flowViewCounts(f.readFixture); after != before {
+			t.Fatal("flow rows changed", before, after)
+		}
+	})
 	t.Run("sharing", func(t *testing.T) {
 		// A record the caller reads but may not edit is refused as on REST.
 		setOWD(t, f, "Account", "Read")
@@ -236,6 +259,36 @@ func TestUIHiddenLooksMissingWrites(t *testing.T) {
 		}
 		if n := uiTotal(t, f.readFixture, "SELECT Id FROM Contact WHERE Id = '"+contact+"'"); n != 1 {
 			t.Fatal("hidden object's record deleted", n)
+		}
+	})
+	t.Run("hidden field", func(t *testing.T) {
+		// Compat_Text__c is hidden from Standard User. The write path's
+		// refusal keeps REST's status and body (D99-04), which differ for a
+		// hidden and an unknown field (G99-15).
+		mine := uiCreated(t, other, "", `{"apiName":"Account","fields":{"Name":"UI hidden field"}}`)
+		messages := map[string]string{
+			"Compat_Text__c": "No such column 'Compat_Text__c' on sobject of type Account",
+			"NoSuch__c":      "Field is unavailable",
+		}
+		for field, message := range messages {
+			fields := `"Name":"UI hidden field 2","` + field + `":"x"`
+			restCode, restBody := other.do("POST", "sobjects/Account", `{`+fields+`}`, false)
+			code, body := other.call("POST", "ui-api/records", `{"apiName":"Account","fields":{`+fields+`}}`, nil)
+			if restCode != 400 || code != restCode || !reflect.DeepEqual(body, restBody) {
+				t.Fatal("POST", field, code, body, restCode, restBody)
+			}
+			want := []any{map[string]any{"errorCode": "INVALID_FIELD", "fields": []any{field}, "message": message}}
+			if !reflect.DeepEqual(body, want) {
+				t.Fatal("POST", field, body)
+			}
+			restCode, restBody = other.do("PATCH", "sobjects/Account/"+mine, `{`+fields+`}`, false)
+			code, body = other.call("PATCH", "ui-api/records/"+mine, `{"fields":{`+fields+`}}`, nil)
+			if restCode != 400 || code != restCode || !reflect.DeepEqual(body, restBody) {
+				t.Fatal("PATCH", field, code, body, restCode, restBody)
+			}
+		}
+		if n := uiTotal(t, f.readFixture, "SELECT Id FROM Account WHERE Name = 'UI hidden field 2'"); n != 0 {
+			t.Fatal("stored", n)
 		}
 	})
 	t.Run("malformed id", func(t *testing.T) {
@@ -298,6 +351,30 @@ func TestUIWriteOptions(t *testing.T) {
 		f.wantLeadOwner("update, header alone", "UI patch header", f.user)
 		patch("UI patch rule", "?useDefaultRule=true", nil)
 		f.wantLeadOwner("update with useDefaultRule", "UI patch rule", f.ua.user)
+		// Deletes: a before-delete flow that creates a Web Lead runs the
+		// rule as the request chose (D76-19); a UI API delete chooses none,
+		// with or without the header.
+		installDeleteFlow(t, f.readFixture, "UIDeleteLead", "Opportunity", "", "<recordCreates><name>Step</name><object>Lead</object>"+
+			"<inputAssignments><field>LastName</field><value><stringValue>Assign</stringValue></value></inputAssignments>"+
+			"<inputAssignments><field>Company</field><value><elementReference>$Record.Name</elementReference></value></inputAssignments>"+
+			"<inputAssignments><field>LeadSource</field><value><stringValue>Web</stringValue></value></inputAssignments></recordCreates>")
+		del := func(company string, headers map[string]string) {
+			t.Helper()
+			id := f.created("Opportunity", f.oppBody(company))
+			if code, body := f.call("DELETE", "ui-api/records/"+id, "", headers); code != 204 {
+				t.Fatal(company, code, body)
+			}
+		}
+		// Control: a REST delete runs the active rule on the flow's Lead.
+		rest := f.created("Opportunity", f.oppBody("REST delete"))
+		if code, body := f.do("DELETE", "sobjects/Opportunity/"+rest, "", false); code != 204 {
+			t.Fatal(code, body)
+		}
+		f.wantLeadOwner("REST delete", "REST delete", f.ua.user)
+		del("UI delete none", nil)
+		f.wantLeadOwner("delete without header", "UI delete none", f.user)
+		del("UI delete header", map[string]string{"Sforce-Auto-Assign": "true"})
+		f.wantLeadOwner("delete, header alone", "UI delete header", f.user)
 	})
 	t.Run("duplicates", func(t *testing.T) {
 		f := newReadFixture(t) // the fixture account has Compat_Text__c "secret"
@@ -335,6 +412,29 @@ func TestUIWriteOptions(t *testing.T) {
 		}
 		if n := uiTotal(t, f, "SELECT Id FROM Account WHERE Name = 'UI dup patch' AND Compat_Text__c = 'secret'"); n != 1 {
 			t.Fatal("not updated", n)
+		}
+		// Deletes: a before-delete flow that creates a duplicate saves it
+		// with the header on REST, never on a UI API delete.
+		installDeleteFlow(t, f, "UIDeleteDup", "Opportunity", "", "<recordCreates><name>Step</name><object>Account</object>"+
+			"<inputAssignments><field>Name</field><value><elementReference>$Record.Name</elementReference></value></inputAssignments>"+
+			"<inputAssignments><field>Compat_Text__c</field><value><stringValue>secret</stringValue></value></inputAssignments></recordCreates>")
+		for _, c := range []struct {
+			name, path string
+			headers    map[string]string
+			saved      bool
+		}{
+			{"REST dup delete", "sobjects/Opportunity/", nil, false},
+			{"REST dup delete header", "sobjects/Opportunity/", allowSave, true},
+			{"UI dup delete header", "ui-api/records/", allowSave, false},
+		} {
+			opp := f.created("Opportunity", f.oppBody(c.name))
+			code, body := f.call("DELETE", c.path+opp, "", c.headers)
+			if (code == 204) != c.saved || stored(c.name) != map[bool]int{false: 0, true: 1}[c.saved] || f.stored("Opportunity", opp) == c.saved {
+				t.Fatal(c.name, code, body, stored(c.name))
+			}
+			if list, _ := body.([]any); !c.saved && (len(list) == 0 || list[0].(map[string]any)["errorCode"] != duplicates.Code) {
+				t.Fatal(c.name, body)
+			}
 		}
 	})
 }

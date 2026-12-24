@@ -81,4 +81,17 @@ func TestParseIDs(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("list on a single-id resource", func(t *testing.T) {
+		t.Parallel()
+		// A comma in the one id of a record path is a malformed id, not too
+		// many values.
+		for _, raw := range []string{id1 + "," + id2, id1 + ",", ","} {
+			got, err := ParseIDs(raw, 1)
+			if got != nil {
+				t.Errorf("ParseIDs(%q, 1) returned ids %q", raw, got)
+			}
+			wantAPIError(t, err, http.StatusBadRequest, codeIllegal, msgBadID)
+		}
+	})
 }

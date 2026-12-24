@@ -33,19 +33,24 @@ type Entry struct {
 // stampLayouts are the forms a SystemModstamp string may take.
 var stampLayouts = []string{"2006-01-02T15:04:05.000+0000", time.RFC3339Nano}
 
-// BuildRecord shapes one result row of RecordQuery into a Record (D99-17 to
-// D99-20). row is a record as the query engine returns it: root values under
-// their field names, parent records as nested maps under their relationship
-// names, nil for a missing parent. Values pass through unchanged.
-//
-// Like RecordQuery, it checks each path again (recheck) and leaves out a
-// path of another object, one past the hop limit or one the walk refuses, so a field the caller cannot
-// see never appears, not even as null. For an object d does not describe it
-// returns nil.
-func BuildRecord(object string, row map[string]any, paths []Path, d Describer, rt *RecordTypeRef) Record {
+// RecordShape is what every Record of one object read with one set of paths
+// shares: the caller's describe of the object and the paths that pass the
+// check again. Build it once per object and query, not per row.
+type RecordShape struct {
+	root records.Object
+	hops [][]string
+	d    Describer
+}
+
+// NewRecordShape checks each path again (recheck), like RecordQuery, and
+// keeps the hops of those that pass: a path of another object, one past the
+// hop limit or one the walk refuses is left out, so a field the caller
+// cannot see never appears in a Record, not even as null. ok is false for
+// an object d does not describe.
+func NewRecordShape(object string, paths []Path, d Describer) (RecordShape, bool) {
 	root, ok := d(object)
 	if !ok {
-		return nil
+		return RecordShape{}, false
 	}
 	hops := make([][]string, 0, len(paths))
 	for _, p := range paths {
@@ -53,6 +58,26 @@ func BuildRecord(object string, row map[string]any, paths []Path, d Describer, r
 			hops = append(hops, h)
 		}
 	}
+	return RecordShape{root: root, hops: hops, d: d}, true
+}
+
+// BuildRecord shapes one result row of RecordQuery into a Record (D99-17 to
+// D99-20) with NewRecordShape. For an object d does not describe it returns
+// nil.
+func BuildRecord(object string, row map[string]any, paths []Path, d Describer, rt *RecordTypeRef) Record {
+	shape, ok := NewRecordShape(object, paths, d)
+	if !ok {
+		return nil
+	}
+	return shape.Build(row, rt)
+}
+
+// Build shapes row into a Record. row is a record as the query engine
+// returns it: root values under their field names, parent records as nested
+// maps under their relationship names, nil for a missing parent. Values pass
+// through unchanged.
+func (s RecordShape) Build(row map[string]any, rt *RecordTypeRef) Record {
+	root, hops, d := s.root, s.hops, s.d
 	stamp := lookup(row, "SystemModstamp")
 	rec := Record{
 		"apiName":            root.Name,

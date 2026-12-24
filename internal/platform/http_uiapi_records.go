@@ -181,9 +181,15 @@ func (s *Store) uiLayoutNames(ctx context.Context, p Principal, objects []string
 		if err != nil {
 			return nil, problem(500, "INTERNAL_ERROR", "Request failed")
 		}
-		if dl := layout.ForCaller(l, *p.Catalog, d); len(dl.Layouts) > 0 {
-			optional = append(optional, uiapi.LayoutPaths(dl.Layouts[0], obj, modes)...)
+		dl := layout.ForCaller(l, *p.Catalog, d)
+		if len(dl.Layouts) == 0 {
+			continue
 		}
+		catalog, err := p.Catalog.Object(obj)
+		if err != nil {
+			return nil, problem(500, "INTERNAL_ERROR", "Request failed")
+		}
+		optional = append(optional, uiapi.LayoutPaths(dl.Layouts[0], obj, modes, catalog)...)
 	}
 	return optional, nil
 }
@@ -211,6 +217,10 @@ func (s *Store) uiReadObject(ctx context.Context, p Principal, obj string, ids [
 		return nil, refused, err
 	}
 	found = make(map[string]uiapi.Record, len(res.Records))
+	shape, ok := uiapi.NewRecordShape(obj, paths, d)
+	if !ok {
+		return found, nil, nil
+	}
 	for _, row := range res.Records {
 		id, _ := row["Id"].(string)
 		if id == "" {
@@ -220,9 +230,7 @@ func (s *Store) uiReadObject(ctx context.Context, p Principal, obj string, ids [
 		if typed {
 			rt = uiRecordType(row, infos)
 		}
-		if rec := uiapi.BuildRecord(obj, row, paths, d, rt); rec != nil {
-			found[strings.ToLower(id)] = rec
-		}
+		found[strings.ToLower(id)] = shape.Build(row, rt)
 	}
 	return found, nil, nil
 }

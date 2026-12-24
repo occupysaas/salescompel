@@ -178,6 +178,19 @@ func TestRecordLayout(t *testing.T) {
 			t.Fatalf("Locked__c %#v", locked)
 		}
 	})
+	t.Run("create counts emptied sections", func(t *testing.T) {
+		t.Parallel()
+		// Section ids are counted before Create leaves out the sections it
+		// empties, so the kept section keeps its place (D99-42).
+		emptiedFirst := layout.DescribeLayout{ID: l.ID, EditLayoutSections: []layout.LayoutSection{
+			{Heading: "Computed", LayoutRows: layoutTestRows(layoutTestItem("Score__c", false, false, false))},
+			{Heading: "Main", LayoutRows: layoutTestRows(layoutTestItem("Name", true, true, true))},
+		}}
+		sections := layoutTestSections(t, RecordLayout(emptiedFirst, "Create", rt, d, catalog))
+		if len(sections) != 1 || sections[0]["id"] != "00h000000000000AAA-E2" || sections[0]["heading"] != "Main" {
+			t.Fatalf("sections %#v", sections)
+		}
+	})
 	t.Run("no edit sections", func(t *testing.T) {
 		t.Parallel()
 		// Seeded layouts store no edit section: Edit and Create show the
