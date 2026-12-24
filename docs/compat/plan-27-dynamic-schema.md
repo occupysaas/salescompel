@@ -69,12 +69,14 @@ parents and pass in the JSforce gate.
 
 ## Operator setup and upgrade
 
-PostgreSQL 17 is the tested database. The database needs a linguistic default
-collation, for example ICU `en-US` or glibc `en_US.UTF-8`. Byte-order
-collations (`C`, `POSIX` and the builtin `C.UTF-8`) are not supported:
-migration 1 refuses them with a collation error before changing anything
-(issue #43). To create a suitable database on a cluster whose default is
-byte order:
+PostgreSQL 17 is the tested database. It must store UTF-8: migration 1 refuses
+another encoding before changing anything. A linguistic default collation, for
+example ICU `en-US` or glibc `en_US.UTF-8`, is recommended. Byte-order
+collations (`C`, `POSIX` and the builtin `C.UTF-8`) work since `0.2.0`
+(issue #43), but text that doesn't pin its collation, such as the report and
+dashboard lists, is then sorted by byte value. `initdb --locale=C` alone
+creates `SQL_ASCII` databases, so add `--encoding=UTF8`. To create a
+recommended database on such a cluster:
 
 ```sql
 CREATE DATABASE your_database TEMPLATE template0 ENCODING 'UTF8'

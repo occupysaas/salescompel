@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- **Databases that sort by byte value.** SalesCompel can now be installed on a
+  database with the `C`, `POSIX` or `C.UTF-8` collation, which it used to
+  refuse. A linguistic collation is still recommended
+  ([Deployment](https://github.com/occupysaas/salescompel/blob/main/docs/deployment.md#database)).
+  A database that doesn't store UTF-8 is refused with a clear message.
+  Reported by thebardan; TheShinySylveon worked out the fix.
+
 ## [0.1.1]
 
 - **Names in lists.** Lists showed the ID of a related record, such as an
