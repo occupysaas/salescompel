@@ -40,8 +40,8 @@ func (s *Store) Load(ctx context.Context, o LoadOptions) (load.Result, error) {
 		}
 		return r, writeDryRunReport(filepath.Join(o.Out, "dry-run"), r, o.Commit)
 	}
-	return l.Run(ctx, dry, func(ctx context.Context, zip []byte) error {
-		return s.deployMetadata(ctx, o.Tenant, l.ActingUsername(), zip)
+	return l.Run(ctx, dry, func(ctx context.Context, zip []byte) ([]load.LeftOut, error) {
+		return s.deployMetadata(ctx, o.Tenant, l.ActingUsername(), zip, o.AcceptBlockers)
 	})
 }
 
@@ -87,8 +87,9 @@ func (b loadBinder) Within(ctx context.Context, p policy.Principal, fn func(tx p
 // process until the job is final. A failed deploy is an error. user is the
 // resolved acting user, never "". The engine has no way to cancel a job, so
 // if ctx ends while the job is queued or running, the job is left for a
-// server worker (or the next load's engine) to finish.
-func (s *Store) deployMetadata(ctx context.Context, tenant, user string, zip []byte) error {
+// server worker (or the next load's engine) to finish. With partial set, it
+// applies what it can and returns the components the deploy refused.
+func (s *Store) deployMetadata(ctx context.Context, tenant, user string, zip []byte, partial bool) ([]load.LeftOut, error) {
 	ctx, cancel := context.WithTimeout(ctx, deployDeadline)
 	defer cancel()
 	// Row security applies to the operator, so each statement names the tenant.
@@ -102,17 +103,17 @@ func (s *Store) deployMetadata(ctx context.Context, tenant, user string, zip []b
 	}
 	var id string
 	err := scoped(func(tx pgx.Tx) (err error) {
-		id, err = metadeploy.StartDeploy(ctx, tx, tenant, user, zip, mdapi.DeployOptions{RollbackOnError: true})
+		id, err = metadeploy.StartDeploy(ctx, tx, tenant, user, zip, mdapi.DeployOptions{RollbackOnError: !partial})
 		return err
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	engine := &metadeploy.Engine{Pool: s.pool}
 	for {
 		ran, err := engine.RunOnceDeploy(ctx)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		var r mdapi.DeployResult
 		err = scoped(func(tx pgx.Tx) (err error) {
@@ -120,23 +121,49 @@ func (s *Store) deployMetadata(ctx context.Context, tenant, user string, zip []b
 			return err
 		})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if r.Done {
-			if !r.Success {
-				return fmt.Errorf("the metadata deploy failed: %s", strings.TrimSpace(r.ErrorMessage))
+			left := refused(r)
+			if r.Status != "Succeeded" && (r.Status != "SucceededPartial" || !partial) {
+				return nil, deployError(r, left)
 			}
-			return nil
+			return left, nil
 		}
 		if !ran {
 			// Another worker holds the job, or none is claimable yet.
 			select {
 			case <-ctx.Done():
-				return ctx.Err()
+				return nil, ctx.Err()
 			case <-time.After(100 * time.Millisecond):
 			}
 		}
 	}
+}
+
+// refused lists the components a deploy refused.
+func refused(r mdapi.DeployResult) []load.LeftOut {
+	var out []load.LeftOut
+	if r.Details != nil {
+		for _, m := range r.Details.ComponentFailures {
+			out = append(out, load.LeftOut{Type: m.ComponentType, Name: m.FullName, File: m.FileName, Problem: m.Problem})
+		}
+	}
+	return out
+}
+
+// deployError names the deploy's own message, or its first refused components.
+func deployError(r mdapi.DeployResult, left []load.LeftOut) error {
+	text := strings.TrimSpace(r.ErrorMessage)
+	const shown = 5
+	for i, c := range left {
+		if i == shown {
+			text += fmt.Sprintf("\n  and %d more", len(left)-shown)
+			break
+		}
+		text += fmt.Sprintf("\n  %s: %s", c.File, c.Problem)
+	}
+	return fmt.Errorf("the metadata deploy failed: %s", text)
 }
 
 // writeDryRunReport writes the dry run's report.json and report.md in dir,

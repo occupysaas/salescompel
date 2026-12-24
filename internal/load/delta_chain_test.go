@@ -139,7 +139,7 @@ func TestDeltaChainUnfinished(t *testing.T) {
 	l := tt.runLoader(delta, Options{})
 	l.in.Metadata = []byte("metadata")
 	stop := errors.New("stop at metadata")
-	res, err := l.Run(tt.ctx, readyDry, func(context.Context, []byte) error { return stop })
+	res, err := l.Run(tt.ctx, readyDry, func(context.Context, []byte) ([]LeftOut, error) { return nil, stop })
 	if !errors.Is(err, stop) || tt.text("SELECT options->>'manifestSha256' FROM sc_load.runs WHERE tenant_id=$1 AND id=$2 AND state='running'", res.Run.ID) != delta.ManifestSHA256 {
 		t.Fatalf("stopped run %s: %v", res.Run.ID, err)
 	}

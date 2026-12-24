@@ -118,6 +118,18 @@ func renderMarkdown(r Report) string {
 		p("None.\n")
 	}
 
+	if len(r.MetadataLeftOut) > 0 {
+		p("\n## Metadata left out\n\nThe deploy refused these components, so the load went on without them.\n\n| Type | Component | Reason |\n| --- | --- | --- |\n")
+		cell := strings.NewReplacer("|", "\\|", "\n", " ", "\r", " ")
+		for _, c := range r.MetadataLeftOut {
+			name := c.Name
+			if name == "" {
+				name = c.File
+			}
+			p("| %s | %s | %s |\n", cell.Replace(c.Type), cell.Replace(name), cell.Replace(c.Problem))
+		}
+	}
+
 	p("\n## Warnings\n\n")
 	n := renderWarnings(&b, r)
 	if n == 0 {

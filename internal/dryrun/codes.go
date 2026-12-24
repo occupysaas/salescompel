@@ -17,6 +17,7 @@ var Codes = map[string]string{
 	"input-empty":           "The input contains nothing to read.",
 	"object-split-mismatch": "Parts of one object have different headers.",
 	"metadata-invalid":      "The metadata failed validation.",
+	"metadata-refused":      "The metadata deploy refuses this component, so the load leaves it out.",
 	"metadata-missing":      "No metadata was given, so code, flows, formulas and validation rules cannot be detected.",
 
 	// Metadata.

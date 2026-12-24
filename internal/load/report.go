@@ -28,6 +28,7 @@ type Report struct {
 	FinishedAt       string         `json:"finishedAt"`
 	AcceptedBlockers map[string]int `json:"acceptedBlockers"`
 	DryRun           DryRunInfo     `json:"dryRun"`
+	MetadataLeftOut  []LeftOut      `json:"metadataLeftOut,omitempty"`
 	Phases           []PhaseState   `json:"phases"`
 	Objects          []ObjectCounts `json:"objects"`
 	Users            UserReport     `json:"users"`
@@ -242,11 +243,14 @@ func BuildReport(ctx context.Context, db DB, run *Run) (Report, error) {
 			CoveredUntil string `json:"coveredUntil"`
 			BaseRun      string `json:"baseRun"`
 			RetryOf      string `json:"retryOf"`
+
+			LeftOut []LeftOut `json:"metadataLeftOut"`
 		}
 		if err := json.Unmarshal(options, &opts); err != nil {
 			return err
 		}
 		r.DryRun = DryRunInfo{opts.Verdict, opts.Report}
+		r.MetadataLeftOut = opts.LeftOut
 		created, err := r.readSteps(ctx, tx, run)
 		if err != nil {
 			return err

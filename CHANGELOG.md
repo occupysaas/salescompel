@@ -4,6 +4,9 @@
 
 - **Loading metadata.** `import load` and `cutover rehearse` failed with a
   row-level security error for the documented operator login. They no longer do.
+- **Metadata the deploy refuses** no longer stops an import. The dry run
+  reports it as a blocker (`metadata-refused`), and with `--accept-blockers`
+  the load leaves it out and lists it. Only damaged files stay invalid input.
 
 ## [0.1.0-rc.1.2]
 
