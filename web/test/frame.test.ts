@@ -62,9 +62,9 @@ test('the tiles mark the area of the page, whose menu alone shows', async () => 
       await router.push(path);
       const app = createSSRApp(Navigation); app.use(createPinia()).use(router).use(i18n); return renderToString(app);
     };
-    const pressed = (html: string) => [...html.matchAll(/<button(?=[^>]*aria-expanded="true")[^>]*>[\s\S]*?<span>([^<]*)<\/span>/g)].map(m => m[1]);
+    const pressed = (html: string) => [...html.matchAll(/<button(?=[^>]*aria-controls="app-nav-menu")(?=[^>]*aria-expanded="true")[^>]*>[\s\S]*?<span>([^<]*)<\/span>/g)].map(m => m[1]);
     let html = await render('/o/Lead');
-    assert.equal((html.match(/<button/g) ?? []).length, 4);
+    assert.equal((html.match(/<button[^>]*aria-controls="app-nav-menu"/g) ?? []).length, 4);
     assert.deepEqual(pressed(html), ['Sales']);
     assert.match(html, /<a(?=[^>]*aria-current="page")(?=[^>]*href="\/o\/Lead")[^>]*>/);
     assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1);

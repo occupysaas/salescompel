@@ -19,7 +19,8 @@
     {"id": "15", "title": "Calendar page", "plans": null},
     {"id": "16", "title": "Marketing tools: segments, actionable lists, content, briefs and consent", "plans": null},
     {"id": "17", "title": "Invoices", "plans": null},
-    {"id": "18", "title": "Video calls", "plans": null}
+    {"id": "18", "title": "Video calls", "plans": null},
+    {"id": "19", "title": "Home pages with charts", "plans": null}
   ],
   "codes": {
     "person-accounts-disabled": "4",

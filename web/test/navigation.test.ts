@@ -13,18 +13,18 @@ test('every sidebar entry opens a page', () => {
     { sales: ['leads /o/Lead', 'contacts /o/Contact', 'accounts /o/Account', 'opportunities /o/Opportunity', 'quotes /o/Quote', 'campaigns /o/Campaign', 'products /o/Product2', 'priceBooks /o/Pricebook2', 'forecasts /forecasts', 'analytics /analytics'] },
     { service: ['contacts /o/Contact', 'accounts /o/Account'] },
     { marketing: ['campaigns /o/Campaign', 'contacts /o/Contact', 'leads /o/Lead', 'listEmails /list-emails', 'analytics /analytics'] },
-    { settings: [commerce, { automation: ['flows /setup/flows', 'workflowRules /setup/workflow-rules', 'assignmentRules /setup/assignment-rules'] }, 'setup /setup'] },
+    { settings: [commerce, { automation: ['flows /setup/flows', 'workflowRules /setup/workflow-rules', 'assignmentRules /setup/assignment-rules'] }, 'setup /setup', 'recycleBin /recycle-bin'] },
   ]);
 });
 test('Automation and Setup need access to Setup', () => {
-  assert.deepEqual(shape(area(liveNavigation(navigation, all, false), 'settings').children!), [commerce]);
+  assert.deepEqual(shape(area(liveNavigation(navigation, all, false), 'settings').children!), [commerce, 'recycleBin /recycle-bin']);
 });
 test('objects the user cannot query are left out', () => {
   const areas = liveNavigation(navigation, [object('Account'), object('Lead', false)], false);
   assert.deepEqual([...new Set(flatten(areas).filter(i => i.object).map(i => i.object))], ['Account']);
   assert.equal(flatten(areas).some(i => i.key === 'forecasts'), false);
   assert.deepEqual(areas.map(i => i.key), ['home', 'sales', 'service', 'marketing', 'settings']);
-  assert.deepEqual(area(areas, 'settings').children, []);
+  assert.deepEqual(shape(area(areas, 'settings').children!), ['recycleBin /recycle-bin']);
 });
 test('custom objects follow Sales, sorted by plural label', () => {
   const items = liveNavigation(navigation, [object('Zebra__c'), object('Alpha__c'), object('Hidden__c', false)], false);
@@ -37,7 +37,7 @@ test('one entry of an area is current on Home, list email, Forecasts and Setup p
   const areas = liveNavigation(navigation, all, true);
   for (const [path, where, key] of [['/', 'home', 'home'], ['/list-emails', 'marketing', 'listEmails'], ['/list-emails/1', 'marketing', 'listEmails'], ['/forecasts', 'sales', 'forecasts'],
     ['/setup', 'settings', 'setup'], ['/setup/territories', 'settings', 'setup'], ['/setup/flows', 'settings', 'flows'], ['/setup/flows/Mine', 'settings', 'flows'],
-    ['/setup/flow-failures', 'settings', 'setup'], ['/setup/workflow-rules', 'settings', 'workflowRules'], ['/setup/assignment-rules/1', 'settings', 'assignmentRules']] as const) {
+    ['/setup/flow-failures', 'settings', 'setup'], ['/recycle-bin', 'settings', 'recycleBin'], ['/setup/workflow-rules', 'settings', 'workflowRules'], ['/setup/assignment-rules/1', 'settings', 'assignmentRules']] as const) {
     assert.deepEqual(flatten([area(areas, where)]).filter(i => isCurrentNavigation(i, path)).map(i => i.key), [key], path);
     assert.equal(areaFor(areas, '', path), where, path);
   }
@@ -59,7 +59,7 @@ test('a page selects its area, and one in several menus keeps the area in use', 
 test('a page in no menu keeps the area, but not Home', () => {
   const areas = liveNavigation(navigation, all, true);
   assert.equal(areaFor(areas, 'marketing', '/search'), 'marketing');
-  assert.equal(areaFor(areas, 'home', '/recycle-bin'), '');
+  assert.equal(areaFor(areas, 'home', '/search'), '');
   assert.equal(areaFor(areas, 'unknown', '/search'), '');
 });
 

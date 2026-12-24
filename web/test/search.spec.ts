@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { test, signIn } from './helpers/app-session';
 import { createBrowserFixture } from './helpers/candidate-fixtures';
 import { isSearchResponse, isViewedRecordResponse } from './helpers/search-responses';
+import { chooseLanguage } from './helpers/header';
 
 test('search keyboard and recent journey', async ({ page, request, users }) => {
   const name = `p42search${process.env.CANDIDATE_RUN_ID}`;
@@ -11,7 +12,7 @@ test('search keyboard and recent journey', async ({ page, request, users }) => {
     ids.push(id);
   }
   await signIn(page, users.admin);
-  await page.locator('.p-preferences select').first().selectOption('en_US');
+  await chooseLanguage(page, 'en_US');
   const box = page.getByRole('combobox', { name: 'Search records', exact: true });
   const searchResponse = page.waitForResponse(response => isSearchResponse(response, name));
   await box.fill(name);
@@ -65,7 +66,7 @@ test('search limited to one type', async ({ page, request, users }) => {
   await createBrowserFixture(request, 'Account', { Name: `${name} account` });
   await createBrowserFixture(request, 'Contact', { LastName: `${name} contact` });
   await signIn(page, users.admin);
-  await page.locator('.p-preferences select').first().selectOption('en_US');
+  await chooseLanguage(page, 'en_US');
   const box = page.getByRole('combobox', { name: 'Search records', exact: true });
   const type = page.getByRole('combobox', { name: 'Search in', exact: true });
   const options = page.getByRole('listbox', { name: 'Search records', exact: true }).getByRole('option');

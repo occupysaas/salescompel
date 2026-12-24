@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test, signIn } from './helpers/app-session';
 import { createBrowserFixture } from './helpers/candidate-fixtures';
+import { chooseLanguage, signOut } from './helpers/header';
 
 test('list view sharing journey', async ({ page, request, users }) => {
   const name = `p42browser${process.env.CANDIDATE_RUN_ID}`;
@@ -10,7 +11,7 @@ test('list view sharing journey', async ({ page, request, users }) => {
     });
   }
   await signIn(page, users.admin, '#/o/Opportunity');
-  await page.locator('.p-preferences select').first().selectOption('en_US');
+  await chooseLanguage(page, 'en_US');
   await page.getByRole('button', { name: 'New view', exact: true }).click();
   const editor = page.getByRole('dialog', { name: 'New view', exact: true });
   await expect(editor).toBeVisible();
@@ -45,17 +46,20 @@ test('list view sharing journey', async ({ page, request, users }) => {
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText(`${name} Z`);
   await expect(rows.nth(1)).toContainText(`${name} A`);
-  await page.locator('.p-sidebar-bottom button').click();
+  // The owner shows by name, linked, never as an id.
+  await expect(rows.nth(0)).not.toContainText(users.restricted.id);
+  await expect(rows.nth(0).locator(`a[href$="/r/User/${users.restricted.id}"]`)).toBeVisible();
+  await signOut(page);
   await expect(page).toHaveURL(/#\/signed-out/);
   await signIn(page, users.restricted, '#/o/Opportunity');
-  await page.locator('.p-preferences select').first().selectOption('en_US');
+  await chooseLanguage(page, 'en_US');
   await expect(picker.getByRole('option', { name, exact: true })).toHaveCount(1);
   await picker.selectOption(viewId);
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText(`${name} Z`);
   await expect(rows.nth(1)).toContainText(`${name} A`);
   await expect(page.getByRole('button', { name: 'Edit view', exact: true })).toBeDisabled();
-  await page.locator('.p-sidebar-bottom button').click();
+  await signOut(page);
   await expect(page).toHaveURL(/#\/signed-out/);
   await signIn(page, users.admin, '#/o/Opportunity');
   await picker.selectOption(viewId);
@@ -69,7 +73,7 @@ test('list view sharing journey', async ({ page, request, users }) => {
 
 test('list view editor opens from its address over the list', async ({ page, users }) => {
   await signIn(page, users.admin, '#/o/Opportunity');
-  await page.locator('.p-preferences select').first().selectOption('en_US');
+  await chooseLanguage(page, 'en_US');
   await page.goto('#/o/Opportunity?viewEditor=new');
   await page.reload();
   const editor = page.getByRole('dialog', { name: 'New view', exact: true });
@@ -82,7 +86,7 @@ test('list view editor opens from its address over the list', async ({ page, use
 
 test('cancelling the list view editor returns focus to the toolbar button that opened it', async ({ page, users }) => {
   await signIn(page, users.admin, '#/o/Opportunity');
-  await page.locator('.p-preferences select').first().selectOption('en_US');
+  await chooseLanguage(page, 'en_US');
   const create = page.getByRole('button', { name: 'New view', exact: true });
   await create.click();
   const editor = page.getByRole('dialog', { name: 'New view', exact: true });

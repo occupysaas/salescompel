@@ -18,3 +18,13 @@ func TestVersionCommand(t *testing.T) {
 		t.Fatalf("output = %q, want %q", out.String(), want)
 	}
 }
+
+// Reports name the release they were made with, as `salescompel version` does.
+func TestReportsNameTheReleasedVersion(t *testing.T) {
+	version, commit := buildinfo.Version, buildinfo.Commit
+	t.Cleanup(func() { buildinfo.Version, buildinfo.Commit = version, commit })
+	buildinfo.Version, buildinfo.Commit = "1.2.3", "abc123"
+	if v, c := buildInfo(); v != "1.2.3" || c != "abc123" {
+		t.Fatalf("reports name version %q, commit %q", v, c)
+	}
+}
