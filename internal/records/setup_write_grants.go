@@ -211,7 +211,7 @@ func checkFieldGrant(a policy.FieldAccess, f metadata.Field, create bool) error 
 // assignment writes a PermissionSetAssignment. Assignments to a
 // profile-owned set are system-maintained: never created or deleted
 // directly (D33-21). They can't be updated (D33-31, from the describe flag).
-func (w setupWriter) assignment(op, id string, data map[string]any) (string, error) {
+func (w setupWriter) assignment(op, id, keep string, data map[string]any) (string, error) {
 	var owned bool
 	if op == "create" {
 		if err := Validate(w.p, "PermissionSetAssignment", data, true); err != nil {
@@ -234,7 +234,7 @@ func (w setupWriter) assignment(op, id string, data map[string]any) (string, err
 		if err = w.duplicate("SELECT id FROM sc_setup.permission_set_assignments WHERE tenant_id=$1 AND assignee_id=$2 AND permission_set_id=$3", assignee, set); err != nil {
 			return "", err
 		}
-		return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "PermissionSetAssignment", data, "", nil)
+		return insertRecord(w.ctx, w.db, w.p, maskSetupWrite, "PermissionSetAssignment", data, keep, nil)
 	}
 	err := w.db.QueryRow(w.ctx, `SELECT s.is_owned_by_profile FROM sc_setup.permission_set_assignments a
 		JOIN sc_setup.permission_sets s ON s.tenant_id=a.tenant_id AND s.id=a.permission_set_id

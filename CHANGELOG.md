@@ -7,6 +7,15 @@
 - **Metadata the deploy refuses** no longer stops an import. The dry run
   reports it as a blocker (`metadata-refused`), and with `--accept-blockers`
   the load leaves it out and lists it. Only damaged files stay invalid input.
+- **Permission set assignments and public group members load.** They used to
+  fail on every row. Permission sets, object permissions and field permissions
+  come from the metadata, so their rows no longer count as failures.
+- **Users whose profile has no match** get Minimum Access when imported. They
+  got the profile of the person running the import, usually an administrator.
+  If you imported with an earlier version, check the profiles of the users you
+  haven't activated yet.
+- **Reconcile** explains rows of objects SalesCompel doesn't have instead of
+  reporting each as an unexplained loss.
 - **Extracting with `--sf-org`** works with Salesforce CLI versions that hide
   the access token in `sf org display`.
 

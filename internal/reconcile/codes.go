@@ -23,6 +23,7 @@ const (
 	CodeRecordMissing            = "record-missing"
 	CodeRecordNotExported        = "record-not-exported"
 	CodeObjectNotExported        = "object-not-exported"
+	CodeObjectAbsent             = "object-absent"
 	CodeUserUnmapped             = "user-unmapped"
 	CodeFileDiffers              = "file-differs"
 	CodeDeltaDeleteInvalidTarget = "delta-delete-invalid-target"
@@ -48,6 +49,7 @@ func Explained(code string) bool {
 		CodeDeletedAfterExport,
 		CodeOtherInput,
 		CodeLoadGap,
+		CodeObjectAbsent,
 		CodeSourceDeleted:
 		return true
 	}

@@ -730,9 +730,9 @@ A forecast type in the input has no match. SalesCompel forecasts opportunity rev
 
 A source user's profile has no match in SalesCompel.
 
-**After a load:** The user gets the acting user's profile, which is often an administrator profile. This is a warning, counted once per source profile.
+**After a load:** The user gets the Minimum Access profile, which grants no access to records. This is a warning, counted once per source profile.
 
-**To remove it:** Create the profile first (deploy the metadata) so it matches, then load.
+**To remove it:** Create the profile first (deploy the metadata) so it matches, then load. Or give the user the right profile before you activate them.
 
 ## territory-unmapped
 
@@ -741,6 +741,46 @@ A territory in the input belongs to a territory model or a territory type that i
 **After a load:** The territory is not created, and the user and account assignments that name it fail as rows with an unknown reference. This is a warning, counted once per territory.
 
 **To remove it:** Export `Territory2Model` and `Territory2Type` with `Territory2`, or deploy the territory metadata before the load so the territories match by name.
+
+## permission-set-managed
+
+A permission set has a namespace (it belongs to Salesforce or a package) and is not in the loaded metadata.
+
+**After a load:** The set is not created, and its assignments are skipped. This is a warning.
+
+**To remove it:** Nothing, if users don't need it here. Otherwise create a permission set with the access they need and assign it.
+
+## permission-set-group
+
+The permission set stands for a permission set group. SalesCompel has no permission set groups.
+
+**After a load:** Its assignments are skipped, so the users miss what the group grants (exit 4).
+
+**To remove it:** Assign the group's permission sets to those users directly.
+
+## permission-set-unmatched
+
+A permission set, or the profile that owns it, is not in the loaded metadata.
+
+**After a load:** The set is not created, because its row holds only part of what it grants. Its assignments fail with `INVALID_CROSS_REFERENCE_KEY` in `errors/PermissionSetAssignment.csv`.
+
+**To remove it:** Export the permission set with the metadata and load again.
+
+## profile-permission-set
+
+The assignment is to a profile's own permission set, which every user of the profile has.
+
+**After a load:** The row is skipped, because SalesCompel makes the assignment with the user. Nothing is lost.
+
+**To remove it:** Nothing is needed.
+
+## group-type-unsupported
+
+The group is of a type SalesCompel does not have, such as a queue or a site's group. Public groups and role groups load.
+
+**After a load:** The group's members are skipped. This is a warning.
+
+**To remove it:** Create a public group with those members if a sharing rule needs it.
 
 ## owner-queue-mapped
 
@@ -754,7 +794,7 @@ A record's owner is a queue.
 
 A record's owner has no read access to the object.
 
-**After a load:** The owner is kept anyway, since a load keeps the source's owner, so the owner may not see their own record. This is a warning.
+**After a load:** The owner is kept anyway, since a load keeps the source's owner, so the owner may not see their own record. This is a warning. Users the load creates are inactive and can read nothing, so all their records show it; it goes away when you activate them.
 
 **To remove it:** Give the owner's profile or permission set read access to the object.
 

@@ -281,7 +281,7 @@ A CSV with the header `SourceUserId,Target`. Each row maps one source user
 
 Without a row, a user is matched by username, then by email when exactly one
 user has it, and otherwise created. A source profile with no matching
-SalesCompel profile gets the acting user's profile (`profile-mapped`); this is
+SalesCompel profile gets the Minimum Access profile (`profile-mapped`); this is
 often an administrator profile, so review it. Queues named as owners map to the
 acting user (`owner-queue-mapped`).
 

@@ -153,7 +153,7 @@ const codeNotLoaded = "not-loaded"
 // blockerSkips are skip reasons that lose a row's data, so a load with one
 // exits 4. source-deleted rows were deleted in the source, and not-loaded
 // rows are already counted in pass 1.
-var blockerSkips = map[string]bool{codeIDColumnMissing: true, codeUnresolved: true, codeConflictKept: true}
+var blockerSkips = map[string]bool{codeIDColumnMissing: true, codeUnresolved: true, codeConflictKept: true, codeSetGroup: true}
 
 func newReport() Report {
 	return Report{Format: "salescompel-load-report", Version: 1, AcceptedBlockers: map[string]int{},

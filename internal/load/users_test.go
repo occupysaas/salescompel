@@ -221,26 +221,43 @@ func TestQueueOwnerMapped(t *testing.T) {
 func TestProfileMappedByName(t *testing.T) {
 	tt := newTestTenant(t)
 	p1, p2 := sfID("00e000000000Pr1"), sfID("00e000000000Pr2")
+	// Metadata names some standard profiles by another name than their rows.
+	p3, p4 := sfID("00e000000000Pr3"), sfID("00e000000000Pr4")
+	contract := tt.newID("00e")
+	tt.inTx(func(tx pgx.Tx) {
+		set := tt.newID("0PS")
+		for _, q := range []string{"INSERT INTO sc_setup.profiles(id,tenant_id,name,permission_set_id) VALUES($3,$2,'ContractManager',$1)",
+			"INSERT INTO sc_setup.permission_sets(id,tenant_id,name,label,is_owned_by_profile,profile_id) VALUES($1,$2,'XCM','ContractManager',true,$3)"} {
+			if _, err := tx.Exec(tt.ctx, q, set, tt.tenant, contract); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
 	s1, s2 := sfID("005000000000Pf1"), sfID("005000000000Pf2")
 	in, _ := writeCSVs(t, map[string]string{
-		"Profile.csv": "Id,Name\n" + p1 + ",standard user\n" + p2 + ",Gone Profile\n",
+		"Profile.csv": "Id,Name\n" + p1 + ",standard user\n" + p2 + ",Gone Profile\n" + p3 + ",Contract Manager\n" + p4 + ",Minimum Access - Salesforce\n",
 		"User.csv": userHeader + userRow(s1, tt.tenant+".p1@example.invalid", "p1@example.invalid", p1) +
 			userRow(s2, tt.tenant+".p2@example.invalid", "p2@example.invalid", p2),
 	})
 	l := tt.loader(in, "h", Options{})
 	tt.mustLoadUsers(l)
 	standard := tt.text("SELECT id FROM sc_setup.profiles WHERE tenant_id=$1 AND name='Standard User'")
-	admin := tt.text("SELECT profile_id FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", tt.admin)
+	least := tt.text("SELECT id FROM sc_setup.profiles WHERE tenant_id=$1 AND name='Minimum Access'")
+	for source, want := range map[string]string{p3: contract, p4: least} {
+		if got, _ := tt.mapped(l, source); got != want {
+			t.Errorf("standard profile %s: %s, want %s", source, got, want)
+		}
+	}
 	if got, _ := tt.mapped(l, p1); got != standard {
 		t.Fatalf("profile by name: %s, want %s", got, standard)
 	}
-	if got, _ := tt.mapped(l, p2); got != admin {
-		t.Fatalf("unmatched profile: %s, want the acting user's %s", got, admin)
+	if got, _ := tt.mapped(l, p2); got != least {
+		t.Fatalf("unmatched profile: %s, want Minimum Access %s", got, least)
 	}
 	if got := tt.text("SELECT profile_id FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", s1); got != standard {
 		t.Fatalf("user profile %s", got)
 	}
-	if got := tt.text("SELECT profile_id FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", s2); got != admin {
+	if got := tt.text("SELECT profile_id FROM sc_setup.users WHERE tenant_id=$1 AND id=$2", s2); got != least {
 		t.Fatalf("fallback user profile %s", got)
 	}
 	if c := tt.userCounts(l); c.Codes["profile-mapped"] != 1 {
