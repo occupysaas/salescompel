@@ -1,6 +1,6 @@
 # Plan 99 — UI API object info and records: implementation plan
 
-> **For agentic workers:** implement task by task; steps use checkbox (`- [ ]`) syntax for tracking. Each task ends in one signed-off commit.
+> **For agentic workers:** implement task by task; steps use checkbox (`- [x]`) syntax for tracking. Each task ends in one signed-off commit.
 
 **Goal:** A client reads object info, picklist values, layouts and records through `/services/data/v65.0/ui-api/`, and creates, updates and deletes records there, under the same access rules and through the same write path as REST.
 
@@ -72,13 +72,13 @@ From reading the code on 2026-12-23 (`upstream/main` at `5bc7c600`):
 A reviewer tries each attack and names the test that stops it.
 
 1. **Reading a hidden field through a path.** `fields=Contact.Account.Owner.Email` with a hidden hop at the start, middle or end; a name-traversable hop (`Task.What.Name`) to a field outside its name object; six hops: `TestFieldPathChecks` (Task 3), `TestUIRecordHiddenPaths` (Task 5).
-2. **Telling hidden from missing.** Hidden and unknown object, id prefix, record, field, picklist field and record type answer alike, also inside batches and on writes: `TestUIHiddenLooksMissing` (Tasks 5 to 10, one subtest per resource).
+2. **Telling hidden from missing.** Hidden and unknown object, id prefix, record, field, picklist field and record type answer alike, also inside batches and on writes: `TestUIHiddenLooksMissing`, `TestUIHiddenLooksMissingBatch`, `TestUIHiddenLooksMissingRecordUI`, `TestUIHiddenLooksMissingWrites` (Tasks 5 to 11).
 3. **Injecting SOQL.** A field or object name with quotes, spaces, `)` or keywords never reaches query text: paths are checked against the describe before the tree is built, and the id is a literal. `TestRecordQueryTree` (Task 4) and `FuzzParseFieldList` (Task 3).
 4. **Another tenant's ids.** A well-formed id of another tenant answers 404 on every resource that takes one, and another tenant's record type id as an unknown one: `TestUITenantIsolation` (Tasks 5, 8, 9, 10, 11).
 5. **Object info that leaks.** A hidden field is absent from `fields`, `nameFields` and `referenceToInfos[].nameFields`; a hidden lookup target is absent from record-ui's `objectInfos`: `TestObjectInfoHidesFields` (Task 7), `TestRecordUIHiddenTarget` (Task 11).
 6. **Writes outside the write path.** Create, update and delete leave a history row and apply sharing and read-only refusals as REST does: `TestUIWritesUseWritePath` (Task 10).
 7. **Headers that change a write unseen.** A UI API write ignores `Sforce-Auto-Assign` and `Sforce-Duplicate-Rule-Header`; only `useDefaultRule` and `allowSaveOnDuplicate` count, both default false: `TestUIWriteOptions` (Task 10).
-8. **A false sense of safety.** `Idempotency-Key`, `If-Match`, `If-Modified-Since`, `If-Unmodified-Since` on a write, `childRelationships`, `pageSize` and `layoutTypes=Compact` answer 400 and write nothing: `TestUIRefusedOptions` (Tasks 5 and 10).
+8. **A false sense of safety.** `Idempotency-Key`, `If-Match`, `If-Modified-Since`, `If-Unmodified-Since` on a write, `childRelationships`, `pageSize` and `layoutTypes=Compact` answer 400 and write nothing: `TestUIRefusedOptions` (Task 5), `TestUIRefusedWriteOptions` (Task 10).
 9. **A write lost to the read-back.** With `handleOwnerChange=false` the 404 after an owner change keeps the record: `TestUIOwnerChange` (Task 10).
 10. **Resource use.** The fixed limits above, checked before any query: `TestLimits` (Task 3).
 11. **Engine text in an answer.** A path that passes `CheckPaths` but fails the binder answers the fixed body: `TestUIEngineErrorsMapped` (Task 5, with a seam that feeds a failing tree).
@@ -90,10 +90,10 @@ A reviewer tries each attack and names the test that stops it.
 **Files:**
 - Create: `docs/compat/plan-99-ui-api-records.md`, `openspec/changes/plan-99-ui-api-records/{proposal.md,tasks.md,specs/ui-api/spec.md}`
 
-- [ ] **Step 1:** Write the record in the shape of the Plan 80 record: sources (the table above, with read dates), what each resource takes and returns, then D99-01… for every decision of the design and of "Global Constraints" (limits, supported objects, error bodies without echoes, header handling of writes) with its mark (`documented` only for what the page itself says; the rest `assumed`), and G99-01… for every gap (Compact and the other layout types, `Clone`, form factors, batch writes, `Idempotency-Key`, record defaults, child relationships for Plan 100, `displayValue` formatting, per-record-type picklist values, dependent picklists, conditional writes, `triggerUserEmail`/`triggerOtherEmail`, `layoutUserStates`, `ui-api` in Composite).
-- [ ] **Step 2:** Check the release notes [REL] for changes after v65.0 to the served resources; note the result in the record.
-- [ ] **Step 3:** The OpenSpec change: proposal (why, what changes, impact), requirements with scenarios for each resource and for "hidden looks like missing", and `tasks.md` mirroring Tasks 2 to 14.
-- [ ] **Step 4:** Check that every `D99-` and `G99-` number used in the plan, the change and the record exists in the record. Commit `docs(plan-99): record, decisions and OpenSpec change`.
+- [x] **Step 1:** Write the record in the shape of the Plan 80 record: sources (the table above, with read dates), what each resource takes and returns, then D99-01… for every decision of the design and of "Global Constraints" (limits, supported objects, error bodies without echoes, header handling of writes) with its mark (`documented` only for what the page itself says; the rest `assumed`), and G99-01… for every gap (Compact and the other layout types, `Clone`, form factors, batch writes, `Idempotency-Key`, record defaults, child relationships for Plan 100, `displayValue` formatting, per-record-type picklist values, dependent picklists, conditional writes, `triggerUserEmail`/`triggerOtherEmail`, `layoutUserStates`, `ui-api` in Composite).
+- [x] **Step 2:** Check the release notes [REL] for changes after v65.0 to the served resources; note the result in the record.
+- [x] **Step 3:** The OpenSpec change: proposal (why, what changes, impact), requirements with scenarios for each resource and for "hidden looks like missing", and `tasks.md` mirroring Tasks 2 to 14.
+- [x] **Step 4:** Check that every `D99-` and `G99-` number used in the plan, the change and the record exists in the record. Commit `docs(plan-99): record, decisions and OpenSpec change`.
 
 ### Task 2: Make room in the router (move only)
 
@@ -101,8 +101,8 @@ A reviewer tries each attack and names the test that stops it.
 - Create: `internal/platform/http_sobjects.go`
 - Modify: `internal/platform/http.go`
 
-- [ ] **Step 1:** Move the `sobjects` branch of the handler (`http.go:391-484`, from `if parts[0] != "sobjects"` to the `serveRecord` call) into `func serveSObjects(s *Store, ctx context.Context, p Principal, catalog metadata.Snapshot, w http.ResponseWriter, r *http.Request, parts []string)` unchanged, and call it from `http.go`. No behaviour change.
-- [ ] **Step 2:** Check the move with `git diff --color-moved=zebra`. The checks, with the whole package: `go test -p 1 -count=1 -timeout 60m ./internal/platform` in the background (about 27 minutes). Commit `platform: move the sobjects routes to their own file`.
+- [x] **Step 1:** Move the `sobjects` branch of the handler (`http.go:391-484`, from `if parts[0] != "sobjects"` to the `serveRecord` call) into `func serveSObjects(s *Store, ctx context.Context, p Principal, catalog metadata.Snapshot, w http.ResponseWriter, r *http.Request, parts []string)` unchanged, and call it from `http.go`. No behaviour change.
+- [x] **Step 2:** Check the move with `git diff --color-moved=zebra`. The checks, with the whole package: `go test -p 1 -count=1 -timeout 60m ./internal/platform` in the background (about 27 minutes). Commit `platform: move the sobjects routes to their own file`.
 
 ### Task 3: Parameters, ids and field paths
 
@@ -123,10 +123,10 @@ func CheckPaths(objects []string, req, optional []string, d Describer) (paths ma
 // err: malformed input, or a req name whose object isn't in objects (400 for the whole request).
 ```
 
-- [ ] **Step 1: Failing tests.** `TestParseRecordParams`: none of `fields`, `optionalFields`, `layoutTypes` → `INVALID_INPUT`; `Compact` → `ILLEGAL_QUERY_PARAMETER_VALUE`; `modes` without `layoutTypes` ignored; an unknown mode, `childRelationships`, `pageSize` refused. `TestParseIDs`: 15 and 18 characters, wrong length, bad character, bad checksum suffix, order kept. `TestFieldPathChecks` (Describer over a test catalog): `Contact.Name`, `Contact.Account.Name`, `Contact.Account.Owner.Email`; a hidden or unknown field at the first, middle and last hop; `Task.What.Name` allowed and `Task.What.Industry` refused (name-traversable hop: only `metadata.NameObject(f)` fields, as `bind_resolve.go:63-82`); six hops refused; a name whose first segment isn't one of `objects` gives `err` in `fields` and is dropped in `optionalFields`; in a two-object batch, `Contact.LastName` applies only to Contacts, and a hidden `Contact` field fails only `Contact` in `failed`; equal bodies for hidden and unknown. `FuzzParseFieldList`. `TestLimits`: `MaxRecordIDs+1` ids, `MaxObjectNames+1` names, `MaxFieldEntries+1` entries refused.
-- [ ] **Step 2:** Run them (`go test -count=1 ./internal/uiapi/...`). Expected: FAIL, package missing.
-- [ ] **Step 3:** Implement. `CheckPaths` walks the describe hop by hop: a hop uses the field's `RelationshipName`; the next object is `metadata.NameObject(f)` where `metadata.NameTraversable(object, field)` holds, else `ReferenceTo[0]` through the `Describer`.
-- [ ] **Step 4:** `go test -race -count=1 ./internal/uiapi/...`. Expected: PASS. The checks; review. Commit `uiapi: parameters, ids and field paths`.
+- [x] **Step 1: Failing tests.** `TestParseRecordParams`: none of `fields`, `optionalFields`, `layoutTypes` → `INVALID_INPUT`; `Compact` → `ILLEGAL_QUERY_PARAMETER_VALUE`; `modes` without `layoutTypes` ignored; an unknown mode, `childRelationships`, `pageSize` refused. `TestParseIDs`: 15 and 18 characters, wrong length, bad character, bad checksum suffix, order kept. `TestFieldPathChecks` (Describer over a test catalog): `Contact.Name`, `Contact.Account.Name`, `Contact.Account.Owner.Email`; a hidden or unknown field at the first, middle and last hop; `Task.What.Name` allowed and `Task.What.Industry` refused (name-traversable hop: only `metadata.NameObject(f)` fields, as `bind_resolve.go:63-82`); six hops refused; a name whose first segment isn't one of `objects` gives `err` in `fields` and is dropped in `optionalFields`; in a two-object batch, `Contact.LastName` applies only to Contacts, and a hidden `Contact` field fails only `Contact` in `failed`; equal bodies for hidden and unknown. `FuzzParseFieldList`. `TestLimits`: `MaxRecordIDs+1` ids, `MaxObjectNames+1` names, `MaxFieldEntries+1` entries refused.
+- [x] **Step 2:** Run them (`go test -count=1 ./internal/uiapi/...`). Expected: FAIL, package missing.
+- [x] **Step 3:** Implement. `CheckPaths` walks the describe hop by hop: a hop uses the field's `RelationshipName`; the next object is `metadata.NameObject(f)` where `metadata.NameTraversable(object, field)` holds, else `ReferenceTo[0]` through the `Describer`.
+- [x] **Step 4:** `go test -race -count=1 ./internal/uiapi/...`. Expected: PASS. The checks; review. Commit `uiapi: parameters, ids and field paths`.
 
 ### Task 4: Query tree, record shape, data types, layout fields
 
@@ -145,10 +145,10 @@ func DataType(describeType string) string
 func LayoutPaths(l layout.DescribeLayout, object string, modes []string) []string // View: detail sections; Edit, Create: edit sections
 ```
 
-- [ ] **Step 1: Failing tests.** `TestRecordQueryTree`: the tree for a path set, bound with `soql.Bind` against a test catalog, selects exactly those columns and `Id`, plus `RecordTypeId` where the object has it and `SystemModstamp`, `LastModifiedById`, `LastModifiedDate` where it has them (one test object without audit columns); the ids are literals; a name with a quote never appears in the canonical text. `TestBuildRecord`: the key set of the reference's Record; a nested Record under the relationship name; `displayValue` for picklist and multi-select (labels joined with `;`), `null` otherwise; `childRelationships` `{}`; `recordTypeId` and `recordTypeInfo` for an object with record types and `null` for one without; `weakEtag` from `SystemModstamp` in milliseconds and absent stamps handled; `eTag` stable for equal input. `TestDataType`: every exported `fieldtype` kind's `DescribeType()` and every `Field.Type` in the seeded catalog (`metadata` seed) has a name; the table equals the one the record lists. `TestLayoutPaths`: View, Edit, both together (no duplicates), a layout without edit sections.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement. `RecordQuery` builds `soql.Query{Select, From, Where: Id IN (…), ForView}`; a field missing from the describe is never selected.
-- [ ] **Step 4:** `go test -race -count=1 ./internal/uiapi/...`. Expected: PASS. The checks; review. Commit `uiapi: query tree, record shape and data types`.
+- [x] **Step 1: Failing tests.** `TestRecordQueryTree`: the tree for a path set, bound with `soql.Bind` against a test catalog, selects exactly those columns and `Id`, plus `RecordTypeId` where the object has it and `SystemModstamp`, `LastModifiedById`, `LastModifiedDate` where it has them (one test object without audit columns); the ids are literals; a name with a quote never appears in the canonical text. `TestBuildRecord`: the key set of the reference's Record; a nested Record under the relationship name; `displayValue` for picklist and multi-select (labels joined with `;`), `null` otherwise; `childRelationships` `{}`; `recordTypeId` and `recordTypeInfo` for an object with record types and `null` for one without; `weakEtag` from `SystemModstamp` in milliseconds and absent stamps handled; `eTag` stable for equal input. `TestDataType`: every exported `fieldtype` kind's `DescribeType()` and every `Field.Type` in the seeded catalog (`metadata` seed) has a name; the table equals the one the record lists. `TestLayoutPaths`: View, Edit, both together (no duplicates), a layout without edit sections.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement. `RecordQuery` builds `soql.Query{Select, From, Where: Id IN (…), ForView}`; a field missing from the describe is never selected.
+- [x] **Step 4:** `go test -race -count=1 ./internal/uiapi/...`. Expected: PASS. The checks; review. Commit `uiapi: query tree, record shape and data types`.
 
 ### Task 5: Read one record
 
@@ -158,20 +158,20 @@ func LayoutPaths(l layout.DescribeLayout, object string, modes []string) []strin
 
 **Interfaces — Produces:** `serveUIAPI(s, ctx, p, w, r, parts)`; `func (s *Store) uiRecordsTx(ctx context.Context, p Principal, ids []string, params uiapi.RecordParams) ([]uiapi.Entry, error)`, called on the transaction-bound store inside an `s.within` (Tasks 6, 10, 11); `func writeUITagged(w, r, v any, modified *time.Time)`: hash tag, 304 on `If-None-Match`, `Last-Modified` only when `modified` is set.
 
-- [ ] **Step 1: Failing tests** (one tenant, subtests): `GET records/{id}` with `fields`, with `optionalFields`, with `layoutTypes=Full&modes=View,Edit`; the shape against the reference's keys; `ETag` header, `Last-Modified` from `LastModifiedDate`, 304 on `If-None-Match`; `updateMru=true` adds a recent view (read with `recent`), without it none. `TestUIHiddenLooksMissing` (records): an unknown prefix, a hidden object's prefix, a hidden record and an unknown id give one identical 404 body; a hidden and an unknown field in `fields` give one identical 400 body. `TestUIRecordHiddenPaths`: an `optionalFields` path through a hidden hop is absent; the same path in `fields` is 400. `TestUIRefusedOptions` (reads): `childRelationships`, `pageSize`, `layoutTypes=Compact` → 400. `TestUIEngineErrorsMapped`. `TestUITenantIsolation`: another tenant's id → 404. Malformed id → 400; a flow view's record → 404 as REST. A Composite subrequest to `ui-api/records/{id}` still answers 404.
-- [ ] **Step 2:** Run them. Expected: FAIL, 404 for `ui-api`.
-- [ ] **Step 3:** Implement. `serveUIAPI` routes by `parts[1]` and refuses every other `ui-api` path with REST's 404. The object comes from `p.Catalog.ObjectByPrefix(id[:3])`; no object, or one the caller can't read, answers the not-found body. One `s.within`: `refuseRetrieve`, `uiapi.CheckPaths` with `records.Describe` as `Describer`, the layout fields from `layout.Resolve`, `layout.ForCaller` and `uiapi.LayoutPaths` (check `Layouts` isn't empty), `uiapi.RecordQuery`, `s.recordTx(p).QueryAST` (so `ForView` records the view), `uiapi.BuildRecord`. Every engine error becomes the fixed `INVALID_FIELD` or 500 body.
-- [ ] **Step 4:** The resource in `api/candidate-openapi.yaml` (Record, the error array) with `x-source`, the inventory and operations entries. Tests pass, also `go test ./api` and the Node OpenAPI tests. The checks; review. Commit `platform: read a record through the UI API`.
+- [x] **Step 1: Failing tests** (one tenant, subtests): `GET records/{id}` with `fields`, with `optionalFields`, with `layoutTypes=Full&modes=View,Edit`; the shape against the reference's keys; `ETag` header, `Last-Modified` from `LastModifiedDate`, 304 on `If-None-Match`; `updateMru=true` adds a recent view (read with `recent`), without it none. `TestUIHiddenLooksMissing` (records): an unknown prefix, a hidden object's prefix, a hidden record and an unknown id give one identical 404 body; a hidden and an unknown field in `fields` give one identical 400 body. `TestUIRecordHiddenPaths`: an `optionalFields` path through a hidden hop is absent; the same path in `fields` is 400. `TestUIRefusedOptions` (reads): `childRelationships`, `pageSize`, `layoutTypes=Compact` → 400. `TestUIEngineErrorsMapped`. `TestUITenantIsolation`: another tenant's id → 404. Malformed id → 400; a flow view's record → 404 as REST. A Composite subrequest to `ui-api/records/{id}` still answers 404.
+- [x] **Step 2:** Run them. Expected: FAIL, 404 for `ui-api`.
+- [x] **Step 3:** Implement. `serveUIAPI` routes by `parts[1]` and refuses every other `ui-api` path with REST's 404. The object comes from `p.Catalog.ObjectByPrefix(id[:3])`; no object, or one the caller can't read, answers the not-found body. One `s.within`: `refuseRetrieve`, `uiapi.CheckPaths` with `records.Describe` as `Describer`, the layout fields from `layout.Resolve`, `layout.ForCaller` and `uiapi.LayoutPaths` (check `Layouts` isn't empty), `uiapi.RecordQuery`, `s.recordTx(p).QueryAST` (so `ForView` records the view), `uiapi.BuildRecord`. Every engine error becomes the fixed `INVALID_FIELD` or 500 body.
+- [x] **Step 4:** The resource in `api/candidate-openapi.yaml` (Record, the error array) with `x-source`, the inventory and operations entries. Tests pass, also `go test ./api` and the Node OpenAPI tests. The checks; review. Commit `platform: read a record through the UI API`.
 
 ### Task 6: Read records in a batch
 
 **Files:**
 - Modify: `internal/platform/http_uiapi.go`, `http_uiapi_records.go`, `http_uiapi_records_test.go`, `api/candidate-openapi.yaml`, the plan-99 inventory and operations files
 
-- [ ] **Step 1: Failing tests:** `GET records/batch/{ids}` with records of two objects: order kept, one entry per id, `hasErrors`; `fields=Account.Name,Contact.LastName` applies each to its object; a hidden `Contact.Field` entry in `fields` → that object's entries fail alike for hidden and unknown; a hidden record's entry equals an unknown id's; `MaxRecordIDs+1` ids → 400 before any query; one malformed id → 400.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement on `uiRecordsTx`: one query per object.
-- [ ] **Step 4:** OpenAPI entry. Tests pass. The checks; review. Commit `platform: read records in a batch through the UI API`.
+- [x] **Step 1: Failing tests:** `GET records/batch/{ids}` with records of two objects: order kept, one entry per id, `hasErrors`; `fields=Account.Name,Contact.LastName` applies each to its object; a hidden `Contact.Field` entry in `fields` → that object's entries fail alike for hidden and unknown; a hidden record's entry equals an unknown id's; `MaxRecordIDs+1` ids → 400 before any query; one malformed id → 400.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement on `uiRecordsTx`: one query per object.
+- [x] **Step 4:** OpenAPI entry. Tests pass. The checks; review. Commit `platform: read records in a batch through the UI API`.
 
 ### Task 7: Object info
 
@@ -181,10 +181,10 @@ func LayoutPaths(l layout.DescribeLayout, object string, modes []string) []strin
 
 **Interfaces — Produces:** `func ObjectInfo(d records.Object, rts []metadata.RecordTypeInfo, describe Describer) map[string]any`; `func Directory(objects []records.Object) map[string]any`; `func (s *Store) objectInfoTx(ctx, p, object string) (map[string]any, error)` on the transaction-bound store (Task 11).
 
-- [ ] **Step 1: Failing tests.** Pure: every key of the reference's ObjectInfo and Field; `dependentFields` `{}`; `recordTypeInfos` keyed by id with the master `012000000000000AAA`; `createable`/`updateable` follow the caller's describe; `TestObjectInfoHidesFields`: a hidden field is absent from `fields`, `nameFields` and `referenceToInfos[].nameFields` (the target's describe). Database, one tenant: `GET object-info` lists only readable objects; `GET object-info/{object}`; a flow view has object info; `TestUIHiddenLooksMissing` (objects): `object-info/{hidden}` and `{unknown}` equal, and their batch entries equal; `GET object-info/batch/{a,b}` in order; `MaxObjectNames+1` → 400; ETag and 304.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement from `records.Describe` and `records.RecordTypeInfos` inside `s.within`; `writeUITagged` without `Last-Modified` (the answer depends on the caller, so the body hash is the tag).
-- [ ] **Step 4:** OpenAPI entries for the three resources. Tests pass. The checks; review. Commit `platform: object info through the UI API`.
+- [x] **Step 1: Failing tests.** Pure: every key of the reference's ObjectInfo and Field; `dependentFields` `{}`; `recordTypeInfos` keyed by id with the master `012000000000000AAA`; `createable`/`updateable` follow the caller's describe; `TestObjectInfoHidesFields`: a hidden field is absent from `fields`, `nameFields` and `referenceToInfos[].nameFields` (the target's describe). Database, one tenant: `GET object-info` lists only readable objects; `GET object-info/{object}`; a flow view has object info; `TestUIHiddenLooksMissing` (objects): `object-info/{hidden}` and `{unknown}` equal, and their batch entries equal; `GET object-info/batch/{a,b}` in order; `MaxObjectNames+1` → 400; ETag and 304.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement from `records.Describe` and `records.RecordTypeInfos` inside `s.within`; `writeUITagged` without `Last-Modified` (the answer depends on the caller, so the body hash is the tag).
+- [x] **Step 4:** OpenAPI entries for the three resources. Tests pass. The checks; review. Commit `platform: object info through the UI API`.
 
 ### Task 8: Picklist values by record type
 
@@ -194,10 +194,10 @@ func LayoutPaths(l layout.DescribeLayout, object string, modes []string) []strin
 
 **Interfaces — Produces:** `func PicklistValues(object, recordTypeID string, f metadata.Field) map[string]any`; `func (s *Store) recordTypeOf(ctx, p, object, raw string) (id string, err error)`: a malformed id is a distinct error (REST maps it to 404 as today, the UI API to 400); an unknown or another tenant's id is not found.
 
-- [ ] **Step 1: Failing tests.** Pure: only active values, in order; `defaultValue`; `controllerValues` `{}` and `validFor` `[]`, also for a field marked `DependentPicklist`. Database: the master id and an existing record type answer 200, also one the caller isn't assigned; an unknown and another tenant's id → 404; a malformed id → 400; `TestUIHiddenLooksMissing` (picklists): a hidden picklist field is absent from the map, and its single-field resource equals an unknown field's; a hidden object equals an unknown one; ETag and 304. REST's `describe/layouts/{malformed}` still answers 404.
-- [ ] **Step 2:** Run them, with `-run 'TestUIPicklist|TestDescribeLayouts'`. Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** OpenAPI entries. Tests pass. The checks; review. Commit `platform: picklist values through the UI API`.
+- [x] **Step 1: Failing tests.** Pure: only active values, in order; `defaultValue`; `controllerValues` `{}` and `validFor` `[]`, also for a field marked `DependentPicklist`. Database: the master id and an existing record type answer 200, also one the caller isn't assigned; an unknown and another tenant's id → 404; a malformed id → 400; `TestUIHiddenLooksMissing` (picklists): a hidden picklist field is absent from the map, and its single-field resource equals an unknown field's; a hidden object equals an unknown one; ETag and 304. REST's `describe/layouts/{malformed}` still answers 404.
+- [x] **Step 2:** Run them, with `-run 'TestUIPicklist|TestDescribeLayouts'`. Expected: FAIL.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** OpenAPI entries. Tests pass. The checks; review. Commit `platform: picklist values through the UI API`.
 
 ### Task 9: Layouts
 
@@ -207,10 +207,10 @@ func LayoutPaths(l layout.DescribeLayout, object string, modes []string) []strin
 
 **Interfaces — Produces:** `func RecordLayout(l layout.DescribeLayout, mode, recordTypeID string, d, catalog records.Object) map[string]any`; `func (s *Store) layoutTx(ctx, p, d uiapi.Describer, object, recordTypeID, mode string) (map[string]any, error)` (an empty `recordTypeID` is the caller's default) on the transaction-bound store (Task 11).
 
-- [ ] **Step 1: Failing tests.** Pure: `View` from detail sections, `Edit` and `Create` from edit sections; `Edit` keeps read-only items with `editableForUpdate: false`; `Create` leaves out only fields that no one can create (`Calculated`, auto-number, system fields), and keeps a field read-only for this caller with `editableForNew: false`; `layoutComponents` `{apiName, componentType: "Field", label}`; `saveOptions` `[]`; section and item keys of the reference. Database: `GET layout/{object}` default mode `View` and the caller's default record type; each mode; `recordTypeId` unknown, another object's, another tenant's → 404, malformed → 400; `layoutType=Compact`, an unknown mode or `formFactor` other than `Large` → 400; a hidden object equals an unknown one; a hidden field is absent from every mode; ETag and 304.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement on `layout.Resolve`, `layout.ForCaller` and `recordTypeOf`.
-- [ ] **Step 4:** OpenAPI entry. Tests pass. The checks; review. Commit `platform: layouts through the UI API`.
+- [x] **Step 1: Failing tests.** Pure: `View` from detail sections, `Edit` and `Create` from edit sections, or from the detail sections where the layout has none (D99-38); `Edit` keeps read-only items with `editableForUpdate: false`; `Create` leaves out only fields that no one can create (`Calculated`, auto-number, system fields), and keeps a field read-only for this caller with `editableForNew: false`; `layoutComponents` `{apiName, componentType: "Field", label}`; `saveOptions` `[]`; section and item keys of the reference. Database: `GET layout/{object}` default mode `View` and the caller's default record type; each mode; `recordTypeId` unknown, another object's, another tenant's → 404, malformed → 400; `layoutType=Compact`, an unknown mode or `formFactor` other than `Large` → 400; a hidden object equals an unknown one; a hidden field is absent from every mode; ETag and 304.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement on `layout.Resolve`, `layout.ForCaller` and `recordTypeOf`.
+- [x] **Step 4:** OpenAPI entry. Tests pass. The checks; review. Commit `platform: layouts through the UI API`.
 
 ### Task 10: Create, update and delete
 
@@ -220,10 +220,10 @@ func LayoutPaths(l layout.DescribeLayout, object string, modes []string) []strin
 
 **Interfaces — Produces:** `func ParseWrite(r *http.Request, create bool) (WriteRequest, error)` (body, `includeFieldsInBody`, `handleOwnerChange`, `allowSaveOnDuplicate`, `useDefaultRule`; refuses the headers of Security item 8).
 
-- [ ] **Step 1: Failing tests.** Pure: body shapes; `apiName` required on create and refused on update; the refused headers. Database, one tenant: `POST records` → 201 and the Record with the `View` layout fields (and the body's fields with `includeFieldsInBody=true`); `PATCH` → 200; `DELETE` → 204. `TestUIWritesUseWritePath`: a history row after each write, a read-only field refused as REST refuses it, an object without create permission refused. `TestUIHiddenLooksMissing` (writes): `POST` with a hidden and an unknown `apiName`, `PATCH` and `DELETE` of a hidden and an unknown record, give equal bodies; a malformed id → 400. `TestUIWriteOptions`: a Lead created without `useDefaultRule` keeps the caller as owner, also with `Sforce-Auto-Assign: true`; with `useDefaultRule=true` the active rule assigns it; a duplicate under an alert rule without `allowSaveOnDuplicate` → `DUPLICATES_DETECTED`, also with `Sforce-Duplicate-Rule-Header: allowSave=true`; with it, saved. `TestUIOwnerChange`: owner changed to someone whose records the caller can't see: `handleOwnerChange=true` → 204, `false` → 404, and the record exists afterwards with the new owner. `TestUIRefusedOptions` (writes): `Idempotency-Key`, `If-Match`, `If-Modified-Since`, `If-Unmodified-Since` → 400 and nothing written. `TestUITenantIsolation` (writes).
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement. Before the write, the context's options are replaced, not merged: `records.WithAutoAssign` with `AutoAssignActive` for `useDefaultRule=true`, else `AutoAssignNone`; `duplicates.WithOptions` from `allowSaveOnDuplicate` alone. The write runs through `s.Create`, `s.Update` or `s.Delete` and commits; the answer is read afterwards with `uiRecordsTx` in a new `s.within`. `triggerUserEmail` and `triggerOtherEmail` are accepted and ignored.
-- [ ] **Step 4:** OpenAPI entries. Tests pass. The checks; review. Commit `platform: write records through the UI API`.
+- [x] **Step 1: Failing tests.** Pure: body shapes; `apiName` required on create and refused on update; the refused headers. Database, one tenant: `POST records` → 201 and the Record with the `View` layout fields (and the body's fields with `includeFieldsInBody=true`); `PATCH` → 200; `DELETE` → 204. `TestUIWritesUseWritePath`: a history row after each write, a read-only field refused as REST refuses it, an object without create permission refused. `TestUIHiddenLooksMissing` (writes): `POST` with a hidden and an unknown `apiName`, `PATCH` and `DELETE` of a hidden and an unknown record, give equal bodies; a malformed id → 400. `TestUIWriteOptions`: a Lead created without `useDefaultRule` keeps the caller as owner, also with `Sforce-Auto-Assign: true`; with `useDefaultRule=true` the active rule assigns it; a duplicate under an alert rule without `allowSaveOnDuplicate` → `DUPLICATES_DETECTED`, also with `Sforce-Duplicate-Rule-Header: allowSave=true`; with it, saved. `TestUIOwnerChange`: owner changed to someone whose records the caller can't see: `handleOwnerChange=true` → 204, `false` → 404, and the record exists afterwards with the new owner. `TestUIRefusedOptions` (writes): `Idempotency-Key`, `If-Match`, `If-Modified-Since`, `If-Unmodified-Since` → 400 and nothing written. `TestUITenantIsolation` (writes).
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement. Before the write, the context's options are replaced, not merged: `records.WithAutoAssign` with `AutoAssignActive` for `useDefaultRule=true`, else `AutoAssignNone`; `duplicates.WithOptions` from `allowSaveOnDuplicate` alone. The write runs through `s.Create`, `s.Update` or `s.Delete` and commits; the answer is read afterwards with `uiRecordsTx` in a new `s.within`. `triggerUserEmail` and `triggerOtherEmail` are accepted and ignored.
+- [x] **Step 4:** OpenAPI entries. Tests pass. The checks; review. Commit `platform: write records through the UI API`.
 
 ### Task 11: record-ui
 
@@ -231,18 +231,18 @@ func LayoutPaths(l layout.DescribeLayout, object string, modes []string) []strin
 - Create: `internal/platform/http_uiapi_recordui.go`, `http_uiapi_recordui_test.go`
 - Modify: `internal/platform/http_uiapi.go`, `api/candidate-openapi.yaml`, the plan-99 inventory and operations files
 
-- [ ] **Step 1: Failing tests** (one tenant): `GET record-ui/{ids}` with two records of two objects: `records` with the layout fields and `optionalFields`; `objectInfos` with both objects and the targets of their visible lookups; `layouts[object][recordTypeId]["Full"][mode]`; `layoutUserStates` `{}`; `eTag`. `TestRecordUIHiddenTarget`: a lookup whose target object is hidden, and a hidden lookup field, add no object info. One hidden id among visible ones → 404 for the whole request, equal to an unknown id's; `TestUITenantIsolation` (record-ui); `MaxRecordIDs+1` → 400; malformed → 400; ETag and 304.
-- [ ] **Step 2:** Run them. Expected: FAIL.
-- [ ] **Step 3:** Implement from Tasks 5, 7 and 9 in one `s.within`, calling `uiRecordsTx`, `objectInfoTx` and `layoutTx` on the transaction-bound store.
-- [ ] **Step 4:** OpenAPI entry. Tests pass. The checks; review. Commit `platform: record-ui through the UI API`.
+- [x] **Step 1: Failing tests** (one tenant): `GET record-ui/{ids}` with two records of two objects: `records` with the layout fields and `optionalFields`; `objectInfos` with both objects and the targets of their visible lookups; `layouts[object][recordTypeId]["Full"][mode]`; `layoutUserStates` `{}`; `eTag`. `TestRecordUIHiddenTarget`: a lookup whose target object is hidden, and a hidden lookup field, add no object info. One hidden id among visible ones → 404 for the whole request, equal to an unknown id's; `TestUITenantIsolation` (record-ui); `MaxRecordIDs+1` → 400; malformed → 400; ETag and 304.
+- [x] **Step 2:** Run them. Expected: FAIL.
+- [x] **Step 3:** Implement from Tasks 5, 7 and 9 in one `s.within`, calling `uiRecordsTx`, `objectInfoTx` and `layoutTx` on the transaction-bound store.
+- [x] **Step 4:** OpenAPI entry. Tests pass. The checks; review. Commit `platform: record-ui through the UI API`.
 
 ### Task 12: Traffic validation
 
 **Files:**
 - Modify: the plan-99 inventory and operations files, `compat/clients/node/src/candidate-openapi-ui-api.ts` (response checks), their tests
 
-- [ ] **Step 1:** Each served operation has a traffic case that validates a real answer of the candidate against its schema, as the Plan 80 operations do; the 304 and error answers are declared.
-- [ ] **Step 2:** `npm run typecheck`, `npm run format:check`, `node --import tsx --test test/candidate-openapi*.test.ts`. Commit `compat: UI API traffic checks`.
+- [x] **Step 1:** Each served operation has a traffic case that validates a real answer of the candidate against its schema, as the Plan 80 operations do; the 304 and error answers are declared.
+- [x] **Step 2:** `npm run typecheck`, `npm run format:check`, `node --import tsx --test test/candidate-openapi*.test.ts`. Commit `compat: UI API traffic checks`.
 
 ### Task 13: Client coverage
 
@@ -250,8 +250,8 @@ func LayoutPaths(l layout.DescribeLayout, object string, modes []string) []strin
 - Create: `compat/clients/node/src/candidate-ui-api-steps.ts`, `compat/clients/node/test/candidate-ui-api-steps.test.ts`
 - Modify: the gate that runs the JSforce record journey (find it at task start; Plan 80 called its steps from `candidate-email.ts`), `candidate-acceptance-contract.ts` and its test
 
-- [ ] **Step 1:** Steps with an unmodified JSforce connection (`conn.request`), names unique to the run: `ui-api/object-info` (Account object info, its picklist values for the master record type); `ui-api/write` (create an Account, read it with `layoutTypes=Full`, update it, read it with `record-ui`, delete it, read → 404). Each step checks only what the reference shows. Cleanup deletes what a failed step left.
-- [ ] **Step 2:** `npm run typecheck`, `npm run format:check`, the new test with the contract test. Commit `compat: UI API journey with JSforce`.
+- [x] **Step 1:** Steps with an unmodified JSforce connection (`conn.request`), names unique to the run: `ui-api/object-info` (Account object info, its picklist values for the master record type); `ui-api/write` (create an Account, read it with `layoutTypes=Full`, update it, read it with `record-ui`, delete it, read → 404). Each step checks only what the reference shows. Cleanup deletes what a failed step left.
+- [x] **Step 2:** `npm run typecheck`, `npm run format:check`, the new test with the contract test. Commit `compat: UI API journey with JSforce`.
 
 ### Task 14: Documentation and final review
 
@@ -259,6 +259,6 @@ func LayoutPaths(l layout.DescribeLayout, object string, modes []string) []strin
 - `docs/compat/plan-99-ui-api-records.md`: final decisions, changes met while building, the test list
 - `docs/compatibility.md` (the UI API and its gaps), `docs/compat/README.md`, `docs/packages.md` (`internal/uiapi`), `docs/paths/README.md`, `openspec/changes/plan-99-ui-api-records/tasks.md`, `CHANGELOG.md`
 
-- [ ] **Step 1:** Update the docs.
+- [x] **Step 1:** Update the docs.
 - [ ] **Step 2:** Whole-branch review by area (`internal/uiapi`; platform reads and writes; clients and docs), each reviewer with "Security analysis and Review Focus". Fix what must be fixed.
 - [ ] **Step 3:** All checks, then `npm --prefix compat/clients/node run check`. Commit `docs(plan-99): record and compatibility pages`. The pull request says `Closes #195`; Actions runs the acceptance.

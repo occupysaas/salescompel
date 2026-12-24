@@ -1,8 +1,9 @@
 // Plan 99 acceptance: the User Interface API through an unmodified JSforce
 // connection (conn.request). Object info and picklist values of Account, then
 // an Account created, read with its layout, updated, read through record-ui
-// and deleted. Each check is one the reference shows; the shapes beyond that
-// are the traffic step's (candidate-ui-api-http.ts). Decisions:
+// and deleted. Each check is a key or status the reference documents, or
+// the record's error code for a missing record (D99-06); the full shapes are
+// the traffic step's (candidate-ui-api-http.ts). Decisions:
 // docs/compat/plan-99-ui-api-records.md.
 import assert from "node:assert/strict";
 import type { Connection } from "jsforce";
@@ -41,7 +42,6 @@ export async function uiApiFlows(c: GateContext, o: UiApiOptions) {
   const info = await get("/object-info/Account");
   assert.equal(info.apiName, "Account");
   assert.equal(info.fields?.Name?.apiName, "Name");
-  assert.equal(info.fields?.Name?.dataType, "String");
   assert.equal(info.recordTypeInfos?.[master]?.master, true);
   const picklists = await get(`/object-info/Account/picklist-values/${master}`);
   const values = picklists.picklistFieldValues?.Industry?.values;

@@ -1,12 +1,10 @@
 # Plan 99 — UI API object info and records: sources and decisions
 
-Status: 2026-12-23, Task 1 of
-[Plan 99](../superpowers/plans/2026-12-23-plan-99-ui-api-records.md) on
-branch `plan-99-ui-api-records`. Nothing is built yet; this record holds the
-sources, the decisions D99-01 to D99-42 and the gaps G99-01 to G99-14 as the
-[design](../superpowers/specs/2026-12-23-plan-99-ui-api-records-design.md)
-and the plan's "Global Constraints" set them. Task 14 updates it with what
-changed while building and with the tests.
+Status: 2026-12-23, built on branch `plan-99-ui-api-records`
+([plan](../superpowers/plans/2026-12-23-plan-99-ui-api-records.md),
+[design](../superpowers/specs/2026-12-23-plan-99-ui-api-records-design.md)).
+This record holds the sources, the decisions D99-01 to D99-48, the gaps
+G99-01 to G99-14, what changed while building and the tests.
 
 Brief: [plan-99](../paths/plan-99-ui-api-records.md), issue
 [#195](https://github.com/occupysaas/salescompel/issues/195). Builds on
@@ -144,7 +142,7 @@ change in them that REF doesn't show would be missed (`assumed`: none).
 | D99-19 | `recordTypeId` and `recordTypeInfo` come from the record's record type; both are `null` for an object without record types. | the keys documented; `null` assumed | REF |
 | D99-20 | `eTag` is a hash of the representation, equal for equal input. `weakEtag` is the record's `SystemModstamp` in milliseconds. | `eTag` as a hash documented; `weakEtag`'s value assumed | INTRO says only that `weakEtag` orders versions of a record |
 | D99-21 | `updateMru=true` records a view as REST's recent items do; without it nothing is recorded. | the parameter and its default documented; how it is recorded assumed | REF (v47.0) |
-| D99-22 | Every `GET` sends an `ETag` header, a hash of the body, and answers 304 to a matching `If-None-Match`. Record reads also send `Last-Modified` from `LastModifiedDate`; object info, picklists and layouts don't, because they depend on the caller. `If-Modified-Since` is not honoured on reads, as on REST describe (G30-14). | `ETag` and 304 documented; the rest assumed | INTRO |
+| D99-22 | Every `GET` sends an `ETag` header, a hash of the body, and answers 304 to a matching `If-None-Match`. `records/{id}` also sends `Last-Modified` from `LastModifiedDate`; `records/batch` and `record-ui` don't, as they hold several records; object info, picklists and layouts don't, because they depend on the caller. `If-Modified-Since` is not honoured on reads, as on REST describe (G30-14). | `ETag` and 304 documented; the rest assumed | INTRO |
 | D99-23 | `POST records` takes `{apiName, fields}`, `PATCH records/{id}` takes `{fields}`. `apiName` is required on create and refused on update. Values use REST's encodings. | the bodies and encodings documented; refusing `apiName` on update assumed | REF |
 | D99-24 | Writes run through the store's create, update and delete, one transaction each, so permissions, hooks, history and sharing apply as on REST. A read-only field in a body is refused as REST refuses it. A write the write path refuses answers with REST's status and `errorCode`. | that a read-only field is an error documented; the rest assumed | REF; `.userrules` 4 |
 | D99-25 | The answer to a create or update is the saved record with the fields of the caller's `Full` layout in `View` mode, plus every field of the body when `includeFieldsInBody=true`. | the body fields documented; the layout type and mode assumed | REF implies the layout fields and doesn't name the layout |
@@ -199,6 +197,68 @@ What a client sees for each part of the UI API this plan doesn't serve.
 - Every point the pages are silent on is `assumed` above; that a page is
   silent means only that the reading found nothing.
 
+## Changed while building
+
+Each change is in the decision it names; the design is not rewritten.
+
+- `Edit` and `Create` layouts fall back to the detail sections when a layout
+  has no edit sections, as the app's forms do. Seeded layouts store none, so
+  without this both modes would be empty (D99-38, Task 9).
+- How section ids are counted and how `uiBehavior` is chosen were not in the
+  design (D99-42, Task 9).
+- Each picklist value's `attributes` is `null` (D99-36, Task 8).
+- `externalId` in object info is REST's boolean, although the reference's
+  sample shows a string (D99-31, Task 7).
+- In a record batch whose ids match no object the caller can see, every
+  entry is the fixed 404, given before the field check, so hidden and
+  unknown still answer alike (D99-13, Tasks 5 and 6).
+- Writes added D99-43 to D99-48 (Task 10): the body decoder, where
+  `allowSaveOnDuplicate` may stand, the parameter values, the refused
+  headers (`If-None-Match` among them: REST's `PATCH` honours it, so
+  ignoring it would leave a write unguarded), the write's object lookup and the read-back after the commit.
+- A `record-ui` request that fails as a whole is rolled back, so `updateMru`
+  keeps no view for it (D99-40, Task 11).
+- Dependent picklists became a gap (G99-10), and child relationships were
+  left for Plan 100 (G99-07).
+
 ## Tests
 
-Filled in Task 14.
+Go, without a database (`internal/uiapi`, all with `t.Parallel()`):
+
+| Test | What it shows |
+|---|---|
+| `TestParseRecordParams`, `TestParseFieldList`, `FuzzParseFieldList`, `TestParseObjectNames`, `TestParseIDs` | Parameters and ids: refused forms, repeats, case (D99-07, D99-11 to D99-16) |
+| `TestLimits`, `TestTooMany` | The fixed limits refuse larger input before any query (D99-08) |
+| `TestFieldPathChecks` | Paths hop by hop against the caller's describe: hidden at each hop, name-traversable hops, six hops (D99-10 to D99-13) |
+| `TestRecordQueryTree` | The query is a syntax tree; no caller text reaches query text |
+| `TestBuildRecord`, `TestDataType` | The Record shape and the `dataType` table (D99-17 to D99-20, D99-34) |
+| `TestObjectInfoShape`, `TestObjectInfoRecordTypes`, `TestObjectInfoAccess`, `TestObjectInfoHidesFields`, `TestObjectInfoETag`, `TestDirectory` | Object info from the caller's describe; hidden fields absent everywhere (D99-31 to D99-35) |
+| `TestPicklistValues`, `TestPicklistFieldValues` | Picklist values by record type (D99-36, D99-37) |
+| `TestRecordLayout`, `TestParseLayoutParams`, `TestLayoutPaths` | Layout modes, the fallback, section ids, layout fields of a record read (D99-15, D99-38, D99-42) |
+| `TestParseRecordUIParams`, `TestLookupTargets`, `TestRecordUIBody` | record-ui parameters, lookup targets and the body (D99-40) |
+| `TestParseWrite`, `TestParseWriteOptions`, `TestRefuseWriteHeaders`, `TestFieldNames` | Write bodies, options and refused headers (D99-23, D99-27 to D99-30, D99-43 to D99-46) |
+
+Go, on a throwaway PostgreSQL 17 (`internal/platform`):
+
+| Test | What it shows |
+|---|---|
+| `TestUIRecordRead`, `TestUIRecordType`, `TestUIRecordBatch` | One record and batches, record types, ETags and 304 (D99-17 to D99-22) |
+| `TestUIHiddenLooksMissing`, `TestUIHiddenLooksMissingBatch`, `TestUIHiddenLooksMissingRecordUI`, `TestUIHiddenLooksMissingWrites` | Hidden and unknown answer byte for byte alike on every resource (D99-04, D99-05) |
+| `TestUIRecordHiddenPaths` | No hidden field through a relationship path |
+| `TestUITenantIsolation`, `TestUITenantIsolationRecordUI`, `TestUITenantIsolationWrites` | Another tenant's ids answer 404 (D99-06) |
+| `TestUIRefusedOptions`, `TestUIRefusedWriteOptions` | Refused options answer 400 and write nothing (D99-16, D99-29, D99-30) |
+| `TestUIEngineErrorsMappedOnRead` | An engine error on a real read becomes the fixed body |
+| `TestUIObjectInfo`, `TestUIPicklistValues`, `TestUILayout` | Object info, picklist values and layouts over HTTP |
+| `TestUIRecordUI`, `TestRecordUIHiddenTarget` | record-ui, and no object info for a hidden lookup target (D99-40) |
+| `TestUIWrites`, `TestUIWritesUseWritePath`, `TestUIWriteOptions`, `TestUIOwnerChange` | Writes through the write path, history and sharing; headers ignored; the owner change (D99-24 to D99-27) |
+
+Go, without a database (`internal/platform`): `TestUIEngineErrorsMapped`
+(every engine error becomes a fixed body) and `TestWriteUIResults` (the
+streamed batch body and its ETag equal the buffered ones, and 304).
+
+Clients (`compat/clients/node`): the steps `ui-api/object-info` and
+`ui-api/write` drive the API with an unmodified JSforce connection
+(`candidate-ui-api-steps.ts`), and `ui-api/traffic` validates a real answer
+of every UI API operation, its 304 and its errors against the OpenAPI
+document (`candidate-ui-api-http.ts`). Both run in the candidate acceptance
+in Actions; their unit tests run offline.

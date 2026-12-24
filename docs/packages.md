@@ -50,6 +50,7 @@ query goes from `platform` through `records` to `soql`.
 | `internal/policy` | Who may do what: profiles, permission sets, object and field access, and organization-wide sharing defaults |
 | `internal/policy/policytest` | Builds permissions for tests that have no database |
 | `internal/layout` | Page layouts: where fields, sections and related lists appear |
+| `internal/uiapi` | The User Interface API without a database: parameters, field-path checks, the record query tree, and the record, object info, picklist, layout and record-ui shapes |
 
 ## Records and queries
 

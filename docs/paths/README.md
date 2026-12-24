@@ -35,6 +35,15 @@ Designs of the open plans:
 [Apex](../superpowers/specs/2026-12-21-apex-paths-design.md) (Plans 106–123).
 Voting is closed for scheduled roadmap items.
 
+Plan 99 (UI API object info and records, track I) is implemented on branch
+`plan-99-ui-api-records` and awaits review. A client reads object info,
+picklist values, layouts and records under `/services/data/v65.0/ui-api/`,
+and creates, updates and deletes records there through the same write path
+and access rules as REST. It closes
+[#195](https://github.com/occupysaas/salescompel/issues/195) when it merges
+and frees Plan 100.
+[Decisions, gaps and tests](../compat/plan-99-ui-api-records.md).
+
 The live status is always the issue list:
 `gh issue list --label path --state open`.
 

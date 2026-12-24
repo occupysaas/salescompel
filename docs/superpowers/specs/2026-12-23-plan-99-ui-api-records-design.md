@@ -252,8 +252,8 @@ lastModifiedDate, recordTypeId, recordTypeInfo, systemModstamp, weakEtag}`.
   objects, not a rule SalesCompel's objects can follow).
 - No migration: nothing new is stored.
 - `api/candidate-openapi.yaml` gets each resource with `x-source` pointing at
-  the reference.
-- The record `docs/compat/plan-99-ui-api-records.md` holds the observation,
+  the record.
+- The record `docs/compat/plan-99-ui-api-records.md` holds the sources read,
   the decisions and the gaps, each marked with its source;
   `docs/compatibility.md` gets the UI API; the change goes in
   `openspec/changes/plan-99-ui-api-records/`.

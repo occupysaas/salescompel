@@ -33,7 +33,7 @@ answers 404, so such a client can't work against SalesCompel.
   name or an id from the request.
 
 The [compatibility record](../../../docs/compat/plan-99-ui-api-records.md)
-holds the sources, decisions D99-01…41 and gaps G99-01…14, and says which are
+holds the sources, decisions D99-01…48 and gaps G99-01…14, and says which are
 documented and which assumed; nothing is observed, since no org is
 authorized. The
 [design](../../../docs/superpowers/specs/2026-12-23-plan-99-ui-api-records-design.md)

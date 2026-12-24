@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- **User Interface API.** Read object info, picklist values, layouts and
+  records under `/services/data/v65.0/ui-api/`, and create, update and
+  delete records there, with the same access rules as REST. See the
+  [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-99-ui-api-records.md).
+
 ## [0.1.0-rc.1.1]
 
 - **Sign in with zeroauthy** or another OpenID Connect provider, next to

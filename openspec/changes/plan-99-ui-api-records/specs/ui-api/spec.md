@@ -140,9 +140,9 @@ update and delete one record (D99-03, D99-23).
 - **Owner change.** When the caller can't read the record after the write,
   `handleOwnerChange=true` SHALL answer 204 and `false` 404, and the write
   SHALL be kept either way (D99-26).
-- **Refused options.** `Idempotency-Key`, `If-Match`, `If-Modified-Since` and
-  `If-Unmodified-Since` SHALL answer 400 and SHALL write nothing (D99-29,
-  D99-30).
+- **Refused options.** `Idempotency-Key`, `If-Match`, `If-None-Match`,
+  `If-Modified-Since` and `If-Unmodified-Since` SHALL answer 400 and SHALL
+  write nothing (D99-29, D99-30, D99-46).
 
 #### Scenario: auto-assign header
 

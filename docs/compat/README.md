@@ -378,3 +378,12 @@ gaps G85-01 to G85-06 and the test map of `salescompel cutover rehearse` and
 [Plan 124](plan-124-openid-sign-in.md) records how the trial org treats
 `User.FederationIdentifier`, decisions D124-01 to D124-09 and gaps G124-01 to
 G124-07. The [guide](../sign-in-providers.md) is for operators.
+
+## User Interface API (Plan 99)
+
+[Plan 99](plan-99-ui-api-records.md) records the public pages it was built
+from, decisions D99-01 to D99-48, gaps G99-01 to G99-14 and the tests. No org
+was authorized, so nothing in it is `observed`. The CI acceptance drives the
+API with JSforce (`ui-api/object-info`, `ui-api/write`) and validates a real
+answer of every UI API operation against the OpenAPI document
+(`ui-api/traffic`).
