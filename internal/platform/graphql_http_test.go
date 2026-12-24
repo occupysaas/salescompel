@@ -84,7 +84,7 @@ func TestGraphQLHTTP(t *testing.T) {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		var out map[string]any
-		if w.Body.Len() > 0 {
+		if w.Code == 200 { // a REST error envelope is an array
 			if e := json.Unmarshal(w.Body.Bytes(), &out); e != nil {
 				t.Fatalf("non-json response: %s", w.Body.String())
 			}
@@ -184,5 +184,33 @@ func TestGraphQLHTTP(t *testing.T) {
 	code, out = query(`{ nope }`, nil)
 	if code != 200 || out["errors"] == nil {
 		t.Fatalf("parse error: %d %v", code, out)
+	}
+}
+
+// TestGraphQLHTTPCachedSchemaUsesCurrentCaller sends more requests than one
+// request's query budget through the same cached schema, then changes the
+// org-wide default: every request has its own budget and its own sharing.
+func TestGraphQLHTTPCachedSchemaUsesCurrentCaller(t *testing.T) {
+	f := newWriteFixture(t)
+	setOWD(t, f, "Account", "Read")
+	reader := f.newUser("gql-cached", "Standard User")
+	edges := func() []any {
+		t.Helper()
+		code, out := reader.do("POST", "graphql", `{"query":"{ uiapi { query { Account(first: 10) { edges { node { Id } } } } } }"}`, false)
+		body, _ := out.(map[string]any)
+		if code != 200 || body["errors"] != nil {
+			t.Fatalf("query: %d %v", code, body)
+		}
+		list, _ := body["data"].(map[string]any)["uiapi"].(map[string]any)["query"].(map[string]any)["Account"].(map[string]any)["edges"].([]any)
+		return list
+	}
+	for i := 0; i <= gqlMaxRecordQueries; i++ {
+		if len(edges()) == 0 {
+			t.Fatalf("request %d: the shared account is missing", i)
+		}
+	}
+	setOWD(t, f, "Account", "None")
+	if left := edges(); len(left) != 0 {
+		t.Fatalf("a cached schema kept the old sharing: %v", left)
 	}
 }

@@ -75,7 +75,7 @@ func gqlKeyFor(p Principal) gqlSchemaKey {
 
 // gqlSchemaFor returns the uiapi schema of one caller, from the cache when the
 // store has one. The schema shape depends only on the catalog and the caller's
-// permissions; every record query still runs as the current caller.
+// permissions; every record query takes the caller from its own request.
 func (s *Store) gqlSchemaFor(p Principal) *gql.Schema {
 	if s.gqlSchemas == nil {
 		return newGraphQLSchema(s, p)
@@ -125,5 +125,5 @@ func serveGraphQL(s *Store, ctx context.Context, p Principal, w http.ResponseWri
 		writeJSON(w, 200, map[string]any{"errors": []*gql.Error{{Message: err.Error()}}})
 		return
 	}
-	writeJSON(w, 200, gql.Execute(ctx, s.gqlSchemaFor(p), doc, req.OperationName, req.Variables))
+	writeJSON(w, 200, gql.Execute(withGQLRequest(ctx, p), s.gqlSchemaFor(p), doc, req.OperationName, req.Variables))
 }

@@ -33,7 +33,7 @@ The pages were not re-read in this session (G101-02).
 | D101-01 | Which GraphQL library | None: `internal/graphql` is SalesCompel's own read-side engine, with no new module dependency. | design |
 | D101-02 | What the engine accepts | Executable documents only: operations, fragments, selections, arguments, variables, `@skip` and `@include`. No schema definition language, subscriptions or mutations. | design |
 | D101-03 | Introspection | `__schema` and `__type` are resolved from the same type model the executor uses, so they list exactly what the request can use. | design |
-| D101-04 | Where the schema comes from | Built per request from the caller's catalog and describe. Only readable objects and allowed fields are added. | design; hiding follows D33-02 |
+| D101-04 | Where the schema comes from | Built from the caller's catalog and describe, and cached (D101-21). Only readable objects and allowed fields are added. | design; hiding follows D33-02 |
 | D101-05 | Root shape | `Query.uiapi` with `api`, `query` and `objectInfos`. `query` has one connection field per readable object, named after it. | assumed (S1) |
 | D101-06 | Node fields | `Id` is an `ID`. Every other described field is a wrapper (`StringValue`, `DoubleValue`, `BooleanValue`, `DateValue`, `DateTimeValue`, `IdValue`) with `value` and `displayValue`. A reference field is a relationship object named after the relationship; a child relationship is a child connection. | assumed (S2) |
 | D101-07 | Filter input | Per-field comparison inputs with `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `in`, `nin`, `like`, `includes` and `excludes` where the field can use them, combined by `AND` and `OR`. A reference field is also filterable by its relationship name. | design |
@@ -50,7 +50,7 @@ The pages were not re-read in this session (G101-02).
 | D101-18 | Access | The route runs under the API Enabled gate, the OAuth scope check and the daily request charge like every `/services/data` route; each record query is bound as the caller. | documented by the existing REST behavior |
 | D101-19 | Mutations | None. A mutation operation is answered with an error. | design; the brief allows it |
 | D101-20 | How many SOQL statements one request may run | 20 record queries per request. A top-level connection page, a child subquery and an aggregate each count; past the cap the field answers `QUERY_TOO_COMPLEX`. | assumed: no reachable Salesforce page states a number (G101-14) |
-| D101-21 | Is the uiapi schema rebuilt every request | No. It is cached per tenant, catalog revision, user and permission fingerprint, in a bounded 32-entry cache. A metadata deploy changes the revision, a profile or permission set change changes the fingerprint, and sharing is read again for every record query. | design; the review asked for it (G101-05) |
+| D101-21 | Is the uiapi schema rebuilt every request | No. It is cached per tenant, catalog revision, user and permission fingerprint, in a bounded 8-entry cache. A metadata deploy changes the revision, a profile or permission set change changes the fingerprint, and the caller, their sharing and the query budget come from each request, never from the cached schema. | design; the review asked for it (G101-05) |
 
 ## Gaps
 
@@ -68,7 +68,7 @@ The pages were not re-read in this session (G101-02).
 | G101-10 | Aggregates cover count and numeric sum/average/min/max; there is no grouping and no date aggregate. | open |
 | G101-11 | The exact Salesforce error codes, messages and HTTP statuses for GraphQL were not observed. | open |
 | G101-12 | No interfaces, unions, subscriptions, `@defer` or `@stream`. | open |
-| G101-13 | The HTTP integration test needs a database; the author's machine had none, so it was compiled but not run locally. | open |
+| G101-13 | The HTTP integration test needs a database, which the author's machine did not have. The maintainer ran it. | closed |
 | G101-14 | The per-request record query cap of 20 (D101-20) is SalesCompel's choice: the Salesforce GraphQL limits page answered 403, so no documented number was read. | open |
 
 ## Operator guide
@@ -104,8 +104,8 @@ The pages were not re-read in this session (G101-02).
   and the schema cache).
 - Integration: `internal/platform/graphql_http_test.go` (records, variables,
   parent and child relationships, object info, introspection, tenant
-  isolation and request errors) runs with `TEST_DATABASE_URL`; it was
-  compiled and skipped on this machine (G101-13).
+  isolation, request errors, and a cached schema serving the current caller)
+  runs with `TEST_DATABASE_URL`.
 - Contract: `go test ./api` checks the embedded OpenAPI document matches its
   source, and the compat lab's candidate OpenAPI validation
   (`compat/clients/node/src/candidate-openapi-graphql.ts` with the YAML

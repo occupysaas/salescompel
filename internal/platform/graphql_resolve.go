@@ -63,12 +63,41 @@ func gqlPageArgs(args map[string]any) (first, offset int, err error) {
 	return first, offset, err
 }
 
+// gqlRequestState is what belongs to one request and must not live in the
+// cached schema: who is asking, with their current sharing and catalog, and
+// how many SOQL statements the request has compiled.
+type gqlRequestState struct {
+	account Principal
+	queries int
+}
+
+type gqlRequestKey struct{}
+
+// withGQLRequest starts one request's state.
+func withGQLRequest(ctx context.Context, p Principal) context.Context {
+	return context.WithValue(ctx, gqlRequestKey{}, &gqlRequestState{account: p})
+}
+
+// gqlRequestOf returns the state withGQLRequest stored. Running a record query
+// without one is a programming error, so it fails instead of guessing a caller.
+func gqlRequestOf(ctx context.Context) (*gqlRequestState, error) {
+	state, ok := ctx.Value(gqlRequestKey{}).(*gqlRequestState)
+	if !ok {
+		return nil, errors.New("graphql: the request has no caller")
+	}
+	return state, nil
+}
+
 // chargeQuery counts one SOQL statement against the request's budget. A page,
 // an aggregate and a child subquery each run one, so many aliases cannot
 // multiply the database work of a single request.
-func (b *gqlBuilder) chargeQuery() error {
-	b.queries++
-	if b.queries > gqlMaxRecordQueries {
+func chargeQuery(ctx context.Context) error {
+	state, err := gqlRequestOf(ctx)
+	if err != nil {
+		return err
+	}
+	state.queries++
+	if state.queries > gqlMaxRecordQueries {
 		return gqlErr("QUERY_TOO_COMPLEX", "The query asks for too many record queries")
 	}
 	return nil
@@ -81,7 +110,7 @@ func (b *gqlBuilder) connectionResolver(o metadata.Object) gql.Resolver {
 		if err != nil {
 			return nil, err
 		}
-		res, err := b.store.queryAST(ctx.Context, b.account, page.query, soqleng.Options{MaxResultRows: page.first + 1})
+		res, err := b.store.queryGraphQL(ctx.Context, page.query, soqleng.Options{MaxResultRows: page.first + 1})
 		if err != nil {
 			return nil, gqlWrap(err)
 		}
@@ -133,7 +162,7 @@ func (b *gqlBuilder) childConnectionResolver(rel metadata.ChildRelationship) gql
 
 // fillAggregates runs the COUNT and aggregate query the selection asked for.
 func (b *gqlBuilder) fillAggregates(ctx *gql.Context, page *gqlPage, conn *gqlConnection) error {
-	if err := b.chargeQuery(); err != nil {
+	if err := chargeQuery(ctx); err != nil {
 		return err
 	}
 	q := &soqleng.Query{From: page.query.From, Where: page.query.Where}
@@ -157,7 +186,7 @@ func (b *gqlBuilder) fillAggregates(ctx *gql.Context, page *gqlPage, conn *gqlCo
 			targets[alias] = target{field: field, op: op}
 		}
 	}
-	res, err := b.store.queryAST(ctx.Context, b.account, q, soqleng.Options{})
+	res, err := b.store.queryGraphQL(ctx.Context, q, soqleng.Options{})
 	if err != nil {
 		return gqlWrap(err)
 	}
@@ -180,6 +209,15 @@ func (b *gqlBuilder) fillAggregates(ctx *gql.Context, page *gqlPage, conn *gqlCo
 		entry[t.op] = value
 	}
 	return nil
+}
+
+// queryGraphQL runs one statement as the caller of the current request.
+func (s *Store) queryGraphQL(ctx context.Context, q *soqleng.Query, opt soqleng.Options) (soqleng.Result, error) {
+	state, err := gqlRequestOf(ctx)
+	if err != nil {
+		return soqleng.Result{}, err
+	}
+	return s.queryAST(ctx, state.account, q, opt)
 }
 
 // queryAST runs one hand-built SOQL statement in the caller's tenant

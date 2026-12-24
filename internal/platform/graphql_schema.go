@@ -24,9 +24,10 @@ const (
 	gqlMaxRecordQueries = 20
 )
 
-// gqlBuilder assembles one request's uiapi schema from the caller's catalog.
-// The schema is built per request: it is already filtered to what the caller
-// can read, so it needs no cross-user cache.
+// gqlBuilder assembles a uiapi schema from one caller's catalog and
+// permissions. The schema is cached and serves later requests, so account is
+// for building types only: resolvers take the caller and the query budget
+// from the request (gqlRequestState).
 type gqlBuilder struct {
 	store     *Store
 	account   Principal
@@ -39,9 +40,6 @@ type gqlBuilder struct {
 	order     map[string]*gql.InputObject
 	agg       map[string]*gql.Object
 	describes map[string]Object
-	// queries counts the SOQL statements this request has compiled, across
-	// every connection, child subquery and aggregate.
-	queries int
 }
 
 // newGraphQLSchema builds the uiapi schema the caller can use: only objects
@@ -50,7 +48,7 @@ func newGraphQLSchema(s *Store, p Principal) *gql.Schema {
 	return newGraphQLBuilder(s, p).build()
 }
 
-// newGraphQLBuilder starts a schema builder for one request.
+// newGraphQLBuilder starts a schema builder for one caller.
 func newGraphQLBuilder(s *Store, p Principal) *gqlBuilder {
 	schema := gql.NewSchema()
 	types := newGQLTypes()
@@ -109,7 +107,7 @@ func (b *gqlBuilder) build() *gql.Schema {
 		}})
 	ui.AddField(&gql.FieldDef{Name: "query", Type: gql.NonNull(gql.Named(recordQuery)),
 		Resolve: func(*gql.Context, any, map[string]any, []gql.Selection) (any, error) {
-			return nil, nil
+			return struct{}{}, nil
 		}})
 	b.addObjectInfo(ui)
 

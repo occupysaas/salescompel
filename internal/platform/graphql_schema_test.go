@@ -53,6 +53,12 @@ func gqlPlanOf(t *testing.T, b *gqlBuilder, src string) *gqlPage {
 // gqlPlanErr compiles the first Account connection in src and returns its error.
 func gqlPlanErr(t *testing.T, b *gqlBuilder, src string) (*gqlPage, error) {
 	t.Helper()
+	return gqlPlanIn(withGQLRequest(context.Background(), b.account), t, b, src)
+}
+
+// gqlPlanIn is gqlPlanErr within one request's state.
+func gqlPlanIn(request context.Context, t *testing.T, b *gqlBuilder, src string) (*gqlPage, error) {
+	t.Helper()
 	doc := gqlMustParse(t, src)
 	f := gqlFindField(t, doc.Operations[0].Selections, "uiapi")
 	f = gqlFindField(t, f.Selections, "query")
@@ -65,7 +71,7 @@ func gqlPlanErr(t *testing.T, b *gqlBuilder, src string) (*gqlPage, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := &gql.Context{Context: context.Background(), Schema: b.schema, Variables: map[string]any{}}
+	ctx := &gql.Context{Context: request, Schema: b.schema, Variables: map[string]any{}}
 	return b.planPage(ctx, account, args, f.Selections)
 }
 
@@ -293,16 +299,20 @@ func TestGraphQLRecordQueryCap(t *testing.T) {
 	t.Parallel()
 	b := newGraphQLBuilder(nil, gqlTestPrincipal(t, true))
 	b.build()
+	request := withGQLRequest(context.Background(), b.account)
 	one := `{ uiapi { query { Account { edges { node { Id } } } } } }`
 	for i := 0; i < gqlMaxRecordQueries; i++ {
-		if _, err := gqlPlanErr(t, b, one); err != nil {
+		if _, err := gqlPlanIn(request, t, b, one); err != nil {
 			t.Fatalf("page %d: %v", i, err)
 		}
 	}
-	_, err := gqlPlanErr(t, b, one)
+	_, err := gqlPlanIn(request, t, b, one)
 	var coded gql.Coded
 	if !errors.As(err, &coded) || coded.Extensions()["code"] != "QUERY_TOO_COMPLEX" {
 		t.Fatalf("cap error: %v", err)
+	}
+	if _, err := gqlPlanErr(t, b, one); err != nil {
+		t.Fatalf("the next request must have its own budget: %v", err)
 	}
 }
 
