@@ -16,13 +16,13 @@ Open briefs have a "Keeping tests fast" section. It applies
 
 ## Where things stand
 
-As of 2026-12-23:
+As of 2026-12-24:
 
-- **Merged:** Plans 25–87. Each has a record in
+- **Merged:** Plans 25–87, 91 (Bulk API 1.0), 99 (UI API records) and 101
+  (GraphQL reads). Each has a record in
   [docs/compat](../compat/) with its decisions, gaps and tests.
-- **Claimed:** Plan 91 (Bulk API 1.0),
-  Plan 101 (GraphQL) and Plan 102 (Reports API).
-- **Need nothing open:** Plans 88, 93, 98, 99, 103, 104 and 106. They can start
+- **Claimed:** Plan 102 (Reports API) and Plan 104 (Named Credentials).
+- **Need nothing open:** Plans 88, 93, 98, 100, 103 and 106. They can start
   in parallel. The other plans up to 123 wait for one of these or for a claimed
   plan; the table below has what each needs.
 - **First release:** Plans 48–50 have merged. The clean-machine test of the
@@ -34,15 +34,6 @@ Designs of the open plans:
 (Plans 88–105) and
 [Apex](../superpowers/specs/2026-12-21-apex-paths-design.md) (Plans 106–123).
 Voting is closed for scheduled roadmap items.
-
-Plan 99 (UI API object info and records, track I) is implemented on branch
-`plan-99-ui-api-records` and awaits review. A client reads object info,
-picklist values, layouts and records under `/services/data/v65.0/ui-api/`,
-and creates, updates and deletes records there through the same write path
-and access rules as REST. It closes
-[#195](https://github.com/occupysaas/salescompel/issues/195) when it merges
-and frees Plan 100.
-[Decisions, gaps and tests](../compat/plan-99-ui-api-records.md).
 
 The live status is always the issue list:
 `gh issue list --label path --state open`.

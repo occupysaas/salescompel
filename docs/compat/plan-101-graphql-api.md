@@ -59,7 +59,7 @@ The pages were not re-read in this session (G101-02).
 | G101-01 | Nothing was observed on a Salesforce org. | open |
 | G101-02 | The exact `uiapi` schema names and the shape of field value objects, object info and aggregate fields were not re-verified: the public pages answered 403 in this session. | open |
 | G101-03 | Mutations are not implemented. | open (by design) |
-| G101-04 | Plan 99 (UI API) is not merged, so `uiapi` is built directly on the existing describe. When it lands, `objectInfos` should move onto Plan 99's object info and the types should be shared or renamed. | open |
+| G101-04 | `uiapi` was built before Plan 99 (UI API), directly on the existing describe. `objectInfos` should move onto Plan 99's object info and the types should be shared or renamed. | open |
 | G101-05 | The schema was rebuilt per request. Closed by D101-21: it is cached per tenant, catalog revision, user and permission fingerprint. | closed |
 | G101-06 | A cursor holds an offset and is not bound to its query: changing filter or order between pages can repeat or skip rows. `last` and `before` are not accepted. The SOQL engine refuses an OFFSET above 2,000, so a connection cannot page past roughly 2,000 records; keyset paging would remove both limits. | open |
 | G101-07 | A child connection's `totalCount` is null once its page overflows the subquery limit, because the subquery total is capped. | open |
