@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test, signIn, save, remove, api, openFresh } from './helpers/app-session';
 import { createBrowserFixture } from './helpers/candidate-fixtures';
+import { chooseLanguage, signOut } from './helpers/header';
 
 test('connected/admin', async ({ page, users }) => {
   const name = `Browser ${process.env.CANDIDATE_RUN_ID}`;
@@ -82,7 +83,7 @@ test('connected/other-tenant', async ({ page, request, users }) => {
 test('connected/locales', async ({ page, users }) => {
   await signIn(page, users.admin);
   for (const [code, lang, dir] of [['en_US', 'en-US', 'ltr'], ['fr', 'fr', 'ltr'], ['de', 'de', 'ltr'], ['pt_BR', 'pt-BR', 'ltr'], ['iw', 'he', 'rtl']]) {
-    await page.locator('.p-preferences select').first().selectOption(code);
+    await chooseLanguage(page, code);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
     await expect(page.locator('html')).toHaveAttribute('dir', dir);
   }
@@ -97,7 +98,7 @@ test('connected/token-boundary', async ({ page, context, users }) => {
   expect(storage.cookie).not.toMatch(/refresh|session/i);
   const cookies = await context.cookies();
   expect(cookies.some(c => c.path === '/candidate/session' && c.httpOnly && c.secure && c.sameSite === 'Strict')).toBe(true);
-  await page.locator('.p-sidebar-bottom button').click();
+  await signOut(page);
   await page.goto('/#/');
   await expect(page).toHaveURL(/#\/signed-out/);
 });

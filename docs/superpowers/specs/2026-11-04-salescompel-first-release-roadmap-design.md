@@ -291,8 +291,11 @@ This is the starting order, adjusted using blocker counts that people share from
 | 16 | Marketing tools: segments, actionable lists, content, briefs and consent | List email and campaigns exist. Consent comes first, because mail to segments depends on it. |
 | 17 | Invoices | The step after quotes. |
 | 18 | Video calls | Depends on outside meeting services, so last. |
+| 19 | Home pages with charts | Planned for `0.2.0`, ahead of its place in this list. Home sums up Sales, Marketing and Service with charts. Sales, Marketing and Service get a home page each: open opportunities, deals closing this month, tasks and forecast; active campaigns, new leads and list emails; and, once Cases exist, cases. Today's Home, a list of every object, becomes the Settings home page. |
 
 **Added on 2026-12-23** by maintainer decision: items 15–18. The sidebar had shown them as planned although no item covered them. It now shows only pages that exist.
+
+**Added on 2026-12-24** by maintainer decision: item 19.
 
 **Scheduled early (2026-12-12):** items 1–3 are Plans 60–77 in [the parallel paths](../../paths/README.md), by maintainer decision ahead of the first release, which they never hold up. Plan 20's design is the starting point for Plan 67. Items 4 and 5 followed on 2026-12-15 as Plans 78–85 ([design](2026-12-15-sales-cutover-paths-design.md)). Items 7–9 followed on 2026-12-21 as Plans 88–105 ([design](2026-12-21-integration-paths-design.md)); item 6 (Apex) followed the same day as Plans 106–123 ([design](2026-12-21-apex-paths-design.md)). An item's `roadmap-vote` issue closes once it is scheduled.
 

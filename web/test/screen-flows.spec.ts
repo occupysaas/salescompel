@@ -5,6 +5,7 @@ import { api, messagesFor, signIn, test, type Login } from './helpers/app-sessio
 import { createBrowserFixture } from './helpers/candidate-fixtures';
 import { withReportCleanup } from '../../compat/clients/node/src/candidate-reports-assertions.ts';
 import { deployZip, destructiveZip, wrap } from '../../compat/clients/node/src/metadata-zip.ts';
+import { chooseLanguage } from './helpers/header';
 
 // Plan 72: a person runs the original Visit desk flow from an Account page. The flow has two screens: the first asks
 // for a visitor (a required text field with a validation rule) and the hosting Account (a record choice) and creates
@@ -283,7 +284,7 @@ test('screen flow first screen iw', async ({ page, request, users: all }) => {
   await withVisit(request, 'iw', async visit => {
     const c = controls(page, 'iw', visit);
     await signIn(page, all.admin, `#/r/Account/${visit.account}`);
-    await page.locator('.p-preferences select').first().selectOption('iw');
+    await chooseLanguage(page, 'iw');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(c.record).toBeVisible();
     await expect(c.menu).toBeVisible(slow);
