@@ -48,10 +48,20 @@ func duplicateRule(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 			}
 		}
 	}
-	if r.Unsupported != "" {
-		// Kept and returned on retrieve, but it checks no save.
+	problem := r.Unsupported
+	if problem == "" {
+		missing, err := missingMatchingRule(ctx, s, r)
+		if err != nil {
+			return failure(c, err.Error())
+		}
+		if missing != "" {
+			problem = "No matching rule named " + missing + " was found, so this rule doesn't compare with it."
+		}
+	}
+	if problem != "" {
+		// Kept and returned on retrieve, and the deploy says what it skips.
 		m := message(c)
-		m.ProblemType, m.Problem = "Info", storedText+" "+r.Unsupported
+		m.ProblemType, m.Problem = "Info", storedText+" "+problem
 		return storeLive(s, c, []mdapi.DeployMessage{m})
 	}
 	return storeLive(s, c, nil)
@@ -80,18 +90,104 @@ func matchingRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 		}
 	}
 	raw := s.Files[c.FileName]
-	other := "MatchingRules"
-	if c.Type == other {
-		other = "MatchingRule"
-	}
 	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
-		// An object has one matching rules file, whichever type name the
-		// manifest used for it.
-		if _, err := tx.Exec(ctx, "delete from sc_setup.metadata_components where tenant_id=$1 and type=$2 and full_name=$3", s.Tenant, other, c.FullName); err != nil {
+		// The stored file is read here, not at validation: an earlier step of
+		// this deploy may have changed it.
+		kind, stored, err := storedMatchingRules(ctx, tx, s.Tenant, c.FullName)
+		if err != nil {
 			return false, false, err
 		}
-		return storeBytes(ctx, tx, s.Tenant, s.User, c, raw)
+		content := raw
+		if stored != nil {
+			if content, err = mergeMatchingRules(c.FullName, stored, raw); err != nil {
+				return false, false, err
+			}
+			// An object has one matching rules file, whichever type name the
+			// manifest used for it.
+			if kind != c.Type {
+				if _, err := tx.Exec(ctx, "delete from sc_setup.metadata_components where tenant_id=$1 and type=$2 and full_name=$3", s.Tenant, kind, c.FullName); err != nil {
+					return false, false, err
+				}
+			}
+		}
+		return storeBytes(ctx, tx, s.Tenant, s.User, c, content)
 	}}
+}
+
+// storedMatchingRules reads an object's matching rules file. content is nil
+// when it has none.
+func storedMatchingRules(ctx context.Context, tx pgx.Tx, tenant, object string) (kind string, content []byte, err error) {
+	err = tx.QueryRow(ctx, "select type,content from sc_setup.metadata_components where tenant_id=$1 and type=any($2) and full_name=$3 order by modified_at desc limit 1", tenant, matchingTypes, object).Scan(&kind, &content)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, nil
+	}
+	return kind, content, err
+}
+
+// mergeMatchingRules adds a deployed file's rules to the stored file: a file
+// that holds some of an object's rules leaves the others alone.
+func mergeMatchingRules(object string, stored, deployed []byte) ([]byte, error) {
+	old, err := mdapi.ParseTree(object, stored)
+	if err != nil {
+		return deployed, nil // the stored file can't be read: nothing to keep
+	}
+	next, err := mdapi.ParseTree(object, deployed)
+	if err != nil {
+		return nil, err
+	}
+	name := func(n *mdapi.Node) string { return strings.ToLower(n.Value("fullName")) }
+	replaced := map[string]bool{}
+	for _, n := range next.Children {
+		replaced[name(n)] = true
+	}
+	var kept []*mdapi.Node
+	for _, n := range old.Children {
+		if n.Name == "matchingRules" && !replaced[name(n)] {
+			kept = append(kept, n)
+		}
+	}
+	if len(kept) == 0 {
+		return deployed, nil
+	}
+	next.Children = append(kept, next.Children...)
+	return next.Marshal(), nil
+}
+
+// missingMatchingRule names the first matching rule of r that is neither
+// standard, nor stored, nor part of this deploy.
+func missingMatchingRule(ctx context.Context, s *Snapshot, r duplicates.DuplicateRule) (string, error) {
+	named := func(content []byte, object, rule string) bool {
+		tree, err := mdapi.ParseTree(object, content)
+		return err == nil && slices.ContainsFunc(tree.Children, func(n *mdapi.Node) bool {
+			return n.Name == "matchingRules" && strings.EqualFold(n.Value("fullName"), rule)
+		})
+	}
+	for _, m := range r.Matches {
+		if _, standard := duplicates.Build(nil).MatchingRule(m.Object, m.Rule); standard {
+			continue
+		}
+		found := false
+		for path, content := range s.Files {
+			if strings.EqualFold(path, "matchingRules/"+m.Object+".matchingRule") {
+				found = named(content, m.Object, m.Rule)
+			}
+		}
+		if !found {
+			object := m.Object
+			if o, err := s.Object(object); err == nil {
+				object = o.Name
+			}
+			_, content, err := storedMatchingRules(ctx, s.Tx, s.Tenant, object)
+			if err != nil {
+				return "", err
+			}
+			found = content != nil && named(content, object, m.Rule)
+		}
+		if !found {
+			return m.Object + "." + m.Rule, nil
+		}
+	}
+	return "", nil
 }
 
 func standardDuplicateRule(fullName string) (duplicates.DuplicateRule, bool) {
@@ -192,32 +288,49 @@ var matchingTypes = []string{"MatchingRule", "MatchingRules"}
 // "Account"), or one deployed rule from it (member "Account.My_Rule").
 func destroyMatchingRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
 	object, rule, named := strings.Cut(c.FullName, ".")
-	var kind string
-	var raw []byte
-	err := s.Tx.QueryRow(ctx, "select type,content from sc_setup.metadata_components where tenant_id=$1 and type=any($2) and full_name=$3 order by modified_at desc limit 1", s.Tenant, matchingTypes, object).Scan(&kind, &raw)
-	if errors.Is(err, pgx.ErrNoRows) {
+	_, raw, err := storedMatchingRules(ctx, s.Tx, s.Tenant, object)
+	if err == nil && raw == nil {
 		return missingComponent(c)
 	}
 	if err != nil {
 		return failure(c, err.Error())
 	}
-	var rest []byte
-	if named {
+	without := func(raw []byte) (rest []byte, held bool, err error) {
 		tree, err := mdapi.ParseTree(object, raw)
 		if err != nil {
-			return failure(c, err.Error())
+			return nil, false, err
 		}
 		kept := slices.DeleteFunc(slices.Clone(tree.Children), func(n *mdapi.Node) bool {
 			return n.Name == "matchingRules" && strings.EqualFold(n.Value("fullName"), rule)
 		})
-		if len(kept) == len(tree.Children) {
-			return missingComponent(c)
-		}
 		if slices.ContainsFunc(kept, func(n *mdapi.Node) bool { return n.Name == "matchingRules" }) {
 			rest = (&mdapi.Node{Name: "MatchingRules", Children: kept}).Marshal()
 		}
+		return rest, len(kept) != len(tree.Children), nil
+	}
+	if named {
+		_, held, err := without(raw)
+		if err != nil {
+			return failure(c, err.Error())
+		}
+		if !held {
+			return missingComponent(c)
+		}
 	}
 	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+		// The file is read again: deleting two rules of it in one deploy, or
+		// deploying it and then deleting one, must keep what the other did.
+		kind, stored, err := storedMatchingRules(ctx, tx, s.Tenant, object)
+		if err != nil || stored == nil {
+			return false, false, err
+		}
+		var rest []byte
+		if named {
+			var held bool
+			if rest, held, err = without(stored); err != nil || !held {
+				return false, false, err
+			}
+		}
 		if _, err := tx.Exec(ctx, "delete from sc_setup.metadata_components where tenant_id=$1 and type=any($2) and full_name=$3", s.Tenant, matchingTypes, object); err != nil {
 			return false, false, err
 		}
@@ -225,7 +338,7 @@ func destroyMatchingRules(ctx context.Context, s *Snapshot, c mdapi.Component) (
 			return true, false, nil
 		}
 		file := mdapi.Component{Type: kind, FullName: object, FileName: "matchingRules/" + object + ".matchingRule"}
-		_, _, err := storeBytes(ctx, tx, s.Tenant, s.User, file, rest)
+		_, _, err = storeBytes(ctx, tx, s.Tenant, s.User, file, rest)
 		return err == nil, false, err
 	}}
 }
