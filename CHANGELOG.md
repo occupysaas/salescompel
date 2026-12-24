@@ -6,6 +6,12 @@
   records under `/services/data/v65.0/ui-api/`, and create, update and
   delete records there, with the same access rules as REST. See the
   [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-99-ui-api-records.md).
+- **Databases that sort by byte value.** SalesCompel can now be installed on a
+  database with the `C`, `POSIX` or `C.UTF-8` collation, which it used to
+  refuse. A linguistic collation is still recommended
+  ([Deployment](https://github.com/occupysaas/salescompel/blob/main/docs/deployment.md#database)).
+  A database that doesn't store UTF-8 is refused with a clear message.
+  Reported by thebardan; TheShinySylveon worked out the fix.
 - **Drop-downs and text boxes.** Drop-downs are as tall as the buttons beside
   them, on lists, reports, dashboards, approvals and in Setup. Text boxes
   follow the dark theme everywhere.

@@ -47,9 +47,13 @@ gh attestation verify salescompel_0.1.0_linux_amd64.tar.gz --repo occupysaas/sal
 
 ## Database
 
-Use PostgreSQL 17. The database needs a linguistic default collation, such
-as ICU `en-US` or glibc `en_US.UTF-8`; byte-order collations (`C`, `POSIX`,
-`C.UTF-8`) are refused.
+Use PostgreSQL 17 and a UTF-8 database; other encodings are refused. We
+recommend a linguistic default collation, such as ICU `en-US` or glibc
+`en_US.UTF-8`. Byte-order collations (`C`, `POSIX`, `C.UTF-8`) work, but some
+lists, such as reports and dashboards, then put `Zebra` before `apple`. With
+`C` and `POSIX`, some searches by name in Setup and Analytics also treat `É`
+and `é` as different letters. Queries and record lists sort the same way on
+every collation.
 
 SalesCompel uses three logins, each with only the rights it needs:
 

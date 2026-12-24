@@ -7,6 +7,8 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"reflect"
+	"slices"
+	"strings"
 )
 
 //go:embed identity_schema.sql
@@ -28,8 +30,29 @@ func ValidateIdentity(ctx context.Context, tx pgx.Tx) error {
 		return e
 	}
 	var got, want any
-	if json.Unmarshal(actual, &got) != nil || json.Unmarshal(identityExpected, &want) != nil || !reflect.DeepEqual(got, want) {
+	if json.Unmarshal(actual, &got) != nil || json.Unmarshal(identityExpected, &want) != nil {
+		return errors.New("legacy identity schema mismatch; no upgrade was applied")
+	}
+	sortConstraints(got)
+	sortConstraints(want)
+	if !reflect.DeepEqual(got, want) {
 		return errors.New("legacy identity schema mismatch; no upgrade was applied")
 	}
 	return nil
+}
+
+// sortConstraints puts each table's constraints in byte order. The query lists
+// them in the database's own text order, which differs between collations
+// (issue #43).
+func sortConstraints(schema any) {
+	tables, _ := schema.(map[string]any)
+	for _, table := range tables {
+		fields, _ := table.(map[string]any)
+		constraints, _ := fields["constraints"].([]any)
+		slices.SortFunc(constraints, func(a, b any) int {
+			x, _ := a.(string)
+			y, _ := b.(string)
+			return strings.Compare(x, y)
+		})
+	}
 }
