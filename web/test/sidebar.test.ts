@@ -41,3 +41,9 @@ test('a reload keeps the area of a page in several menus', async () => {
   assert.equal(nav.area.value, 'service'); load(); await nextTick();
   assert.equal(nav.area.value, 'service'); assert.equal(kept.value, 'service');
 });
+test('Home is not kept, so a visit to it stores nothing', async () => {
+  const { nav, kept, path, load } = setup('/'); load(); await nextTick();
+  nav.select('home'); assert.equal(kept.value, '');
+  path.value = '/o/Lead'; await nextTick(); assert.equal(kept.value, 'sales');
+  path.value = '/'; await nextTick(); assert.equal(nav.area.value, 'home'); assert.equal(kept.value, 'sales');
+});

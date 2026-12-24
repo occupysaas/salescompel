@@ -19,14 +19,14 @@ test('every sidebar entry opens a page', () => {
 test('Automation and Setup need access to Setup', () => {
   assert.deepEqual(shape(area(liveNavigation(navigation, all, false), 'settings').children!), [commerce]);
 });
-test('objects the user cannot query are left out, and every tile stays', () => {
+test('objects the user cannot query are left out', () => {
   const areas = liveNavigation(navigation, [object('Account'), object('Lead', false)], false);
   assert.deepEqual([...new Set(flatten(areas).filter(i => i.object).map(i => i.object))], ['Account']);
   assert.equal(flatten(areas).some(i => i.key === 'forecasts'), false);
   assert.deepEqual(areas.map(i => i.key), ['home', 'sales', 'service', 'marketing', 'settings']);
   assert.deepEqual(area(areas, 'settings').children, []);
 });
-test('custom objects close the Sales menu, sorted by plural label', () => {
+test('custom objects follow Sales, sorted by plural label', () => {
   const items = liveNavigation(navigation, [object('Zebra__c'), object('Alpha__c'), object('Hidden__c', false)], false);
   const last = area(items, 'sales').children!.at(-1)!;
   assert.equal(last.key, 'objects');
