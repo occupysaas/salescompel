@@ -114,8 +114,8 @@ func TestStandardUserCannotEditHiddenField(t *testing.T) {
 	code, body := std.do("PATCH", "sobjects/Account/"+f.account, `{"Compat_Text__c":"changed"}`, false)
 	wantFailure(t, "hidden field update", code, body, 400, "INVALID_FIELD")
 	wantFields(t, "hidden field update", body, "Compat_Text__c")
-	if !strings.Contains(fmt.Sprint(body), "No such column 'Compat_Text__c' on sobject of type Account") {
-		t.Fatalf("message %v", body)
+	if msg := failureMessage(body); msg != "Field is unavailable" { // D33-04: as for an unknown field
+		t.Fatalf("message %q (%v)", msg, body)
 	}
 	code, body = std.do("POST", "sobjects/Account", `{"Name":"x","compat_text__c":"y"}`, false)
 	wantFailure(t, "hidden field create", code, body, 400, "INVALID_FIELD")
