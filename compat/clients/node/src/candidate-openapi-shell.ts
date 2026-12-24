@@ -19,6 +19,7 @@ import { candidateFlowSource } from "./candidate-openapi-flows.ts";
 import { candidateAssignmentRuleSource } from "./candidate-openapi-assignment-rules.ts";
 import { candidateTerritorySource } from "./candidate-openapi-territories.ts";
 import { candidateWorkflowRuleSource } from "./candidate-openapi-workflow-rules.ts";
+import { isUiApiOperation, uiApiSource } from "./candidate-openapi-ui-api.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
 // use the extension marker; it cannot exempt arbitrary public API operations.
@@ -189,6 +190,8 @@ export function operationPolicy(
     if (source !== "candidate") throw 0;
   } else if (isDeliverabilityOperation(path, id)) {
     if (source !== deliverabilitySource) throw 0;
+  } else if (isUiApiOperation(path, id)) {
+    if (source !== uiApiSource) throw 0;
   } else if (candidateApprovalOperation(path, id)) {
     if (source !== approvalSource) throw 0;
   } else if (path.startsWith("/services/data/v65.0/actions/custom")) {

@@ -30,6 +30,18 @@ func missingSelection() error {
 	return contract.Invalid("INVALID_INPUT", "Specify fields, optionalFields or layoutTypes")
 }
 
+// InvalidField is the one refusal of a field path, for an unknown and a
+// hidden field alike (D99-11), also where the query engine refuses a query
+// built from checked paths (D99-10).
+func InvalidField() error { return invalidField() }
+
+// NotFound is the one answer for an object, record or id the caller can't
+// see or that doesn't exist (D99-05, D99-06). Its message never repeats the
+// request (D99-04).
+func NotFound() error {
+	return contract.Problem(http.StatusNotFound, "NOT_FOUND", "The requested resource does not exist")
+}
+
 // RecordParams are the query parameters of a record read.
 type RecordParams struct {
 	Fields, Optional   []string

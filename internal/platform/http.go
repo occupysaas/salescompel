@@ -287,6 +287,10 @@ func NewHandlerWithOptions(s *Store, assetDir string, o Options) http.Handler {
 		}
 		p.Catalog = &catalog
 		ctx = records.WithAutoAssign(ctx, autoAssignHeader(r))
+		if parts[0] == "ui-api" {
+			serveUIAPI(s, ctx, p, w, r, parts)
+			return
+		}
 		if parts[0] == "composite" && (len(parts) == 1 ||
 			len(parts) == 2 && (parts[1] == "graph" || parts[1] == "batch") ||
 			len(parts) <= 3 && parts[1] == "tree") {

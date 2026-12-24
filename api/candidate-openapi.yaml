@@ -3686,6 +3686,105 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/ui-api/records/{recordId}:
+    get:
+      operationId: uiApiRecordGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Reads one record as the caller, through the query engine, so sharing and field-level security apply as in a REST query (D99-10). At least one of fields, optionalFields and layoutTypes is required, else 400 INVALID_INPUT (D99-14). childRelationships, pageSize and layoutTypes=Compact answer 400 ILLEGAL_QUERY_PARAMETER_VALUE (D99-16). An unknown, hidden or not retrieveable object, a record the caller can't see and another organization's ID all answer the same 404 NOT_FOUND; error messages never repeat the request (D99-04 to D99-06)."
+      parameters:
+      - name: recordId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A 15-character (case-sensitive) or 18-character record ID. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D99-07).
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: "Comma-separated names of the form Object.Field or Object.Relationship.Field, up to five relationship hops. A name that is unknown or hidden at any hop answers 400 INVALID_FIELD with one message for both (D99-11); a name for another object than the record's answers the same (D99-13)."
+      - name: optionalFields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: As fields, but a name that is unknown or hidden is left out without an error (D99-12).
+      - name: layoutTypes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Full adds the fields of the caller's layout for the object in each requested mode; any other layout type answers 400 (D99-15, D99-16).
+      - name: modes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated View, Edit or Create; View when absent. Ignored without layoutTypes; an unknown mode answers 400 (D99-15).
+      - name: updateMru
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          enum: ["true", "false"]
+        description: true records a view of the record, as REST's recent items do; false by default (D99-21).
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "The record's LastModifiedDate as an RFC 1123 GMT date (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecord"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -18630,6 +18729,60 @@ components:
           maxLength: 255
         validFor:
           type: "null"
+    UiApiRecord:
+      description: "A record as the UI API returns it (D99-17 to D99-20). fields holds each requested field the caller can read; a field the caller can't read is absent, not null. childRelationships is always empty (G99-07)."
+      type: object
+      additionalProperties: false
+      required: [apiName, childRelationships, eTag, fields, id, lastModifiedById, lastModifiedDate, recordTypeId, recordTypeInfo, systemModstamp, weakEtag]
+      properties:
+        apiName: {type: string, minLength: 1}
+        childRelationships:
+          description: Always empty (G99-07).
+          type: object
+          additionalProperties: false
+          maxProperties: 0
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              description: Not served.
+        eTag: {type: string, minLength: 1}
+        fields:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              $ref: "#/components/schemas/UiApiFieldValue"
+        id: {type: string, minLength: 15, maxLength: 18}
+        lastModifiedById: {type: [string, "null"]}
+        lastModifiedDate: {type: [string, "null"]}
+        recordTypeId: {type: [string, "null"]}
+        recordTypeInfo:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/UiApiRecordTypeInfo"
+        systemModstamp: {type: [string, "null"]}
+        weakEtag: {type: [integer, "null"]}
+    UiApiFieldValue:
+      description: "One field of a UI API record (D99-17, D99-18). value is the JSON value REST returns for the field; for a relationship name it is the parent as a nested record without stamps, or null. displayValue is the label of a picklist value and null otherwise."
+      type: object
+      additionalProperties: false
+      required: [displayValue, value]
+      properties:
+        displayValue: {type: [string, "null"]}
+        value:
+          description: The field's value, or the nested record of a relationship.
+    UiApiRecordTypeInfo:
+      description: The record type of a UI API record (D99-19).
+      type: object
+      additionalProperties: false
+      required: [available, defaultRecordTypeMapping, master, name, recordTypeId]
+      properties:
+        available: {type: boolean}
+        defaultRecordTypeMapping: {type: boolean}
+        master: {type: boolean}
+        name: {type: string}
+        recordTypeId: {type: string, minLength: 15, maxLength: 18}
     FieldValue:
       description: "Custom field value. Text kinds are strings; Number, Currency and Percent are JSON numbers (writes also accept plain decimal strings); Date is YYYY-MM-DD; Date/Time is YYYY-MM-DDThh:mm:ss.000+0000 in UTC (writes accept RFC 3339 offsets); Checkbox is boolean; multi-select is ';'-separated; references are record IDs. The tenant catalog and server validation decide each field's type."
       anyOf:
