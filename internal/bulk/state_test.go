@@ -15,7 +15,7 @@ var allStates = []State{StateOpen, StateUploadComplete, StateInProgress, StateJo
 func TestTransitions(t *testing.T) {
 	f := setup(t)
 	allowed := map[[2]State]bool{
-		{StateOpen, StateUploadComplete}: true, {StateOpen, StateAborted}: true,
+		{StateOpen, StateUploadComplete}: true, {StateOpen, StateAborted}: true, {StateOpen, StateJobComplete}: true,
 		{StateUploadComplete, StateInProgress}: true, {StateUploadComplete, StateAborted}: true,
 		{StateInProgress, StateJobComplete}: true, {StateInProgress, StateFailed}: true, {StateInProgress, StateAborted}: true,
 	}

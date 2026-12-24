@@ -55,6 +55,7 @@ import {
   plan80Expected,
   plan80Sources,
 } from "./candidate-openapi-inventory-plan80.ts";
+import { plan91Expected } from "./candidate-openapi-inventory-plan91.ts";
 const expected = [
   ...earlier,
   ...plan30Expected,
@@ -80,6 +81,7 @@ const expected = [
   ...plan71Expected,
   ...plan79Expected,
   ...plan80Expected,
+  ...plan91Expected,
   ...setupExpected,
   [
     "/services/data/v65.0/composite/tree/{sObject}",

@@ -27,7 +27,8 @@ var (
 // value faults first, then the content type, then the job's own faults.
 func (s *Service) validate(ctx context.Context, p policy.Principal, spec JobSpec) (Job, error) {
 	j := Job{Tenant: p.Tenant, Kind: spec.Kind, Operation: spec.Operation, ColumnDelimiter: or(spec.ColumnDelimiter, "COMMA"),
-		LineEnding: or(spec.LineEnding, "LF"), ContentType: or(spec.ContentType, "CSV"), APIVersion: or(spec.APIVersion, DefaultAPIVersion)}
+		LineEnding: or(spec.LineEnding, "LF"), ContentType: or(spec.ContentType, "CSV"), APIVersion: or(spec.APIVersion, DefaultAPIVersion),
+		Options: spec.Options}
 	if spec.Kind != KindIngest && spec.Kind != KindQuery {
 		return Job{}, fmt.Errorf("bulk: unknown job kind %q", spec.Kind)
 	}

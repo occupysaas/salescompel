@@ -13,7 +13,7 @@ import (
 // UploadComplete (query, or an ingest job created with its upload).
 var moves = map[State][]State{
 	"":                  {StateOpen, StateUploadComplete},
-	StateOpen:           {StateUploadComplete, StateAborted},
+	StateOpen:           {StateUploadComplete, StateAborted, StateJobComplete},
 	StateUploadComplete: {StateInProgress, StateAborted},
 	StateInProgress:     {StateJobComplete, StateFailed, StateAborted},
 }
