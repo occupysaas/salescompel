@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { api, messagesFor, save, signIn, test } from './helpers/app-session';
 import { withReportCleanup } from '../../compat/clients/node/src/candidate-reports-assertions.ts';
+import { chooseLanguage } from './helpers/header';
 
 for (const locale of ['en_US', 'iw']) test(`activity journey ${locale}`, async ({ page, request, users }) => {
   const name = `p40-browser-${locale}-${process.env.CANDIDATE_RUN_ID}`;
@@ -10,7 +11,7 @@ for (const locale of ['en_US', 'iw']) test(`activity journey ${locale}`, async (
   // Deleting this account also removes any activity saved before a failed assertion.
   await withReportCleanup(async () => {
     await signIn(page, users.admin, route);
-    await page.locator('.p-preferences select').first().selectOption(locale);
+    await chooseLanguage(page, locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     for (const [action, group] of [['call', 'history'], ['event', 'open']]) {
       const subject = name + ' ' + action;

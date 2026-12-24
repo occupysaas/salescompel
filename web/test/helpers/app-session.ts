@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { test as fixtures } from './candidate-fixtures';
+import { chooseTheme } from './header';
 
 type Principal = 'admin' | 'restricted' | 'other';
 export interface Login { username: string; password: string; id: string }
@@ -71,8 +72,8 @@ export async function openFresh(page: Page, route: string) {
 }
 export async function screenshots(page: Page, name: string) {
   for (const theme of ['light', 'dark']) {
-    if (await page.locator('.p-preferences select').count()) {
-      await page.locator('.p-preferences select').nth(1).selectOption(theme);
+    if (await page.locator('.p-user').count()) {
+      await chooseTheme(page, theme);
     } else {
       await page.evaluate(value => localStorage.setItem('salescompel.theme', value), theme);
       await page.reload();

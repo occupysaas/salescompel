@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- **Header.** It is slimmer. A globe holds the language, and a user menu holds
+  the theme and Sign out, which moved there from the sidebar. There is a link to
+  the documentation, and the area selected in the sidebar shows beside the
+  logo.
+- **Sidebar.** The button that hides the sidebar is now a small tile beside
+  Home, and the placeholder "Workspace / 01" is gone. Recycle Bin is under
+  Settings.
 - **Reports name the release.** Dry-run, load, reconcile and cutover reports
   from a released build said version `dev`.
 

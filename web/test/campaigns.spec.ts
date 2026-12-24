@@ -3,6 +3,7 @@ import { api, messagesFor, save, signIn, test } from './helpers/app-session';
 import { removeLeadFixtures, type LeadFixtures } from '../../compat/clients/node/src/candidate-leads-cleanup.ts';
 import { withReportCleanup } from '../../compat/clients/node/src/candidate-reports-assertions.ts';
 import type { LeadConvertResult } from '../src/records/lead-convert-state';
+import { chooseLanguage } from './helpers/header';
 
 for (const locale of ['en_US', 'iw']) test(`campaign journey ${locale}`, async ({ page, request, users }) => {
   const name = `p41-browser-${locale}-${process.env.CANDIDATE_RUN_ID}`;
@@ -11,7 +12,7 @@ for (const locale of ['en_US', 'iw']) test(`campaign journey ${locale}`, async (
   const total = (label: string) => page.locator('dl').filter({ has: page.getByText(label, { exact: true }) }).locator('dd');
   await withReportCleanup(async () => {
     await signIn(page, users.admin, '#/o/Campaign');
-    await page.locator('.p-preferences select').first().selectOption(locale);
+    await chooseLanguage(page, locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     await page.locator('a[href="#/o/Campaign/new"]').click();
     await page.locator('form [data-field=Name]').fill(name);

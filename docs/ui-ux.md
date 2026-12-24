@@ -15,11 +15,22 @@ state" at the end).
   `--p-selected-text` and `--p-selected-rule`, with a shade per theme). Red
   is for links and buttons.
 - A menu holds only pages that exist and that the person can open.
-- Use an arrow pointing into a vertical bar to hide the desktop sidebar.
+- Use an arrow pointing into a vertical bar to hide the desktop sidebar. Its
+  tile is right of Home, a quarter as wide.
   Mirror it in right-to-left layouts. Remember sidebar visibility separately
   and move focus to the control that reverses the action.
 - On narrow screens, close the drawer on navigation or Escape. Escape
   returns focus to the menu button.
+
+## Header
+
+- From the start: the logo, the area selected in the sidebar, search in the
+  middle, the documentation link, the language menu (a globe) and the user menu (a person). The
+  user menu names the user and holds the theme and Sign out.
+- A menu opens with its current choice focused. Arrow keys, Home and End move
+  in it; Escape closes it and returns focus to its button.
+- On narrow screens the area's name is hidden, and the documentation link is
+  in the drawer.
 
 ## Search
 

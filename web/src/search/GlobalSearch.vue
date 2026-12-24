@@ -69,13 +69,13 @@ onBeforeUnmount(() => state.cancel());
   </div>
 </template>
 <style scoped>
-.global-search { position: relative; display: flex; flex: 1; min-inline-size: 10rem; max-inline-size: 32rem; }
+.global-search { position: relative; display: flex; flex: 1; min-inline-size: 10rem; max-inline-size: 27rem; }
 .search-status { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-select, input { margin: 0; color: var(--p-ink); background: var(--p-bg); border: 1px solid var(--p-hair); }
+select, input { block-size: 38px; margin: 0; padding-block: 0; color: var(--p-ink); background: var(--p-bg); border: 1px solid var(--p-hair); }
 select { flex: none; max-inline-size: 9rem; padding-inline: .75rem .25rem; border-inline-end: 0; cursor: pointer; }
 input { flex: 1; min-inline-size: 0; }
 select:focus-visible, input:focus-visible { z-index: 1; }
-/* Below the brand and the menu button, above the preferences (order 3). */
+/* Below the brand and the menu button, in a row of its own. */
 @media (max-width: 720px) { .global-search { order: 2; flex-basis: 100%; max-inline-size: none; } }
 .search-popup { position: absolute; inset-block-start: 100%; inset-inline: 0; z-index: 20; padding-block: .75rem; padding-inline: 1rem; background: var(--p-bg); color: var(--p-ink, CanvasText); border: 1px solid; max-block-size: 65vh; overflow: auto; }
 ul { list-style: none; padding-inline-start: 0; }

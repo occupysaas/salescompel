@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { api, messagesFor, signIn, test } from './helpers/app-session';
 import { withReportCleanup } from '../../compat/clients/node/src/candidate-reports-assertions.ts';
 import { sinkHeader, waitForSinkMessages } from '../../compat/clients/node/src/smtp-sink-messages.ts';
+import { chooseLanguage } from './helpers/header';
 
 // Plan 52: compose from a Contact, find the logged email in Activity History
 // and the message in the run's SMTP sink.
@@ -24,7 +25,7 @@ for (const locale of ['en_US', 'iw']) test(`email journey ${locale}`, async ({ p
   };
   await withReportCleanup(async () => {
     await signIn(page, users.admin, route);
-    await page.locator('.p-preferences select').first().selectOption(locale);
+    await chooseLanguage(page, locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'iw' ? 'rtl' : 'ltr');
     // A Contact page has other buttons named like the field; the one that composes sits in Open Activities.
     const open = page.locator('section', { has: page.getByRole('heading', { name: text['activity.open'], exact: true }) });
