@@ -116,14 +116,28 @@ func TestPortsAndSchemes(t *testing.T) {
 	if resp, err := get(t, c, "t1", plain.URL+"/", nil); err != nil || resp.Status != http.StatusOK {
 		t.Errorf("allowlisted range over http: kind %s", kindOf(err))
 	}
+	// An allowlisted name never opens loopback by itself: its answer is
+	// refused in Control, and only a range entry beside it opens the address.
+	before := plain.conns.Load()
 	c = testClient(t, "Plain.Test.", nil)
+	loop := &fakeResolver{answers: [][]netip.Addr{addrs("127.0.0.1")}}
+	c.Resolver = loop
+	_, err := get(t, c, "t1", "http://plain.test:"+plain.port()+"/", nil)
+	if kindOf(err) != KindAddress || !strings.HasSuffix(err.Error(), ": "+reasonSpecial) || loop.count() != 1 {
+		t.Errorf("allowlisted host answering loopback: want special-purpose refusal after one lookup, got %v after %d", err, loop.count())
+	}
+	if plain.conns.Load() != before {
+		t.Error("allowlisted host answering loopback connected")
+	}
+	sub := &fakeResolver{answers: [][]netip.Addr{addrs("127.0.0.1")}}
+	c.Resolver = sub
+	if _, err := get(t, c, "t1", "http://sub.plain.test:"+plain.port()+"/", nil); kindOf(err) != KindAddress || sub.count() != 0 {
+		t.Errorf("subdomain of an allowlisted host: want address before lookup, got %s after %d lookups", kindOf(err), sub.count())
+	}
+	c = testClient(t, "Plain.Test.,127.0.0.1", nil)
 	c.Resolver = &fakeResolver{answers: [][]netip.Addr{addrs("127.0.0.1")}}
 	if resp, err := get(t, c, "t1", "http://plain.test:"+plain.port()+"/", nil); err != nil || resp.Status != http.StatusOK {
-		t.Errorf("allowlisted host over http: kind %s", kindOf(err))
-	}
-	c.Resolver = &fakeResolver{answers: [][]netip.Addr{addrs("127.0.0.1")}}
-	if _, err := get(t, c, "t1", "http://sub.plain.test:"+plain.port()+"/", nil); kindOf(err) != KindAddress {
-		t.Errorf("subdomain of an allowlisted host: want address, got %s", kindOf(err))
+		t.Errorf("allowlisted host and address over http: kind %s", kindOf(err))
 	}
 }
 

@@ -454,8 +454,15 @@ ignores `HTTP_PROXY` and `HTTPS_PROXY` and doesn't follow redirects.
 comma-separated list of host names, IP addresses and CIDR ranges, for
 example `crm-api.internal.example,10.20.0.0/16`. A host name matches only
 itself, in any case and with or without a trailing dot, never its
-subdomains. An allowlisted target may be a private address and may use plain
-`http`; the port rule still applies. A bad entry stops `serve`, and the
+subdomains. An allowlisted host name may resolve to a public address or to a
+private one (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10,
+fc00::/7) and may use plain `http`; any other special-purpose address, such
+as loopback, link-local (cloud metadata) or 168.63.129.16, is still refused
+for it. Only an IP address or CIDR range entry opens such an address, and
+plain `http` to it. The port rule applies to every entry. The private
+ranges hold the server's own private addresses and some metadata services
+(100.100.100.200 on Alibaba Cloud, fd00:ec2::254 on AWS), so list a name
+only if you control its DNS. A bad entry stops `serve`, and the
 error names the entry's position, not its text. Open only the hosts your
 credentials must reach.
 

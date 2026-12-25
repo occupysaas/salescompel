@@ -111,8 +111,8 @@ func TestPortRule(t *testing.T) {
 	if err == nil || err.Error() != refusal(reasonPlain).Error() {
 		t.Errorf("plain http to a public address: want refusal, got %v", err)
 	}
-	// An allowlisted host or range opens any address and plain http, but
-	// never a port outside the rule.
+	// An allowlisted host (to a private address) or range opens plain http,
+	// but never a port outside the rule.
 	private := netip.MustParseAddr("10.0.0.1")
 	if err := p.CheckAddr(private, 8443, true, true); err != nil {
 		t.Errorf("allowlisted host refused: %v", err)
@@ -190,6 +190,54 @@ func TestAllowlistExact(t *testing.T) {
 	for _, v := range []string{"ok.example,", ",ok.example", "a.example,,b.example"} {
 		if _, err := ParseAllow(v); err == nil || !strings.Contains(err.Error(), EnvAllow) {
 			t.Errorf("empty entry accepted or error without the variable")
+		}
+	}
+}
+
+// An allowlisted host name opens public addresses and the private ranges
+// (RFC 1918, RFC 6598, unique local), with plain http, but no other
+// special-purpose address: loopback, link-local and the cloud host
+// addresses need an IP or CIDR entry.
+func TestHostNameOpensOnlyPrivateRanges(t *testing.T) {
+	t.Parallel()
+	var p Policy
+	for _, s := range []string{
+		"8.8.8.8", "10.0.0.1", "10.255.255.255", "172.16.0.1", "172.31.255.254",
+		"192.168.1.1", "100.64.0.1", "100.127.255.254", "fc00::1", "fd12:3456::1",
+		"::ffff:10.1.2.3", "2606:4700::1111", "172.32.0.1", "100.128.0.1",
+	} {
+		ip := netip.MustParseAddr(s)
+		if err := p.CheckAddr(ip, 80, true, true); err != nil {
+			t.Errorf("allowlisted host to %s over http refused: %v", s, err)
+		}
+		if err := p.CheckAddr(ip, 443, true, false); err != nil {
+			t.Errorf("allowlisted host to %s refused: %v", s, err)
+		}
+	}
+	wantSpecial := refusal(reasonSpecial).Error()
+	for _, s := range []string{
+		"127.0.0.1", "127.8.9.10", "::1", "::ffff:127.0.0.1", "169.254.169.254",
+		"fe80::1", "168.63.129.16", "::ffff:168.63.129.16", "0.0.0.0", "::",
+		"192.0.2.1", "198.18.0.1", "224.0.0.1",
+		"255.255.255.255", "64:ff9b::a00:1", "2002:a00:1::", "ff02::1",
+		"::a00:1", "2001:0:a00:1::1", "fe80::1%eth0",
+	} {
+		ip := netip.MustParseAddr(s)
+		for _, plain := range []bool{false, true} {
+			err := p.CheckAddr(ip, 443, true, plain)
+			if err == nil || err.Error() != wantSpecial {
+				t.Errorf("allowlisted host to %s (http %v): want special-purpose refusal, got %v", s, plain, err)
+			}
+		}
+	}
+	// An IP or CIDR entry still opens them.
+	opened, err := ParseAllow("127.0.0.0/8,169.254.169.254,168.63.129.16")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"127.0.0.1", "169.254.169.254", "168.63.129.16"} {
+		if err := opened.CheckAddr(netip.MustParseAddr(s), 80, true, true); err != nil {
+			t.Errorf("range entry for %s refused: %v", s, err)
 		}
 	}
 }

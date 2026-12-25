@@ -140,9 +140,16 @@ func (p Policy) hasNets() bool { return len(p.nets) > 0 }
 // hostAllowed tells whether the host name of the dial was allowlisted;
 // plainHTTP tells whether the request is unencrypted http. The port must be
 // 80, 443 or 1024 to 65535 for every target, allowlisted or not. An
-// allowlisted host or range then opens any address, and plain http;
-// otherwise the address must be public and the request https. A refusal is
-// an *Error of kind address that names only its category.
+// allowlisted range (or IP address) then opens any address in it, and plain
+// http. An allowlisted host name opens plain http, but only to a public
+// address or one in the private ranges of nameBlocks: loopback, link-local
+// (most cloud metadata services), Azure's host address and every other
+// special-purpose block still need an explicit range, so that a name whose
+// DNS answer changes cannot reach them. The private ranges stay open to it,
+// and with them the server's own private addresses and any metadata service
+// inside them (100.100.100.200, fd00:ec2::254). Otherwise the address must be
+// public and the request https. A refusal is an *Error of kind address that
+// names only its category.
 func (p Policy) CheckAddr(ip netip.Addr, port int, hostAllowed bool, plainHTTP bool) error {
 	ip = ip.Unmap().WithZone("")
 	if !ip.IsValid() {
@@ -151,8 +158,14 @@ func (p Policy) CheckAddr(ip netip.Addr, port int, hostAllowed bool, plainHTTP b
 	if port < 1 || port > 65535 || (port != 443 && port != 80 && port < 1024) {
 		return refusal(reasonPort)
 	}
-	if hostAllowed || p.inNets(ip) {
+	if p.inNets(ip) {
 		return nil
+	}
+	if hostAllowed {
+		if publicAddr(ip) || inPrefixes(nameBlocks, ip) {
+			return nil
+		}
+		return refusal(reasonSpecial)
 	}
 	if plainHTTP {
 		return refusal(reasonPlain)
@@ -185,11 +198,33 @@ func publicAddr(ip netip.Addr) bool {
 	return true
 }
 
+// nameBlocks are the private ranges that an allowlisted host name may
+// resolve to: RFC 1918, the shared address space of RFC 6598 and IPv6
+// unique local addresses. Any other special-purpose address needs an IP or
+// CIDR entry.
+var nameBlocks = mustPrefixes(
+	"10.0.0.0/8",
+	"172.16.0.0/12",
+	"192.168.0.0/16",
+	"100.64.0.0/10",
+	"fc00::/7",
+)
+
+func inPrefixes(list []netip.Prefix, ip netip.Addr) bool {
+	for _, b := range list {
+		if b.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
 // cloudHostBlocks are public addresses that a cloud provider answers inside
 // its own network for the virtual machine itself: Azure's virtual host
 // address (WireServer, which gives the VM agent its goal state, extension
 // settings and certificates; also DNS and health probes). They are refused
-// like special-purpose blocks; the operator's allowlist can still open them.
+// like special-purpose blocks; only an IP or CIDR entry of the operator's
+// allowlist opens them, never a host name.
 var cloudHostBlocks = mustPrefixes(
 	"168.63.129.16/32", // Azure host address
 )
