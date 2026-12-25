@@ -15,7 +15,7 @@ import (
 
 const (
 	// tokenResponseLimit caps a token response (spec "Callout runtime" 4);
-	// Send reads no more than this many bytes plus one.
+	// Exchange reads no more than this many bytes plus one.
 	tokenResponseLimit = 1 << 20
 	// tokenEarly is how long before expires_in a cached token is dropped.
 	tokenEarly = 30 * time.Second
@@ -164,7 +164,7 @@ func (r *Runtime) fetchToken(ctx context.Context, ld *Loaded, tenant, name, meth
 		return fail(KindConfig, 0)
 	}
 	req.Header = header
-	resp, err := r.Client.Send(ctx, Outbound{Tenant: tenant, Credential: name, Request: req, Timeout: remaining,
+	resp, err := r.Client.Exchange(ctx, Outbound{Tenant: tenant, Credential: name, Request: req, Timeout: remaining,
 		Budget: budget, MaxResponseBytes: tokenResponseLimit})
 	if err != nil {
 		var ce *Error

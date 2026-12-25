@@ -1,4 +1,4 @@
-// Tests of Send's limits and errors, without a database: response, request
+// Tests of Exchange's limits and errors, without a database: response, request
 // and header sizes, one deadline over the whole callout, the shared count
 // and time budget, the per-tenant running limit, error text and NewClient.
 // Listeners are TLS servers on 127.0.0.1, opened through an allowlist in the
@@ -93,7 +93,7 @@ func TestPerCallResponseCap(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		return c.Send(ctx, Outbound{Tenant: "t1", Credential: "Test_Cred", Request: req, MaxResponseBytes: maxBytes})
+		return c.Exchange(ctx, Outbound{Tenant: "t1", Credential: "Test_Cred", Request: req, MaxResponseBytes: maxBytes})
 	}
 	if resp, err := send("/at", perCall); err != nil || len(resp.Body) != perCall {
 		t.Errorf("exactly the per-call cap: want success, got kind %s", kindOf(err))
@@ -216,7 +216,7 @@ func TestCalloutDeadline(t *testing.T) {
 			case <-done:
 			}
 		}()
-		_, err := cl.Send(parent, Outbound{Tenant: "t1", Credential: "Test_Cred", Request: req, Timeout: 300 * time.Millisecond})
+		_, err := cl.Exchange(parent, Outbound{Tenant: "t1", Credential: "Test_Cred", Request: req, Timeout: 300 * time.Millisecond})
 		parentErr := parent.Err()
 		close(done)
 		cancel()
@@ -250,7 +250,7 @@ func TestCountAndTotalBudget(t *testing.T) {
 		}
 	}
 
-	// Send reads the clock at its start and end, so each call takes 10 s on
+	// Exchange reads the clock at its start and end, so each call takes 10 s on
 	// the fake clock. 20 s in total: each call reserves the default 10 s and
 	// uses them, so every real deadline stays 10 s and the third is refused.
 	timed := testClient(t, "127.0.0.1/32", srv)
@@ -308,7 +308,7 @@ func TestConcurrencyPerTenant(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := c.Send(ctx, Outbound{Tenant: tenant, Credential: "Test_Cred", Request: req})
+			_, err := c.Exchange(ctx, Outbound{Tenant: tenant, Credential: "Test_Cred", Request: req})
 			errs <- err
 		}()
 	}

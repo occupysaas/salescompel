@@ -15,7 +15,7 @@ type Resolver interface {
 	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
-// dialInfo travels from Send to the dial in the request's context. The
+// dialInfo travels from Exchange to the dial in the request's context. The
 // transport detaches its dial from the request's cancellation but keeps its
 // values, so the deadline travels here as well.
 type dialInfo struct {
@@ -34,7 +34,7 @@ var errNoAddress = errors.New("callout: host has no address")
 func (c *Client) dialContext(ctx context.Context, network, addr string) (net.Conn, error) {
 	info, ok := ctx.Value(dialKey{}).(dialInfo)
 	if !ok {
-		// Only Send dials; anything else is refused.
+		// Only Exchange dials; anything else is refused.
 		return nil, refusal(reasonScheme)
 	}
 	if !info.deadline.IsZero() {

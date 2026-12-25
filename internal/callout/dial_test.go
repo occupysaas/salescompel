@@ -234,7 +234,7 @@ func TestTLSRefusals(t *testing.T) {
 		t.Errorf("wrong host name: want transport, got %s", kindOf(err))
 	}
 
-	// White-box: the transport Send uses.
+	// White-box: the transport Exchange uses.
 	hc := c.client()
 	tr, ok := hc.Transport.(*http.Transport)
 	if !ok {

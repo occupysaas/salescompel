@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// Client sends callouts. Set its fields before the first Send: the
+// Client sends callouts. Set its fields before the first Exchange: the
 // transport is built once from them. The address guard is not a field; the
 // client always wraps whatever Dialer it has.
 type Client struct {
@@ -66,7 +66,7 @@ type Outbound struct {
 	Tenant string
 	// Credential names the credential, for errors only.
 	Credential string
-	// Request is the request to send. Send reads and closes its body and
+	// Request is the request to send. Exchange reads and closes its body and
 	// sends a copy; the Host field is ignored, the URL's host is used.
 	Request *http.Request
 	// Timeout of this callout; zero means Limits.DefaultTimeout.
@@ -85,10 +85,10 @@ type Response struct {
 	Body   []byte
 }
 
-// Send sends one request within the limits and returns the whole response.
+// Exchange sends one request within the limits and returns the whole response.
 // A 3xx comes back as the response; redirects are never followed. Every
 // error is an *Error.
-func (c *Client) Send(ctx context.Context, o Outbound) (*Response, error) {
+func (c *Client) Exchange(ctx context.Context, o Outbound) (*Response, error) {
 	req := o.Request
 	method := ""
 	if req != nil {

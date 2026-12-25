@@ -125,7 +125,7 @@ func TestAcceptEncodingAndRange(t *testing.T) {
 			t.Errorf("caller Accept-Encoding %q: want size, got %s", name, kindOf(err))
 		}
 		if len(req.Header[name]) != 1 {
-			t.Error("Send changed the caller's header")
+			t.Error("Exchange changed the caller's header")
 		}
 	}
 

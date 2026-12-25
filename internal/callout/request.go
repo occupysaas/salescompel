@@ -335,5 +335,5 @@ func (r *Runtime) send(ctx context.Context, tenant, name string, p *prepared, to
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	return r.Client.Send(ctx, Outbound{Tenant: tenant, Credential: name, Request: req, Timeout: remaining, Budget: budget})
+	return r.Client.Exchange(ctx, Outbound{Tenant: tenant, Credential: name, Request: req, Timeout: remaining, Budget: budget})
 }

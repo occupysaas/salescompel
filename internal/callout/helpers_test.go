@@ -111,7 +111,7 @@ func sendReq(t *testing.T, c *Client, tenant string, req *http.Request, timeout 
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	return c.Send(ctx, Outbound{Tenant: tenant, Credential: "Test_Cred", Request: req, Timeout: timeout, Budget: b})
+	return c.Exchange(ctx, Outbound{Tenant: tenant, Credential: "Test_Cred", Request: req, Timeout: timeout, Budget: b})
 }
 
 func get(t *testing.T, c *Client, tenant, url string, b *Budget) (*Response, error) {
