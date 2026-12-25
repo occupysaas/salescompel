@@ -145,7 +145,7 @@ func (p Policy) hasNets() bool { return len(p.nets) > 0 }
 // address or one in the private ranges of nameBlocks: loopback, link-local
 // (most cloud metadata services), Azure's host address and every other
 // special-purpose block still need an explicit range, so that a name whose
-// DNS answer changes cannot reach them. The two cloud metadata services of
+// DNS answer changes cannot reach them. The three cloud metadata services of
 // metadataBlocks inside the private ranges are refused to it as well; the
 // rest of the private ranges stays open to it, other metadata services and
 // the server's own private addresses included. Otherwise the address must be
@@ -215,12 +215,13 @@ var nameBlocks = mustPrefixes(
 )
 
 // metadataBlocks are cloud metadata services that lie inside nameBlocks, so
-// that only an IP or CIDR entry opens them, never a host name. These two only:
-// other metadata services lie in the private ranges as well (for example
-// Google Cloud's IPv6 one) and stay open to a host name.
+// that only an IP or CIDR entry opens them, never a host name. These three
+// only, each named in its vendor's documentation: other metadata services may
+// lie in the private ranges as well and stay open to a host name.
 var metadataBlocks = mustPrefixes(
 	"100.100.100.200/32", // Alibaba Cloud ECS metadata service
 	"fd00:ec2::/32",      // AWS Nitro: IMDS (::254), DNS (::253), NTP (::123)
+	"fd20:ce::254/128",   // Google Compute Engine metadata server (IPv6-only VMs)
 )
 
 func inPrefixes(list []netip.Prefix, ip netip.Addr) bool {

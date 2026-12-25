@@ -460,11 +460,11 @@ fc00::/7) and may use plain `http`; any other special-purpose address, such
 as loopback, link-local (cloud metadata) or 168.63.129.16, is still refused
 for it. Only an IP address or CIDR range entry opens such an address, and
 plain `http` to it; the same goes for the metadata services that lie in the
-private ranges: 100.100.100.200 (Alibaba Cloud) and fd00:ec2::/32 (AWS). A
-range entry that holds them, such as `100.64.0.0/10` or `fc00::/7`, opens
-them too, so leave them out of your ranges. The port rule applies to every
-entry. These two are not the only metadata services in the private ranges
-(Google Cloud's IPv6 one, for example, stays open to a host name), and the
+private ranges: 100.100.100.200 (Alibaba Cloud), fd00:ec2::/32 (AWS) and
+fd20:ce::254 (Google Cloud). A range entry that holds them, such as
+`100.64.0.0/10` or `fc00::/7`, opens them too, so leave them out of your
+ranges. The port rule applies to every entry. Other metadata services may
+lie in the private ranges as well and stay open to a host name, and the
 ranges also hold the server's own private addresses, so list a name only if
 you control its DNS. A bad entry stops `serve`, and the error names the
 entry's position, not its text. Open only the hosts your credentials must

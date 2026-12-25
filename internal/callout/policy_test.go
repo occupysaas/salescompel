@@ -207,6 +207,7 @@ func TestHostNameOpensOnlyPrivateRanges(t *testing.T) {
 		"192.168.1.1", "100.64.0.1", "100.127.255.254", "fc00::1", "fd12:3456::1",
 		"::ffff:10.1.2.3", "2606:4700::1111", "172.32.0.1", "100.128.0.1",
 		"100.100.100.199", "100.100.100.201", "fd00:ec1::254", "fd00:ec3::1",
+		"fd20:ce::253", "fd20:ce::255", "fd20:cf::254",
 	} {
 		ip := netip.MustParseAddr(s)
 		if err := p.CheckAddr(ip, 80, true, true); err != nil {
@@ -224,7 +225,7 @@ func TestHostNameOpensOnlyPrivateRanges(t *testing.T) {
 		"255.255.255.255", "64:ff9b::a00:1", "2002:a00:1::", "ff02::1",
 		"::a00:1", "2001:0:a00:1::1", "fe80::1%eth0",
 		"100.100.100.200", "::ffff:100.100.100.200", "fd00:ec2::254", "fd00:ec2::253",
-		"fd00:ec2:ffff::1",
+		"fd00:ec2:ffff::1", "fd20:ce::254", "fd20:00ce:0:0:0:0:0:254",
 	} {
 		ip := netip.MustParseAddr(s)
 		for _, plain := range []bool{false, true} {
@@ -235,11 +236,11 @@ func TestHostNameOpensOnlyPrivateRanges(t *testing.T) {
 		}
 	}
 	// An IP or CIDR entry still opens them.
-	opened, err := ParseAllow("127.0.0.0/8,169.254.169.254,168.63.129.16,100.100.100.200,fd00:ec2::/32")
+	opened, err := ParseAllow("127.0.0.0/8,169.254.169.254,168.63.129.16,100.100.100.200,fd00:ec2::/32,fd20:ce::254")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{"127.0.0.1", "169.254.169.254", "168.63.129.16", "100.100.100.200", "fd00:ec2::254"} {
+	for _, s := range []string{"127.0.0.1", "169.254.169.254", "168.63.129.16", "100.100.100.200", "fd00:ec2::254", "fd20:ce::254"} {
 		if err := opened.CheckAddr(netip.MustParseAddr(s), 80, true, true); err != nil {
 			t.Errorf("range entry for %s refused: %v", s, err)
 		}
