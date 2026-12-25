@@ -894,6 +894,7 @@
   "setup.credentials.changeTitle": "Authentifizierung ändern",
   "setup.credentials.passwordWillClear": "Wenn Sie {name} mit einem anderen Typ oder Protokoll speichern, wird das gespeicherte Kennwort gelöscht. Trotzdem speichern?",
   "setup.credentials.secretsWillClear": "Wenn Sie {name} mit einem anderen Authentifizierungsprotokoll speichern, werden die Geheimnisse aller Prinzipale gelöscht. Trotzdem speichern?",
+  "setup.credentials.principalSecretsWillClear": "Wenn Sie {name} ohne {principals} speichern, werden deren Geheimnisse gelöscht. Trotzdem speichern?",
   "setup.credentials.saveAndClear": "Speichern und löschen",
   "setup.assignmentRules.hint": "Eine aktive Zuweisungsregel für Leads bestimmt den Inhaber neuer Leads. Höchstens eine Regel ist aktiv.",
   "setup.assignmentRules.name": "Name",

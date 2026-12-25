@@ -252,6 +252,36 @@ test('another External Credential protocol asks first; only the confirmation sen
   assert.equal(m.path(), externalPage);
 });
 
+// Main has a secret set, Spare has none. The test's t gives the key only, so a principal's remove button is found by its
+// row: Main first, Spare second.
+const twoPrincipals = () => [ec({ principals: [
+  { name: 'Main', sequence: 1, permissionSet: '', secrets: [{ name: 'Username', set: true }] },
+  { name: 'Spare', sequence: 2, permissionSet: '', secrets: [] },
+] })];
+const removePrincipal = (d: FakeElement, row: number) => d.find('button').filter(b => b.props['aria-label'] === 'setup.credentials.removePrincipalNamed')[row]!;
+
+test('removing a principal without secrets asks nothing and sends no confirmation', async ctx => {
+  const m = await mountAt(ctx, 'ExternalCredentialEditor', [externalPage, editExternal('BillingAuth')], { external: twoPrincipals() });
+  await click(removePrincipal(m.editor, 1));
+  await submit(m.editor);
+  assert.equal(openDialog(m.root, 'setup.credentials.changeTitle'), undefined, 'nothing to clear, nothing to ask');
+  assert.deepEqual(m.writes().map(c => [c.call, c.body.principals.map((p: any) => p.name), 'confirmProtocolChange' in c.body]),
+    [['PATCH candidate/externalCredentials/BillingAuth', ['Main'], false]]);
+});
+
+test('removing a principal with secrets asks first; only the confirmation sends confirmProtocolChange', async ctx => {
+  const m = await mountAt(ctx, 'ExternalCredentialEditor', [externalPage, editExternal('BillingAuth')], { external: twoPrincipals() });
+  await click(removePrincipal(m.editor, 0));
+  await submit(m.editor);
+  const confirm = openDialog(m.root, 'setup.credentials.changeTitle')!;
+  assert.deepEqual(confirm.find('p').map(label), ['setup.credentials.principalSecretsWillClear'], 'the principals message, not the protocol message');
+  assert.deepEqual(m.writes(), [], 'nothing is sent before the answer');
+  await click(button(confirm, 'setup.credentials.saveAndClear'));
+  assert.deepEqual(m.writes().map(c => [c.call, c.body.principals.map((p: any) => p.name), c.body.confirmProtocolChange]),
+    [['PATCH candidate/externalCredentials/BillingAuth', ['Spare'], true]]);
+  assert.equal(m.path(), externalPage);
+});
+
 test('an External Credential save with the same protocol asks nothing and sends no confirmation', async ctx => {
   const label2 = await mountAt(ctx, 'ExternalCredentialEditor', [externalPage, editExternal('BillingAuth')]);
   await type(field(label2.editor, '-label'), 'Renamed label');

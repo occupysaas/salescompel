@@ -3832,7 +3832,7 @@ paths:
     patch:
       operationId: candidateExternalCredentialsUpdate
       x-source: docs/compat/plan-104-named-credentials-callouts.md
-      description: "Replaces an External Credential with the body; a kept principal keeps its secrets and access, a dropped one loses them. It can't be renamed. A protocol change clears the secrets of every principal and needs confirmProtocolChange true, else 400 (D104-13). Requires Modify All Data."
+      description: "Replaces an External Credential with the body; a kept principal keeps its secrets and access, a dropped one loses them. It can't be renamed. A protocol change clears the secrets of every principal, and dropping a principal that has secrets clears them; each needs confirmProtocolChange true, else 400 (D104-13). Requires Modify All Data."
       parameters:
       - name: name
         in: path

@@ -2,8 +2,8 @@
 // Create, show and edit one External Credential with its parameters and principals: a full-page modal with its own
 // address over Setup → Named Credentials (docs/ui-ux.md), so a principal's secrets modal may open over it. Delete asks
 // first and names the Named Credentials that use it; the server decides whether it refuses. Saving another protocol
-// for a stored credential asks first, because the server then clears every principal's secrets; only that
-// confirmation sends confirmProtocolChange.
+// for a stored credential, or removing a stored principal that has secrets, asks first, because the server then clears
+// those secrets; only that confirmation sends confirmProtocolChange.
 import { computed, ref, useId, watch } from 'vue';
 import { t } from '../i18n';
 import { ApiError } from '../api.ts';
@@ -15,7 +15,7 @@ import RequestError from '../app/RequestError.vue';
 import CredentialSecretsModal from './CredentialSecretsModal.vue';
 import {
   EXTERNAL_PROTOCOLS, PARAMETER_TYPES, credentialFailure, credentialsApi, externalForm, externalInput, fixedSecretNames, parameterRow,
-  principalRow, sameName, secretsCleared, snapshot, valueLabel, type CredentialsApi, type ExternalCredential, type ExternalForm, type PrincipalRow,
+  droppedWithSecrets, principalRow, sameName, secretsCleared, snapshot, valueLabel, type CredentialsApi, type ExternalCredential, type ExternalForm, type PrincipalRow,
 } from './credentials-api.ts';
 const props = defineProps<{ name?: string; api?: CredentialsApi }>();
 const api = props.api ?? credentialsApi();
@@ -28,6 +28,8 @@ const form = ref<ExternalForm>(externalForm());
 const initial = ref(snapshot(form.value));
 const loading = ref(false), loadError = ref(''), notFound = ref(false), busy = ref(false), error = ref(''), deleteError = ref('');
 const principal = ref('');
+/** The principals whose secrets the save being confirmed clears; empty when the protocol changes (it clears every one). */
+const dropping = ref<string[]>([]);
 let version = 0;
 const dirty = computed(() => !loading.value && !notFound.value && snapshot(form.value) !== initial.value);
 const usedBy = computed(() => stored.value?.usedBy ?? []);
@@ -52,7 +54,8 @@ async function load() {
 watch(() => props.name, () => { void load(); }, { immediate: true });
 async function save() {
   if (busy.value || loading.value || loadError.value || notFound.value) return;
-  if (secretsCleared(stored.value, form.value)) { error.value = ''; confirmChange.value?.open(); return; }
+  const protocol = secretsCleared(stored.value, form.value), dropped = droppedWithSecrets(stored.value, form.value);
+  if (protocol || dropped.length) { dropping.value = protocol ? [] : dropped; error.value = ''; confirmChange.value?.open(); return; }
   await write(false);
 }
 async function write(confirm: boolean) {
@@ -165,7 +168,8 @@ function editSecrets(row: PrincipalRow) {
     </template>
   </AppModal>
   <AppModal ref="confirmChange" :title="t('setup.credentials.changeTitle')" :busy="busy" initial-focus="[data-initial]" @close="closeChange">
-    <p>{{ t('setup.credentials.secretsWillClear', { name: editing }) }}</p>
+    <p v-if="dropping.length">{{ t('setup.credentials.principalSecretsWillClear', { name: editing, principals: dropping.join(', ') }) }}</p>
+    <p v-else>{{ t('setup.credentials.secretsWillClear', { name: editing }) }}</p>
     <template #footer>
       <button type="button" data-initial :disabled="busy" @click="closeChange">{{ t('form.keepEditing') }}</button>
       <button type="button" class="p-danger" :disabled="busy" @click="confirmed">{{ t('setup.credentials.saveAndClear') }}</button>

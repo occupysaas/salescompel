@@ -894,6 +894,7 @@
   "setup.credentials.changeTitle": "Modifier l’authentification",
   "setup.credentials.passwordWillClear": "Enregistrer {name} avec un autre type ou protocole efface son mot de passe enregistré. Enregistrer quand même ?",
   "setup.credentials.secretsWillClear": "Enregistrer {name} avec un autre protocole d’authentification efface les secrets de tous les principaux. Enregistrer quand même ?",
+  "setup.credentials.principalSecretsWillClear": "Enregistrer {name} sans {principals} efface leurs secrets. Enregistrer quand même ?",
   "setup.credentials.saveAndClear": "Enregistrer et effacer",
   "setup.assignmentRules.hint": "Une règle d’attribution des pistes active choisit le propriétaire des nouvelles pistes. Une seule règle au plus est active.",
   "setup.assignmentRules.name": "Nom",

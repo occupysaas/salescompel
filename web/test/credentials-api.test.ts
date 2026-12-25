@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { ApiError } from '../src/api.ts';
 import {
   CredentialListState, credentialFailure, credentialsApi, externalForm, externalInput, fixedSecretNames, namedForm, namedInput,
-  passwordCleared, secretRows, secretsCleared, valueLabel, type ExternalCredential, type NamedCredential,
+  droppedWithSecrets, passwordCleared, secretRows, secretsCleared, valueLabel, type ExternalCredential, type NamedCredential,
 } from '../src/setup/credentials-api.ts';
 
 const t = (key: string, values?: Record<string, string | number>) => values ? `${key} ${JSON.stringify(values)}` : key;
@@ -86,6 +86,23 @@ test('an External Credential body keeps its rows, and only a stored protocol tha
   assert.equal(secretsCleared(stored, { ...form, protocol: 'Oauth' }), true);
   assert.equal(secretsCleared(null, { ...form, protocol: 'Oauth' }), false);
   assert.equal('confirmProtocolChange' in externalInput({ ...form, protocol: 'Oauth' }, false), false);
+});
+
+test('only a dropped stored principal with a secret set needs the confirmation; a kept name in other case is not dropped', () => {
+  const stored = external({ principals: [
+    { name: 'Main', sequence: 1, permissionSet: '', secrets: [{ name: 'Username', set: true }] },
+    { name: 'Empty', sequence: 2, permissionSet: '', secrets: [{ name: 'Password', set: false }] },
+  ] });
+  const form = externalForm(stored);
+  assert.deepEqual(droppedWithSecrets(stored, form), []);
+  assert.deepEqual(droppedWithSecrets(stored, { ...form, principals: [] }), ['Main']);
+  assert.deepEqual(droppedWithSecrets(stored, { ...form, principals: form.principals.map(p => ({ ...p, name: p.name.toUpperCase() })) }), []);
+  assert.deepEqual(droppedWithSecrets(stored, { ...form, principals: form.principals.filter(p => p.name === 'Main') }), []);
+  assert.deepEqual(droppedWithSecrets(null, { ...form, principals: [] }), [], 'a new credential has nothing to clear');
+  const accented = external({ principals: [{ name: 'Äpfel', sequence: 1, permissionSet: '', secrets: [{ name: 'Username', set: true }] }] });
+  const renamed = externalForm(accented);
+  assert.deepEqual(droppedWithSecrets(accented, { ...renamed, principals: renamed.principals.map(p => ({ ...p, name: 'äpfel' })) }), ['Äpfel'],
+    'the server folds A-Z only, so another case of Ä is another principal');
 });
 
 test('each protocol has its secret names; Custom names are free; states never carry a value', () => {

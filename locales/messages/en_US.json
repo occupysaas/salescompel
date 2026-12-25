@@ -894,6 +894,7 @@
   "setup.credentials.changeTitle": "Change authentication",
   "setup.credentials.passwordWillClear": "Saving {name} with another type or protocol clears its stored password. Save anyway?",
   "setup.credentials.secretsWillClear": "Saving {name} with another authentication protocol clears the secrets of every principal. Save anyway?",
+  "setup.credentials.principalSecretsWillClear": "Saving {name} without {principals} clears their secrets. Save anyway?",
   "setup.credentials.saveAndClear": "Save and clear",
   "setup.assignmentRules.hint": "An active Lead assignment rule picks the owner of new leads. At most one rule is active.",
   "setup.assignmentRules.name": "Name",

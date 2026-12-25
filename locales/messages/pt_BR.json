@@ -894,6 +894,7 @@
   "setup.credentials.changeTitle": "Alterar autenticação",
   "setup.credentials.passwordWillClear": "Salvar {name} com outro tipo ou protocolo limpa a senha armazenada. Salvar mesmo assim?",
   "setup.credentials.secretsWillClear": "Salvar {name} com outro protocolo de autenticação limpa os segredos de todos os principais. Salvar mesmo assim?",
+  "setup.credentials.principalSecretsWillClear": "Salvar {name} sem {principals} limpa os segredos deles. Salvar mesmo assim?",
   "setup.credentials.saveAndClear": "Salvar e limpar",
   "setup.assignmentRules.hint": "Uma regra de atribuição de leads ativa escolhe o proprietário dos novos leads. No máximo uma regra fica ativa.",
   "setup.assignmentRules.name": "Nome",

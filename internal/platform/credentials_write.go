@@ -44,6 +44,40 @@ func (s *Store) clearCredentialSecrets(ctx context.Context, tenant string, kind 
 	return nil
 }
 
+// refuseDroppedSecrets refuses a save that drops a principal holding
+// secrets: the cascade would delete them, so it needs the same
+// confirmation as a protocol change (D104-13). It runs on the records
+// transaction, which holds Lock, and reads only the secrets' names.
+func (s *Store) refuseDroppedSecrets(ctx context.Context, tenant string, stored *credentials.ExternalRow, ec *credentials.ExternalCredential) error {
+	kept := make(map[string]bool, len(ec.Principals))
+	for _, p := range ec.Principals {
+		kept[credentials.FoldName(p.Name)] = true
+	}
+	var dropped []string
+	for _, p := range stored.Principals {
+		if !kept[credentials.FoldName(p.Name)] {
+			dropped = append(dropped, p.ID)
+		}
+	}
+	if len(dropped) == 0 {
+		return nil
+	}
+	var names map[string][]string
+	if err := s.identityWithin(ctx, tenant, func(tx pgx.Tx) error {
+		var e error
+		names, e = credentials.SecretNames(ctx, tx, tenant, credkeys.OwnerPrincipal, dropped)
+		return e
+	}); err != nil {
+		return problem(500, "UNKNOWN_EXCEPTION", msgNotRead)
+	}
+	for _, id := range dropped {
+		if len(names[id]) > 0 {
+			return invalid("FIELD_INTEGRITY_EXCEPTION", msgClearDropped)
+		}
+	}
+	return nil
+}
+
 // credentialName is the name a write saves under: the body's on POST; on
 // PATCH the body's when it is the path's in another case, else the stored
 // one. A body name that is another name is a rename, which is refused.
@@ -204,6 +238,10 @@ func writeExternal(ctx context.Context, s *Store, p Principal, r *http.Request, 
 			}
 		} else if stored.Protocol != ec.Protocol && !b.ConfirmProtocolChange {
 			return invalid("FIELD_INTEGRITY_EXCEPTION", msgClearPrincipals)
+		} else if !b.ConfirmProtocolChange {
+			if err := sc.refuseDroppedSecrets(ctx, p.Tenant, stored, ec); err != nil {
+				return err
+			}
 		}
 		res, err := credentials.SaveExternalSetup(ctx, tx, p.Tenant, ec)
 		if err != nil {

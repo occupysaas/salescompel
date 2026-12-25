@@ -894,6 +894,7 @@
   "setup.credentials.changeTitle": "שינוי האימות",
   "setup.credentials.passwordWillClear": "שמירת {name} עם סוג או פרוטוקול אחר מוחקת את הסיסמה המאוחסנת. לשמור בכל זאת?",
   "setup.credentials.secretsWillClear": "שמירת {name} עם פרוטוקול אימות אחר מוחקת את הסודות של כל הישויות. לשמור בכל זאת?",
+  "setup.credentials.principalSecretsWillClear": "שמירת {name} בלי {principals} מוחקת את הסודות שלהם. לשמור בכל זאת?",
   "setup.credentials.saveAndClear": "שמירה ומחיקה",
   "setup.assignmentRules.hint": "כלל הקצאה פעיל ללידים בוחר את הבעלים של לידים חדשים. לכל היותר כלל אחד פעיל.",
   "setup.assignmentRules.name": "שם",

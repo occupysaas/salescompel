@@ -70,6 +70,7 @@ const (
 	msgPrincipalsApart = "Principals go in principals."
 	msgClearPrincipals = "Changing the authentication protocol clears the secrets of every principal. Send confirmProtocolChange true to go on."
 	msgClearPassword   = "Changing the type or protocol clears the stored password. Send confirmProtocolChange true to go on."
+	msgClearDropped    = "Removing a principal clears its secrets. Send confirmProtocolChange true to go on."
 	msgSecretNotSaved  = "The secret could not be saved."
 	msgNotRead         = "The credentials could not be read."
 )

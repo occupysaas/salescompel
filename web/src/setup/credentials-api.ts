@@ -162,6 +162,11 @@ export function externalInput(f: ExternalForm, create: boolean): ExternalCredent
 }
 /** Whether saving form clears every principal's secrets: the stored protocol changes. */
 export const secretsCleared = (stored: ExternalCredential | null, f: ExternalForm): boolean => !!stored && stored.protocol !== f.protocol;
+/** A principal name as the server matches it (internal/credentials foldKey): A-Z folded, every other letter as typed. */
+const principalKey = (name: string): string => name.replace(/[A-Z]/g, c => c.toLowerCase());
+/** The stored principals with a secret set that form drops; the server deletes their secrets, so saving asks first. */
+export const droppedWithSecrets = (stored: ExternalCredential | null, f: ExternalForm): string[] =>
+  (stored?.principals ?? []).filter(p => p.secrets.some(s => s.set) && !f.principals.some(r => principalKey(r.name) === principalKey(p.name))).map(p => p.name);
 
 // The secret names each kind of owner holds, as the server stores them (internal/platform/credentials_write_secrets.go,
 // fixedSecrets): 'Password' is a Legacy Password Named Credential's. A Custom principal's names are free, under the

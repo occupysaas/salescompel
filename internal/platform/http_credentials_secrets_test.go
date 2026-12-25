@@ -159,3 +159,36 @@ func TestCredentialSetupProtocolChange(t *testing.T) {
 		t.Errorf("%d secrets stayed after the protocol change", n)
 	}
 }
+
+// TestCredentialSetupDropPrincipal: dropping a principal that holds
+// secrets deletes them, so it needs the confirmation (D104-13); a principal
+// without secrets goes without one, and a kept name in other case is not
+// dropped.
+func TestCredentialSetupDropPrincipal(t *testing.T) {
+	c := newCredFixture(t)
+	body := func(principals, extra string) string {
+		return `{"name":"SetupExt","label":"x","protocol":"Basic","principals":[` + principals + `]` + extra + `}`
+	}
+	c.want("POST", "externalCredentials", body(`{"name":"P1","sequence":1},{"name":"P2","sequence":2}`, ""), 201)
+	c.want("PATCH", p1Secrets, `{"Username":"u","Password":"p-`+credMarker+`7"}`, 200)
+	view := c.want("PATCH", "externalCredentials/SetupExt", body(`{"name":"p1","sequence":1}`, ""), 200)
+	if !secretSet(principalOf(view, "p1")["secrets"], "Password") || principalOf(view, "P2") != nil {
+		t.Errorf("a principal without secrets is dropped without the confirmation, and p1 keeps P1's: %v", principalOf(view, "p1"))
+	}
+	c.want("PATCH", "externalCredentials/SetupExt", body(`{"name":"p1","sequence":1},{"name":"P3","sequence":2}`, ""), 200)
+	msg := c.wantError("PATCH", "externalCredentials/SetupExt", body(`{"name":"P3","sequence":1}`, ""), 400, "FIELD_INTEGRITY_EXCEPTION")
+	if msg != msgClearDropped {
+		t.Errorf("message %q", msg)
+	}
+	before := c.want("GET", "externalCredentials/SetupExt", "", 200)
+	if !secretSet(principalOf(before, "p1")["secrets"], "Password") {
+		t.Error("p1 lost its secrets without the confirmation")
+	}
+	view = c.want("PATCH", "externalCredentials/SetupExt", body(`{"name":"P3","sequence":1}`, `,"confirmProtocolChange":true`), 200)
+	if principalOf(view, "p1") != nil || credObj(view)["revision"] != credObj(before)["revision"].(float64)+1 {
+		t.Errorf("p1 %v, revision %v", principalOf(view, "p1"), credObj(view)["revision"])
+	}
+	if n := c.count("SELECT count(*) FROM sc_setup.credential_secrets WHERE tenant_id=$1"); n != 0 {
+		t.Errorf("%d secrets stayed after the principal was dropped", n)
+	}
+}
