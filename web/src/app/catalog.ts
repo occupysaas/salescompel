@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue';
 import type { ObjectSummary } from '../api';
 import { sobjects } from '../records/metadata.ts';
-import { onSessionEnded } from '../session';
+import { onSessionEnded } from '../session.ts';
 export const objects = shallowRef<ObjectSummary[]>([]);
 /** True while the object catalog is being fetched: the sidebar and home list show a spinner. */
 export const catalogLoading = shallowRef(false);
