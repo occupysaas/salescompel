@@ -45,7 +45,9 @@ func credentialContent(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.Fi
 	}
 	if r != nil {
 		// The remainder holds only elements the parser doesn't know, so it
-		// never repeats a live one.
+		// never repeats a live one. checkKept refuses a URL secret in it; a
+		// row that holds one anyway loses it, as a stored file does.
+		r = credentials.Redacted(r)
 		live.Attr = r.Attr
 		live.Children = append(live.Children, r.Children...)
 	}
@@ -59,12 +61,18 @@ func credentialContent(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.Fi
 		}
 		return 0
 	})
+	// Only the endpoint (credentials.parseLegacy), the Url parameter
+	// (parseNamedParameters) and AuthProviderUrl (parseExternalParameters)
+	// passed checkURL. The other modelled values (description, label,
+	// username, AuthParameter, header and namespace parameter values, a
+	// principal's permission set) are returned as deployed, by design: only
+	// secret elements are write-only.
 	return credentials.WithoutSecrets(live).Marshal(), nil
 }
 
 // storedCredential returns a component stored before Plan 104 without its
-// secret elements. A file that can't be read fails the retrieve with a
-// message that quotes nothing of it.
+// secret elements and URL secrets (credentials.Redacted). A file that can't
+// be read fails the retrieve with a message that quotes nothing of it.
 func storedCredential(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.FileProperties, err error) ([]byte, error) {
 	if err != nil {
 		return nil, err
@@ -81,7 +89,7 @@ func storedCredential(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.Fil
 	if err != nil {
 		return nil, fmt.Errorf("stored %s %s could not be read", p.Type, p.FullName)
 	}
-	return credentials.WithoutSecrets(n).Marshal(), nil
+	return credentials.Redacted(n).Marshal(), nil
 }
 
 func text(name, value string) *mdapi.Node { return &mdapi.Node{Name: name, Text: value} }
@@ -217,10 +225,11 @@ func mentionsCredential(raw []byte) bool {
 }
 
 // stripCheckedCredentials reads each credential's facts and then drops its
-// secret elements from the component and from every credential file
-// (credentialFile), or any file whose root is a credential, so nothing a
-// dry run keeps holds a sent password. A file that may be a credential and
-// can't be read is dropped; any other file stays byte for byte.
+// secret elements and URL secrets (credentials.Redacted) from the component
+// and from every credential file (credentialFile), or any file whose root is
+// a credential, so nothing a dry run keeps holds a sent password. A file
+// that may be a credential and can't be read is dropped; any other file
+// stays byte for byte.
 func stripCheckedCredentials(cs []Checked, files map[string][]byte) {
 	fromCredential := map[string]bool{}
 	for i := range cs {
@@ -230,7 +239,7 @@ func stripCheckedCredentials(cs []Checked, files map[string][]byte) {
 		}
 		fromCredential[c.Component.FileName] = true
 		c.Credential = CheckCredential(c.Component)
-		c.Component.Node = credentials.WithoutSecrets(c.Component.Node)
+		c.Component.Node = credentials.Redacted(c.Component.Node)
 	}
 	for name, raw := range files {
 		certain := credentialFile(name, fromCredential)
@@ -243,7 +252,7 @@ func stripCheckedCredentials(cs []Checked, files map[string][]byte) {
 			continue
 		}
 		if certain || n.Name == "NamedCredential" || n.Name == "ExternalCredential" {
-			files[name] = credentials.WithoutSecrets(n).Marshal()
+			files[name] = credentials.Redacted(n).Marshal()
 		}
 	}
 }

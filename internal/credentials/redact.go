@@ -46,13 +46,59 @@ func BlankSecrets(n *mdapi.Node) *mdapi.Node {
 	return out
 }
 
+// Redacted returns a copy of n without the elements and attributes whose
+// name holds password, token or secret (as WithoutSecrets) and with every
+// URL without its user name and password, query and fragment, the "@", "?"
+// and "#" included (stripURL). It is what leaves the server of credential
+// bytes that were stored or sent as they are: a component stored before
+// Plan 104, a remainder, a file a dry run keeps. For a file without mixed
+// content (text beside child elements) its output, marshaled, is in the form
+// HoldsSecret counts as holding no secret; one with mixed content may not
+// marshal back byte for byte and counts as holding one, which fails closed.
+// n is not changed.
+func Redacted(n *mdapi.Node) *mdapi.Node {
+	if n == nil {
+		return nil
+	}
+	out := &mdapi.Node{Name: n.Name, Text: stripURL(n.Text), Line: n.Line, Col: n.Col}
+	for _, a := range n.Attr {
+		if !secretName(a.Name.Local) {
+			a.Value = stripURL(a.Value)
+			out.Attr = append(out.Attr, a)
+		}
+	}
+	for _, c := range n.Children {
+		if !secretName(c.Name) {
+			out.Children = append(out.Children, Redacted(c))
+		}
+	}
+	return out
+}
+
 // blankURL returns s without the secrets a URL may carry, when s, trimmed,
 // holds "://". A user name or password becomes an empty one, a query an
 // empty one and a fragment an empty one; the "@", "?" and "#" stay, so
 // checkURL refuses the result for the same reason as s. The scheme, host
 // and path stay. A text that doesn't parse as a URL becomes "". s is
 // returned as it is when nothing changes.
-func blankURL(s string) string {
+func blankURL(s string) string { return redactURL(s, true) }
+
+// stripURL is blankURL without the "@", "?" and "#": the result is "" or a
+// text secretURL doesn't count (checkURL may still refuse its scheme). A
+// rebuilt URL that is not one URL, or that secretURL counts, becomes "", so
+// a second pass changes nothing.
+func stripURL(s string) string {
+	out := redactURL(s, false)
+	if out == s {
+		return s
+	}
+	if _, err := parseOneURL(out); err != nil || secretURL(out) {
+		return ""
+	}
+	return out
+}
+
+func redactURL(s string, keepMarks bool) string {
 	t := strings.TrimSpace(s)
 	if !strings.Contains(t, "://") {
 		return s
@@ -61,16 +107,25 @@ func blankURL(s string) string {
 	if err != nil {
 		return ""
 	}
+	hash := strings.Contains(t, "#")
 	changed := false
-	if u.User != nil && u.User.String() != "" {
+	switch {
+	case keepMarks && u.User != nil && u.User.String() != "":
 		u.User = url.User("")
 		changed = true
-	}
-	if u.RawQuery != "" {
-		u.RawQuery, u.ForceQuery = "", true
+	case !keepMarks && u.User != nil:
+		u.User = nil
 		changed = true
 	}
-	if u.Fragment != "" || u.RawFragment != "" {
+	switch {
+	case keepMarks && u.RawQuery != "":
+		u.RawQuery, u.ForceQuery = "", true
+		changed = true
+	case !keepMarks && (u.RawQuery != "" || u.ForceQuery):
+		u.RawQuery, u.ForceQuery = "", false
+		changed = true
+	}
+	if u.Fragment != "" || u.RawFragment != "" || !keepMarks && hash {
 		u.Fragment, u.RawFragment = "", ""
 		changed = true
 	}
@@ -78,7 +133,7 @@ func blankURL(s string) string {
 		return s
 	}
 	out := u.String()
-	if strings.Contains(t, "#") {
+	if keepMarks && hash {
 		out += "#"
 	}
 	return out
@@ -115,8 +170,9 @@ func holdsSecretURL(n *mdapi.Node) bool {
 // HoldsSecret reports a credential file raw, parsed as n, that may hold a
 // secret. It holds none only in the form a retrieve since Plan 104 writes,
 // WithoutSecrets(n).Marshal() byte for byte, with no URL that holds a
-// secret (secretURL). Any other form counts as holding one: an XML comment,
-// other formatting or a secret element.
+// secret (secretURL); Redacted(n).Marshal() is in that form for a file
+// without mixed content. Any other form counts as holding one: an XML
+// comment, other formatting, mixed content or a secret element.
 func HoldsSecret(raw []byte, n *mdapi.Node) bool {
 	if n == nil || !bytes.Equal(raw, WithoutSecrets(n).Marshal()) {
 		return true

@@ -84,7 +84,7 @@ func ReadExternal(ctx context.Context, tx pgx.Tx, tenant, name string) (*Externa
 // secretWords mark an element or attribute name that may carry a secret:
 // the legacy password and the legacy token and secret fields. A deploy
 // refuses such a name outside the model (checkKept), and retrieve and the
-// dry run strip it from bytes stored before Plan 104 (WithoutSecrets).
+// dry run strip it from bytes stored before Plan 104 (Redacted).
 var secretWords = []string{"password", "token", "secret"}
 
 func secretName(name string) bool {
@@ -94,8 +94,9 @@ func secretName(name string) bool {
 
 // WithoutSecrets returns a copy of n without the elements and attributes
 // whose name holds password, token or secret in any ASCII case, at any
-// depth (D104-25). Retrieve and the dry run use it on stored or sent bytes
-// before anything leaves the deploy path. n is not changed.
+// depth (D104-25). Retrieve uses it on a credential built from its tables;
+// stored or sent bytes go through Redacted, which also strips URL secrets.
+// n is not changed.
 func WithoutSecrets(n *mdapi.Node) *mdapi.Node {
 	if n == nil {
 		return nil

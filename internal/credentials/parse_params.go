@@ -157,10 +157,8 @@ func ParseExternalCredential(name string, root *mdapi.Node) (*ExternalCredential
 			stripped.Children = append(stripped.Children, c)
 		}
 	}
-	for _, a := range root.Attr {
-		if secretName(a.Name.Local) {
-			return nil, nil, refuse("Unsupported attribute: " + a.Name.Local)
-		}
+	if r := checkKeptAttrs(root.Attr); r != nil {
+		return nil, nil, r
 	}
 	ec := &ExternalCredential{Name: name, Description: f["description"]}
 	var r *Refusal

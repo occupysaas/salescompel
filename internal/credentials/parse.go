@@ -1,6 +1,7 @@
 package credentials
 
 import (
+	"encoding/xml"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -49,30 +50,56 @@ func refusedLegacyField(name string) bool {
 // checkKept refuses an element that would be kept in the remainder but is
 // a known or refused element under another spelling, or anything whose name
 // may carry a secret (secretName: password, token or secret), at any depth
-// or in an attribute (D104-43). The remainder is stored and retrieved as it
-// is, and retrieve strips the same names; other names are kept.
+// or in an attribute (D104-43), or any text or attribute value that is a URL
+// with a user name, a query or a fragment, or holds "://" and is not one
+// URL (secretURL). The remainder is stored and retrieved as it is, and
+// retrieve strips the same names and URL parts; other values are kept.
 func checkKept(c *mdapi.Node, known func(lower string) bool) *Refusal {
 	if lower := foldKey(c.Name); known(lower) || secretName(lower) {
 		return refuse("Unsupported field: " + c.Name)
 	}
-	return checkNoPassword(c)
+	return checkNoSecret(c)
 }
 
-func checkNoPassword(n *mdapi.Node) *Refusal {
+func checkNoSecret(n *mdapi.Node) *Refusal {
 	if secretName(n.Name) {
 		return refuse("Unsupported field: " + n.Name)
 	}
-	for _, a := range n.Attr {
-		if secretName(a.Name.Local) {
-			return refuse("Unsupported attribute: " + a.Name.Local)
-		}
+	if secretURL(n.Text) {
+		return refusedKeptURL(n.Name)
+	}
+	if r := checkKeptAttrs(n.Attr); r != nil {
+		return r
 	}
 	for _, c := range n.Children {
-		if r := checkNoPassword(c); r != nil {
+		if r := checkNoSecret(c); r != nil {
 			return r
 		}
 	}
 	return nil
+}
+
+// checkKeptAttrs refuses an attribute kept in the remainder whose name may
+// carry a secret or whose value is a URL secretURL counts.
+func checkKeptAttrs(attrs []xml.Attr) *Refusal {
+	for _, a := range attrs {
+		if secretName(a.Name.Local) {
+			return refuse("Unsupported attribute: " + a.Name.Local)
+		}
+		if secretURL(a.Value) {
+			return refusedKeptURL(a.Name.Local)
+		}
+	}
+	return nil
+}
+
+// refusedKeptURL names the element or attribute, never the URL. The
+// conversion of rows stored before Plan 104 keeps such a row blanked when
+// it stays refused, and by design drops and names one that blanking would
+// make accepted (text with :// that is not one URL becomes ""): the
+// conversion's rule for a file it can't keep (metadeploy keepOrDrop).
+func refusedKeptURL(name string) *Refusal {
+	return refuse(fmt.Sprintf("Invalid %s: a URL with a user name or password, a query or a fragment, or text with :// that is not one URL, is not supported", name))
 }
 
 // namedKnown reports a Named Credential element this package reads or
@@ -238,10 +265,8 @@ func ParseNamedCredential(name string, root *mdapi.Node) (*NamedCredential, []Se
 			stripped.Children = append(stripped.Children, c)
 		}
 	}
-	for _, a := range root.Attr {
-		if secretName(a.Name.Local) {
-			return nil, nil, nil, refuse("Unsupported attribute: " + a.Name.Local)
-		}
+	if r := checkKeptAttrs(root.Attr); r != nil {
+		return nil, nil, nil, r
 	}
 	nc := &NamedCredential{Name: name, Description: f["description"]}
 	var r *Refusal

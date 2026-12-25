@@ -117,11 +117,14 @@ func credentialFailure(err error) error {
 }
 
 // remainderText is the stripped node as stored, or "" when it holds nothing.
+// The parser refuses a secret name or a URL secret in an element it keeps
+// there (checkKept); credentials.Redacted is a second line, so no URL
+// secret is stored in a remainder.
 func remainderText(stripped *mdapi.Node) string {
 	if stripped == nil || len(stripped.Children) == 0 && len(stripped.Attr) == 0 {
 		return ""
 	}
-	return string(stripped.Marshal())
+	return string(credentials.Redacted(stripped).Marshal())
 }
 
 // externalKnown reports an External Credential this deploy validated, or one
