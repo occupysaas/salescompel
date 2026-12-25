@@ -52,10 +52,9 @@ import {
 } from "./candidate-openapi-inventory-plan45.ts";
 import { plan79Expected } from "./candidate-openapi-inventory-plan79.ts";
 import {
-  plan80Expected,
-  plan80Sources,
-} from "./candidate-openapi-inventory-plan80.ts";
-import { plan91Expected } from "./candidate-openapi-inventory-plan91.ts";
+  integrationExpected,
+  integrationSources,
+} from "./candidate-openapi-inventory-integration.ts";
 const expected = [
   ...earlier,
   ...plan30Expected,
@@ -80,8 +79,7 @@ const expected = [
   ...plan66Expected,
   ...plan71Expected,
   ...plan79Expected,
-  ...plan80Expected,
-  ...plan91Expected,
+  ...integrationExpected,
   ...setupExpected,
   [
     "/services/data/v65.0/composite/tree/{sObject}",
@@ -168,6 +166,10 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path]["x-candidate-extension"], true);
       continue;
     }
+    if (path === "/services/data/v65.0/graphql") {
+      assert.equal(d.paths[path][method]["x-source"], "candidate");
+      continue;
+    }
     if (
       /^\/services\/data\/v65\.0\/sobjects\/Quote(?:LineItem)?(?:\/describe|\/\{recordId\})?$/.test(
         path,
@@ -231,7 +233,7 @@ test("candidateContractProvenance", async () => {
       assert.equal(d.paths[path][method]["x-source"], plan71Sources[path]);
       continue;
     }
-    const setupSource = setupSources[path] ?? plan80Sources[path];
+    const setupSource = setupSources[path] ?? integrationSources[path];
     if (setupSource) {
       assert.equal(d.paths[path][method]["x-source"], setupSource);
       continue;
@@ -450,6 +452,7 @@ test("candidateContractShapes", async () => {
       actions: "/services/data/v65.0/actions",
       composite: "/services/data/v65.0/composite",
       process: "/services/data/v65.0/process",
+      graphql: "/services/data/v65.0/graphql",
     }),
     true,
   );

@@ -164,6 +164,9 @@ func TestDescribeLayoutsByRecordType(t *testing.T) {
 		code, body = f.do("GET", "sobjects/Account/describe/layouts"+suffix, "", false)
 		wantFailure(t, suffix, code, body, 404, "NOT_FOUND")
 	}
+	// REST answers a malformed id as not found (D99-07).
+	code, body = f.do("GET", "sobjects/Account/describe/layouts/012abc", "", false)
+	wantFailure(t, "malformed id", code, body, 404, "NOT_FOUND")
 	code, body = f.do("POST", "sobjects/Account/describe/layouts", "", false)
 	wantFailure(t, "method", code, body, 405, "METHOD_NOT_ALLOWED")
 	f.profile("Standard User")

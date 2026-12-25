@@ -3686,6 +3686,745 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/ui-api/records:
+    post:
+      operationId: uiApiRecordCreate
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Creates one record through the same write path as REST, so permissions, validation, automation, history and sharing apply, and a refusal keeps REST's status and errorCode (D99-23, D99-24). Every check of the request runs before the write; the read-back after the commit can still fail (400 or 500) although the record is saved (D99-48). Idempotency-Key, If-Match, If-None-Match, If-Modified-Since and If-Unmodified-Since answer 400 BAD_HEADER and nothing is written (D99-29, D99-30). Sforce-Auto-Assign and Sforce-Duplicate-Rule-Header are ignored (D99-27). An unknown and a hidden apiName answer the same 404 NOT_FOUND (D99-05). The write commits, then the record is read as the caller: 201 with the fields of the caller's Full layout in View mode (D99-25). When the caller can't read it, handleOwnerChange=true answers 204 and otherwise 404; the record is kept either way (D99-26). Batch writes are not served (G99-04)."
+      parameters:
+      - $ref: "#/components/parameters/UiApiAllowSaveOnDuplicate"
+      - $ref: "#/components/parameters/UiApiUseDefaultRule"
+      - $ref: "#/components/parameters/UiApiHandleOwnerChange"
+      - $ref: "#/components/parameters/UiApiIncludeFieldsInBody"
+      - $ref: "#/components/parameters/UiApiTriggerUserEmail"
+      - $ref: "#/components/parameters/UiApiTriggerOtherEmail"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UiApiRecordCreateInput"
+      responses:
+        "201":
+          description: The saved record as the caller reads it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecord"
+        "204":
+          description: Saved, and handleOwnerChange=true while the caller can't read the record (D99-26).
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/records/{recordId}:
+    get:
+      operationId: uiApiRecordGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Reads one record as the caller, through the query engine, so sharing and field-level security apply as in a REST query (D99-10). At least one of fields, optionalFields and layoutTypes is required, else 400 INVALID_INPUT (D99-14). childRelationships, pageSize and layoutTypes=Compact answer 400 ILLEGAL_QUERY_PARAMETER_VALUE (D99-16). An unknown, hidden or not retrieveable object, a record the caller can't see and another organization's ID all answer the same 404 NOT_FOUND; error messages never repeat the request (D99-04 to D99-06)."
+      parameters:
+      - name: recordId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A 15-character (case-sensitive) or 18-character record ID. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D99-07).
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: "Comma-separated names of the form Object.Field or Object.Relationship.Field, up to five relationship hops. A name that is unknown or hidden at any hop answers 400 INVALID_FIELD with one message for both (D99-11); a name for another object than the record's answers the same (D99-13)."
+      - name: optionalFields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: As fields, but a name that is unknown or hidden is left out without an error (D99-12).
+      - name: layoutTypes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Full adds the fields of the caller's layout for the object in each requested mode; any other layout type answers 400 (D99-15, D99-16).
+      - name: modes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated View, Edit or Create; View when absent. Ignored without layoutTypes; an unknown mode answers 400 (D99-15).
+      - name: updateMru
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
+        description: true records a view of the record, as REST's recent items do; false by default (D99-21).
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+            Last-Modified:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "The record's LastModifiedDate as an RFC 1123 GMT date (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecord"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    patch:
+      operationId: uiApiRecordUpdate
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Updates one record through the same write path as REST, so permissions, validation, automation, history and sharing apply, and a refusal keeps REST's status and errorCode (D99-23, D99-24). Every check of the request runs before the write; the read-back after the commit can still fail (400 or 500) although the record is saved (D99-48). Idempotency-Key, If-Match, If-None-Match, If-Modified-Since and If-Unmodified-Since answer 400 BAD_HEADER and nothing is written (D99-29, D99-30). Sforce-Auto-Assign and Sforce-Duplicate-Rule-Header are ignored (D99-27). A malformed ID answers 400 ILLEGAL_QUERY_PARAMETER_VALUE; an unknown, hidden or not retrieveable object, a record the caller can't see and another organization's ID answer the same 404 NOT_FOUND (D99-05 to D99-07). The write commits, then the record is read as the caller: 200 with the fields of the caller's Full layout in View mode (D99-25). When the caller can no longer read it, handleOwnerChange=true answers 204 and otherwise 404; the write is kept either way (D99-26)."
+      parameters:
+      - name: recordId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A 15-character (case-sensitive) or 18-character record ID. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is written (D99-07).
+      - $ref: "#/components/parameters/UiApiAllowSaveOnDuplicate"
+      - $ref: "#/components/parameters/UiApiUseDefaultRule"
+      - $ref: "#/components/parameters/UiApiHandleOwnerChange"
+      - $ref: "#/components/parameters/UiApiIncludeFieldsInBody"
+      - $ref: "#/components/parameters/UiApiTriggerUserEmail"
+      - $ref: "#/components/parameters/UiApiTriggerOtherEmail"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UiApiRecordUpdateInput"
+      responses:
+        "200":
+          description: The saved record as the caller reads it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecord"
+        "204":
+          description: Saved, and handleOwnerChange=true while the caller can no longer read the record (D99-26).
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    delete:
+      operationId: uiApiRecordDelete
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Deletes one record into the recycle bin through the same write path as REST, and answers 204 with no body (D99-24). Idempotency-Key, If-Match, If-None-Match, If-Modified-Since and If-Unmodified-Since answer 400 BAD_HEADER and nothing is deleted (D99-29, D99-30). A malformed ID answers 400 ILLEGAL_QUERY_PARAMETER_VALUE; an unknown, hidden or not retrieveable object, a record the caller can't see and another organization's ID answer the same 404 NOT_FOUND (D99-05 to D99-07)."
+      parameters:
+      - name: recordId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A 15-character (case-sensitive) or 18-character record ID. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is deleted (D99-07).
+      responses:
+        "204":
+          description: Deleted; no body
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/records/batch/{recordIds}:
+    get:
+      operationId: uiApiRecordBatchGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Reads up to 200 records as the caller, one query per object, through the query engine (D99-08, D99-10). Answers 200 with one entry per ID in request order, a repeated ID included; hasErrors is true when any entry failed. A fields name applies only to records of its object; one that is unknown or hidden fails that object's entries alone with 400 INVALID_FIELD, and one naming an object not in the batch answers 400 for the request, unless no ID names a record of an object the caller can see: then every entry is 404 (D99-08, D99-13). An entry for a record the caller can't see equals the entry for an unknown ID (D99-05)."
+      parameters:
+      - name: recordIds
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated 15- or 18-character record IDs, at most 200. More, or one malformed, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D99-07, D99-08).
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: "As on records/{recordId}; each name applies to the records of the object it starts with (D99-13)."
+      - name: optionalFields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: As fields, but a name that is unknown, hidden or of an object not in the batch is left out (D99-12, D99-13).
+      - name: layoutTypes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Full adds the fields of the caller's layout of each object in each requested mode; any other layout type answers 400 (D99-15, D99-16).
+      - name: modes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated View, Edit or Create; View when absent. Ignored without layoutTypes (D99-15).
+      - name: updateMru
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
+        description: true records a view of each record read (D99-21).
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecordBatch"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/object-info:
+    get:
+      operationId: uiApiObjectInfoDirectoryGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Lists the objects the caller can read, keyed by name, each from the caller's own describe (D99-32). A hidden object is not listed."
+      parameters:
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiObjectInfoDirectory"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/object-info/{objectApiName}:
+    get:
+      operationId: uiApiObjectInfoGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "The object's metadata as the caller sees it, built from the caller's describe (D99-31): a hidden field is absent from fields, nameFields and every referenceToInfos entry's nameFields; createable and updateable follow the caller's permissions. A hidden and an unknown object answer the same 404 NOT_FOUND, whose message never repeats the name (D99-04, D99-05)."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiObjectInfo"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/object-info/batch/{objectApiNames}:
+    get:
+      operationId: uiApiObjectInfoBatchGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "The metadata of up to 2,000 objects (D99-08, D99-33): 200 with one entry per name in request order, a repeated name included. A hidden object's entry equals an unknown one's (D99-05)."
+      parameters:
+      - name: objectApiNames
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated object API names, at most 2,000. More, or an empty name, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D99-08).
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiObjectInfoBatch"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/object-info/{objectApiName}/picklist-values/{recordTypeId}:
+    get:
+      operationId: uiApiPicklistValuesGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "The values of every picklist field the caller can read, keyed by field name, for one record type (D99-36). Every record type lists the field's active values in order; each field is answered as independent (D99-37). A hidden and an unknown object answer 404 NOT_FOUND before the id is checked; for an object the caller can read, a malformed record type id answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D99-07). A hidden and an unknown object, and an unknown record type or one of another object, answer the same 404 NOT_FOUND (D99-05)."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - name: recordTypeId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A record type id of the object, 15 or 18 characters, or the master id 012000000000000AAA.
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiPicklistFieldValues"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/object-info/{objectApiName}/picklist-values/{recordTypeId}/{fieldApiName}:
+    get:
+      operationId: uiApiPicklistValuesFieldGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "The values of one picklist field for one record type (D99-36, D99-37). A field that is hidden from the caller, unknown or not a picklist answers the same 404 NOT_FOUND (D99-05); for an object the caller can read, a malformed record type id answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D99-07); a hidden or unknown object answers 404 NOT_FOUND first."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - name: recordTypeId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A record type id of the object, 15 or 18 characters, or the master id 012000000000000AAA.
+      - name: fieldApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The picklist field's API name, in any case.
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiPicklistValues"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/record-ui/{recordIds}:
+    get:
+      operationId: uiApiRecordUiGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "Reads up to 200 records as the caller with the fields of the caller's Full layout in each requested mode and optionalFields, as records/batch reads them (D99-10, D99-15), and answers them with the object info of their objects and of the objects their lookups point to, where the caller can read both the lookup field and the target, and the caller's layouts by object, record type id, layout type and mode (D99-40). layoutUserStates is always empty (G99-13). The ids and the parameters are checked before anything is read. One id the caller can't see, an unknown one, another tenant's or one of an object the caller can't read fails the whole request with the same 404 NOT_FOUND (D99-05). It takes no fields parameter; fields is ignored."
+      parameters:
+      - name: recordIds
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated 15- or 18-character record IDs, at most 200; a repeated ID gives one entry. More, or one malformed, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D99-07, D99-08).
+      - name: optionalFields
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated Object.Field names added to the layout's fields; a name that is unknown, hidden or of an object not among the records is left out (D99-12, D99-13).
+      - name: layoutTypes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Full, in any case, and Full when absent; any other layout type answers 400 (D99-16, D99-40).
+      - name: modes
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated View, Edit or Create, in any case; View when absent. Any other mode answers 400 (D99-15).
+      - name: formFactor
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+        description: Large, in any case, and Large when absent; any other value, or the parameter given twice, answers 400 (D99-38).
+      - name: updateMru
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
+        description: true records a view of each record read (D99-21).
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecordUi"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/layout/{objectApiName}:
+    get:
+      operationId: uiApiLayoutGet
+      x-source: docs/compat/plan-99-ui-api-records.md
+      description: "The caller's Full layout of an object in one mode, for one record type (D99-38, D99-39, D99-42). View uses the detail sections, Edit and Create the edit sections, or the detail sections where the layout has none; Create leaves out fields no one can create. Only fields the caller can read appear. A refused parameter answers 400 ILLEGAL_QUERY_PARAMETER_VALUE first; then a hidden and an unknown object answer the same 404 NOT_FOUND before the record type id is checked (D99-05). For an object the caller can read, a malformed or empty recordTypeId answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D99-07), and an unknown record type, another object's or another tenant's answers 404 NOT_FOUND."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - name: layoutType
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+        description: Full, in any case, and Full when absent; any other value, or the parameter given twice, answers 400 (D99-38, D99-42).
+      - name: mode
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+        description: View, Edit or Create, in any case, and View when absent; any other value, or the parameter given twice, answers 400 (D99-38, D99-42).
+      - name: formFactor
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+        description: Large, in any case, and Large when absent; any other value, or the parameter given twice, answers 400 (D99-38, D99-42).
+      - name: recordTypeId
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+        description: A record type id of the object, 15 or 18 characters, or the master id 012000000000000AAA; the caller's default record type of the object when absent, the master when there is none. Given twice it answers 400 (D99-42).
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D99-22)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRecordLayout"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -6123,6 +6862,38 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
         "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/graphql:
+    post:
+      operationId: candidateGraphQL
+      x-source: candidate
+      description: "Read-side GraphQL over the uiapi schema. One JSON body carries query, operationName and variables. Records support where filters, ordering, first/after paging, parent relationship paths, child relationship connections, aggregate counts and per-object aggregate functions; objectInfos describes objects and fields the caller can read, and standard introspection is served. Mutations are not implemented. Every connection runs as the caller through the SOQL engine, so sharing and field-level security apply."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GraphQLRequest"
+      responses:
+        "200":
+          description: A GraphQL response; request, validation and field errors are listed in errors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GraphQLResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
           $ref: "#/components/responses/Error"
         "405":
           $ref: "#/components/responses/MethodError"
@@ -14362,6 +15133,66 @@ components:
       description: "Lead assignment on create and update, read once per request (Plan 76, D76-09): absent, empty or TRUE (any case) runs the active Lead rule, FALSE runs none, the active Lead rule's AssignmentRule ID runs that rule; an ID naming no active Lead rule of the tenant (an inactive rule included) fails each Lead write with 400 INVALID_CROSS_REFERENCE_KEY. Other objects ignore it. Provenance: documented, REST API Developer Guide, Assignment Rule Header (https://developer.salesforce.com/docs/platform/api-rest/guide/headers-autoassign.html), for absent, TRUE, FALSE and an ID on create; assumed: surrounding spaces ignored, an empty value read as absent, an ID on update and the error; deviation: an inactive named rule is refused, so that the caller can't choose a rule whose entries pick the new owner without the caller's transfer right."
       schema:
         type: string
+    UiApiAllowSaveOnDuplicate:
+      name: allowSaveOnDuplicate
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "true saves a record that an active duplicate rule only alerts on; false by default. The body member of the same name counts as well (D99-27)."
+      schema:
+        type: string
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
+    UiApiUseDefaultRule:
+      name: useDefaultRule
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "true runs the object's active assignment rule on the save; false by default. Sforce-Auto-Assign is ignored on a UI API write (D99-27)."
+      schema:
+        type: string
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
+    UiApiHandleOwnerChange:
+      name: handleOwnerChange
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "true answers 204 instead of 404 when the caller can't read the saved record, as after a transfer to an owner whose records the caller can't see; false by default. The write is kept either way (D99-26)."
+      schema:
+        type: string
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
+    UiApiIncludeFieldsInBody:
+      name: includeFieldsInBody
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "true adds each field of the request body that the caller can read to the answer; false by default (D99-25)."
+      schema:
+        type: string
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
+    UiApiTriggerUserEmail:
+      name: triggerUserEmail
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "Accepted and ignored: no email is sent because of it (D99-28, G99-12)."
+      schema:
+        type: string
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
+    UiApiTriggerOtherEmail:
+      name: triggerOtherEmail
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "Accepted and ignored: no email is sent because of it (D99-28, G99-12)."
+      schema:
+        type: string
+        pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
     SessionHeader:
       name: X-SalesCompel-Session
       in: header
@@ -18564,6 +19395,63 @@ components:
               - $ref: "#/components/schemas/OpportunityProjection"
               - $ref: "#/components/schemas/LeadProjection"
               - $ref: "#/components/schemas/DynamicProjection"
+    GraphQLRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - query
+      properties:
+        query:
+          type: string
+          minLength: 1
+        operationName:
+          type: string
+        variables:
+          description: JSON values for the operation's variables.
+    GraphQLResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        data:
+          description: The query result, or null when the request failed.
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/GraphQLError"
+    GraphQLError:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+      properties:
+        message:
+          type: string
+        locations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              line:
+                type: integer
+              column:
+                type: integer
+        path:
+          type: array
+          items:
+            oneOf:
+              - type: string
+              - type: integer
+        extensions:
+          type: object
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+            fields:
+              type: array
+              items:
+                type: string
     QueryResult:
       type: object
       additionalProperties: false
@@ -19124,6 +20012,449 @@ components:
           maxLength: 255
         validFor:
           type: "null"
+    UiApiRecordBatch:
+      description: "The answer of a record batch read: one entry per requested ID, in order (D99-08, D99-13)."
+      type: object
+      additionalProperties: false
+      required: [hasErrors, results]
+      properties:
+        hasErrors: {type: boolean}
+        results:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [statusCode, result]
+            properties:
+              statusCode: {type: integer, enum: [200, 400, 404]}
+              result:
+                oneOf:
+                  - $ref: "#/components/schemas/UiApiRecord"
+                  - $ref: "#/components/schemas/Errors"
+    UiApiRecord:
+      description: "A record as the UI API returns it (D99-17 to D99-20). fields holds each requested field the caller can read; a field the caller can't read is absent, not null. childRelationships is always empty (G99-07)."
+      type: object
+      additionalProperties: false
+      required: [apiName, childRelationships, eTag, fields, id, lastModifiedById, lastModifiedDate, recordTypeId, recordTypeInfo, systemModstamp, weakEtag]
+      properties:
+        apiName: {type: string, minLength: 1}
+        childRelationships:
+          description: Always empty (G99-07).
+          type: object
+          additionalProperties: false
+          maxProperties: 0
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              description: Not served.
+        eTag: {type: string, minLength: 1}
+        fields:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              $ref: "#/components/schemas/UiApiFieldValue"
+        id: {type: string, minLength: 15, maxLength: 18}
+        lastModifiedById: {type: [string, "null"]}
+        lastModifiedDate: {type: [string, "null"]}
+        recordTypeId: {type: [string, "null"]}
+        recordTypeInfo:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/UiApiRecordTypeInfo"
+        systemModstamp: {type: [string, "null"]}
+        weakEtag: {type: [integer, "null"]}
+    UiApiFieldValue:
+      description: "One field of a UI API record (D99-17, D99-18). value is the JSON value REST returns for the field; for a relationship name it is the parent as a nested record without stamps, or null. displayValue is the label of a picklist value and null otherwise."
+      type: object
+      additionalProperties: false
+      required: [displayValue, value]
+      properties:
+        displayValue: {type: [string, "null"]}
+        value:
+          description: The field's value, or the nested record of a relationship.
+    UiApiRecordCreateInput:
+      description: "The body of a UI API create (D99-23). Member names match exactly; any other member answers 400 INVALID_INPUT."
+      type: object
+      additionalProperties: false
+      required: [apiName, fields]
+      properties:
+        apiName:
+          description: The API name of the object to create a record of.
+          type: string
+          minLength: 1
+        fields:
+          $ref: "#/components/schemas/UiApiRecordInputFields"
+        allowSaveOnDuplicate:
+          description: As the query parameter of the same name; either one set to true counts (D99-27).
+          type: boolean
+    UiApiRecordUpdateInput:
+      description: "The body of a UI API update (D99-23). apiName is refused; any other member than these answers 400 INVALID_INPUT."
+      type: object
+      additionalProperties: false
+      required: [fields]
+      properties:
+        fields:
+          $ref: "#/components/schemas/UiApiRecordInputFields"
+        allowSaveOnDuplicate:
+          description: As the query parameter of the same name; either one set to true counts (D99-27).
+          type: boolean
+    UiApiRecordInputFields:
+      description: "The field values to save, by field API name, in REST's encodings; names are matched as on REST, without regard to case (D99-23)."
+      type: object
+      additionalProperties: false
+      properties: {}
+      patternProperties:
+        "^[A-Za-z][A-Za-z0-9_]*$":
+          $ref: "#/components/schemas/FieldValue"
+    UiApiRecordTypeInfo:
+      description: The record type of a UI API record (D99-19).
+      type: object
+      additionalProperties: false
+      required: [available, defaultRecordTypeMapping, master, name, recordTypeId]
+      properties:
+        available: {type: boolean}
+        defaultRecordTypeMapping: {type: boolean}
+        master: {type: boolean}
+        name: {type: string}
+        recordTypeId: {type: string, minLength: 15, maxLength: 18}
+    UiApiObjectInfoDirectory:
+      description: "The objects the caller can read, keyed by API name (D99-32)."
+      type: object
+      additionalProperties: false
+      required: [objects]
+      properties:
+        objects:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              type: object
+              additionalProperties: false
+              required: [apiName, keyPrefix, label, labelPlural, nameFields, objectInfoUrl]
+              properties:
+                apiName: {type: string, minLength: 1}
+                keyPrefix: {type: [string, "null"]}
+                label: {type: string}
+                labelPlural: {type: string}
+                nameFields: {type: array, items: {type: string}}
+                objectInfoUrl: {type: string, minLength: 1}
+    UiApiObjectInfoBatch:
+      description: "The answer of an object info batch: one entry per requested name, in order (D99-33)."
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            type: object
+            additionalProperties: false
+            required: [statusCode, result]
+            properties:
+              statusCode: {type: integer, enum: [200, 404]}
+              result:
+                oneOf:
+                  - $ref: "#/components/schemas/UiApiObjectInfo"
+                  - $ref: "#/components/schemas/Errors"
+    UiApiObjectInfo:
+      description: "An object's metadata as the caller sees it (D99-31, D99-35, D99-37). Keys SalesCompel has no data for are false, null or empty: childRelationships is empty (G99-07), dependentFields is empty (G99-10), themeInfo is null."
+      type: object
+      additionalProperties: false
+      required: [apiName, associateEntityType, associateParentEntity, childRelationships, compactLayoutable, createable, custom, defaultRecordTypeId, deletable, deleteable, dependentFields, eTag, feedEnabled, fields, keyPrefix, label, labelPlural, layoutable, mruEnabled, nameFields, queryable, recordTypeInfos, searchLayoutable, searchable, themeInfo, updateable]
+      properties:
+        apiName: {type: string, minLength: 1}
+        associateEntityType: {type: "null"}
+        associateParentEntity: {type: "null"}
+        childRelationships:
+          description: Always empty (G99-07).
+          type: array
+          maxItems: 0
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              childObjectApiName: {type: string}
+              fieldName: {type: string}
+              junctionIdListNames: {type: array, items: {type: string}}
+              junctionReferenceTo: {type: array, items: {type: string}}
+              relationshipName: {type: string}
+        compactLayoutable: {type: boolean}
+        createable: {type: boolean}
+        custom: {type: boolean}
+        defaultRecordTypeId: {type: string, minLength: 15, maxLength: 18}
+        deletable: {type: boolean}
+        deleteable: {type: boolean}
+        dependentFields:
+          description: Always empty (G99-10).
+          type: object
+          additionalProperties: false
+          maxProperties: 0
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              description: Not served.
+        eTag: {type: string, minLength: 1}
+        feedEnabled: {type: boolean}
+        fields:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              $ref: "#/components/schemas/UiApiObjectInfoField"
+        keyPrefix: {type: [string, "null"]}
+        label: {type: string}
+        labelPlural: {type: string}
+        layoutable: {type: boolean}
+        mruEnabled: {type: boolean}
+        nameFields: {type: array, items: {type: string}}
+        queryable: {type: boolean}
+        recordTypeInfos:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^012[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$":
+              $ref: "#/components/schemas/UiApiRecordTypeInfo"
+        searchLayoutable: {type: boolean}
+        searchable: {type: boolean}
+        themeInfo: {type: "null"}
+        updateable: {type: boolean}
+    UiApiObjectInfoField:
+      description: "One field of object info, from the caller's describe of it (D99-31, D99-34, D99-37). createable and updateable follow the caller's permissions; dataType is null for a describe type the table doesn't name."
+      type: object
+      additionalProperties: false
+      required: [apiName, calculated, compound, compoundComponentName, compoundFieldName, controllerName, controllingFields, createable, custom, dataType, defaultValue, defaultedOnCreate, digits, externalId, extraTypeInfo, filterable, filteredLookupInfo, highScaleNumber, htmlFormatted, inlineHelpText, label, length, maskType, nameField, polymorphicForeignKey, precision, reference, referenceTargetField, referenceToInfos, relationshipName, required, scale, searchPrefilterable, sortable, unique, updateable]
+      properties:
+        apiName: {type: string, minLength: 1}
+        calculated: {type: boolean}
+        compound: {type: boolean}
+        compoundComponentName: {type: "null"}
+        compoundFieldName: {type: [string, "null"]}
+        controllerName: {type: "null"}
+        controllingFields: {type: array, maxItems: 0, items: {type: string}}
+        createable: {type: boolean}
+        custom: {type: boolean}
+        dataType: {type: [string, "null"]}
+        defaultValue:
+          description: The field's default value as REST describe reports it.
+          anyOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: "null"
+        defaultedOnCreate: {type: boolean}
+        digits: {type: integer}
+        externalId: {type: boolean}
+        extraTypeInfo: {type: "null"}
+        filterable: {type: boolean}
+        filteredLookupInfo: {type: "null"}
+        highScaleNumber: {type: boolean}
+        htmlFormatted: {type: boolean}
+        inlineHelpText: {type: "null"}
+        label: {type: string}
+        length: {type: integer}
+        maskType: {type: "null"}
+        nameField: {type: boolean}
+        polymorphicForeignKey: {type: boolean}
+        precision: {type: integer}
+        reference: {type: boolean}
+        referenceTargetField: {type: "null"}
+        referenceToInfos:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [apiName, nameFields]
+            properties:
+              apiName: {type: string, minLength: 1}
+              nameFields: {type: array, items: {type: string}}
+        relationshipName: {type: [string, "null"]}
+        required: {type: boolean}
+        scale: {type: integer}
+        searchPrefilterable: {type: boolean}
+        sortable: {type: boolean}
+        unique: {type: boolean}
+        updateable: {type: boolean}
+    UiApiPicklistFieldValues:
+      description: "The picklist fields the caller can read, keyed by API name, for one record type (D99-36)."
+      type: object
+      additionalProperties: false
+      required: [eTag, picklistFieldValues]
+      properties:
+        eTag: {type: string, minLength: 1}
+        picklistFieldValues:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              $ref: "#/components/schemas/UiApiPicklistValues"
+    UiApiPicklistValues:
+      description: "One picklist field's active values in order, with its default or null (D99-36). Every field is answered as independent: controllerValues is empty (D99-37, G99-10)."
+      type: object
+      additionalProperties: false
+      required: [controllerValues, defaultValue, eTag, url, values]
+      properties:
+        controllerValues:
+          description: Always empty (G99-10).
+          type: object
+          additionalProperties: false
+          maxProperties: 0
+          properties: {}
+          patternProperties:
+            "^.+$":
+              description: Not served.
+        defaultValue:
+          anyOf:
+            - type: "null"
+            - $ref: "#/components/schemas/UiApiPicklistValue"
+        eTag: {type: string, minLength: 1}
+        url: {type: string, minLength: 1}
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/UiApiPicklistValue"
+    UiApiPicklistValue:
+      description: "One active picklist value (D99-36, D99-37): attributes is null and validFor is empty."
+      type: object
+      additionalProperties: false
+      required: [attributes, label, validFor, value]
+      properties:
+        attributes: {type: "null"}
+        label: {type: string}
+        validFor: {type: array, maxItems: 0, items: {type: integer}}
+        value: {type: string}
+    UiApiRecordUi:
+      description: "The answer of record-ui (D99-40): records by ID, object infos by object name, layouts by object, record type ID, layout type and mode. layoutUserStates is always empty (G99-13)."
+      type: object
+      additionalProperties: false
+      required: [eTag, layouts, layoutUserStates, objectInfos, records]
+      properties:
+        eTag: {type: string, minLength: 1}
+        layouts:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              type: object
+              additionalProperties: false
+              properties: {}
+              patternProperties:
+                "^012[A-Za-z0-9]{15}$":
+                  type: object
+                  additionalProperties: false
+                  required: [Full]
+                  properties:
+                    Full:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        View: {$ref: "#/components/schemas/UiApiRecordLayout"}
+                        Edit: {$ref: "#/components/schemas/UiApiRecordLayout"}
+                        Create: {$ref: "#/components/schemas/UiApiRecordLayout"}
+        layoutUserStates:
+          description: Always empty (G99-13).
+          type: object
+          additionalProperties: false
+          maxProperties: 0
+          properties: {}
+          patternProperties:
+            "^[A-Za-z0-9]+$":
+              description: Not served.
+        objectInfos:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              $ref: "#/components/schemas/UiApiObjectInfo"
+        records:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z0-9]{18}$":
+              $ref: "#/components/schemas/UiApiRecord"
+    UiApiRecordLayout:
+      description: "The caller's Full layout of an object in one mode (D99-38, D99-42). saveOptions is always empty."
+      type: object
+      additionalProperties: false
+      required: [eTag, id, layoutType, mode, objectApiName, recordTypeId, saveOptions, sections]
+      properties:
+        eTag: {type: string, minLength: 1}
+        id: {type: string, minLength: 1}
+        layoutType: {type: string, enum: [Full]}
+        mode: {type: string, enum: [View, Edit, Create]}
+        objectApiName: {type: string, minLength: 1}
+        recordTypeId: {type: string, minLength: 1}
+        saveOptions: {type: array, maxItems: 0}
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/UiApiLayoutSection"
+    UiApiLayoutSection:
+      description: "One section of a RecordLayout with at least one row (D99-42): id is the layout id, D or E for a detail or an edit section, and its 1-based place among those sections."
+      type: object
+      additionalProperties: false
+      required: [collapsible, columns, heading, id, layoutRows, rows, tabOrder, useHeading]
+      properties:
+        collapsible: {type: boolean}
+        columns: {type: integer}
+        heading: {type: string}
+        id: {type: string, minLength: 1}
+        layoutRows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [layoutItems]
+            properties:
+              layoutItems:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UiApiLayoutItem"
+        rows: {type: integer, minimum: 1}
+        tabOrder: {type: string, enum: [LeftRight]}
+        useHeading: {type: boolean}
+    UiApiLayoutItem:
+      description: "One field of a layout section, with its editability for the caller (D99-38, D99-42)."
+      type: object
+      additionalProperties: false
+      required: [editableForNew, editableForUpdate, label, layoutComponents, lookupIdApiName, required, sortable, uiBehavior]
+      properties:
+        editableForNew: {type: boolean}
+        editableForUpdate: {type: boolean}
+        label: {type: string}
+        layoutComponents:
+          type: array
+          items:
+            $ref: "#/components/schemas/UiApiLayoutComponent"
+        lookupIdApiName:
+          anyOf:
+            - type: "null"
+            - type: string
+              minLength: 1
+        required: {type: boolean}
+        sortable: {type: boolean}
+        uiBehavior: {type: string, enum: [Required, Edit, Readonly]}
+    UiApiLayoutComponent:
+      description: "The field an item places (D99-39)."
+      type: object
+      additionalProperties: false
+      required: [apiName, componentType, label]
+      properties:
+        apiName: {type: string, minLength: 1}
+        componentType: {type: string, enum: [Field]}
+        label: {type: string}
     FieldValue:
       description: "Custom field value. Text kinds are strings; Number, Currency and Percent are JSON numbers (writes also accept plain decimal strings); Date is YYYY-MM-DD; Date/Time is YYYY-MM-DDThh:mm:ss.000+0000 in UTC (writes accept RFC 3339 offsets); Checkbox is boolean; multi-select is ';'-separated; references are record IDs. The tenant catalog and server validation decide each field's type."
       anyOf:
@@ -19376,11 +20707,14 @@ components:
         - composite
         - actions
         - process
+        - graphql
       properties:
         actions:
           const: /services/data/v65.0/actions
         process:
           const: /services/data/v65.0/process
+        graphql:
+          const: /services/data/v65.0/graphql
         sobjects:
           const: /services/data/v65.0/sobjects
         search:

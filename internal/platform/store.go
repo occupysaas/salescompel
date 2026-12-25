@@ -36,6 +36,9 @@ type Store struct {
 	tx           pgx.Tx
 	passwordWork chan struct{}
 	perms        *policy.Cache // effective permissions by revision
+	// gqlSchemas caches built GraphQL schemas by tenant, catalog revision and
+	// caller access; nil builds one per request.
+	gqlSchemas *gqlSchemaCache
 	// uncounted is set only on the copy that the operator's export reads
 	// through in-process: its requests use no daily allowance (D48-24).
 	uncounted bool
@@ -59,7 +62,7 @@ func OpenOperator(ctx context.Context, url string) (*Store, error) {
 		return nil, e
 	}
 	records.SetBlobStore(files.NewPostgres(pool)) // file bodies, for requests and the bulk worker
-	return &Store{sidePool: new(sidePool), pool: pool, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
+	return &Store{sidePool: new(sidePool), pool: pool, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}, gqlSchemas: newGQLSchemaCache()}, nil
 }
 func (s *Store) Close() {
 	s.pool.Close()
