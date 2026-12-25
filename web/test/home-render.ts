@@ -19,7 +19,7 @@ export async function renderer() {
       const { default: component } = await server.ssrLoadModule(path) as { default: Component };
       const app = createSSRApp({ render: () => h(component, props, slot ? { default: slot } : undefined) });
       app.use(createPinia()).use(router).use(i18n);
-      return (await renderToString(app)).replace(/<!--[\s\S]*?-->/g, '');
+      return renderToString(app);
     },
     close: () => server.close(),
   };

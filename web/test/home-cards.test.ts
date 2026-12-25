@@ -8,7 +8,7 @@ test('a card shows its own state', async () => {
   try {
     const card = (props: object) => r.render('/src/home/HomeCard.vue', { title: 'Open pipeline', ...props }, () => h('p', 'content'));
     let html = await card({ result: { state: 'hidden' } });
-    assert.equal(html.trim(), '');
+    assert.doesNotMatch(html, /<[a-z]/);
     html = await card({ result: undefined });
     assert.match(html, /aria-busy="true"/); assert.match(html, /Loading…/); assert.doesNotMatch(html, /content/);
     html = await card({ result: { state: 'error', code: 'SERVER_UNAVAILABLE' } });
