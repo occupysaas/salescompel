@@ -1,6 +1,6 @@
 # Home pages with charts
 
-Draft of 2026-12-24, waiting for the maintainer's approval. Roadmap item 19,
+Approved by the maintainer on 2026-12-24. Roadmap item 19,
 [#257](https://github.com/occupysaas/salescompel/issues/257), for `0.2.0`.
 
 ## Why
