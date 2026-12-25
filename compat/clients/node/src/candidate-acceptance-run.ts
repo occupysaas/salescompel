@@ -420,7 +420,7 @@ export async function runAcceptance(
           {
             executable: "npm",
             argv: playwrightArgs(
-              ["record-page.spec.ts", "form.spec.ts", "a11y.spec.ts"],
+              ["record-page.spec.ts", "form.spec.ts", "a11y.spec.ts", "homes.spec.ts"],
               selection.playwrightSkip,
             ),
             cwd: ROOT,

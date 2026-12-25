@@ -14,13 +14,30 @@ state" at the end).
 - The selected tile and the current entry are green (`--p-selected`,
   `--p-selected-text` and `--p-selected-rule`, with a shade per theme). Red
   is for links and buttons.
-- A menu holds only pages that exist and that the person can open.
+- A menu starts with its area's home page. The rest are pages that exist and
+  that the person can open.
 - Use an arrow pointing into a vertical bar to hide the desktop sidebar. Its
   tile is right of Home, a quarter as wide.
   Mirror it in right-to-left layouts. Remember sidebar visibility separately
   and move focus to the control that reverses the action.
 - On narrow screens, close the drawer on navigation or Escape. Escape
   returns focus to the menu button.
+
+## Home pages and charts
+
+- Home sums up Sales, Marketing and Service. Each area with a menu has a home
+  page of its own (`web/src/home/`), built from `HomePage` and `HomeCard`.
+- Each card loads, fails and retries alone. A card the person has no access to
+  is absent; when none is left, the page says so.
+- Never show an error or a missing answer as zero. A real zero gets words, such
+  as "No deals".
+- **Mine / All** covers deals and leads on Home and Sales home, and is
+  remembered. Tasks and the forecast are always the person's own.
+- A chart shows one measure in one color (`--p-chart`), so it needs no legend.
+  Use columns for time and horizontal bars for names (`HomeChart`).
+- Every chart can be shown as a table. Columns tell their value on hover and
+  focus; bars always show it.
+- Text never uses the chart color, and red and green keep their meaning.
 
 ## Header
 

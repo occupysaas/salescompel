@@ -24,7 +24,10 @@ defineProps<{ title: string; home: Home; scoped?: boolean; /** The area's menu, 
 .figures { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
 /* At most two to a row: a third would need more than 40% of the width. */
 .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(24rem, 40%)), 1fr)); }
-.cards > :slotted(.p-panel) { margin: 0; }
+.cards > :slotted(.p-panel) { margin: 0; padding: 20px; }
+.cards :deep(h2) { margin-block-start: 0; font-size: 1rem; }
+/* The last card fills its row when it would be alone in it. */
+.cards > :slotted(.p-panel:last-child:nth-child(odd)) { grid-column: 1 / -1; }
 @media (max-width: 800px) {
   .figures, .cards { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .actions { justify-content: flex-start; }

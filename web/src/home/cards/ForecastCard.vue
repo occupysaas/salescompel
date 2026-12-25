@@ -23,6 +23,7 @@ const amount = (category: string) => number(amounts.value.find(r => r.Forecastin
 </template>
 <style scoped>
 dl { margin: 0; }
+dl dt { margin: 0; font-size: inherit; color: inherit; }
 dl div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .5rem; border-block-end: 1px solid var(--p-hair); }
 dl div:last-child { border: 0; }
 dd { margin: 0; }

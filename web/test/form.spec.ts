@@ -27,8 +27,8 @@ test('layout forms, field errors and focus, dirty navigation including reuse, ca
     else json = { Id: id, Name: 'Original', Locked: 'Protected', OwnerId: id };
     await route.fulfill({ json });
   });
-  await page.goto('/#/');
-  await page.getByRole('link', { name: 'Things', exact: true }).first().click();
+  await page.goto('/#/settings');
+  await page.getByRole('main').getByRole('link', { name: 'Things', exact: true }).click();
   await page.getByRole('link', { name: 'New record', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Create record Thing__c', exact: true });
   const name = form.getByRole('textbox', { name: 'Name', exact: true });
@@ -116,8 +116,8 @@ test('default-value formulas pre-fill a new record, a cleared value saves null a
     asked.push(route.request().method());
     return route.fulfill({ json: { defaultValues: { Code__c: 'T-42' } } });
   });
-  await page.goto('/#/');
-  await page.getByRole('link', { name: 'Things', exact: true }).first().click();
+  await page.goto('/#/settings');
+  await page.getByRole('main').getByRole('link', { name: 'Things', exact: true }).click();
   await page.getByRole('link', { name: 'New record', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Create record Thing__c', exact: true });
   const code = form.getByRole('textbox', { name: 'Code', exact: true });

@@ -35,7 +35,7 @@ const largest = computed(() => lengths.value.indexOf(100));
       <li v-for="(point, i) in points" :key="i">
         <div class="plot" tabindex="0" role="img" :aria-label="t('home.labelValue', { label: label(point), value: format(point.value) })">
           <bdi v-if="i === largest" class="top">{{ (short ?? format)(point.value) }}</bdi>
-          <span class="mark" :style="{ blockSize: `${lengths[i]}%` }"></span>
+          <span class="fill" :style="{ blockSize: `${lengths[i]}%` }"></span>
           <span class="tip" :class="{ late: i >= points.length / 2 }" aria-hidden="true"><strong><bdi>{{ format(point.value) }}</bdi></strong> <bdi>{{ label(point) }}</bdi></span>
         </div>
         <bdi class="name" aria-hidden="true">{{ label(point) }}</bdi>
@@ -44,7 +44,7 @@ const largest = computed(() => lengths.value.indexOf(100));
     <ol v-else class="bars">
       <li v-for="(point, i) in points" :key="i">
         <bdi class="name">{{ label(point) }}</bdi>
-        <span class="track" aria-hidden="true"><span class="mark" :style="{ inlineSize: `${lengths[i]}%` }"></span></span>
+        <span class="track" aria-hidden="true"><span class="fill" :style="{ inlineSize: `${lengths[i]}%` }"></span></span>
         <span class="value"><bdi>{{ format(point.value) }}</bdi><small v-if="note">{{ note(point) }}</small></span>
       </li>
     </ol>
@@ -57,11 +57,11 @@ ol { list-style: none; margin: 0; padding: 0; }
 .columns { display: flex; }
 .columns li { flex: 1 1 0; min-inline-size: 0; text-align: center; }
 .plot { position: relative; block-size: 11rem; padding-block-start: 1.75rem; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-block-end: 1px solid var(--p-hair); }
-.columns .mark { flex: none; inline-size: min(1.5rem, calc(100% - 2px)); border-radius: 4px 4px 0 0; }
-.mark { display: block; background: var(--p-chart); }
+.columns .fill { flex: none; inline-size: min(1.5rem, calc(100% - 2px)); border-radius: 4px 4px 0 0; }
+.fill { display: block; background: var(--p-chart); }
 .top { font-size: 12px; line-height: 1.5; white-space: nowrap; }
 .columns .name { display: block; padding-block-start: .4rem; font-size: 12px; color: var(--p-muted); }
-.plot:is(:hover, :focus-visible) .mark { opacity: .8; }
+.plot:is(:hover, :focus-visible) .fill { opacity: .8; }
 .tip { display: none; position: absolute; z-index: 1; inset-block-start: 0; inset-inline-start: 0; padding: .3rem .6rem; background: var(--p-ink); color: var(--p-bg); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .tip.late { inset-inline: auto 0; }
 .plot:is(:hover, :focus-visible) .tip { display: block; }
@@ -69,7 +69,7 @@ ol { list-style: none; margin: 0; padding: 0; }
 .bars li { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) auto; gap: .75rem; align-items: center; }
 .bars .name { overflow-wrap: anywhere; }
 .track { block-size: 1rem; border-inline-start: 1px solid var(--p-hair); }
-.track .mark { block-size: 100%; border-start-end-radius: 4px; border-end-end-radius: 4px; }
+.track .fill { block-size: 100%; border-start-end-radius: 4px; border-end-end-radius: 4px; }
 .value { text-align: end; }
 .value small { display: block; color: var(--p-muted); }
 td, tbody th { padding: .5rem .75rem; }
@@ -77,5 +77,5 @@ tbody th { background: none; color: inherit; font: inherit; letter-spacing: norm
 .number { text-align: end; }
 .toggle { align-self: flex-end; }
 .toggle[aria-pressed="true"] { font-weight: 700; }
-@media (forced-colors: active) { .mark { background: CanvasText; forced-color-adjust: none; } }
+@media (forced-colors: active) { .fill { background: CanvasText; forced-color-adjust: none; } }
 </style>

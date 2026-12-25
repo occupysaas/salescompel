@@ -291,7 +291,7 @@ This is the starting order, adjusted using blocker counts that people share from
 | 16 | Marketing tools: segments, actionable lists, content, briefs and consent | List email and campaigns exist. Consent comes first, because mail to segments depends on it. |
 | 17 | Invoices | The step after quotes. |
 | 18 | Video calls | Depends on outside meeting services, so last. |
-| 19 | Home pages with charts | Planned for `0.2.0`, ahead of its place in this list. Home sums up Sales, Marketing and Service with charts. Sales, Marketing and Service get a home page each: open opportunities, deals closing this month, tasks and forecast; active campaigns, new leads and list emails; and, once Cases exist, cases. Today's Home, a list of every object, becomes the Settings home page. |
+| 19 | Home pages with charts | Built for `0.2.0` ([#257](https://github.com/occupysaas/salescompel/issues/257)), ahead of its place in this list. Home sums up Sales, Marketing and Service with charts. Sales, Marketing and Service get a home page each: open opportunities, deals closing this month, tasks and forecast; active campaigns, new leads and list emails; and, once Cases exist, cases. Today's Home, a list of every object, becomes the Settings home page. |
 
 **Added on 2026-12-23** by maintainer decision: items 15–18. The sidebar had shown them as planned although no item covered them. It now shows only pages that exist.
 
