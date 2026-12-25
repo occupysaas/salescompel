@@ -60,6 +60,32 @@ func TestCredentialProfileAccess(t *testing.T) {
 	if n := f.count("select count(*) from sc_setup.metadata_remainders where tenant_id=$1 and type='Profile' and strpos(xml,'externalCredentialPrincipalAccesses')>0"); n != 0 {
 		t.Fatalf("%d profile remainders keep an access entry", n)
 	}
+	// Retrieve generates entries from the table, in scope with the
+	// credential. A remainder stored before this plan may still hold
+	// entries (until Task 10 converts it): neither one for another
+	// credential nor one without a row comes back.
+	if _, err := f.Pool.Exec(f.ctx, "update sc_setup.metadata_remainders set xml=replace(xml,'</Profile>',$2||'</Profile>') where tenant_id=$1 and type='Profile' and full_name='Example'",
+		f.tenant, accessEntry("Other-P1", true)+accessEntry("Ext-P9", true)); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count("select count(*) from sc_setup.metadata_remainders where tenant_id=$1 and type='Profile' and full_name='Example' and strpos(xml,'Ext-P9')>0"); n != 1 {
+		t.Fatalf("%d seeded remainders", n)
+	}
+	retrieveProfile := func(types ...mdapi.PackageType) string {
+		a, rr := f.retrieve(types...)
+		if len(rr.Messages) != 0 {
+			t.Fatalf("messages %+v", rr.Messages)
+		}
+		return string(a.Files["profiles/Example.profile"])
+	}
+	with := retrieveProfile(member("Profile", "Example"), member("ExternalCredential", "Ext"))
+	if strings.Count(with, "<"+accessTag+">") != 1 || !strings.Contains(with, "<externalCredentialPrincipal>Ext-P1</externalCredentialPrincipal>") {
+		t.Errorf("with the credential:\n%s", with)
+	}
+	if without := retrieveProfile(member("Profile", "Example")); without == "" || strings.Contains(without, accessTag) {
+		t.Errorf("without the credential:\n%s", without)
+	}
+
 	files = map[string]string{"package.xml": manifestOf("Profile"), "profiles/Example2.profile": profileFile(accessEntry("Ext-Nobody", true))}
 	r = f.deploy(archive(t, files), mdapi.DeployOptions{})
 	if e := problems(messages(r, "Profile", "Example2"), "Error"); len(e) != 1 || !strings.Contains(e[0], "Nobody") || f.count("select count(*) from sc_setup.profiles where tenant_id=$1 and name='Example2'") != 0 {

@@ -92,3 +92,27 @@ func TestCredentialItems(t *testing.T) {
 		})
 	}
 }
+
+// TestAccessEntryItem: an access entry dropped for an absent External
+// Credential gives a credential-part-unsupported item beside the permission
+// set's own (D104-08).
+func TestAccessEntryItem(t *testing.T) {
+	t.Parallel()
+	cp := mdapi.Component{Type: "PermissionSet", FullName: "Ops", FileName: "permissionsets/Ops.permissionset", Node: &mdapi.Node{Name: "PermissionSet"}}
+	warn := "externalCredentialPrincipalAccesses Gone-P1 was not applied: no ExternalCredential named Gone"
+	c := metadeploy.Checked{Component: cp, Outcome: metadeploy.OutcomeApplied, Messages: []mdapi.DeployMessage{
+		{Success: true, ComponentType: "PermissionSet", FullName: "Ops", ProblemType: "Warning", Problem: warn},
+		{Success: true, ComponentType: "PermissionSet", FullName: "Ops", ProblemType: "Warning", Problem: "something else"},
+	}}
+	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{c}}, nil, "", nil)
+	var codes []string
+	for _, it := range v.Items {
+		codes = append(codes, it.Code)
+		if it.Code == "credential-part-unsupported" && (it.Severity != Blocker || it.Message != accessDropped+" "+warn) {
+			t.Errorf("item %+v", it)
+		}
+	}
+	if len(codes) != 2 || codes[1] != "credential-part-unsupported" {
+		t.Fatalf("codes %v", codes)
+	}
+}

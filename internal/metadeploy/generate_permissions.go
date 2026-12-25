@@ -46,6 +46,10 @@ func generatePermissions(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, p 
 		{"CustomField", "fieldPermissions", "field", "select field,permissions_read,permissions_edit from sc_setup.field_permissions where tenant_id=$1 and parent_id=$2 order by field", []string{"readable", "editable"}},
 		{"RecordType", "recordTypeVisibilities", "recordType", "select r.sobject_type||'.'||r.developer_name,v.visible,v.is_default from sc_setup.record_type_visibilities v join sc_setup.record_types r on (r.tenant_id,r.id)=(v.tenant_id,v.record_type_id) where v.tenant_id=$1 and v.parent_id=$2 order by 1", []string{"visible", "default"}},
 	}
+	sources = append(sources, source{"ExternalCredential", accessTag, "externalCredentialPrincipal", `select e.name||'-'||p.name,true,e.name from sc_setup.external_credential_principal_access a
+ join sc_setup.external_credential_principals p on (p.tenant_id,p.id)=(a.tenant_id,a.principal_id)
+ join sc_setup.external_credentials e on (e.tenant_id,e.id)=(p.tenant_id,p.credential_id)
+ where a.tenant_id=$1 and a.permission_set_id=$2 order by (e.name||'-'||p.name) COLLATE "C"`, []string{"enabled"}})
 	if profile {
 		sources = append(sources, source{"Layout", "layoutAssignments", "layout", `select o.api_name||'-'||l.name from sc_setup.layout_assignments a join sc_setup.layouts l on (l.tenant_id,l.id)=(a.tenant_id,a.layout_id) join sc_catalog.objects o on (o.tenant_id,o.id)=(a.tenant_id,a.object_id) where a.tenant_id=$1 and a.profile_id=(select profile_id from sc_setup.permission_sets where tenant_id=$1 and id=$2) order by 1`, nil})
 	}
@@ -65,7 +69,13 @@ func generatePermissions(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, p 
 				obj, name, _ := strings.Cut(key, "-")
 				key = layoutFullName(obj, name)
 			}
-			if !inScope(src.kind, key) {
+			scoped := key
+			if src.kind == "ExternalCredential" {
+				// Principal access is in scope with its External Credential
+				// (D104-08), read from its own column, not cut from the key.
+				scoped = vals[len(src.attrs)+1].(string)
+			}
+			if !inScope(src.kind, scoped) {
 				continue
 			}
 			n := node(src.tag, src.key, key)
@@ -115,6 +125,10 @@ func generatePermissions(ctx context.Context, tx pgx.Tx, s metadata.Snapshot, p 
 					obj, rest, _ = splitLayout(key)
 				}
 				switch src.kind {
+				case "ExternalCredential":
+					// Entries are never kept in the remainder (D104-08): the
+					// table is their only source.
+					return true
 				case "CustomObject":
 					_, err := s.Object(key)
 					return err == nil || strings.HasSuffix(key, "__c")

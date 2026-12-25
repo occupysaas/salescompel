@@ -456,6 +456,8 @@ A named credential or external credential uses a part SalesCompel refuses, for e
 
 **To remove it:** Change the credential to a supported protocol (no authentication, basic, custom headers or OAuth client credentials) before the load, or set it up again in Setup afterwards.
 
+The same code marks a permission set or profile with a principal access entry (`externalCredentialPrincipalAccesses`) whose external credential is neither in the target nor deployed by this load (absent, deleted, or refused with no earlier copy). The item names the entry. The deploy applies the permission set or profile and drops only that entry, so its users can't use that principal. Deploy the credential first, or grant the access again in Setup once it exists.
+
 ## credential-secrets-needed
 
 A named credential or external credential is deployed, but its secrets are not metadata: a basic or OAuth principal's username, password or client secret, a custom principal's parameters, or the password of a legacy named credential sent without one.

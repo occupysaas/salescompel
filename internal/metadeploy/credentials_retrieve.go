@@ -247,3 +247,16 @@ func stripCheckedCredentials(cs []Checked, files map[string][]byte) {
 		}
 	}
 }
+
+// AccessNotApplied lists the warnings of a permission set or profile for
+// principal access entries that were dropped because their External
+// Credential is absent (D104-08); the dry run reports each.
+func AccessNotApplied(ms []mdapi.DeployMessage) []string {
+	var out []string
+	for _, m := range ms {
+		if m.Success && m.ProblemType == "Warning" && strings.HasPrefix(m.Problem, accessTag+" ") {
+			out = append(out, m.Problem)
+		}
+	}
+	return out
+}
