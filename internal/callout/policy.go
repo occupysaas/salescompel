@@ -145,9 +145,10 @@ func (p Policy) hasNets() bool { return len(p.nets) > 0 }
 // address or one in the private ranges of nameBlocks: loopback, link-local
 // (most cloud metadata services), Azure's host address and every other
 // special-purpose block still need an explicit range, so that a name whose
-// DNS answer changes cannot reach them. The private ranges stay open to it,
-// and with them the server's own private addresses and any metadata service
-// inside them (100.100.100.200, fd00:ec2::254). Otherwise the address must be
+// DNS answer changes cannot reach them. The two cloud metadata services of
+// metadataBlocks inside the private ranges are refused to it as well; the
+// rest of the private ranges stays open to it, other metadata services and
+// the server's own private addresses included. Otherwise the address must be
 // public and the request https. A refusal is an *Error of kind address that
 // names only its category.
 func (p Policy) CheckAddr(ip netip.Addr, port int, hostAllowed bool, plainHTTP bool) error {
@@ -162,6 +163,9 @@ func (p Policy) CheckAddr(ip netip.Addr, port int, hostAllowed bool, plainHTTP b
 		return nil
 	}
 	if hostAllowed {
+		if inPrefixes(metadataBlocks, ip) {
+			return refusal(reasonSpecial)
+		}
 		if publicAddr(ip) || inPrefixes(nameBlocks, ip) {
 			return nil
 		}
@@ -208,6 +212,15 @@ var nameBlocks = mustPrefixes(
 	"192.168.0.0/16",
 	"100.64.0.0/10",
 	"fc00::/7",
+)
+
+// metadataBlocks are cloud metadata services that lie inside nameBlocks, so
+// that only an IP or CIDR entry opens them, never a host name. These two only:
+// other metadata services lie in the private ranges as well (for example
+// Google Cloud's IPv6 one) and stay open to a host name.
+var metadataBlocks = mustPrefixes(
+	"100.100.100.200/32", // Alibaba Cloud ECS metadata service
+	"fd00:ec2::/32",      // AWS Nitro: IMDS (::254), DNS (::253), NTP (::123)
 )
 
 func inPrefixes(list []netip.Prefix, ip netip.Addr) bool {

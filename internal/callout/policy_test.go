@@ -196,8 +196,9 @@ func TestAllowlistExact(t *testing.T) {
 
 // An allowlisted host name opens public addresses and the private ranges
 // (RFC 1918, RFC 6598, unique local), with plain http, but no other
-// special-purpose address: loopback, link-local and the cloud host
-// addresses need an IP or CIDR entry.
+// special-purpose address: loopback, link-local, the cloud host addresses
+// and the metadata services inside the private ranges need an IP or CIDR
+// entry.
 func TestHostNameOpensOnlyPrivateRanges(t *testing.T) {
 	t.Parallel()
 	var p Policy
@@ -205,6 +206,7 @@ func TestHostNameOpensOnlyPrivateRanges(t *testing.T) {
 		"8.8.8.8", "10.0.0.1", "10.255.255.255", "172.16.0.1", "172.31.255.254",
 		"192.168.1.1", "100.64.0.1", "100.127.255.254", "fc00::1", "fd12:3456::1",
 		"::ffff:10.1.2.3", "2606:4700::1111", "172.32.0.1", "100.128.0.1",
+		"100.100.100.199", "100.100.100.201", "fd00:ec1::254", "fd00:ec3::1",
 	} {
 		ip := netip.MustParseAddr(s)
 		if err := p.CheckAddr(ip, 80, true, true); err != nil {
@@ -221,6 +223,8 @@ func TestHostNameOpensOnlyPrivateRanges(t *testing.T) {
 		"192.0.2.1", "198.18.0.1", "224.0.0.1",
 		"255.255.255.255", "64:ff9b::a00:1", "2002:a00:1::", "ff02::1",
 		"::a00:1", "2001:0:a00:1::1", "fe80::1%eth0",
+		"100.100.100.200", "::ffff:100.100.100.200", "fd00:ec2::254", "fd00:ec2::253",
+		"fd00:ec2:ffff::1",
 	} {
 		ip := netip.MustParseAddr(s)
 		for _, plain := range []bool{false, true} {
@@ -231,11 +235,11 @@ func TestHostNameOpensOnlyPrivateRanges(t *testing.T) {
 		}
 	}
 	// An IP or CIDR entry still opens them.
-	opened, err := ParseAllow("127.0.0.0/8,169.254.169.254,168.63.129.16")
+	opened, err := ParseAllow("127.0.0.0/8,169.254.169.254,168.63.129.16,100.100.100.200,fd00:ec2::/32")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{"127.0.0.1", "169.254.169.254", "168.63.129.16"} {
+	for _, s := range []string{"127.0.0.1", "169.254.169.254", "168.63.129.16", "100.100.100.200", "fd00:ec2::254"} {
 		if err := opened.CheckAddr(netip.MustParseAddr(s), 80, true, true); err != nil {
 			t.Errorf("range entry for %s refused: %v", s, err)
 		}

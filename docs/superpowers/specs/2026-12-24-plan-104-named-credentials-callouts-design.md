@@ -313,7 +313,9 @@ user, a credential name, method, path, query, headers, body and a timeout.
    without a trailing dot) or CIDR ranges that the operator opens; `http` is
    allowed to them. A host name opens only public addresses and the private
    ranges 10/8, 172.16/12, 192.168/16, 100.64/10 and fc00::/7; any other
-   special-purpose address needs an IP or CIDR entry (D104-47).
+   special-purpose address needs an IP or CIDR entry (D104-47), and so do
+   the metadata services 100.100.100.200 and fd00:ec2::/32 inside those
+   ranges (D104-48).
 6. **Redirects** are not followed; a 3xx comes back as the response
    *(assumed: nothing documented; following one could carry the
    credential's headers to another host)*.
