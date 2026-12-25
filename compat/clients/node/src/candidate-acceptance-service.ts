@@ -83,6 +83,18 @@ export async function prepareCandidate(c: GateContext) {
       SALESCOMPEL_TOKEN: c.tokens[principal],
     });
 }
+// One credential key per run seals Named and External Credential secrets
+// (Plan 104, D104-05): random, never written down or printed, and given only
+// to the metadata worker and `serve`, which must share it.
+const credentialKeys = new WeakMap<GateContext, string>();
+function credentialKeyList(c: GateContext): string {
+  let keys = credentialKeys.get(c);
+  if (!keys) {
+    keys = "acceptance:" + randomBytes(32).toString("base64");
+    credentialKeys.set(c, keys);
+  }
+  return keys;
+}
 // One `salescompel metadata worker` per run applies the queued Metadata API
 // jobs. It needs the owner URL, which the server never holds. It outlives
 // server restarts and stops with the other owned processes.
@@ -95,7 +107,11 @@ function startMetadataWorker(c: GateContext): OwnedService {
       executable: c.binary,
       argv: ["metadata", "worker"],
       cwd: ROOT,
-      env: { ...c.env, MIGRATION_DATABASE_URL: c.database },
+      env: {
+        ...c.env,
+        MIGRATION_DATABASE_URL: c.database,
+        SALESCOMPEL_CREDENTIAL_KEYS: credentialKeyList(c),
+      },
       timeout: Math.max(1, c.processes.deadline - Date.now()),
     },
     c.processes,
@@ -216,6 +232,8 @@ export async function startCandidate(
         // For the sign-in provider that the browser test starts (Plan 124); it
         // answers with the run's own certificate.
         SALESCOMPEL_AUTH_SECRET_ZEROAUTHY: c.env.CANDIDATE_SIGN_IN_SECRET,
+        // The metadata worker's key, so Setup opens what a deploy sealed.
+        SALESCOMPEL_CREDENTIAL_KEYS: credentialKeyList(c),
         SSL_CERT_FILE: join(c.scratch, "cert.pem"),
       },
     },

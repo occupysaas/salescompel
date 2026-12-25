@@ -17,6 +17,8 @@ export const connectedBrowserCoverage = [
   "email template journey en_US",
   "email deliverability journey en_US",
   "email deliverability journey iw",
+  "named credentials journey en_US",
+  "named credentials journey iw",
   "quote journey en_US",
   "quote journey iw",
   "sign-in provider journey",
