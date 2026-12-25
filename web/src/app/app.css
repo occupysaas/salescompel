@@ -547,3 +547,14 @@
     border-start-end-radius: 11px;
   }
 }
+/* The second line of a row on a home page: what the record is about. */
+.p-home-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  color: var(--p-muted);
+  font-size: 0.9em;
+}
+.p-home-meta strong {
+  color: var(--p-ink);
+}

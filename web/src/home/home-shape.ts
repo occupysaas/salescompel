@@ -5,7 +5,7 @@ import type { CardResult, Row } from './home-api.ts';
 export interface Point { label: string; value: number; count?: number; kind?: 'none' | 'other' }
 
 /** A query's number, which may be null (a sum over no records) or a RawNumber (more digits than a double holds). */
-const number = (value: unknown): number => {
+export const number = (value: unknown): number => {
   const n = value === null || value === undefined ? 0 : Number(String(value));
   return Number.isFinite(n) ? n : 0;
 };
@@ -54,3 +54,11 @@ export function topSources(rows: Row[], max: number): Point[] {
 export function firstOk(...results: (CardResult | undefined)[]): CardResult | undefined {
   return results.find(r => r?.state === 'ok') ?? results.find(r => r?.state === 'error') ?? results.find(r => r);
 }
+
+/** The first result, once all of them are there: an error in one is the card's error, and an extra without access is left out. */
+export function allOk(main: CardResult | undefined, ...extras: (CardResult | undefined)[]): CardResult | undefined {
+  if (main?.state === 'hidden') return main;
+  const all = [main, ...extras];
+  return all.includes(undefined) ? undefined : all.find(r => r!.state === 'error') ?? main;
+}
+export const rowsOf = (result: CardResult | undefined): Row[] => result?.state === 'ok' ? result.rows : [];

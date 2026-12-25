@@ -12,6 +12,10 @@ import { nextTick } from "vue";
 import AppFrame from "./app/AppFrame.vue";
 import SearchResults from "./search/SearchResults.vue";
 import Home from "./app/Home.vue";
+import SalesHome from "./home/SalesHome.vue";
+import ServiceHome from "./home/ServiceHome.vue";
+import MarketingHome from "./home/MarketingHome.vue";
+import SettingsHome from "./home/SettingsHome.vue";
 import SignedOut from "./app/SignedOut.vue";
 import AppNotFound from "./app/NotFound.vue";
 import Unavailable from "./app/Unavailable.vue";
@@ -50,7 +54,7 @@ import { browserStorage, readPreference } from "./preferences-core";
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    ...appRoutes({ flowRun: FlowRun, pausedFlows: PausedFlows, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, searchResults: SearchResults, signedOut: SignedOut,
+    ...appRoutes({ flowRun: FlowRun, pausedFlows: PausedFlows, reports: ReportList, dashboards: DashboardList, dashboard: DashboardView, dashboardEditor: DashboardEditor, report: ReportView, reportBuilder: ReportBuilder, frame: AppFrame, home: Home, salesHome: SalesHome, serviceHome: ServiceHome, marketingHome: MarketingHome, settingsHome: SettingsHome, searchResults: SearchResults, signedOut: SignedOut,
       leadConvert: LeadConvert, objectList: ObjectList, recordPage: RecordPage, forecasts: Forecasts, recordForm: LiveRecordForm, relatedListPage: RelatedListPage, recycleBin: RecycleBin, setupHome: SetupHome, validationRules: ValidationRules, validationRuleEditor: ValidationRuleEditor, formulaFields: FormulaFields, formulaFieldEditor: FormulaFieldEditor, flows: Flows, flowDetail: FlowDetail, flowFailures: FlowFailures, flowFailureDetail: FlowFailureDetail, workflowRules: WorkflowRules, workflowRuleDetail: WorkflowRuleDetail, assignmentRules: AssignmentRules, assignmentRuleDetail: AssignmentRuleDetail, territories: Territories, territoryDetail: TerritoryDetail, emailDeliverability: EmailDeliverability, listEmails: ListEmails, listEmailDetail: ListEmailDetail, notFound: AppNotFound, unavailable: Unavailable }),
   ],
   // Opening or closing a modal keeps the page's scroll position.

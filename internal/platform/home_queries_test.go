@@ -94,6 +94,7 @@ func TestHomePageQueries(t *testing.T) {
 	}
 	for _, scope := range []string{"mine", "all"} {
 		sales := run("sales/" + scope)
+		want("main currency", field(sales["currency"], 0, "DefaultCurrencyIsoCode"), "USD")
 		want("pipeline count", field(sales["pipeline"], 0, "n"), 2)
 		want("pipeline total", field(sales["pipeline"], 0, "total"), 150.5)
 		want("closing total", field(sales["closing"], 0, "total"), 100)

@@ -1,5 +1,6 @@
 {
   "home/mine": {
+    "currency": "SELECT DefaultCurrencyIsoCode FROM Organization",
     "pipeline": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND OwnerId = '005000000000001AAA'",
     "closing": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH AND OwnerId = '005000000000001AAA'",
     "newLeads": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH AND OwnerId = '005000000000001AAA'",
@@ -8,6 +9,7 @@
     "tasks": "SELECT Id, Subject, ActivityDate, Priority FROM Task WHERE IsClosed = false AND ActivityDate <= TODAY AND OwnerId = '005000000000001AAA' ORDER BY ActivityDate, Id LIMIT 6"
   },
   "home/all": {
+    "currency": "SELECT DefaultCurrencyIsoCode FROM Organization",
     "pipeline": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false",
     "closing": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH",
     "newLeads": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH",
@@ -16,6 +18,7 @@
     "tasks": "SELECT Id, Subject, ActivityDate, Priority FROM Task WHERE IsClosed = false AND ActivityDate <= TODAY AND OwnerId = '005000000000001AAA' ORDER BY ActivityDate, Id LIMIT 6"
   },
   "sales/mine": {
+    "currency": "SELECT DefaultCurrencyIsoCode FROM Organization",
     "pipeline": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND OwnerId = '005000000000001AAA'",
     "closing": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH AND OwnerId = '005000000000001AAA'",
     "won": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsWon = true AND CloseDate = THIS_MONTH AND OwnerId = '005000000000001AAA'",
@@ -29,6 +32,7 @@
     "tasks": "SELECT Id, Subject, ActivityDate, Priority FROM Task WHERE IsClosed = false AND ActivityDate <= TODAY AND OwnerId = '005000000000001AAA' ORDER BY ActivityDate, Id LIMIT 6"
   },
   "sales/all": {
+    "currency": "SELECT DefaultCurrencyIsoCode FROM Organization",
     "pipeline": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false",
     "closing": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH",
     "won": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsWon = true AND CloseDate = THIS_MONTH",

@@ -71,7 +71,7 @@ test('when the batch fails, each card it held says so', async () => {
 test('a card with a request of its own loads, fails and retries alone', async () => {
   let fail = true;
   const s = new HomeState(async () => ({ deals: ok('1') }), everything);
-  await s.load({ deals }, { emails: async () => { if (fail) throw new ApiError(500, 'UNKNOWN'); return [{ id: 'e' }]; } });
+  await s.load({ deals }, { emails: { load: async () => { if (fail) throw new ApiError(500, 'UNKNOWN'); return [{ id: 'e' }]; } } });
   assert.deepEqual(s.cards, { deals: ok('1'), emails: { state: 'error', code: 'UNKNOWN' } });
   fail = false; await s.retry('emails');
   assert.deepEqual(s.cards.emails, { state: 'ok', rows: [{ id: 'e' }] });
@@ -80,4 +80,24 @@ test('a page has nothing to show once every card is hidden', async () => {
   const s = new HomeState(async () => ({ deals: { state: 'hidden' } }), async () => new Set(['Opportunity']));
   assert.equal(s.nothing, false);
   await s.load({ deals, leads }); assert.equal(s.nothing, true);
+});
+test('a card with a request of its own is hidden when none of its objects can be opened', async () => {
+  let asked = false;
+  const recent = { objects: ['Contact', 'Account'], load: async () => { asked = true; return []; } };
+  const s = new HomeState(async () => ({}), async () => new Set(['Lead']));
+  await s.load({}, { recent }); assert.deepEqual(s.cards.recent, { state: 'hidden' }); assert.equal(asked, false);
+});
+test('a query that only helps another card does not count as something to show', async () => {
+  const s = new HomeState(async () => ({ deals: { state: 'hidden' }, currency: ok('1') }), everything);
+  await s.load({ deals, currency: { object: 'Opportunity', soql: 'C', helper: true } });
+  assert.equal(s.nothing, true);
+});
+test('loading again keeps what is on screen until the answer, unless the question changed', async () => {
+  const answers: ((r: Record<string, CardResult>) => void)[] = [];
+  const s = new HomeState(() => new Promise(resolve => answers.push(resolve)), everything);
+  const first = s.load({ deals }); await sent(() => answers.length === 1); answers[0]!({ deals: ok('1') }); await first;
+  const again = s.load({ deals }, {}, true); await sent(() => answers.length === 2);
+  assert.deepEqual(s.cards.deals, ok('1')); assert.equal(s.loading, true);
+  answers[1]!({ deals: ok('2') }); await again; assert.deepEqual(s.cards.deals, ok('2'));
+  void s.load({ deals }); assert.deepEqual(s.cards, {}); s.cancel();
 });

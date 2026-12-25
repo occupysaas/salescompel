@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RawNumber } from '../src/records/fields.ts';
-import { byStage, figure, firstOk, lastMonths, lastWeeks, topSources } from '../src/home/home-shape.ts';
+import { byStage, figure, allOk, firstOk, lastMonths, lastWeeks, topSources } from '../src/home/home-shape.ts';
 
 test('a figure over no records is zero', () => {
   assert.deepEqual(figure([{ n: 0, total: null }]), { value: 0, count: 0 });
@@ -41,4 +41,10 @@ test('the first result that answered is used, and an error beats a hidden one', 
   const ok = { state: 'ok', rows: [] } as const, hidden = { state: 'hidden' } as const, error = { state: 'error', code: 'X' } as const;
   assert.equal(firstOk(hidden, ok), ok); assert.equal(firstOk(ok, error), ok);
   assert.equal(firstOk(hidden, error), error); assert.equal(firstOk(hidden, hidden), hidden);
+});
+test('a card made of several results needs them all', () => {
+  const ok = { state: 'ok', rows: [{ n: 1 }] } as const, hidden = { state: 'hidden' } as const, error = { state: 'error', code: 'X' } as const;
+  assert.equal(allOk(ok, undefined), undefined); assert.equal(allOk(ok, error), error); assert.equal(allOk(ok, ok), ok);
+  assert.equal(allOk(hidden, error), hidden, 'without access the rest does not matter');
+  assert.equal(allOk(ok, hidden), ok, 'an extra the person cannot read is left out');
 });

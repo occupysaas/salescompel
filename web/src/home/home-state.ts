@@ -3,8 +3,8 @@ import { errorCode } from '../records/errors.ts';
 import { runCards, type CardResult, type Row } from './home-api.ts';
 import type { Queries } from './home-queries.ts';
 
-/** Cards that don't come from a query, such as list emails. */
-export type Sources = Record<string, () => Promise<Row[]>>;
+/** Cards that don't come from a query, such as list emails. One with objects needs access to at least one of them. */
+export type Sources = Record<string, { objects?: string[]; load: () => Promise<Row[]> }>;
 const openObjects = async () => new Set((await loadObjects()).map(o => o.name));
 
 /** What a home page has loaded, by card. A card without a result yet is loading. */
@@ -17,18 +17,21 @@ export class HomeState {
 
   /** Whether every card is hidden, so that the page is empty. */
   get nothing(): boolean {
-    const keys = [...Object.keys(this.queries), ...Object.keys(this.sources)];
+    const keys = [...Object.keys(this.queries).filter(key => !this.queries[key]!.helper), ...Object.keys(this.sources)];
     return keys.length > 0 && keys.every(key => this.cards[key]?.state === 'hidden');
   }
-  async load(queries: Queries, sources: Sources = {}): Promise<void> {
+  /** keep leaves the old answers on screen until the new ones arrive, for the same question asked again. */
+  async load(queries: Queries, sources: Sources = {}, keep = false): Promise<void> {
     const version = ++this.version;
-    this.queries = queries; this.sources = sources; this.cards = {}; this.loading = true;
+    this.queries = queries; this.sources = sources; this.loading = true;
+    if (!keep) this.cards = {};
     // Without the object list the server decides, query by query.
     const open = await this.open().catch(() => null);
     if (version !== this.version) return;
-    const allowed = Object.keys(queries).filter(key => !open || open.has(queries[key]!.object));
-    this.cards = Object.fromEntries(Object.keys(queries).filter(key => !allowed.includes(key)).map(key => [key, { state: 'hidden' }]));
-    await this.fetch([...allowed, ...Object.keys(sources)], version);
+    const needs = [...Object.keys(queries).map(key => [key, [queries[key]!.object]] as const), ...Object.keys(sources).map(key => [key, sources[key]!.objects] as const)];
+    const allowed = needs.filter(([, objects]) => !open || !objects || objects.some(o => open.has(o))).map(([key]) => key);
+    for (const [key] of needs) if (!allowed.includes(key)) this.cards[key] = { state: 'hidden' };
+    await this.fetch(allowed, version);
     if (version === this.version) this.loading = false;
   }
   /** Loads these cards again and leaves the others. */
@@ -46,7 +49,7 @@ export class HomeState {
     await Promise.all([
       queries.length ? this.run(Object.fromEntries(queries.map(key => [key, this.queries[key]!.soql])))
         .catch(error => Object.fromEntries(queries.map(key => [key, failed(error)]))).then(store) : undefined,
-      ...keys.filter(key => this.sources[key]).map(key => this.sources[key]!()
+      ...keys.filter(key => this.sources[key]).map(key => this.sources[key]!.load()
         .then((rows): CardResult => ({ state: 'ok', rows }), failed).then(result => store({ [key]: result }))),
     ]);
   }
