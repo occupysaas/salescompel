@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RawNumber } from '../src/records/fields.ts';
-import { byStage, figure, allOk, firstOk, lastMonths, lastWeeks, topSources } from '../src/home/home-shape.ts';
+import { byStage, figure, allOk, lastMonths, lastWeeks, topSources, unlessHidden } from '../src/home/home-shape.ts';
 
 test('a figure over no records is zero', () => {
   assert.deepEqual(figure([{ n: 0, total: null }]), { value: 0, count: 0 });
@@ -13,6 +13,9 @@ test('months run up to this one and missing ones are zero', () => {
   const points = lastMonths([{ y: 2026, m: 2, total: 5 }, { y: 2025, m: 12, total: 7 }], '2026-02-10', 6);
   assert.deepEqual(points.map(p => p.label), ['2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02']);
   assert.deepEqual(points.map(p => p.value), [0, 0, 0, 7, 0, 5]);
+});
+test('a month of deals without an amount still counts them', () => {
+  assert.deepEqual(lastMonths([{ y: 2026, m: 2, total: null, n: 3 }], '2026-02-10', 1), [{ label: '2026-02', value: 0, count: 3 }]);
 });
 test('weeks start on Sunday, the newest last', () => {
   const counts = [8, 7, 6, 5, 4, 3, 2, 1];
@@ -37,10 +40,10 @@ test('stages keep the order of the sales process', () => {
   assert.deepEqual(byStage(rows, ['Prospecting', 'Qualification', 'Proposal']),
     [{ label: 'Prospecting', value: 0, count: 3 }, { label: 'Proposal', value: 20, count: 2 }, { label: 'Old', value: 1, count: 1 }]);
 });
-test('the first result that answered is used, and an error beats a hidden one', () => {
+test('a second way of asking counts only when the first is not available', () => {
   const ok = { state: 'ok', rows: [] } as const, hidden = { state: 'hidden' } as const, error = { state: 'error', code: 'X' } as const;
-  assert.equal(firstOk(hidden, ok), ok); assert.equal(firstOk(ok, error), ok);
-  assert.equal(firstOk(hidden, error), error); assert.equal(firstOk(hidden, hidden), hidden);
+  assert.equal(unlessHidden(hidden, ok), ok); assert.equal(unlessHidden(ok, error), ok); assert.equal(unlessHidden(hidden, hidden), hidden);
+  assert.equal(unlessHidden(error, ok), error); assert.equal(unlessHidden(undefined, ok), undefined);
 });
 test('a card made of several results needs them all', () => {
   const ok = { state: 'ok', rows: [{ n: 1 }] } as const, hidden = { state: 'hidden' } as const, error = { state: 'error', code: 'X' } as const;

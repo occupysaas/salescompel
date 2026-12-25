@@ -28,7 +28,7 @@ const deals = computed(() => (['pipeline', 'closing'] as const).map(key => ({ ke
     <WonCard :home="home" />
     <SourceCard :home="home" />
     <TaskCard :home="home" />
-    <ItemsToApprove />
+    <ItemsToApprove :reloads="home.reloads.value" />
     <RecentCard :home="home" />
   </HomePage>
 </template>

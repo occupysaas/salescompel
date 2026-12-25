@@ -998,7 +998,7 @@
   "home.leadsBySource": "לידים חדשים לפי מקור החודש",
   "home.leadsByWeek": "לידים חדשים לפי שבוע",
   "home.stage": "שלב",
-  "home.week": "שבוע המתחיל ב",
+  "home.week": "תחילת השבוע",
   "home.source": "מקור",
   "home.amount": "סכום",
   "home.none": "ללא",
@@ -1021,5 +1021,6 @@
   "home.newContact": "איש קשר חדש",
   "home.newAccount": "חשבון חדש",
   "home.showAll": "הצגת הכול",
-  "home.nothing": "אין כאן דבר שניתן לראות. התפריט {menu} מציג את הדפים שניתן לפתוח."
+  "home.nothing": "אין כאן דבר שניתן לראות. התפריט {menu} מציג את הדפים שניתן לפתוח.",
+  "home.campaigns": "הקמפיינים הפעילים האחרונים"
 }

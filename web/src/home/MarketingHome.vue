@@ -31,7 +31,7 @@ const time = (value: string) => { const at = new Date(value); return Number.isNa
     <HomeCard :title="t('home.leadsByWeek')" to="/o/Lead" :result="weekResult" @retry="state.retry(...weekKeys)">
       <HomeChart kind="columns" :title="t('home.leadsByWeek')" :points="weekPoints" :axis="t('home.week')" :measure="t('preview.nav.leads')" :label="format.week" :format="format.count" />
     </HomeCard>
-    <HomeCard :title="t('home.activeCampaigns')" to="/o/Campaign" :result="state.cards.campaigns" @retry="state.retry('campaigns')">
+    <HomeCard :title="t('home.campaigns')" to="/o/Campaign" :result="state.cards.campaigns" @retry="state.retry('campaigns')">
       <HomeList :rows="rowsOf(state.cards.campaigns)" :empty="t('home.noCampaigns')" more="/o/Campaign" v-slot="{ row }">
         <RouterLink :to="`/r/Campaign/${row.Id}`"><bdi>{{ row.Name }}</bdi></RouterLink>
         <div class="p-home-meta">{{ t('home.campaignCounts', { leads: format.count(number(row.NumberOfLeads)), responses: format.count(number(row.NumberOfResponses)) }) }}</div>

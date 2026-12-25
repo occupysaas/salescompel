@@ -1008,7 +1008,7 @@
   "home.showTable": "Als Tabelle anzeigen",
   "home.forecast": "Meine Prognose für diesen Monat",
   "home.closingDeals": "Opportunities mit Abschluss in diesem Monat",
-  "home.noClosingDeals": "In diesem Monat endet keine offene Opportunity.",
+  "home.noClosingDeals": "In diesem Monat steht keine offene Opportunity zum Abschluss an.",
   "home.tasks": "Meine fälligen und überfälligen Aufgaben",
   "home.noTasks": "Es sind keine Aufgaben fällig.",
   "home.noSubject": "Kein Betreff",
@@ -1021,5 +1021,6 @@
   "home.newContact": "Neuer Kontakt",
   "home.newAccount": "Neuer Account",
   "home.showAll": "Alle anzeigen",
-  "home.nothing": "Hier gibt es nichts, was Sie sehen können. Das Menü {menu} zeigt die Seiten, die Sie öffnen können."
+  "home.nothing": "Hier gibt es nichts, was Sie sehen können. Das Menü {menu} zeigt die Seiten, die Sie öffnen können.",
+  "home.campaigns": "Neueste aktive Kampagnen"
 }

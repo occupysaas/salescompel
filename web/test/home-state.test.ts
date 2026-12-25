@@ -101,3 +101,28 @@ test('loading again keeps what is on screen until the answer, unless the questio
   answers[1]!({ deals: ok('2') }); await again; assert.deepEqual(s.cards.deals, ok('2'));
   void s.load({ deals }); assert.deepEqual(s.cards, {}); s.cancel();
 });
+test('a retry is not undone by an older refresh', async () => {
+  const answers: ((r: Record<string, CardResult>) => void)[] = [];
+  const s = new HomeState(() => new Promise(resolve => answers.push(resolve)), everything);
+  const first = s.load({ deals, leads }); await sent(() => answers.length === 1); answers[0]!({ deals: ok('1'), leads: ok('1') }); await first;
+  const refresh = s.load({ deals, leads }, {}, true); await sent(() => answers.length === 2);
+  const retry = s.retry('deals'); await sent(() => answers.length === 3);
+  answers[2]!({ deals: ok('newest') }); await retry;
+  answers[1]!({ deals: { state: 'error', code: 'OLD' }, leads: ok('2') }); await refresh;
+  assert.deepEqual(s.cards, { deals: ok('newest'), leads: ok('2') });
+});
+test('a retry also asks again for a helper that failed', async () => {
+  let fail = true; const asked: string[][] = [];
+  const s = new HomeState(async queries => { asked.push(Object.keys(queries)); if (fail) throw new ApiError(503, 'X'); return Object.fromEntries(Object.keys(queries).map(k => [k, ok(k)])); }, everything);
+  await s.load({ currency: { ...deals, helper: true }, deals, leads });
+  fail = false; await s.retry('deals');
+  assert.deepEqual(asked.at(-1), ['deals', 'currency']); assert.equal(s.cards.currency?.state, 'ok'); assert.equal(s.cards.leads?.state, 'error');
+  await s.retry('leads'); assert.deepEqual(asked.at(-1), ['leads']);
+});
+test('a card that rests on another is hidden with it', async () => {
+  const forecast = { object: 'ForecastingItem', soql: 'F', needs: 'deals' };
+  let s = new HomeState(async () => ({ deals: { state: 'hidden' }, forecast: ok('0') }), async () => new Set(['Opportunity', 'ForecastingItem']));
+  await s.load({ deals, forecast }); assert.deepEqual(s.cards.forecast, { state: 'hidden' }); assert.equal(s.nothing, true);
+  s = new HomeState(async () => ({ forecast: ok('0') }), async () => new Set(['ForecastingItem']));
+  await s.load({ deals, forecast }); assert.deepEqual(s.cards.forecast, { state: 'hidden' });
+});

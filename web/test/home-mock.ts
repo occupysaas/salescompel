@@ -10,7 +10,7 @@ const rows: [RegExp, (soql: string) => object[]][] = [
   [/FROM Organization/, () => [{ DefaultCurrencyIsoCode: 'USD' }]],
   [/FROM OpportunityStage/, () => ['Prospecting', 'Qualification', 'Needs Analysis', 'Proposal/Price Quote', 'Negotiation/Review'].map(MasterLabel => ({ MasterLabel }))],
   [/GROUP BY StageName/, () => [['Negotiation/Review', 5, 310000], ['Prospecting', 14, 260000], ['Qualification', 9, 205000], ['Needs Analysis', 6, 175000], ['Proposal/Price Quote', 3, 250000]].map(([StageName, n, total]) => ({ StageName, n, total }))],
-  [/CALENDAR_MONTH/, () => [310000, 185000, 0, 240000, 96000, 142000].map((total, ago) => ({ ...monthsAgo(ago), total })).filter(r => r.total)],
+  [/CALENDAR_MONTH/, () => [310000, 185000, 0, 240000, 96000, 142000].map((total, ago) => ({ ...monthsAgo(ago), n: 3, total })).filter(r => r.total)],
   [/^SELECT Id, Name, Account\.Name/, () => [
     deal('006000000000001AAA', 'Acme renewal', 'Acme', 48000, `${today.slice(0, 8)}01`, 'Negotiation/Review'),
     deal('006000000000002AAA', 'Global Media: 200 seats and a three-year support contract', 'Global Media International', 122500.5, today, 'Proposal/Price Quote'),

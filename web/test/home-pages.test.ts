@@ -13,7 +13,7 @@ const answers: Record<string, object[]> = {
   pipeline: [{ n: 37, total: 1200000 }], closing: [{ n: 0, total: null }], won: [{ n: 2, total: 310.5 }], newLeads: [{ n: 48 }],
   byStage: [{ StageName: 'Proposal', n: 2, total: 20 }, { StageName: 'Prospecting', n: 3, total: 10 }],
   stages: [{ MasterLabel: 'Prospecting' }, { MasterLabel: 'Proposal' }],
-  wonByMonth: [{ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)), total: 42 }],
+  wonByMonth: [{ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)), n: 1, total: 42 }],
   leadSources: [{ LeadSource: 'Web', n: 4 }, { LeadSource: null, n: 1 }],
   forecast: [{ ForecastingItemCategory: 'ClosedOnly', total: 500 }], quota: [{ total: 900 }],
   deals: [{ Id: '006A', Name: 'Late <deal>', Amount: 5, CloseDate: '2000-01-01', StageName: 'Proposal', Account: { Name: 'Acme' } }, { Id: '006B', Name: 'Next deal', Amount: null, CloseDate: '2999-01-01', StageName: 'Proposal', Account: null }],
@@ -49,6 +49,10 @@ test('home pages', async t => {
       answers.dealsWithCurrency = [{ ...answers.deals![0], CurrencyIsoCode: 'GBP' }];
       try { assert.match(await page('/src/home/SalesHome.vue', { state: await loaded(salesQueries(context)) }), /£5/); } finally { delete answers.dealsWithCurrency; }
     });
+    await t.test('a deal whose currency failed to load is an error, not a deal in the main currency', async () => {
+      const html = await page('/src/home/SalesHome.vue', { state: await loaded(salesQueries(context), { refuse: { dealsWithCurrency: failed } }) });
+      assert.doesNotMatch(html, /Late &lt;deal&gt;/); assert.equal(count(html, /role="alert"/g), 1);
+    });
     await t.test('no quota, no quota line; a failed quota is an error, not a missing one', async () => {
       const kept = answers.quota; answers.quota = [{ total: null }];
       try { assert.doesNotMatch(await page('/src/home/SalesHome.vue', { state: await loaded(salesQueries(context)) }), /Quota/); } finally { answers.quota = kept!; }
@@ -62,8 +66,14 @@ test('home pages', async t => {
     await t.test('cards the person cannot read are absent, and an empty page says so', async () => {
       let html = await page('/src/home/SalesHome.vue', { state: await loaded(salesQueries(context), { open: ['Task'] }) });
       assert.match(html, /My tasks/); assert.equal(count(html, /home-card/g), 1); assert.doesNotMatch(html, /There’s nothing here/);
-      const noAmount = Object.fromEntries(Object.keys(salesQueries(context)).filter(k => !['currency', 'stages'].includes(k)).map(k => [k, { state: 'hidden' } as CardResult]));
-      for (const how of [{ open: [] }, { refuse: noAmount }]) {
+      const noAmount = Object.fromEntries(Object.keys(salesQueries(context)).filter(k => !['currency', 'stages', 'forecast', 'quota', 'tasks'].includes(k)).map(k => [k, { state: 'hidden' } as CardResult]));
+      // The server answers the forecast of such a person with no rows, and quotas follow another permission.
+      const forecast = answers.forecast!; answers.forecast = [];
+      try {
+        html = await page('/src/home/SalesHome.vue', { state: await loaded(salesQueries(context), { refuse: noAmount }) });
+        assert.equal(count(html, /home-card/g), 1); assert.doesNotMatch(html, /forecast|Quota/i);
+      } finally { answers.forecast = forecast; }
+      for (const how of [{ open: [] }, { refuse: { ...noAmount, tasks: { state: 'hidden' } as CardResult } }]) {
         html = await page('/src/home/SalesHome.vue', { state: await loaded(salesQueries(context), how) });
         assert.equal(count(html, /home-card/g), 0); assert.match(html, /There’s nothing here that you can see\. The Sales menu/);
       }
@@ -73,6 +83,7 @@ test('home pages', async t => {
       const sources: Sources = { emails: { load: async () => ['a', 'b', 'c', 'd', 'e', 'f'].map(email) } };
       let html = await page('/src/home/MarketingHome.vue', { state: await loaded(marketingQueries(context), { sources }) });
       assert.match(html, /<h1[^>]*>Marketing home/); assert.doesNotMatch(html, /Whose records/);
+      assert.match(html, />Latest active campaigns</);
       for (const n of [6, 48, 77]) assert.match(html, new RegExp(`>${n}<`));
       assert.equal(count(html, /<figure/g), 2); assert.match(html, />None</); assert.equal(count(html, /class="plot"/g), 8);
       assert.match(html, /href="\/r\/Campaign\/701A"/); assert.match(html, /Leads: 11 · Responses: 9/);

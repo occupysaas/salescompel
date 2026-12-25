@@ -47,6 +47,16 @@ test('bars stand on their baseline and are as long as their share', async ({ pag
   expect(Math.abs(referral.width / web.width - 11 / 18)).toBeLessThan(.02);
 });
 
+test('Refresh also asks for the items to approve again', async ({ page }) => {
+  let asked = 0;
+  page.on('request', request => { if (request.url().includes('ProcessInstanceWorkitem')) asked++; });
+  await homeApi(page);
+  await page.goto('/#/');
+  await expect(card(page, 'Open pipeline')).toContainText('Deals: 37'); await expect.poll(() => asked).toBe(1);
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect.poll(() => asked).toBe(2);
+});
+
 test('one failed card offers Retry beside the working ones', async ({ page }) => {
   let fail = true;
   const batches = await homeApi(page, { answer: soql => fail && soql.includes('GROUP BY StageName') ? { statusCode: 503, result: [{ errorCode: 'SERVER_UNAVAILABLE', message: 'x' }] } : undefined });

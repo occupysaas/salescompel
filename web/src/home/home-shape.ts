@@ -24,7 +24,8 @@ export function lastMonths(rows: Row[], today: string, n: number): Point[] {
   const last = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
   return Array.from({ length: n }, (_, i) => {
     const at = last - n + 1 + i, year = Math.floor(at / 12), month = at % 12 + 1;
-    return { label: `${year}-${pad(month)}`, value: number(rows.find(r => number(r.y) === year && number(r.m) === month)?.total) };
+    const row = rows.find(r => number(r.y) === year && number(r.m) === month);
+    return { label: `${year}-${pad(month)}`, value: number(row?.total), count: number(row?.n) };
   });
 }
 
@@ -50,9 +51,9 @@ export function topSources(rows: Row[], max: number): Point[] {
   return [...points.slice(0, max - 1), { label: '', value: rest, kind: 'other' }];
 }
 
-/** The first result that answered; without one, an error before a card with no access. */
-export function firstOk(...results: (CardResult | undefined)[]): CardResult | undefined {
-  return results.find(r => r?.state === 'ok') ?? results.find(r => r?.state === 'error') ?? results.find(r => r);
+/** The second result where the first is not available; an error stays the first one's, and is not hidden by the second. */
+export function unlessHidden(first: CardResult | undefined, second: CardResult | undefined): CardResult | undefined {
+  return first?.state === 'hidden' ? second : first;
 }
 
 /** The first result, once all of them are there: an error in one is the card's error, and an extra without access is left out. */

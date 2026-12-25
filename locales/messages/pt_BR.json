@@ -1021,5 +1021,6 @@
   "home.newContact": "Novo contato",
   "home.newAccount": "Nova conta",
   "home.showAll": "Mostrar tudo",
-  "home.nothing": "Não há nada aqui que você possa ver. O menu {menu} lista as páginas que você pode abrir."
+  "home.nothing": "Não há nada aqui que você possa ver. O menu {menu} lista as páginas que você pode abrir.",
+  "home.campaigns": "Campanhas ativas mais recentes"
 }

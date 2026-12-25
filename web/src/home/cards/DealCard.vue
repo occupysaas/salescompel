@@ -4,9 +4,11 @@ import { t } from '../../i18n';
 import HomeCard from '../HomeCard.vue';
 import HomeList from '../HomeList.vue';
 import type { Home } from '../use-home.ts';
-import { firstOk, number, rowsOf } from '../home-shape.ts';
+import { unlessHidden, number, rowsOf } from '../home-shape.ts';
 const props = defineProps<{ home: Home }>();
-const result = computed(() => firstOk(props.home.state.cards.dealsWithCurrency, props.home.state.cards.deals));
+// Without several currencies the first query names a field that doesn't exist. Any other failure is the card's error:
+// the deals would show the main currency in place of their own.
+const result = computed(() => unlessHidden(props.home.state.cards.dealsWithCurrency, props.home.state.cards.deals));
 </script>
 <template>
   <HomeCard :title="t('home.closingDeals')" to="/o/Opportunity" :result="result" @retry="home.state.retry('dealsWithCurrency', 'deals')">

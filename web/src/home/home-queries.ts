@@ -5,7 +5,7 @@ import { monthPeriodId } from '../forecasts/forecast-api.ts';
 export type Scope = 'mine' | 'all';
 export interface HomeContext { userId: string; scope: Scope; /** YYYY-MM-DD in the person's time zone. */ today: string }
 /** object is the one a person must be able to query for the card to show. */
-export interface HomeQuery { object: string; soql: string; /** Only helps another card: it is not something to show. */ helper?: true }
+export interface HomeQuery { object: string; soql: string; /** Only helps another card: it is not something to show. */ helper?: true; /** The query it is hidden with, for an object that answers without rows where access is missing. */ needs?: string }
 export type Queries = Record<string, HomeQuery>;
 
 /** How many records a list shows; its query asks for one more, to know whether there are others. */
@@ -29,7 +29,7 @@ const leads = (soql: string): HomeQuery => ({ object: 'Lead', soql });
 
 const pipeline = (c: HomeContext) => deals(`SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false${mine(c)}`);
 const closing = (c: HomeContext) => deals(`SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH${mine(c)}`);
-const wonByMonth = (c: HomeContext) => deals('SELECT CALENDAR_YEAR(CloseDate) y, CALENDAR_MONTH(CloseDate) m, SUM(Amount) total FROM Opportunity'
+const wonByMonth = (c: HomeContext) => deals('SELECT CALENDAR_YEAR(CloseDate) y, CALENDAR_MONTH(CloseDate) m, COUNT(Id) n, SUM(Amount) total FROM Opportunity'
   + ` WHERE IsWon = true AND CloseDate >= LAST_N_MONTHS:${months - 1} AND CloseDate <= THIS_MONTH${mine(c)} GROUP BY CALENDAR_YEAR(CloseDate), CALENDAR_MONTH(CloseDate)`);
 const newLeads = (filter = '') => leads(`SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH${filter}`);
 const leadSources = (filter = '') => leads(`SELECT LeadSource, COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH${filter} GROUP BY LeadSource`);
@@ -56,8 +56,8 @@ export function salesQueries(c: HomeContext): Queries {
     byStage: deals(`SELECT StageName, COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false${mine(c)} GROUP BY StageName`),
     stages: { ...deals('SELECT MasterLabel FROM OpportunityStage WHERE IsActive = true ORDER BY SortOrder'), helper: true },
     wonByMonth: wonByMonth(c),
-    forecast: { object: 'ForecastingItem', soql: `SELECT ForecastingItemCategory, SUM(ForecastAmount) total FROM ForecastingItem WHERE OwnerId = ${id(c.userId)} AND PeriodId = ${period} GROUP BY ForecastingItemCategory` },
-    quota: { object: 'ForecastingItem', soql: `SELECT SUM(QuotaAmount) total FROM ForecastingQuota WHERE QuotaOwnerId = ${id(c.userId)} AND PeriodId = ${period}`, helper: true },
+    forecast: { object: 'ForecastingItem', soql: `SELECT ForecastingItemCategory, SUM(ForecastAmount) total FROM ForecastingItem WHERE OwnerId = ${id(c.userId)} AND PeriodId = ${period} GROUP BY ForecastingItemCategory`, needs: 'pipeline' },
+    quota: { object: 'ForecastingItem', soql: `SELECT SUM(QuotaAmount) total FROM ForecastingQuota WHERE QuotaOwnerId = ${id(c.userId)} AND PeriodId = ${period}`, helper: true, needs: 'pipeline' },
     dealsWithCurrency: closingDeals(c, true), deals: closingDeals(c, false),
     tasks: tasks(c),
   };

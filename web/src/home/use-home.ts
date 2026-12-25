@@ -13,6 +13,8 @@ export function useHome(build: (context: HomeContext) => Queries, given?: HomeSt
   const state = reactive(given ?? new HomeState()) as HomeState;
   const preferences = usePreferencesStore();
   const today = ref(todayIn('', new Date()));
+  /** Counts the reloads, for a card that loads its own data. */
+  const reloads = ref(0);
   let left = false;
   async function load(keep: boolean) {
     const user = await bootstrap().catch(() => null);
@@ -22,7 +24,8 @@ export function useHome(build: (context: HomeContext) => Queries, given?: HomeSt
   }
   onMounted(() => { void load(false); });
   watch(() => preferences.homeScope, () => { void load(false); });
-  onModalClosed(() => { void load(true); });
+  const refresh = () => { reloads.value++; return load(true); };
+  onModalClosed(() => { void refresh(); });
   onBeforeUnmount(() => { left = true; state.cancel(); });
 
   const locale = computed(() => languages.find(l => l.code === language.value)?.bcp47 ?? 'en-US');
@@ -38,7 +41,7 @@ export function useHome(build: (context: HomeContext) => Queries, given?: HomeSt
     name: (point: Point) => point.kind ? t(`home.${point.kind}`) : point.label,
     deals: (value: number) => value ? t('home.deals', { count: count(value, locale.value) }) : t('home.noDeals'),
   };
-  return { state, today, locale, format, refresh: () => load(true) };
+  return { state, today, locale, format, reloads, refresh };
 }
 /** What a card gets from its page. */
 export type Home = ReturnType<typeof useHome>;
