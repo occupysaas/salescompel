@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"salescompel/internal/credentials"
 	"salescompel/internal/credkeys"
 	"salescompel/internal/metadeploy"
 )
@@ -24,4 +25,10 @@ func (s *Store) RunMetadataWorker(ctx context.Context) error {
 		return s.runEngine(ctx, e)
 	}
 	return e.Run(ctx)
+}
+
+// RotateCredentialKeys re-seals every tenant's credential secrets with the
+// first of keys (Task 11), as the owner.
+func (s *Store) RotateCredentialKeys(ctx context.Context, keys *credkeys.Ring) (credentials.RotateReport, error) {
+	return credentials.RotateKeys(ctx, s.pool, keys, credentials.Rotation{})
 }
