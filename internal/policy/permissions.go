@@ -1,7 +1,10 @@
 package policy
 
 import (
+	"encoding/hex"
+	"hash/fnv"
 	"maps"
+	"sort"
 	"strings"
 
 	"salescompel/internal/metadata"
@@ -93,6 +96,57 @@ func (p Permissions) WithRecordPermissions() Permissions {
 }
 
 func (p Permissions) System() SystemPerms { return p.system }
+
+// Fingerprint is a stable digest of the grants: two Permissions with the same
+// fingerprint grant the same system, object and field access. Cache keys use
+// it to notice a profile or permission set change.
+func (p Permissions) Fingerprint() string {
+	h := fnv.New128a()
+	bit := func(on bool) {
+		if on {
+			_, _ = h.Write([]byte{1})
+		} else {
+			_, _ = h.Write([]byte{0})
+		}
+	}
+	name := func(s string) {
+		_, _ = h.Write([]byte(s))
+		_, _ = h.Write([]byte{0})
+	}
+	bit(p.allRecordPermissions)
+	sys := p.system
+	for _, on := range []bool{
+		sys.ModifyAllData, sys.ViewAllData, sys.APIEnabled, sys.ManageUsers, sys.ManagePublicListViews, sys.ConvertLeads,
+		sys.RunReports, sys.CreateCustomizeReports, sys.CreateCustomizeDashboards, sys.ManageReportsInPubFolders,
+		sys.ManageDashbdsInPubFolders, sys.EmailSingle,
+	} {
+		bit(on)
+	}
+	objects := make([]string, 0, len(p.objects))
+	for k := range p.objects {
+		objects = append(objects, k)
+	}
+	sort.Strings(objects)
+	for _, k := range objects {
+		a := p.objects[k]
+		name(k)
+		for _, on := range []bool{a.Read, a.Create, a.Edit, a.Delete, a.ViewAll, a.ModifyAll} {
+			bit(on)
+		}
+	}
+	fields := make([]string, 0, len(p.fields))
+	for k := range p.fields {
+		fields = append(fields, k)
+	}
+	sort.Strings(fields)
+	for _, k := range fields {
+		a := p.fields[k]
+		name(k)
+		bit(a.Read)
+		bit(a.Edit)
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
 
 // Object returns the effective access, applying Modify All Data and View All
 // Data. Line items also need the same access to Opportunity.
