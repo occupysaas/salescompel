@@ -13,8 +13,8 @@ import (
 func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.DeployResult) error {
 	return metadata.OwnerTx(ctx, e.Pool, j.tenant, func(tx pgx.Tx) error {
 		// OwnerTx holds the revision lock; the credential lock comes second,
-		// once, before any write. Task 10's conversion is to take the two in
-		// this same order.
+		// once, before any write. The conversion of rows stored before Plan
+		// 104 (convertTenant) takes the two in this same order.
 		if err := lockCredentials(ctx, tx, j.tenant, ops); err != nil {
 			return err
 		}

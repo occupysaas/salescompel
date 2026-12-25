@@ -11,7 +11,7 @@ See the [implementation plan](../../../docs/superpowers/plans/2026-12-24-plan-10
 - [x] Deploy and delete the two credential types.
 - [x] Generate retrieve and export, and classify the types in the dry run.
 - [x] Check principal access.
-- [ ] Convert rows stored before this change.
+- [x] Convert rows stored before this change.
 - [ ] Rotate the operator keys.
 - [ ] Add the callout address rule, dialer and transport.
 - [ ] Send callout requests through a credential.

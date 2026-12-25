@@ -27,9 +27,9 @@ const (
 const byName = `lower(name COLLATE "C")=lower($2::text COLLATE "C")`
 
 // Lock takes the tenant's credential lock until tx ends. Deploy and delete
-// take it. Task 10's conversion of rows stored before Plan 104 (not written
-// yet) is to take the same lock, after the revision lock as a deploy does,
-// so the two never interleave.
+// take it, and so does the conversion of rows stored before Plan 104
+// (metadeploy.ConvertStoredCredentials), after the revision lock as a
+// deploy does, so the two never interleave.
 func Lock(ctx context.Context, tx pgx.Tx, tenant string) error {
 	_, err := tx.Exec(ctx, "select pg_advisory_xact_lock(35104,hashtext($1))", tenant)
 	return err

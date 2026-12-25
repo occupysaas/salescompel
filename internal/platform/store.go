@@ -20,6 +20,7 @@ import (
 	"salescompel/internal/mail"
 	"salescompel/internal/mail/bounce"
 	"salescompel/internal/metadata"
+	"salescompel/internal/metadeploy"
 	"salescompel/internal/migration"
 	"salescompel/internal/policy"
 	"salescompel/internal/records"
@@ -43,6 +44,9 @@ type Store struct {
 	// keys are the operator's credential keys (D104-05), nil when none are
 	// set. The metadata worker and import load seal a legacy password with them.
 	keys *credkeys.Ring
+	// runEngine runs the metadata worker's engine; nil runs e.Run. A test
+	// sets it to see that the worker converts stored credentials first.
+	runEngine func(context.Context, *metadeploy.Engine) error
 }
 
 func OpenOperator(ctx context.Context, url string) (*Store, error) {

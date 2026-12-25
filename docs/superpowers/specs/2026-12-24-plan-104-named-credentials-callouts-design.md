@@ -176,11 +176,31 @@ write these tables). For each organization, in one transaction:
   permission set entries into the new tables, and write the stripped
   remainder that retrieve merges, so nothing outside the model is lost;
 - encrypt a legacy `password` and remove it from the stored bytes;
-- clear the zip of every finished retrieve job that holds one of these
-  types (deploy zips are already cleared when a job ends).
+- clear the zip of every finished retrieve job with a file of these types
+  (found by its folder, its suffix or its root element, at any path) that
+  is not in the form a retrieve since this plan writes (without secret
+  elements, and with URLs without a user name, password, query or
+  fragment), so zips retrieved since stay (deploy zips are already cleared
+  when a job ends).
+
+A component that is refused, or names an External Credential that isn't
+there, is kept with its secret elements emptied and its URLs without a
+user name, password, query or fragment, and named in the warning. One
+that emptying would let a later run convert into something else (refused
+only for an emptied value, or with a URL value changed) is dropped and
+named instead. A component that can't be read is dropped and named. A component whose
+conversion meets a data error is rolled back and kept the same way; a
+permission set or profile whose entries meet one stays as it is; both are
+named. Any other error fails the organization's run and empties nothing.
+A stored access entry is dropped and named when its External Credential
+is not in the table (also when it is still a stored component, refused or
+failed), the principal is missing, or its permission set or profile is
+missing; each entry applied is named as well. A tenant whose conversion
+fails is logged and converted at the next start; the worker still starts.
 
 `salescompel import`, which deploys in its own process, runs the same
-conversion first. The conversion is idempotent. Without a key it still fills
+conversion first, for its own organization, and stops when it fails. The
+conversion is idempotent. Without a key it still fills
 the tables, leaves each password in the stored bytes, logs one warning per
 organization naming the credential (never the value), and the credential
 can't be used until a key is set and the conversion runs again. Retrieve and

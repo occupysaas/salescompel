@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/metadeploy"
 )
 
 // credentialTables are the Plan 104 tables; the last one holds the secrets.
@@ -62,6 +63,11 @@ func TestCredentialsUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	seedTenant(t, p, "fresh")
+	// The conversion of rows stored before Plan 104 runs on the upgraded
+	// database; with nothing stored both tenants stay empty and equal.
+	if err := metadeploy.ConvertStoredCredentials(ctx, p, nil, t.Logf); err != nil {
+		t.Fatal(err)
+	}
 	for _, table := range credentialTables {
 		var exists bool
 		if e := p.QueryRow(ctx, "SELECT to_regclass('sc_setup.'||$1) IS NOT NULL", table).Scan(&exists); e != nil || !exists {
@@ -91,6 +97,24 @@ func TestCredentialsUpgrade(t *testing.T) {
 		if !rls || !force || policies != 1 || isolation != 1 || owner != "salescompel_owner" || records == secrets || identity != secrets {
 			t.Errorf("sc_setup.%s rls=%v force=%v policies=%d isolation=%d owner=%s records=%v identity=%v", table, rls, force, policies, isolation, owner, records, identity)
 		}
+	}
+	// A Named Credential the upgraded tenant stored before the plan is taken
+	// into the tables, and its stored row goes.
+	stored := `<?xml version="1.0" encoding="UTF-8"?><NamedCredential xmlns="http://soap.sforce.com/2006/04/metadata"><label>Leg</label>` +
+		`<endpoint>https://legacy.example.com</endpoint><principalType>NamedUser</principalType><protocol>Password</protocol><username>svc</username></NamedCredential>`
+	if e := execIn(p, "upgraded", `INSERT INTO sc_setup.metadata_components(tenant_id,type,full_name,path,content,sha256,modified_by)
+		VALUES('upgraded','NamedCredential','Leg','namedCredentials/Leg.namedCredential',$1,'x','fixture')`, []byte(stored)); e != nil {
+		t.Fatal(e)
+	}
+	if err := metadeploy.ConvertStoredCredentials(ctx, p, nil, t.Logf); err != nil {
+		t.Fatal(err)
+	}
+	var named, components int
+	if e := inTenant(p, "upgraded", func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM sc_setup.named_credentials WHERE tenant_id='upgraded' AND name='Leg' AND kind='Legacy'),
+			(SELECT count(*) FROM sc_setup.metadata_components WHERE tenant_id='upgraded' AND type='NamedCredential')`).Scan(&named, &components)
+	}); e != nil || named != 1 || components != 0 {
+		t.Fatalf("after the conversion: %d named credentials, %d stored components, %v", named, components, e)
 	}
 }
 
