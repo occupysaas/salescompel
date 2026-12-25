@@ -38,6 +38,8 @@ export function fallbackLayers(to: RouteLike, parentObject?: string): Layers {
   if (to.path.startsWith('/setup/flow-failures/')) return { page: '/setup/flow-failures' };
   if (to.path.startsWith('/setup/workflow-rules/')) return { page: '/setup/workflow-rules' + (typeof to.query.object === 'string' ? '?object=' + enc(to.query.object) : '') };
   if (to.path.startsWith('/setup/assignment-rules/')) return { page: '/setup/assignment-rules' };
+  if (to.path.startsWith('/setup/named-credentials/')) return { page: '/setup/named-credentials' };
+  if (to.path.startsWith('/setup/external-credentials/')) return { page: '/setup/named-credentials?tab=external' };
   if (to.path.startsWith('/setup/')) return { page: `/setup/objects/${enc(objectOf(to))}/${to.path.includes('/formula-fields') ? 'formula-fields' : 'validation-rules'}` };
   const object = objectOf(to);
   const list = `/o/${enc(object)}`;

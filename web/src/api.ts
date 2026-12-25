@@ -197,7 +197,7 @@ export async function api<T>(
             if (typeof errors.report?.runs === 'boolean' && Array.isArray(errors.report.reasons) && Array.isArray(errors.report.warnings)) assignmentReport = errors.report;
           }
           if (typeof errors[0]?.errorCode === "string") code = errors[0].errorCode;
-          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules|formulaFields|flows|flowFailures|workflowRules|flowErrorEmail|emailDeliverability|listEmails)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
+          if (/^candidate\/(?:reports|dashboards|analytics|leads|validationRules|formulaFields|flows|flowFailures|workflowRules|flowErrorEmail|emailDeliverability|listEmails|namedCredentials|externalCredentials)(?:\/|\?|$)/.test(path) && typeof errors[0]?.message === 'string') reportMessage = errors[0].message;
           // A refused email send answers with action results; the sender sees the first reason.
           const action = path === 'actions/standard/emailSimple' && Array.isArray(errors) ? errors[0]?.errors?.[0] : undefined;
           if (typeof action?.message === 'string') { reportMessage = action.message; if (typeof action.statusCode === 'string') code = action.statusCode; }
