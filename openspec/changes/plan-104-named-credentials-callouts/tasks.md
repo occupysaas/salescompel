@@ -13,7 +13,7 @@ See the [implementation plan](../../../docs/superpowers/plans/2026-12-24-plan-10
 - [x] Check principal access.
 - [x] Convert rows stored before this change.
 - [x] Rotate the operator keys.
-- [ ] Add the callout address rule, dialer and transport.
+- [x] Add the callout address rule, dialer and transport.
 - [ ] Send callout requests through a credential.
 - [ ] Add the Setup endpoints.
 - [ ] Add the Setup page.
