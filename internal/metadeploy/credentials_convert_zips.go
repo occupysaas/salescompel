@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -114,14 +113,5 @@ func zipHoldsSecret(raw []byte) bool {
 	return false
 }
 
-// credentialPath reports a zip path with a namedCredentials or
-// externalCredentials folder at any depth, or a .namedCredential or
-// .externalCredential suffix, in any case.
-func credentialPath(name string) bool {
-	parts := strings.Split(strings.ToLower(strings.ReplaceAll(name, "\\", "/")), "/")
-	if slices.ContainsFunc(parts[:len(parts)-1], func(dir string) bool { return dir == "namedcredentials" || dir == "externalcredentials" }) {
-		return true
-	}
-	last := parts[len(parts)-1]
-	return strings.HasSuffix(last, ".namedcredential") || strings.HasSuffix(last, ".externalcredential")
-}
+// credentialPath is mdapi.CredentialPath, which Split also uses.
+func credentialPath(name string) bool { return mdapi.CredentialPath(name) }

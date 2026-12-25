@@ -292,7 +292,7 @@ func TestCalloutURL(t *testing.T) {
 	if got := srv.last(); got.path != "/base/x/y" || got.query != "a=1&b=2" {
 		t.Errorf("path %q query %q", got.path, got.query)
 	}
-	for _, path := range []string{"@evil", "//evil", "/../", "/a/%2E%2e", "/%2Fevil", "/%40evil", "/a\\evil", "x", "/a#evil"} {
+	for _, path := range []string{"@evil", "//evil", "/../", "/a/%2E%2e", "/%2Fevil", "/%40evil", "/a\\evil", "x", "/a#evil", ":8443", ":8443/x"} {
 		if _, err := doCall(t, r, Call{Path: path}); kindOf(err) != KindConfig || markerIn(err, "evil") {
 			t.Errorf("path %q: want config without the path, got %s", path, kindOf(err))
 		}

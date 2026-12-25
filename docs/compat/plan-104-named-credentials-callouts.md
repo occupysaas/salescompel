@@ -7,7 +7,7 @@ merged. The flow HTTP Callout action is not built: it waits for the
 maintainer's answer on #200 (D104-40, G104-15). The
 [spec](../superpowers/specs/2026-12-24-plan-104-named-credentials-callouts-design.md)
 holds the design and the plan holds the tasks. This record holds the sources,
-the marks, the decisions D104-01 to D104-46 and the gaps G104-01 to G104-22.
+the marks, the decisions D104-01 to D104-46 and the gaps G104-01 to G104-24.
 Issue [#200](https://github.com/occupysaas/salescompel/issues/200).
 
 Builds on [Plan 35](plan-35-metadata-subset.md) (metadata subset), Plan 33
@@ -168,6 +168,8 @@ restate the spec.
 | G104-20 | The 6 MB synchronous size limit isn't applied: callouts here run after commit, so 12 MB holds throughout. |
 | G104-21 | The Spring '27 (266) release notes could not be read; the URL served Winter '27. |
 | G104-22 | S2 marks `NoAuthentication` as reserved for External Credentials while S7 and release 246 treat it as usable; it is accepted here. |
+| G104-23 | A finished retrieve zip that holds a credential with `://` text that is not one URL, or a URL with a query, in any value (a description that cites a link, for example) counts as holding a secret, so the next metadata worker start or `import load` clears it, as it does a zip from before this plan. The check errs toward clearing. |
+| G104-24 | A deploy that moves a Named Credential off an External Credential and deletes that External Credential in `destructiveChangesPre` fails with `DELETE_FAILED`: the delete runs before the Named Credential is saved. Deploy the move first, then the delete. |
 
 ## What an observation should check
 
@@ -204,6 +206,7 @@ With an authorized org, these would turn an `assumed` into `observed`:
 - **The callout's records read** (Task 13): the plan said `s.within`. The source reads the credential in its own read-only, repeatable-read transaction scoped to the tenant, because `s.within` needs a resolved user and loads the catalog, which this read doesn't use. A credential that is not `Enabled` opens no secret.
 - **Setup secret writes** (Task 14, D104-46, which makes D104-29's order precise and replaces the spec's): the identity transaction runs from inside the open records transaction, which holds the credential lock and checked the owner, and commits first. A protocol change clears the secrets the same way, so a callout between the two commits sends no secret.
 - **URL secrets in stored bytes** (after Task 16, D104-25, D104-30, D104-43): retrieve and the dry run now also remove a URL's user name, password, query and fragment from stored components, remainders and the dry run's kept files; text with `://` that is not one URL becomes empty. A deploy refuses an element text or attribute value it would keep in the remainder, at any depth, that holds a URL with a user name, a query or a fragment, or `://` text that is not one URL; the message names the element or attribute only. A stored row from before this plan that the new rule refuses is kept blanked while it stays refused, else dropped and named in the conversion warning (for example one with an `xsi:schemaLocation` pair).
+- **Parse errors in credential files** (final review, D104-26): the XML decoder's error text can quote the file (a raw `&` in a password reads `invalid character entity &…`), and it went into the deploy message, the job result and the dry run. A file that is or may be a Named or External Credential (by its type, its path, or bytes that name either type in any case, also an email template's meta file) now gets the fixed problem "Error parsing file: the file is not well-formed XML" with its line and column; other types keep the decoder's text. Tests: `TestSplitCredentialParseErrorHidesContent` (`internal/mdapi`), `TestDryRunEmailTemplateMetaCredentialHidden` (`internal/dryrun`).
 
 ## Tests
 

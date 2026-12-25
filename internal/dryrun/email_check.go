@@ -117,7 +117,7 @@ func emailTemplateProblem(p mdapi.ContentPair, files map[string][]byte, folders 
 	if _, err := mdapi.ParseTree(p.Meta, raw); err != nil {
 		pe := &mdapi.ParseError{Line: 1, Column: 1, Msg: err.Error()}
 		errors.As(err, &pe)
-		return "Error parsing file: " + pe.Msg, pe.Line, pe.Column
+		return "Error parsing file: " + mdapi.ParseProblem(p.Meta, "EmailTemplate", raw, pe.Msg), pe.Line, pe.Column
 	}
 	folder, name, _ := strings.Cut(p.FullName, "/")
 	if folder == "" || name == "" {

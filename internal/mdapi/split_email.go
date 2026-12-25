@@ -126,7 +126,7 @@ func emailParse(file, full, kind string, data []byte, perFile int, remaining *in
 	if p.Msg == tooManyElements {
 		return nil, nil, []DeployMessage{{FileName: file, FullName: full, ComponentType: kind, LineNumber: p.Line, ColumnNumber: p.Column, ProblemType: "Error", Problem: (&InvalidPackageError{Reason: tooManyElements}).Error()}}
 	}
-	m := emailProblem(file, full, kind, "Error parsing file: "+p.Msg)
+	m := emailProblem(file, full, kind, "Error parsing file: "+ParseProblem(file, kind, data, p.Msg))
 	m.LineNumber, m.ColumnNumber = p.Line, p.Column
 	return nil, &m, nil
 }
