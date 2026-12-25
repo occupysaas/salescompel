@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
+import { homeApi } from './home-mock.ts';
 
 const id = '001000000000001AAA';
 const object = { name: 'Thing__c', label: 'Thing', labelPlural: 'Things', queryable: true, createable: true, updateable: true, deletable: true };
@@ -31,8 +32,10 @@ async function publicApi(page: Page, language: string) {
 }
 // Record, form and edit open as modals over a page (docs/ui-ux.md, "Modals").
 const modals = new Set(['record', 'form', 'edit']);
+// Each has its own data, so that every card and chart is scanned.
+const homes = [['home', '/'], ['sales-home', '/sales'], ['service-home', '/service'], ['marketing-home', '/marketing'], ['settings-home', '/settings']] as const;
 const pages = [
-  ['home', '/'], ['list', '/o/Thing__c'], ['record', `/r/Thing__c/${id}`],
+  ...homes, ['list', '/o/Thing__c'], ['record', `/r/Thing__c/${id}`],
   ['form', '/o/Thing__c/new'], ['edit', `/r/Thing__c/${id}/edit`],
   ['related', `/r/Thing__c/${id}/related/Children`],
   ['signed-out', '/signed-out'], ['not-found', '/missing'],
@@ -44,7 +47,7 @@ for (const theme of ['light', 'dark']) for (const language of ['en_US', 'iw']) {
         localStorage.setItem('salescompel.theme', theme);
         localStorage.setItem('salescompel.locale', language);
       }, { theme, language });
-      await publicApi(page, language);
+      if (homes.some(([home]) => home === name)) await homeApi(page, { language }); else await publicApi(page, language);
       await page.goto(`/#${path}`);
       await expect(page.locator('main h1')).toBeVisible();
       await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);

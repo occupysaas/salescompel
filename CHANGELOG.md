@@ -19,6 +19,10 @@
   ([Deployment](https://github.com/occupysaas/salescompel/blob/main/docs/deployment.md#database)).
   A database that doesn't store UTF-8 is refused with a clear message.
   Reported by thebardan; TheShinySylveon worked out the fix.
+- **Home pages with charts.** Home now sums up open and closing deals, won
+  amounts by month, new leads and the tasks that are due, for you or for
+  everyone. Sales, Service, Marketing and Settings each have a home page, first
+  in their menus. The list of every object moved from Home to Settings home.
 - **Drop-downs and text boxes.** Drop-downs are as tall as the buttons beside
   them, on lists, reports, dashboards, approvals and in Setup. Text boxes
   follow the dark theme everywhere.

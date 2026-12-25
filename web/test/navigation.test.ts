@@ -10,21 +10,21 @@ const commerce = { commerce: ['products /o/Product2', 'priceBooks /o/Pricebook2'
 test('every sidebar entry opens a page', () => {
   assert.deepEqual(shape(liveNavigation(navigation, all, true)), [
     'home /',
-    { sales: ['leads /o/Lead', 'contacts /o/Contact', 'accounts /o/Account', 'opportunities /o/Opportunity', 'quotes /o/Quote', 'campaigns /o/Campaign', 'products /o/Product2', 'priceBooks /o/Pricebook2', 'forecasts /forecasts', 'reports /analytics/reports', 'dashboards /analytics/dashboards'] },
-    { service: ['contacts /o/Contact', 'accounts /o/Account'] },
-    { marketing: ['campaigns /o/Campaign', 'contacts /o/Contact', 'leads /o/Lead', 'listEmails /list-emails', 'reports /analytics/reports', 'dashboards /analytics/dashboards'] },
-    { settings: [commerce, { automation: ['flows /setup/flows', 'workflowRules /setup/workflow-rules', 'assignmentRules /setup/assignment-rules'] }, 'setup /setup', 'recycleBin /recycle-bin'] },
+    { sales: ['salesHome /sales', 'leads /o/Lead', 'contacts /o/Contact', 'accounts /o/Account', 'opportunities /o/Opportunity', 'quotes /o/Quote', 'campaigns /o/Campaign', 'products /o/Product2', 'priceBooks /o/Pricebook2', 'forecasts /forecasts', 'reports /analytics/reports', 'dashboards /analytics/dashboards'] },
+    { service: ['serviceHome /service', 'contacts /o/Contact', 'accounts /o/Account'] },
+    { marketing: ['marketingHome /marketing', 'campaigns /o/Campaign', 'contacts /o/Contact', 'leads /o/Lead', 'listEmails /list-emails', 'reports /analytics/reports', 'dashboards /analytics/dashboards'] },
+    { settings: ['settingsHome /settings', commerce, { automation: ['flows /setup/flows', 'workflowRules /setup/workflow-rules', 'assignmentRules /setup/assignment-rules'] }, 'setup /setup', 'recycleBin /recycle-bin'] },
   ]);
 });
 test('Automation and Setup need access to Setup', () => {
-  assert.deepEqual(shape(area(liveNavigation(navigation, all, false), 'settings').children!), [commerce, 'recycleBin /recycle-bin']);
+  assert.deepEqual(shape(area(liveNavigation(navigation, all, false), 'settings').children!), ['settingsHome /settings', commerce, 'recycleBin /recycle-bin']);
 });
 test('objects the user cannot query are left out', () => {
   const areas = liveNavigation(navigation, [object('Account'), object('Lead', false)], false);
   assert.deepEqual([...new Set(flatten(areas).filter(i => i.object).map(i => i.object))], ['Account']);
   assert.equal(flatten(areas).some(i => i.key === 'forecasts'), false);
   assert.deepEqual(areas.map(i => i.key), ['home', 'sales', 'service', 'marketing', 'settings']);
-  assert.deepEqual(shape(area(areas, 'settings').children!), ['recycleBin /recycle-bin']);
+  assert.deepEqual(shape(area(areas, 'settings').children!), ['settingsHome /settings', 'recycleBin /recycle-bin']);
 });
 test('custom objects follow Sales, sorted by plural label', () => {
   const items = liveNavigation(navigation, [object('Zebra__c'), object('Alpha__c'), object('Hidden__c', false)], false);
@@ -35,12 +35,15 @@ test('custom objects follow Sales, sorted by plural label', () => {
 
 test('one entry of an area is current on Home, list email, Forecasts and Setup pages', () => {
   const areas = liveNavigation(navigation, all, true);
-  for (const [path, where, key] of [['/', 'home', 'home'], ['/list-emails', 'marketing', 'listEmails'], ['/list-emails/1', 'marketing', 'listEmails'], ['/forecasts', 'sales', 'forecasts'],
+  for (const [path, where, key] of [['/', 'home', 'home'], ['/sales', 'sales', 'salesHome'], ['/service', 'service', 'serviceHome'], ['/marketing', 'marketing', 'marketingHome'], ['/settings', 'settings', 'settingsHome'], ['/list-emails', 'marketing', 'listEmails'], ['/list-emails/1', 'marketing', 'listEmails'], ['/forecasts', 'sales', 'forecasts'],
     ['/setup', 'settings', 'setup'], ['/setup/territories', 'settings', 'setup'], ['/setup/flows', 'settings', 'flows'], ['/setup/flows/Mine', 'settings', 'flows'],
     ['/setup/flow-failures', 'settings', 'setup'], ['/recycle-bin', 'settings', 'recycleBin'], ['/setup/workflow-rules', 'settings', 'workflowRules'], ['/setup/assignment-rules/1', 'settings', 'assignmentRules']] as const) {
     assert.deepEqual(flatten([area(areas, where)]).filter(i => isCurrentNavigation(i, path)).map(i => i.key), [key], path);
     assert.equal(areaFor(areas, '', path), where, path);
   }
+});
+test('every area with a menu starts with its home page, whatever the person can open', () => {
+  for (const a of liveNavigation(navigation, [], false).filter(i => i.children)) assert.equal(a.children![0]!.key, `${a.key}Home`);
 });
 test('no page is listed twice in one area', () => {
   for (const a of liveNavigation(navigation, all, true)) {

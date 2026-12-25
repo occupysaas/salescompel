@@ -56,7 +56,7 @@ test("quarantine expressions are passed verbatim to Go and both browser commands
   ]);
   for (const files of [
     [],
-    ["record-page.spec.ts", "form.spec.ts", "a11y.spec.ts"],
+    ["record-page.spec.ts", "form.spec.ts", "a11y.spec.ts", "homes.spec.ts"],
   ]) {
     const base = ["--prefix", "web", "run", "test:e2e"];
     assert.deepEqual(playwrightArgs(files, selection.playwrightSkip), [

@@ -20,15 +20,15 @@ test('connected/dynamic-schema', async ({ page, users }) => {
   await expect(page.getByLabel('Notes', { exact: true })).toHaveValue('Browser custom value');
 });
 test('connected/dynamic-isolation', async ({ page, users }) => {
-  await signIn(page, users.admin);
+  await signIn(page, users.admin, '#/settings');
   await expect(page.getByRole('link', { name: 'Projects', exact: true }).first()).toBeVisible();
   await signOut(page);
-  await signIn(page, users.other);
+  await signIn(page, users.other, '#/settings');
   await expect(page.getByRole('link', { name: 'Projects', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Other projects', exact: true }).first()).toBeVisible();
 });
 test('connected/dynamic-stale-response', async ({ page, users }) => {
-  await signIn(page, users.admin);
+  await signIn(page, users.admin, '#/settings');
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/sobjects/*/describe', async route => { await held; await route.continue().catch(() => {}); });

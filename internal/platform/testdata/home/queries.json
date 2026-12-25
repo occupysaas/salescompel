@@ -1,0 +1,84 @@
+{
+  "home/mine": {
+    "currency": "SELECT DefaultCurrencyIsoCode FROM Organization",
+    "pipeline": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND OwnerId = '005000000000001AAA'",
+    "closing": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH AND OwnerId = '005000000000001AAA'",
+    "newLeads": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH AND OwnerId = '005000000000001AAA'",
+    "wonByMonth": "SELECT CALENDAR_YEAR(CloseDate) y, CALENDAR_MONTH(CloseDate) m, COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsWon = true AND CloseDate >= LAST_N_MONTHS:5 AND CloseDate <= THIS_MONTH AND OwnerId = '005000000000001AAA' GROUP BY CALENDAR_YEAR(CloseDate), CALENDAR_MONTH(CloseDate)",
+    "leadSources": "SELECT LeadSource, COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH AND OwnerId = '005000000000001AAA' GROUP BY LeadSource",
+    "tasks": "SELECT Id, Subject, ActivityDate, Priority FROM Task WHERE IsClosed = false AND ActivityDate <= TODAY AND OwnerId = '005000000000001AAA' ORDER BY ActivityDate, Id LIMIT 6"
+  },
+  "home/all": {
+    "currency": "SELECT DefaultCurrencyIsoCode FROM Organization",
+    "pipeline": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false",
+    "closing": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH",
+    "newLeads": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH",
+    "wonByMonth": "SELECT CALENDAR_YEAR(CloseDate) y, CALENDAR_MONTH(CloseDate) m, COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsWon = true AND CloseDate >= LAST_N_MONTHS:5 AND CloseDate <= THIS_MONTH GROUP BY CALENDAR_YEAR(CloseDate), CALENDAR_MONTH(CloseDate)",
+    "leadSources": "SELECT LeadSource, COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH GROUP BY LeadSource",
+    "tasks": "SELECT Id, Subject, ActivityDate, Priority FROM Task WHERE IsClosed = false AND ActivityDate <= TODAY AND OwnerId = '005000000000001AAA' ORDER BY ActivityDate, Id LIMIT 6"
+  },
+  "sales/mine": {
+    "currency": "SELECT DefaultCurrencyIsoCode FROM Organization",
+    "pipeline": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND OwnerId = '005000000000001AAA'",
+    "closing": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH AND OwnerId = '005000000000001AAA'",
+    "won": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsWon = true AND CloseDate = THIS_MONTH AND OwnerId = '005000000000001AAA'",
+    "byStage": "SELECT StageName, COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND OwnerId = '005000000000001AAA' GROUP BY StageName",
+    "stages": "SELECT MasterLabel FROM OpportunityStage WHERE IsActive = true ORDER BY SortOrder",
+    "wonByMonth": "SELECT CALENDAR_YEAR(CloseDate) y, CALENDAR_MONTH(CloseDate) m, COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsWon = true AND CloseDate >= LAST_N_MONTHS:5 AND CloseDate <= THIS_MONTH AND OwnerId = '005000000000001AAA' GROUP BY CALENDAR_YEAR(CloseDate), CALENDAR_MONTH(CloseDate)",
+    "forecast": "SELECT ForecastingItemCategory, SUM(ForecastAmount) total FROM ForecastingItem WHERE OwnerId = '005000000000001AAA' AND PeriodId = '026000000202612AAA' GROUP BY ForecastingItemCategory",
+    "quota": "SELECT SUM(QuotaAmount) total FROM ForecastingQuota WHERE QuotaOwnerId = '005000000000001AAA' AND PeriodId = '026000000202612AAA'",
+    "dealsWithCurrency": "SELECT Id, Name, Account.Name, Amount, CurrencyIsoCode, CloseDate, StageName FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH AND OwnerId = '005000000000001AAA' ORDER BY CloseDate, Id LIMIT 6",
+    "deals": "SELECT Id, Name, Account.Name, Amount, CloseDate, StageName FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH AND OwnerId = '005000000000001AAA' ORDER BY CloseDate, Id LIMIT 6",
+    "tasks": "SELECT Id, Subject, ActivityDate, Priority FROM Task WHERE IsClosed = false AND ActivityDate <= TODAY AND OwnerId = '005000000000001AAA' ORDER BY ActivityDate, Id LIMIT 6"
+  },
+  "sales/all": {
+    "currency": "SELECT DefaultCurrencyIsoCode FROM Organization",
+    "pipeline": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false",
+    "closing": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH",
+    "won": "SELECT COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsWon = true AND CloseDate = THIS_MONTH",
+    "byStage": "SELECT StageName, COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsClosed = false GROUP BY StageName",
+    "stages": "SELECT MasterLabel FROM OpportunityStage WHERE IsActive = true ORDER BY SortOrder",
+    "wonByMonth": "SELECT CALENDAR_YEAR(CloseDate) y, CALENDAR_MONTH(CloseDate) m, COUNT(Id) n, SUM(Amount) total FROM Opportunity WHERE IsWon = true AND CloseDate >= LAST_N_MONTHS:5 AND CloseDate <= THIS_MONTH GROUP BY CALENDAR_YEAR(CloseDate), CALENDAR_MONTH(CloseDate)",
+    "forecast": "SELECT ForecastingItemCategory, SUM(ForecastAmount) total FROM ForecastingItem WHERE OwnerId = '005000000000001AAA' AND PeriodId = '026000000202612AAA' GROUP BY ForecastingItemCategory",
+    "quota": "SELECT SUM(QuotaAmount) total FROM ForecastingQuota WHERE QuotaOwnerId = '005000000000001AAA' AND PeriodId = '026000000202612AAA'",
+    "dealsWithCurrency": "SELECT Id, Name, Account.Name, Amount, CurrencyIsoCode, CloseDate, StageName FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH ORDER BY CloseDate, Id LIMIT 6",
+    "deals": "SELECT Id, Name, Account.Name, Amount, CloseDate, StageName FROM Opportunity WHERE IsClosed = false AND CloseDate = THIS_MONTH ORDER BY CloseDate, Id LIMIT 6",
+    "tasks": "SELECT Id, Subject, ActivityDate, Priority FROM Task WHERE IsClosed = false AND ActivityDate <= TODAY AND OwnerId = '005000000000001AAA' ORDER BY ActivityDate, Id LIMIT 6"
+  },
+  "marketing/mine": {
+    "activeCampaigns": "SELECT COUNT(Id) n FROM Campaign WHERE IsActive = true",
+    "newLeads": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH",
+    "openLeads": "SELECT COUNT(Id) n FROM Lead WHERE IsConverted = false",
+    "leadSources": "SELECT LeadSource, COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH GROUP BY LeadSource",
+    "week0": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_WEEK",
+    "week1": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:1",
+    "week2": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:2",
+    "week3": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:3",
+    "week4": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:4",
+    "week5": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:5",
+    "week6": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:6",
+    "week7": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:7",
+    "campaigns": "SELECT Id, Name, Status, NumberOfLeads, NumberOfResponses FROM Campaign WHERE IsActive = true ORDER BY StartDate DESC NULLS LAST, Id LIMIT 6"
+  },
+  "marketing/all": {
+    "activeCampaigns": "SELECT COUNT(Id) n FROM Campaign WHERE IsActive = true",
+    "newLeads": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH",
+    "openLeads": "SELECT COUNT(Id) n FROM Lead WHERE IsConverted = false",
+    "leadSources": "SELECT LeadSource, COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_MONTH GROUP BY LeadSource",
+    "week0": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = THIS_WEEK",
+    "week1": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:1",
+    "week2": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:2",
+    "week3": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:3",
+    "week4": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:4",
+    "week5": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:5",
+    "week6": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:6",
+    "week7": "SELECT COUNT(Id) n FROM Lead WHERE CreatedDate = N_WEEKS_AGO:7",
+    "campaigns": "SELECT Id, Name, Status, NumberOfLeads, NumberOfResponses FROM Campaign WHERE IsActive = true ORDER BY StartDate DESC NULLS LAST, Id LIMIT 6"
+  },
+  "service/mine": {
+    "tasks": "SELECT Id, Subject, ActivityDate, Priority FROM Task WHERE IsClosed = false AND ActivityDate <= TODAY AND OwnerId = '005000000000001AAA' ORDER BY ActivityDate, Id LIMIT 6"
+  },
+  "service/all": {
+    "tasks": "SELECT Id, Subject, ActivityDate, Priority FROM Task WHERE IsClosed = false AND ActivityDate <= TODAY AND OwnerId = '005000000000001AAA' ORDER BY ActivityDate, Id LIMIT 6"
+  }
+}
