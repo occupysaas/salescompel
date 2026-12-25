@@ -387,3 +387,13 @@ was authorized, so nothing in it is `observed`. The CI acceptance drives the
 API with JSforce (`ui-api/object-info`, `ui-api/write`) and validates a real
 answer of every UI API operation against the OpenAPI document
 (`ui-api/traffic`).
+
+## Named and External Credentials (Plan 104)
+
+[Plan 104](plan-104-named-credentials-callouts.md) records the public pages it
+was built from, decisions D104-01 to D104-49, gaps G104-01 to G104-24 and the
+tests. No org was authorized, so nothing in it is `observed`. The CI
+acceptance deploys and retrieves the credential types with JSforce
+(`credentials/deploy`, `credentials/retrieve`), checks the dry run
+(`credentials/dry-run`) and checks with Python that SOQL and describe show
+nothing secret (`credentials/python-hidden`).

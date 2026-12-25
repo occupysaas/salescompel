@@ -29,6 +29,16 @@ As of 2026-12-24:
   quickstart ([G50-01](../compat/plan-50-first-run-docs.md)) is done. None of the
   plans above holds up the release.
 
+Plan 104 (Named and External Credentials, track I) is implemented on branch
+`plan-104-named-credentials-callouts` and awaits review. Setup, deploy and
+retrieve handle both credential types; secrets are sealed with the operator's
+keys and never retrieved; a callout runtime sends requests through a
+credential, to public addresses only unless the operator's allowlist opens
+others. Nothing sends a callout yet: the flow HTTP Callout action waits for
+the answer on [#200](https://github.com/occupysaas/salescompel/issues/200),
+which stays open for it. Plan 105 and Plan 119 build on it.
+[Decisions, gaps and tests](../compat/plan-104-named-credentials-callouts.md).
+
 Designs of the open plans:
 [integration](../superpowers/specs/2026-12-21-integration-paths-design.md)
 (Plans 88–105) and

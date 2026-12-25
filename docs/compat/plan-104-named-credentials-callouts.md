@@ -2,9 +2,9 @@
 
 Status: 2026-12-25, Tasks 1 to 16 of
 [Plan 104](../superpowers/plans/2026-12-24-plan-104-named-credentials-callouts.md)
-are built on branch `plan-104-named-credentials-callouts`, which is not
-merged. The flow HTTP Callout action is not built: it waits for the
-maintainer's answer on #200 (D104-40, G104-15). The
+are built on branch `plan-104-named-credentials-callouts`, which awaits
+review. The flow HTTP Callout action is not built and is not in that pull
+request: it waits for the maintainer's answer on #200 (D104-40, G104-15). The
 [spec](../superpowers/specs/2026-12-24-plan-104-named-credentials-callouts-design.md)
 holds the design and the plan holds the tasks. This record holds the sources,
 the marks, the decisions D104-01 to D104-49 and the gaps G104-01 to G104-24.

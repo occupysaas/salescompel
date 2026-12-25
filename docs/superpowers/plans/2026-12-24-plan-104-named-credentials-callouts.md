@@ -73,7 +73,7 @@ The spec's decisions hold (secrets, addresses, credential kinds: the Director, 2
 
 ## Decisions needed
 
-- **The flow HTTP Callout action** (asked on #200, comment 8045017128, 2026-12-24). Its tasks are written after the answer; until then the branch is not finished and not pushed.
+- **The flow HTTP Callout action** (asked on #200, comment 8045017128, 2026-12-24). No answer yet on 2026-12-25, so the branch goes to review without it (G104-15); its tasks are written after the answer, for a later pull request.
 
 ## Gaps (details in the record)
 
@@ -272,7 +272,7 @@ A reviewer tries each attack and names the test that stops it. The spec's "Secur
 
 ### Flow HTTP Callout tasks
 
-Written after the maintainer's answer on #200, as a revision of this plan reviewed like the first. They cover the suspend-and-resume design, the identity pool in the scheduler worker (`OpenSchedulerWorker`, the shared logins-differ check), the running user, the limit unit, and one callout journey in acceptance.
+Not in this branch's pull request. Written after the maintainer's answer on #200, as a revision of this plan reviewed like the first. They cover the suspend-and-resume design, the identity pool in the scheduler worker (`OpenSchedulerWorker`, the shared logins-differ check), the running user, the limit unit, and one callout journey in acceptance.
 
 ### Last task: Documentation and final review
 
@@ -280,4 +280,4 @@ Written after the maintainer's answer on #200, as a revision of this plan review
 
 - [ ] **Step 1:** Update the docs.
 - [ ] **Step 2:** Whole-branch review by area (migration, privileges and secrets; metadeploy and access; callout runtime; web, clients and docs), each reviewer with "Security analysis and Review Focus". Fix what must be fixed.
-- [ ] **Step 3:** All checks, then `npm --prefix compat/clients/node run check`. Commit `docs(plan-104): record, deployment and compatibility pages`. The pull request says `Closes #200`; Actions runs the acceptance.
+- [ ] **Step 3:** All checks, then `npm --prefix compat/clients/node run check`. Commit `docs(plan-104): record, deployment and compatibility pages`. The pull request names #200 but does not close it: the flow action is still open there. Actions runs the acceptance.

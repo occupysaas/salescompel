@@ -34,6 +34,8 @@ query goes from `platform` through `records` to `soql`.
 | `internal/migration` | Database migrations, numbered and forward-only. The SQL is in `migrations/` |
 | `internal/migration/legacy` | Frozen rules for adopting databases from schema versions 1 to 3 |
 | `internal/contract` | The API error type and the helpers that build errors |
+| `internal/credkeys` | The operator's credential keys, and sealing credential secrets with them |
+| `internal/callout` | Sends HTTP requests to outside endpoints through a Named Credential: which addresses it may reach, its limits, and the request it builds |
 | `internal/recordid` | Creates and checks 15- and 18-character record IDs |
 | `internal/jsonstrict` | Decodes JSON requests by exact field name |
 | `internal/ratelimit` | Token buckets for short-term throttling |
@@ -48,6 +50,7 @@ query goes from `platform` through `records` to `soql`.
 | `internal/metadata` | The catalog of objects, fields, relationships and picklists, the standard objects it starts with, and the table changes for custom ones |
 | `internal/fieldtype` | How values of each field type are parsed, rounded, validated and written out |
 | `internal/policy` | Who may do what: profiles, permission sets, object and field access, and organization-wide sharing defaults |
+| `internal/credentials` | Named and External Credentials: their metadata, tables, secrets, principal access, conversion and key rotation |
 | `internal/policy/policytest` | Builds permissions for tests that have no database |
 | `internal/layout` | Page layouts: where fields, sections and related lists appear |
 | `internal/uiapi` | The User Interface API without a database: parameters, field-path checks, the record query tree, and the record, object info, picklist, layout and record-ui shapes |
