@@ -135,6 +135,9 @@ type Error struct {
 	Method     string
 	Status     int
 	Kind       string
+	// External names the External Credential of which the user may use no
+	// principal (D104-32). It is printed only for KindAccess.
+	External string
 	// reason is one of the reason constants above, or empty.
 	reason string
 }
@@ -158,6 +161,10 @@ func (e *Error) Error() string {
 	}
 	if e.reason != "" {
 		phrase = e.reason
+	}
+	if kind == KindAccess && e.External != "" {
+		// The wording is ours; Salesforce's message is not documented (G104-13).
+		phrase = "no principal of external credential " + e.External
 	}
 	return s + ": " + phrase
 }

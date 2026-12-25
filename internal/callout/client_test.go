@@ -73,6 +73,42 @@ func TestTokenResponseCapped(t *testing.T) {
 	}
 }
 
+// TestPerCallResponseCap: Outbound.MaxResponseBytes accepts a body of
+// exactly its size and refuses one byte more, and a value above
+// Limits.MaxResponseBytes is clamped to the limit.
+func TestPerCallResponseCap(t *testing.T) {
+	t.Parallel()
+	const limit, perCall = 4096, 1024
+	srv := startServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := map[string]int{"/at": perCall, "/over": perCall + 1, "/limit": limit, "/overlimit": limit + 1}[r.URL.Path]
+		w.Write(bytes.Repeat([]byte("a"), n))
+	}), true)
+	c := testClient(t, "127.0.0.1/32", srv)
+	c.Limits.MaxResponseBytes = limit
+	send := func(path string, maxBytes int64) (*Response, error) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, srv.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		return c.Send(ctx, Outbound{Tenant: "t1", Credential: "Test_Cred", Request: req, MaxResponseBytes: maxBytes})
+	}
+	if resp, err := send("/at", perCall); err != nil || len(resp.Body) != perCall {
+		t.Errorf("exactly the per-call cap: want success, got kind %s", kindOf(err))
+	}
+	if _, err := send("/over", perCall); kindOf(err) != KindSize {
+		t.Errorf("one byte over the per-call cap: want size, got %s", kindOf(err))
+	}
+	if resp, err := send("/limit", 2*limit); err != nil || len(resp.Body) != limit {
+		t.Errorf("a per-call cap above the limit, body at the limit: want success, got kind %s", kindOf(err))
+	}
+	if _, err := send("/overlimit", 2*limit); kindOf(err) != KindSize {
+		t.Errorf("a per-call cap above the limit is not clamped: want size, got %s", kindOf(err))
+	}
+}
+
 func TestRequestTooLarge(t *testing.T) {
 	t.Parallel()
 	srv := startServer(t, http.HandlerFunc(okHandler), true)

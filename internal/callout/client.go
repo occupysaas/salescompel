@@ -73,6 +73,9 @@ type Outbound struct {
 	Timeout time.Duration
 	// Budget shared with other callouts; nil means a fresh one.
 	Budget *Budget
+	// MaxResponseBytes caps this response's body; zero (or less) means
+	// Limits.MaxResponseBytes, and a value above it is clamped to it.
+	MaxResponseBytes int64
 }
 
 // Response is a callout's answer with its whole body.
@@ -175,11 +178,15 @@ func (c *Client) Send(ctx context.Context, o Outbound) (*Response, error) {
 		return nil, c.mapError(ctx, err, fail, 0)
 	}
 	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, lim.MaxResponseBytes+1))
+	maxBody := lim.MaxResponseBytes
+	if o.MaxResponseBytes > 0 && o.MaxResponseBytes < maxBody {
+		maxBody = o.MaxResponseBytes
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
 		return nil, c.mapError(ctx, err, fail, resp.StatusCode)
 	}
-	if int64(len(data)) > lim.MaxResponseBytes {
+	if int64(len(data)) > maxBody {
 		return nil, fail(KindSize, "", resp.StatusCode)
 	}
 	return &Response{Status: resp.StatusCode, Header: resp.Header, Body: data}, nil

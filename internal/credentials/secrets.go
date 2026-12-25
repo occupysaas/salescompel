@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -119,6 +120,67 @@ func ReadSecret(ctx context.Context, tx pgx.Tx, ring *credkeys.Ring, o credkeys.
 	}
 	value, err = ring.Open(o, sealed)
 	return value, err == nil, err
+}
+
+// OpenedSecret is one opened secret of an owner. The caller clears Value
+// once it is used.
+type OpenedSecret struct {
+	ID, Name  string
+	ChangedAt time.Time
+	Value     []byte
+}
+
+// String keeps the value out of formatted output.
+func (OpenedSecret) String() string { return "credentials.OpenedSecret(redacted)" }
+
+// GoString keeps the value out of %#v output.
+func (OpenedSecret) GoString() string { return "credentials.OpenedSecret(redacted)" }
+
+// OpenSecrets opens every secret of one owner, ordered by id, for a callout
+// (Plan 104 Task 13). An owner without secrets gives none, with or without
+// a ring; one with secrets and no ring gives credkeys.ErrNoKey. On any
+// error the values already opened are cleared and none is returned.
+func OpenSecrets(ctx context.Context, tx pgx.Tx, ring *credkeys.Ring, kind credkeys.OwnerKind, tenant, ownerID string) ([]OpenedSecret, error) {
+	col, err := ownerColumn(kind)
+	if err != nil {
+		return nil, err
+	}
+	type sealedRow struct {
+		id, name string
+		changed  time.Time
+		sealed   credkeys.Sealed
+	}
+	rows, err := tx.Query(ctx, "select id,name,key_id,nonce,ciphertext,changed_at from sc_setup.credential_secrets where tenant_id=$1 and "+col+"=$2 order by id",
+		tenant, ownerID)
+	if err != nil {
+		return nil, dbFailure(errSecretRead, err)
+	}
+	sealed, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (sealedRow, error) {
+		var s sealedRow
+		err := r.Scan(&s.id, &s.name, &s.sealed.KeyID, &s.sealed.Nonce, &s.sealed.Ciphertext, &s.changed)
+		return s, err
+	})
+	if err != nil {
+		return nil, dbFailure(errSecretRead, err)
+	}
+	if len(sealed) == 0 {
+		return nil, nil
+	}
+	if ring == nil {
+		return nil, credkeys.ErrNoKey
+	}
+	out := make([]OpenedSecret, 0, len(sealed))
+	for _, s := range sealed {
+		value, err := ring.Open(credkeys.Owner{Tenant: tenant, Kind: kind, ID: ownerID, Name: s.name}, s.sealed)
+		if err != nil {
+			for i := range out {
+				clear(out[i].Value)
+			}
+			return nil, err
+		}
+		out = append(out, OpenedSecret{ID: s.id, Name: s.name, ChangedAt: s.changed, Value: value})
+	}
+	return out, nil
 }
 
 // PutSecret seals value for o and stores it. It reports false and writes
