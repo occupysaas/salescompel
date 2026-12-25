@@ -69,7 +69,7 @@ func TestHeaderRefs(t *testing.T) {
 	}
 }
 
-func TestHeaderRefusals(t *testing.T) {
+func TestFormulaHeaderRefusals(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		src, code, msg string
@@ -102,7 +102,7 @@ func TestHeaderRefusals(t *testing.T) {
 	}
 }
 
-func TestHeaderTooLarge(t *testing.T) {
+func TestFormulaHeaderTooLarge(t *testing.T) {
 	t.Parallel()
 	// Each BASE64ENCODE grows its input by a third; 30 nested calls (the
 	// parser allows about 31) would otherwise make about 5 MB.

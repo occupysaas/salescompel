@@ -9,12 +9,12 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// TestConvertConcurrent (Review Focus 14): two converters on one tenant at
+// TestConvertCredentialsConcurrent (Review Focus 14): two converters on one tenant at
 // once, as the worker and import load may run, end as one run does. The
 // second waits on the first's lock under the lock_timeout of
 // metadata.OwnerTx; on a slow machine it may stop there with 55P03 and
 // nothing else, and a later run then changes nothing.
-func TestConvertConcurrent(t *testing.T) {
+func TestConvertCredentialsConcurrent(t *testing.T) {
 	ring := credentialRing(t)
 	single, double := setup(t), setup(t)
 	single.seedConversion()

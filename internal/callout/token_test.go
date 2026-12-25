@@ -197,9 +197,9 @@ func TestTokenCacheKeyedByTenant(t *testing.T) {
 	}
 }
 
-// TestTokenCacheAfterSecretChange: a changed secret row, or a changed
+// TestTokenCacheAfterSecretRowChange: a changed secret row, or a changed
 // revision, makes the next callout fetch a new token (Review Focus 13).
-func TestTokenCacheAfterSecretChange(t *testing.T) {
+func TestTokenCacheAfterSecretRowChange(t *testing.T) {
 	t.Parallel()
 	api := startEcho(t)
 	ts := startTokenServer(t, map[string]string{clientSecret: "A"})

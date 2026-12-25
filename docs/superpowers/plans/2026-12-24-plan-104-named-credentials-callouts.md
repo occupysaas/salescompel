@@ -110,11 +110,11 @@ A reviewer tries each attack and names the test that stops it. The spec's "Secur
 7. **Rotation loses a write.** `TestRotateKeepsConcurrentWrite`.
 8. **Another organization's credential or token.** `TestCredentialIsolation` (every new table, records and identity logins), `TestTokenCacheKeyedByTenant` (two tenants, same names, different secrets).
 9. **A user without access.** `TestPrincipalAccess`: permission set named by the principal assigned or not; access entry on a permission set, on the profile, `enabled` false; deleted permission set; lowest sequence first.
-10. **Header injection.** `TestHeaderRefusals`: CR, LF, NUL in names and values from formulas, from callers and from `$Credential` values; `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `TE`, `Upgrade`, `Proxy-Authorization`; a second `Authorization` while generation is on.
+10. **Header injection.** `TestHeaderRefusals` and `TestFormulaHeaderRefusals`: CR, LF, NUL in names and values from formulas, from callers and from `$Credential` values; `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `TE`, `Upgrade`, `Proxy-Authorization`; a second `Authorization` while generation is on.
 11. **A slow or large endpoint.** `TestCalloutDeadline` (a listener that trickles one byte per read), `TestResponseTooLarge` (also gzip that expands past the cap), `TestHeaderTooLarge`, `TestCountAndTotalBudget`, `TestConcurrencyPerTenant`.
 12. **Privileges.** `TestCredentialSecretPrivileges`: the records login can't select `credential_secrets`; the identity login can and sees only its tenant; `runtimeTablesSafe` refuses an extra grant on it to either group, an identity grant on any other new table, and `credential_secrets` with RLS off, FORCE off or a changed policy.
 13. **A revoked secret keeps working.** `TestTokenCacheAfterSecretChange`: a seam between the Setup save's two transactions runs a callout; after the secret write the next callout fetches a new token.
-14. **Two converters.** `TestConvertConcurrent`: the worker and `import load` convert one tenant at once; a per-tenant `pg_advisory_xact_lock` in the conversion transaction makes the result equal to one run.
+14. **Two converters.** `TestConvertCredentialsConcurrent`: the worker and `import load` convert one tenant at once; a per-tenant `pg_advisory_xact_lock` in the conversion transaction makes the result equal to one run.
 
 ---
 
