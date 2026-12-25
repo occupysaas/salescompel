@@ -3,6 +3,7 @@ import { queryLocator } from './query-locator.ts';
 import { errorCode } from './errors.ts';
 import { describe, layouts } from './metadata.ts';
 import { listColumns, listQuery } from './columns.ts';
+import { addColumns, relatedNames, sortByName, type RelatedName } from './related-names.ts';
 import { ListViewState, orderRecent } from './list-view-state.ts';
 import { loadViews, describeView, viewQuery } from './list-views.ts';
 interface QueryPage { records: RecordData[]; nextRecordsUrl?: string }
@@ -11,6 +12,7 @@ export class ObjectListState {
   views = new ListViewState();
   private temporarySort = false;
   private recentIds: string[] | undefined;
+  private names: RelatedName[] = [];
   description: Description | null = null;
   columns: Field[] = [];
   rows: RecordData[] = [];
@@ -104,6 +106,9 @@ export class ObjectListState {
       const f = this.description?.fields.find(f => f.name === name);
       return c && f ? [{ ...f, sortable: c.sortable }] : [];
     });
+    const names = await relatedNames(this.columns);
+    if (version !== this.version) return;
+    this.names = names;
     this.sort = view.sortField;
     this.direction = view.sortDirection;
   }
@@ -116,8 +121,10 @@ export class ObjectListState {
       : { query: listQuery(this.object, cols, this.sort, this.direction), recentIds: undefined };
     if (version !== this.version) return;
     this.recentIds = compiled.recentIds;
-    const query = this.object === 'Contact'
-      ? contactQuery(compiled.query, this.description?.fields ?? []) : compiled.query;
+    // A saved view asks for ids; the list shows names and sorts by them.
+    const named = this.views.selected
+      ? sortByName(addColumns(compiled.query, this.names.flatMap(n => n.paths)), this.names) : compiled.query;
+    const query = this.object === 'Contact' ? contactQuery(named, this.description?.fields ?? []) : named;
     const page = await api<QueryPage>(`query?q=${encodeURIComponent(query)}`);
     this.acceptPage(page, version);
     if (version !== this.version) return;
@@ -184,8 +191,9 @@ export function cell(object: string, row: RecordData, field: Field): { text: str
     const text = String(related.Name ?? '—');
     const attributes = related.attributes as { url?: string; type?: string } | undefined;
     const match = attributes?.url?.match(/^\/services\/data\/v[\d.]+\/sobjects\/([A-Za-z_][A-Za-z0-9_]*)\/([A-Za-z0-9]+)$/);
-    const target = match?.[1] ?? attributes?.type ?? (field.referenceTo?.length === 1 ? field.referenceTo[0] : undefined);
-    const id = match?.[2] ?? related.Id;
+    // A lookup to several objects answers as the object Name; Type says which one the record is.
+    const target = (typeof related.Type === 'string' && (field.referenceTo?.length ?? 0) > 1 ? related.Type : undefined) ?? match?.[1] ?? attributes?.type ?? (field.referenceTo?.length === 1 ? field.referenceTo[0] : undefined);
+    const id = match?.[2] ?? related.Id ?? row[field.name];
     return target && id ? { text, to: `/r/${encodeURIComponent(target)}/${encodeURIComponent(String(id))}` } : { text };
   }
   const text = String(row[field.name] ?? '—');
@@ -194,23 +202,7 @@ export function cell(object: string, row: RecordData, field: Field): { text: str
   return field.nameField && row.Id ? { text, to: `/r/${encodeURIComponent(object)}/${encodeURIComponent(String(row.Id))}` } : { text };
 }
 
-// Inspect only the outer projection. A child query can select the same fields.
 export function contactQuery(query: string, fields: Pick<Field, 'name'>[]) {
   if (!fields.some(f => f.name === 'IsPersonAccount')) return query;
-  const missing = new Set(['IsPersonAccount', 'AccountId'].filter(n => fields.some(f => f.name === n)));
-  let depth = 0;
-  for (const match of query.matchAll(/'(?:\\.|[^'\\])*'|[()]|[\w.]+/g)) {
-    const token = match[0];
-    if (token === '(') depth++;
-    else if (token === ')') depth--;
-    else if (!depth) {
-      if (token.toUpperCase() === 'FROM') {
-        if (!missing.size) return query;
-        const projection = query.slice(0, match.index).trimEnd();
-        return projection + ',' + [...missing].join(',') + query.slice(projection.length);
-      }
-      for (const name of missing) if (name.toLowerCase() === token.toLowerCase()) missing.delete(name);
-    }
-  }
-  return query;
+  return addColumns(query, ['IsPersonAccount', 'AccountId'].filter(n => fields.some(f => f.name === n)));
 }

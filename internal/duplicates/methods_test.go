@@ -68,3 +68,23 @@ func TestCompare(t *testing.T) {
 		}
 	}
 }
+
+func TestSoundKeyKeepsShortAndVoicedNamesApart(t *testing.T) {
+	for _, pair := range [][2]string{{"Dan", "Tim"}, {"Lee", "Lowe"}} {
+		if got := soundScore(pair[0], pair[1]); got != 0 {
+			t.Errorf("soundScore(%q, %q) = %d, want 0", pair[0], pair[1], got)
+		}
+	}
+}
+
+func TestPhonePartsReadsTheLeadingNumber(t *testing.T) {
+	want := phoneParts("415-555-1234")
+	for _, s := range []string{"415-555-1234 #12", "415-555-1234 (mobile)", "415-555-1234 cell", "415-555-1234 ext. 12", "(415) 555-1234 x99", "415-555-1234, home"} {
+		if got := phoneParts(s); got != want {
+			t.Errorf("phoneParts(%q) = %v, want %v", s, got, want)
+		}
+	}
+	if got := phoneParts("1-800-GO-FEDEX"); got != phoneParts("1-800-463-3339") {
+		t.Errorf("vanity number: %v", got)
+	}
+}

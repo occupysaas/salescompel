@@ -10,15 +10,16 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
     { path: '/signed-out', component: components.signedOut ?? {} },
     { path: '/', component: components.frame ?? {}, children: [
       { path: '', component: components.home ?? {} },
-      { path: 'analytics', component: components.analytics ?? {}, children: [
-        { path: '', redirect: '/analytics/reports' },
-        { path: 'reports', component: components.reports ?? {} },
-        { path: 'reports/:id', component: components.report ?? {}, props: true },
-        { path: 'dashboards', component: components.dashboards ?? {} },
-        { path: 'dashboards/:id', component: components.dashboard ?? {}, props: true },
-      ] },
-      // Builders are full modals over the analytics lists, so they sit beside
-      // the analytics page rather than inside its tabbed frame.
+      { path: 'sales', component: components.salesHome ?? {} },
+      { path: 'service', component: components.serviceHome ?? {} },
+      { path: 'marketing', component: components.marketingHome ?? {} },
+      { path: 'settings', component: components.settingsHome ?? {} },
+      { path: 'analytics', redirect: '/analytics/reports' },
+      { path: 'analytics/reports', component: components.reports ?? {} },
+      { path: 'analytics/reports/:id', component: components.report ?? {}, props: true },
+      { path: 'analytics/dashboards', component: components.dashboards ?? {} },
+      { path: 'analytics/dashboards/:id', component: components.dashboard ?? {}, props: true },
+      // Builders are full modals over these pages.
       { path: 'analytics/reports/new', component: components.reportBuilder ?? {}, meta: fullForm },
       { path: 'analytics/reports/:id/edit', component: components.reportBuilder ?? {}, props: true, meta: fullForm },
       { path: 'analytics/dashboards/new', component: components.dashboardEditor ?? {}, meta: fullForm },

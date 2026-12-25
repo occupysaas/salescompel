@@ -1,5 +1,6 @@
 import { analyticsOperations } from "./candidate-openapi-reports.ts";
 import { bulkOperations } from "./candidate-openapi-bulk.ts";
+import { bulk1Operations } from "./candidate-openapi-bulk1.ts";
 import { compositeGraphOperations } from "./candidate-openapi-composite-graph.ts";
 import { fileOperations } from "./candidate-openapi-files.ts";
 import { lifecycleOperations } from "./candidate-openapi-lifecycle.ts";
@@ -14,6 +15,8 @@ import { territoryOperations } from "./candidate-openapi-territories.ts";
 import { approvalOperations } from "./candidate-openapi-approvals.ts";
 import { credentialOperations } from "./candidate-openapi-credentials.ts";
 import { workflowRuleOperations } from "./candidate-openapi-workflow-rules.ts";
+import { uiApiOperations } from "./candidate-openapi-ui-api.ts";
+import { graphqlOperations } from "./candidate-openapi-graphql.ts";
 import {
   layoutOperations,
   leadConvertOperation,
@@ -40,6 +43,9 @@ export const candidateOperations: readonly (readonly [
   ...bulkOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),
+  ...bulk1Operations.map(
+    ([p, m, id, statuses]) => [p, m, id, statuses] as const,
+  ),
   ...fileOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),
@@ -61,6 +67,10 @@ export const candidateOperations: readonly (readonly [
   ...approvalOperations,
   ...credentialOperations,
   ...workflowRuleOperations,
+  ...uiApiOperations,
+  ...graphqlOperations.map(
+    ([p, m, id, statuses]) => [p, m, id, statuses] as const,
+  ),
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,
   ),

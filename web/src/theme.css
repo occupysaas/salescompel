@@ -28,6 +28,7 @@
   --p-header: #111;
   --p-focus: #2563eb;
   --p-tag: #f1f1f1;
+  --p-chart: #2a78d6;
 }
 :root[data-theme="dark"] {
   --p-bg: #121212;
@@ -45,6 +46,7 @@
   --p-header: #000;
   --p-focus: #7aa7ff;
   --p-tag: #242424;
+  --p-chart: #3987e5;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
@@ -63,6 +65,7 @@
     --p-header: #000;
     --p-focus: #7aa7ff;
     --p-tag: #242424;
+    --p-chart: #3987e5;
   }
 }
 

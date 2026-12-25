@@ -339,7 +339,6 @@ function bannerKey(e: { key: string; code: string }): string {
 }
 .list-view-editor :is(input, select) {
   max-inline-size: 100%;
-  min-block-size: 2.5rem;
   background: var(--p-bg);
   color: var(--p-ink);
 }

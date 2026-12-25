@@ -161,9 +161,17 @@ jobs:
     uses: ./.github/workflows/compose.yml
     with:
       sha: ${{ inputs.sha || github.sha }}
+  collation:
+    needs: check
+    if: needs.check.outputs.run == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/collation.yml
+    with:
+      sha: ${{ inputs.sha || github.sha }}
   report:
     concurrency: ci-full-failure-report
-    needs: [check, groups, acceptance, combine, compose]
+    needs: [check, groups, acceptance, combine, compose, collation]
     if: >-
       ${{ !cancelled() && !inputs.sha && github.event_name == 'schedule' &&
           (failure() || needs.combine.result == 'success') }}

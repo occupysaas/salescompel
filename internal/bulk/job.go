@@ -39,13 +39,17 @@ const DefaultAPIVersion = "65.0"
 // defaults (COMMA, LF, CSV, DefaultAPIVersion). AssignmentRuleID is
 // validated at creation and kept in the job's Options; it applies to the
 // rows of Lead insert and upsert jobs (D76-10). APIVersion is the request's
-// version, as "65.0".
+// version, as "65.0". IDPrefix overrides the "750" job id prefix and Options
+// is stored in the options column as given; the Bulk API 1.0 facade uses both
+// (Plan 91).
 type JobSpec struct {
 	Kind                                      Kind
 	Object, Operation, ExternalIDField, Query string
 	ColumnDelimiter, LineEnding, ContentType  string
 	AssignmentRuleID                          string
 	APIVersion                                string
+	IDPrefix                                  string
+	Options                                   json.RawMessage
 }
 
 // Job mirrors one sc_bulk.jobs row. CreatedByID is empty for a role creator

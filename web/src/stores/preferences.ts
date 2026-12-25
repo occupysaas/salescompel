@@ -7,12 +7,18 @@ import {
   writePreference,
 } from "../preferences-core";
 import { AREA_KEY, SIDEBAR_KEY, readArea, readCollapsed } from "../app/sidebar";
+import type { Scope } from "../home/home-queries";
 export type Theme = "system" | "light" | "dark";
 export const usePreferencesStore = defineStore("preferences", () => {
   const theme = ref<Theme>("light");
   const locale = language;
   const sidebarCollapsed = ref(false);
   const navArea = ref("");
+  const homeScope = ref(readPreference(browserStorage(), "salescompel.homeScope", ["mine", "all"], "mine") as Scope);
+  function setHomeScope(value: Scope) {
+    homeScope.value = value;
+    writePreference(browserStorage(), "salescompel.homeScope", value);
+  }
   watch(navArea, (value) => writePreference(browserStorage(), AREA_KEY, value));
   function setSidebarCollapsed(value: boolean) {
     sidebarCollapsed.value = value;
@@ -47,5 +53,5 @@ export const usePreferencesStore = defineStore("preferences", () => {
       ),
     );
   }
-  return { theme, locale, sidebarCollapsed, navArea, setSidebarCollapsed, setTheme, setLocale, initialize };
+  return { theme, locale, sidebarCollapsed, navArea, homeScope, setHomeScope, setSidebarCollapsed, setTheme, setLocale, initialize };
 });

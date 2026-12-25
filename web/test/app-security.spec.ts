@@ -52,7 +52,7 @@ test('hidden record matches unknown id', async ({ page, request, users }) => {
   }
 });
 test('session ends when the user is deactivated', async ({ page, request, users }) => {
-  await signIn(page, users.restricted);
+  await signIn(page, users.restricted, '#/settings');
   await api(request, `sobjects/User/${users.restricted.id}`, 'PATCH', { IsActive: false });
   try {
     await page.locator('main a[href="#/o/Account"]').click();

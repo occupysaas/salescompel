@@ -76,8 +76,9 @@ async function chooseType(id: string) {
 }
 async function save() {
   let id = await state.save();
-  // A duplicate rule refused the save: show what it found. An alert may be accepted.
-  if (!id && state.duplicates && await duplicates.value?.ask(state.duplicates)) id = await state.save(true);
+  // A duplicate rule refused the save: show what it found. An alert may be accepted, and a later
+  // rule may then refuse the save again, so each refusal is shown.
+  while (!id && state.duplicates && await duplicates.value?.ask(state.duplicates)) id = await state.save(true);
   if (id) {
     // Edits and creates over a detail return to it; a create over a page opens the new record.
     if (props.id || overDetail.value) await close();

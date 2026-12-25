@@ -2,8 +2,46 @@
 
 ## [Unreleased]
 
+- **User Interface API.** Read object info, picklist values, layouts and
+  records under `/services/data/v65.0/ui-api/`, and create, update and
+  delete records there, with the same access rules as REST. See the
+  [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-99-ui-api-records.md).
+- **Bulk API 1.0.** Older clients can load and query records in batches under
+  `/services/async/65.0/`, as CSV, XML or JSON. See the
+  [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-91-bulk-api-1.md).
+- **GraphQL.** Read records, counts and object info with one query at
+  `/services/data/v65.0/graphql`, with the same access rules as REST. It is
+  read-only for now. See the
+  [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-101-graphql-api.md).
+- **Databases that sort by byte value.** SalesCompel can now be installed on a
+  database with the `C`, `POSIX` or `C.UTF-8` collation, which it used to
+  refuse. A linguistic collation is still recommended
+  ([Deployment](https://github.com/occupysaas/salescompel/blob/main/docs/deployment.md#database)).
+  A database that doesn't store UTF-8 is refused with a clear message.
+  Reported by thebardan; TheShinySylveon worked out the fix.
+- **Home pages with charts.** Home now sums up open and closing deals, won
+  amounts by month, new leads and the tasks that are due, for you or for
+  everyone. Sales, Service, Marketing and Settings each have a home page, first
+  in their menus. The list of every object moved from Home to Settings home.
+- **Drop-downs and text boxes.** Drop-downs are as tall as the buttons beside
+  them, on lists, reports, dashboards, approvals and in Setup. Text boxes
+  follow the dark theme everywhere.
+- **Reports and Dashboards.** Each has its own sidebar entry instead of sharing
+  Analytics, and "New report" and "New dashboard" are buttons.
+- **Menu button.** It is black in the light theme too, like the other buttons in
+  the top bar.
+
+## [0.1.1]
+
+- **Names in lists.** Lists showed the ID of a related record, such as an
+  opportunity's account or owner. They now show its name, link to it and sort
+  by it. If you can't read that kind of record, you still see the ID.
 - **Quickstart.** The first `docker compose up -d` could fail at `migrate` with
   "connection refused", because the database was reported ready too early.
+
+**Upgrading:** there are no database changes. With Docker Compose, set
+`SALESCOMPEL_VERSION=0.1.1` in `.env` and run `docker compose up -d`. The
+quickstart fix is in `compose.yaml` and matters only for a new database.
 
 ## [0.1.0]
 

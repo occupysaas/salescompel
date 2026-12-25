@@ -16,9 +16,11 @@ const locale = () => languages.find(l => l.code === language.value)?.bcp47 ?? 'e
 </script>
 <template>
   <section :aria-busy="state.loading">
-    <h1 tabindex="-1">{{ t(`analytics.${kind}`) }}</h1>
-    <RouterLink v-if="kind === 'reports'" to="/analytics/reports/new">{{ t('analytics.newReport') }}</RouterLink>
-    <RouterLink v-if="kind === 'dashboards' && state.canCreateDashboard" to="/analytics/dashboards/new">{{ t('analytics.newDashboard') }}</RouterLink>
+    <div class="p-title">
+      <h1 tabindex="-1">{{ t(`analytics.${kind}`) }}</h1>
+      <RouterLink v-if="kind === 'reports'" class="p-primary" to="/analytics/reports/new">{{ t('analytics.newReport') }}</RouterLink>
+      <RouterLink v-if="kind === 'dashboards' && state.canCreateDashboard" class="p-primary" to="/analytics/dashboards/new">{{ t('analytics.newDashboard') }}</RouterLink>
+    </div>
     <form class="analytics-filters" @submit.prevent="state.load()">
       <label>{{ t('analytics.folder') }}
         <select :aria-label="t('analytics.folder')" v-model="state.folder" @change="state.load()">
@@ -52,5 +54,6 @@ const locale = () => languages.find(l => l.code === language.value)?.bcp47 ?? 'e
 <style scoped>
 .analytics-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin-block: 1rem; }
 .analytics-filters label { display: grid; gap: .3rem; }
+.analytics-filters input { margin: 0; }
 th, td { text-align: start; }
 </style>

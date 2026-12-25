@@ -180,9 +180,10 @@ export class FormState {
       // the box but defaults it on; api() sends FALSE otherwise.
       const box = this.assignBox, run = box ? (box.show ? this.assign : box.default) : false;
       const headers = this.object === 'Lead' ? { 'Sforce-Auto-Assign': run ? 'TRUE' : 'FALSE' } : undefined;
-      const result = this.object === 'Quote' && !this.id ? await createQuote(data)
+      const duplicateHeader = { 'Sforce-Duplicate-Rule-Header': `allowSave=${allowDuplicates}; includeRecordDetails=true` };
+      const result = this.object === 'Quote' && !this.id ? await createQuote(data, duplicateHeader)
         : await api<{ id: string } | undefined>(`sobjects/${encodeURIComponent(this.object)}${this.id ? '/' + this.id : ''}`, this.id ? 'PATCH' : 'POST', data, undefined,
-          { ...headers, 'Sforce-Duplicate-Rule-Header': `allowSave=${allowDuplicates}; includeRecordDetails=true` });
+          { ...headers, ...duplicateHeader });
       if (version !== this.version) return null;
       this.original = Object.fromEntries(Object.entries(this.values).map(([name, value]) => [name, Array.isArray(value) ? [...value] : value]));
       const id = this.id || result?.id || null;

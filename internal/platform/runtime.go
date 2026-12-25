@@ -93,7 +93,7 @@ func OpenRuntime(ctx context.Context, c StoreConfig) (*Store, error) {
 		return nil, errors.New("record and identity logins must differ")
 	}
 	records.SetBlobStore(files.NewPostgres(r)) // file bodies, for requests and the bulk worker
-	return &Store{sidePool: new(sidePool), pool: r, auth: a, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}}, nil
+	return &Store{sidePool: new(sidePool), pool: r, auth: a, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}, gqlSchemas: newGQLSchemaCache()}, nil
 }
 func (s *Store) authPool() *pgxpool.Pool {
 	if s.auth != nil {

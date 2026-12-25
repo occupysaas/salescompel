@@ -72,7 +72,7 @@ onBeforeUnmount(() => state.cancel());
 .global-search { position: relative; display: flex; flex: 1; min-inline-size: 10rem; max-inline-size: 27rem; }
 .search-status { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 select, input { block-size: 38px; margin: 0; padding-block: 0; color: var(--p-ink); background: var(--p-bg); border: 1px solid var(--p-hair); }
-select { flex: none; max-inline-size: 9rem; padding-inline: .75rem .25rem; border-inline-end: 0; cursor: pointer; }
+select { flex: none; min-block-size: 0; max-inline-size: 9rem; padding-inline: .75rem .25rem; border-inline-end: 0; cursor: pointer; }
 input { flex: 1; min-inline-size: 0; }
 select:focus-visible, input:focus-visible { z-index: 1; }
 /* Below the brand and the menu button, in a row of its own. */

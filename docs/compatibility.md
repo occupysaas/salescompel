@@ -38,8 +38,8 @@ report names every blocker for your data and metadata.
 - **Service, contract and order objects.** Case, Contract, Order, Asset
   and the objects around them aren't modeled. Their data is reported as
   `object-absent` by the dry run.
-- **Other APIs.** The Reports and Dashboards REST API (`/analytics`), Bulk
-  API 1.0 and the SOAP async API, and API versions other than 65.0
+- **Other APIs.** The Reports and Dashboards REST API (`/analytics`), the
+  SOAP async API, and API versions other than 65.0
   (G43-01, G32-16, G32-28; records
   [43](compat/plan-43-reports-dashboards.md) and
   [32](compat/plan-32-bulk-api.md)).
@@ -79,9 +79,22 @@ report names every blocker for your data and metadata.
   indexed standard fields such as `Contact.Email` aren't upsert keys
   (G32-22, G32-24). JSforce 3.11's `bulk2.query` mangles results longer
   than one page (G32-30). See the [record](compat/plan-32-bulk-api.md).
+- Bulk API 1.0: PK chunking, binary attachments (`ZIP_*` payloads), the batch
+  retry, line-ending and PK-chunking headers, and job listing aren't served;
+  only API version 65.0 answers. Batches run on the 2.0 engine, so a
+  batch's 10,000-record ceiling is the one enforced, and a 1.0 job's batches
+  count toward the same daily Bulk limits. See the
+  [record](compat/plan-91-bulk-api-1.md).
 - Composite Batch refuses binary parts, and subrequests other than the core
   record and query calls answer 404 (G51-03, G51-04,
   [record](compat/plan-51-composite-graph-batch.md)).
+- User Interface API: no list views, related lists or lookups (they are
+  [Plan 100](paths/plan-100-ui-api-lists.md)). No batch writes, record
+  defaults, idempotent or conditional writes, compact layouts, `Clone` mode
+  or `Medium` and `Small` form factors: each answers 400 or 404, never an
+  empty answer. A record's `childRelationships` is always empty, every
+  picklist is answered as independent, and `displayValue` is set only
+  for picklists (G99-01 to G99-14, [record](compat/plan-99-ui-api-records.md)).
 - Files can't be created with a multipart request; send JSON with a
   base64 body (G45-17, [record](compat/plan-45-data-load.md)).
 - Lead assignment rules: once a Lead rule is active, every REST create
@@ -515,13 +528,25 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   ([record](compat/plan-26-oauth-login.md)).
 - **Records and queries:** REST CRUD and upsert, SOQL with relationships,
   aggregates and paging, SOSL, the recycle bin, Composite, sObject
-  Collections, Tree, Graph and Batch, and Bulk API 2.0
+  Collections, Tree, Graph and Batch, and Bulk API 2.0 and 1.0
   ([SOQL](compat/plan-29-soql-engine.md),
   [lifecycle](compat/plan-30-record-lifecycle.md),
   [Collections](compat/plan-31-composite-collections.md),
   [Bulk](compat/plan-32-bulk-api.md),
+  [Bulk 1.0](compat/plan-91-bulk-api-1.md),
   [Graph and Batch](compat/plan-51-composite-graph-batch.md),
   [Tree](compat/plan-56-composite-tree.md)).
+- **User Interface API:** object info, picklist values by record type,
+  `Full` layouts in `View`, `Edit` and `Create` mode, records one at a time
+  or in batches, `record-ui`, and creating, updating and deleting records
+  under `/services/data/v65.0/ui-api/`, with the access rules and the write
+  path of REST ([record](compat/plan-99-ui-api-records.md)).
+- **GraphQL reads:** `/services/data/v65.0/graphql` answers the read-side
+  `uiapi` query: records with filters, ordering, paging, parent and child
+  relationships, counts and numeric aggregates, object info and
+  introspection, as the caller through the SOQL engine. Mutations are not
+  supported, and exact Salesforce schema names are unverified
+  ([record](compat/plan-101-graphql-api.md)).
 - **Custom data:** custom objects and fields of the common types
   ([schema](compat/plan-27-dynamic-schema.md),
   [field types](compat/plan-28-field-types.md)), validation rules

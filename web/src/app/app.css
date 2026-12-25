@@ -16,6 +16,16 @@
   font: inherit;
   border-radius: 0;
 }
+/* Drop-downs are as tall as buttons: a line of text, padding and border. The
+   height is in rem because a label around them may have smaller text. :where()
+   lets forms and components set their own size. */
+:where(.preview-app) select {
+  min-block-size: calc(1.5rem + 22px);
+  padding: 10px 12px;
+  border: 1px solid var(--p-rule);
+  background: var(--p-bg);
+  color: var(--p-ink);
+}
 .preview-app :is(button, input, select, a):focus-visible {
   outline: 3px solid var(--p-focus);
   outline-offset: 4px;
@@ -28,7 +38,7 @@
   font-weight: 700;
   cursor: pointer;
 }
-.preview-app button:not(.p-primary, .p-nav-tile, .header-control, [aria-checked="true"]):hover:not(:disabled) {
+.preview-app button:not(.p-primary, .p-nav-tile, .header-control, .p-menu, .p-sidebar-show, [aria-checked="true"]):hover:not(:disabled) {
   background: var(--p-active);
 }
 .preview-app :is(h1, h2, h3) {
@@ -415,6 +425,17 @@
   display: none;
   font-size: 12px;
 }
+/* The header is black in both themes, so its buttons don't follow the page's. */
+.preview-app .p-header :is(.p-menu, .p-sidebar-show) {
+  min-block-size: 38px;
+  background: transparent;
+  color: #fff;
+  border-color: #777;
+}
+.preview-app .p-header :is(.p-menu, .p-sidebar-show):hover {
+  background: #333;
+  border-color: #fff;
+}
 .p-skip {
   position: absolute;
   inset-inline-start: 10px;
@@ -458,7 +479,6 @@
   }
   .preview-app .p-menu {
     display: block;
-    min-block-size: 38px;
     padding: 7px 10px;
   }
   .p-sidebar {
@@ -526,4 +546,15 @@
   .preview-app .p-nav-tiles > li:first-child > .p-nav-tile {
     border-start-end-radius: 11px;
   }
+}
+/* The second line of a row on a home page: what the record is about. */
+.p-home-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+  color: var(--p-muted);
+  font-size: 0.9em;
+}
+.p-home-meta strong {
+  color: var(--p-ink);
 }
