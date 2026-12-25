@@ -14,8 +14,9 @@ See the [implementation plan](../../../docs/superpowers/plans/2026-12-24-plan-10
 - [x] Convert rows stored before this change.
 - [x] Rotate the operator keys.
 - [x] Add the callout address rule, dialer and transport.
-- [ ] Send callout requests through a credential.
-- [ ] Add the Setup endpoints.
-- [ ] Add the Setup page.
-- [ ] Cover the features with the clients and the browser.
+- [x] Send callout requests through a credential.
+- [x] Add the Setup endpoints.
+- [x] Add the Setup page.
+- [x] Cover the features with the clients and the browser.
 - [ ] The flow HTTP Callout action, after the answer on #200.
+- [ ] Write the documentation and run the final review.

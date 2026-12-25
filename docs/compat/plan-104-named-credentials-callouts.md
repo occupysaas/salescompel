@@ -1,9 +1,10 @@
 # Plan 104 — Named and External Credentials and HTTP callouts: sources and decisions
 
-Status: 2026-12-24, Task 1 of
-[Plan 104](../superpowers/plans/2026-12-24-plan-104-named-credentials-callouts.md),
-on branch `plan-104-named-credentials-callouts`. This record does not claim
-that anything is built or merged. The
+Status: 2026-12-25, Tasks 1 to 16 of
+[Plan 104](../superpowers/plans/2026-12-24-plan-104-named-credentials-callouts.md)
+are built on branch `plan-104-named-credentials-callouts`, which is not
+merged. The flow HTTP Callout action is not built: it waits for the
+maintainer's answer on #200 (D104-40, G104-15). The
 [spec](../superpowers/specs/2026-12-24-plan-104-named-credentials-callouts-design.md)
 holds the design and the plan holds the tasks. This record holds the sources,
 the marks, the decisions D104-01 to D104-46 and the gaps G104-01 to G104-22.
@@ -193,3 +194,64 @@ With an authorized org, these would turn an `assumed` into `observed`:
 ## Changes met while building
 
 - **Differs from S10:** headers of one source may repeat there; here a Named Credential's `HttpHeader` names and an External Credential's `AuthHeader` names are unique in any ASCII case (the tables' keys), and a repeat is refused on deploy (Task 6).
+- **Field formulas and BASE64ENCODE** (Task 5, D104-12): the plan expected a field formula with `BASE64ENCODE` to fail with the unsupported-function error. The shared function table is unchanged, so it keeps today's unknown-function refusal.
+- **How `{!…}` is split** (Task 5, D104-12, D104-41): the plan named the existing `mergeToken`, which ends at the first `}` even inside a string. Header values and the legacy fields use a new scan that skips quoted strings and comments instead.
+- **The key ring for `import load`** (Task 7, D104-05): it reaches the deploy through the store, not through the load options the plan named.
+- **Principal access names** (Task 9, D104-08, D104-21): the function is `UserPrincipal`, since a `Principal` type already exists, and its tests sit in `internal/metadeploy` beside the deploy fixture. The merge identity and the deploy side came with Task 7, and access rows go with their permission set through the table's cascade, so `tree.go`, `profiles.go` and `destructive_setup.go` did not change.
+- **Which credentials need secrets in the dry run** (Task 8, D104-11): `Basic` and `Oauth` always, `Custom` when it has a principal (the plan said "with principal parameters"), and a legacy `Password` credential deployed without `<password>`.
+- **Callout limits in bytes** (Task 12, D104-36): the request and response limit is 12 MiB (12 × 1024 × 1024 bytes). Also added there: a caller's `Accept-Encoding` header is removed, so the limit applies to the decoded body; a `Range` header is refused; the request's `Host` is taken from the URL; and a user name or password in the URL is refused (`config`).
+- **Azure's host address** (after Task 12, D104-45, extends D104-15): the address rule also refuses 168.63.129.16, in its IPv4 and IPv4-mapped forms. It is kept in its own list beside the IANA blocks. The allowlist can still open it.
+- **The callout's records read** (Task 13): the plan said `s.within`. The source reads the credential in its own read-only, repeatable-read transaction scoped to the tenant, because `s.within` needs a resolved user and loads the catalog, which this read doesn't use. A credential that is not `Enabled` opens no secret.
+- **Setup secret writes** (Task 14, D104-46, which makes D104-29's order precise and replaces the spec's): the identity transaction runs from inside the open records transaction, which holds the credential lock and checked the owner, and commits first. A protocol change clears the secrets the same way, so a callout between the two commits sends no secret.
+- **URL secrets in stored bytes** (after Task 16, D104-25, D104-30, D104-43): retrieve and the dry run now also remove a URL's user name, password, query and fragment from stored components, remainders and the dry run's kept files; text with `://` that is not one URL becomes empty. A deploy refuses an element text or attribute value it would keep in the remainder, at any depth, that holds a URL with a user name, a query or a fragment, or `://` text that is not one URL; the message names the element or attribute only. A stored row from before this plan that the new rule refuses is kept blanked while it stays refused, else dropped and named in the conversion warning (for example one with an `xsi:schemaLocation` pair).
+
+## Tests
+
+These tests use synthetic data and a synthetic marker secret; a check
+reports only whether the marker was found. Nothing here was observed on an
+org.
+
+The plan's "Security analysis and Review Focus", item by item. Where the
+plan named a test that was later renamed or covered under another name, the
+row gives the name in the code.
+
+| Item | Threat | Tests |
+| --- | --- | --- |
+| 1 | SSRF through the target | `TestAddressPolicy`, `TestPortRule`, `TestDialerChecksDialedAddress`, `TestPortsAndSchemes`, `TestAllowlistExact`, `TestNoRedirects`, `TestProxyIgnored`, `TestTLSRefusals` (`internal/callout`) |
+| 2 | SSRF through the token endpoint | `TestTokenURLPrivateRefused`, `TestTokenResponseCapped` (`internal/callout`) |
+| 3 | Moving the call to another host | `TestCalloutURL`, `TestParseCalloutURL` (`internal/callout`) |
+| 4 | A secret leaks | `TestSecretNeverStored`, `TestCredentialRetrieve` (a stored component from before this plan, for the plan's `TestRetrieveStripsStoredPassword`), `TestCredentialCheck`, `TestCredentialURLSecrets`, `TestConvertKeptURLSecrets` (`internal/metadeploy`); `TestRedacted`, `TestKeptURLRefused`, `TestSecretNamesRefused` (`internal/credentials`); `TestErrorText` (`internal/callout`, for the plan's `TestErrorsHideSecrets`); the Setup endpoint tests of `http_credentials_test.go` and `http_credentials_secrets_test.go` check at their end that no answer holds their marker (`internal/platform`) |
+| 5 | A database copy | `TestSecretStore` (`internal/credentials`: the ciphertext doesn't hold the marker, for the plan's `TestSecretsTableHoldsNoPlaintext`), `TestWrongKeyFails` (`internal/credkeys`) |
+| 6 | A moved ciphertext | `TestSealBindsOwner`, `TestAdditionalData` (`internal/credkeys`) |
+| 7 | Rotation loses a write | `TestRotateKeepsConcurrentWrite`, `TestRotateKeys` (`internal/credentials`) |
+| 8 | Another organization's credential or token | `TestCredentialIsolation`, `TestCalloutSource` (`internal/platform`); `TestTokenCacheKeyedByTenant` (`internal/callout`) |
+| 9 | A user without access | `TestPrincipalAccess`, `TestCredentialProfileAccess` (`internal/metadeploy`) |
+| 10 | Header injection | `TestHeaderRefusals` (`internal/callout`), `TestFormulaHeaderRefusals`, `TestCredentialOutsideHeaders` (`internal/formula`) |
+| 11 | A slow or large endpoint | `TestCalloutDeadline`, `TestResponseTooLarge`, `TestRequestTooLarge`, `TestHeaderTooLarge`, `TestHTTP2Limits`, `TestCountAndTotalBudget`, `TestBudgetReservesTimeout`, `TestConcurrencyPerTenant` (`internal/callout`); `TestFormulaHeaderTooLarge` (`internal/formula`) |
+| 12 | Privileges | `TestCredentialSecretPrivileges`, `TestIdentityWithinScopes` (`internal/platform`); `TestSecretOwnerCheck` (`internal/migration`) |
+| 13 | A revoked secret keeps working | `TestTokenCacheAfterSecretChange` (`internal/platform`, the seam between the Setup save's two commits); `TestTokenCacheAfterSecretRowChange` (`internal/callout`) |
+| 14 | Two converters | `TestConvertCredentialsConcurrent` (`internal/metadeploy`) |
+
+Four Go tests were renamed so that test names are unique across packages:
+`TestFormulaHeaderRefusals` and `TestFormulaHeaderTooLarge` in
+`internal/formula`, `TestTokenCacheAfterSecretRowChange` in
+`internal/callout`, and `TestConvertCredentialsConcurrent` in
+`internal/metadeploy`.
+
+Other coverage:
+
+| Area | Tests |
+| --- | --- |
+| Tables | `TestCredentialsUpgrade`, `TestCredentialCascades` (`internal/migration`) |
+| Keys | `TestParseKeys`, `TestFromEnv`, `TestSealRoundTrip`, `TestFreshNonce`, `TestOpenOldKey`, `TestNoKey`, `TestRingAccessorsAndFormat` (`internal/credkeys`) |
+| Commands | `TestCommandsRefuseMalformedCredentialKeys`, `TestServeBadCredentialSettingsFail`, `TestRotateKeysCommand`, `TestRotateReportOutput` (`cmd/salescompel`); `TestRotateNoKey` (`internal/credentials`) |
+| Parse and deploy | `TestParseNamedCredential`, `TestParseLegacy`, `TestParseExternalCredential`, `TestParseRefusals`, `TestRefusalKind` (`internal/credentials`); `TestCredentialRanks`, `TestCredentialDeploy`, `TestCredentialDeleteWithRedeploy`, `TestCredentialLockTaken` (`internal/metadeploy`); `TestCredentialItems` (`internal/dryrun`) |
+| Conversion | `TestConvertStoredCredentials`, `TestConvertWithoutKey`, `TestConvertOneTenant`, `TestConvertCaseNamesWithoutKey`, `TestConvertFailureRolledBack`, `TestConvertOtherErrorFailsRun`, `TestConvertAccessDroppedWithStoredExternal`, `TestConvertDropsUnkeepableRefused`, `TestConvertFailedRowWithURLDropped`, `TestConvertRefusedDropFailsClosed` (`internal/metadeploy`); `TestBlankSecrets`, `TestBlankSecretsURL`, `TestHoldsSecret`, `TestURLNotOneURL` (`internal/credentials`); `TestMetadataWorkerConvertsFirst`, `TestLoadConvertsStoredCredentials` (`internal/platform`) |
+| Callout requests | `TestHeaderOrderAndOverride`, `TestHeadersOnTheWire`, `TestBasicAndLegacyPassword`, `TestCustomCredentialValues`, `TestBodyMergeFields`, `TestCallerHeaderMergeFields`, `TestOauthVariants`, `TestTokenRefresh`, `TestTokenExpiry`, `TestOauthTokenFailures`, `TestTokenCountsTowardBudget`, `TestCalloutCredentialState`, `TestSendConfig`, `TestNewClientEnv` (`internal/callout`) |
+| Setup endpoints | `TestCredentialSetupCRUD`, `TestCredentialSetupSecrets`, `TestCredentialSetupSecretWriteFails`, `TestCredentialSetupNeedsModifyAll`, `TestCredentialSetupCustomParameterClash`, `TestCredentialSetupProtocolChange`, `TestCredentialSetupNames`, `TestCredentialSetupOpenAPI` (`internal/platform`) |
+| Setup page | `web/test/credentials-setup.test.ts`, `web/test/credentials-api.test.ts` |
+| JSforce | acceptance steps `credentials/deploy`, `credentials/retrieve` and `credentials/dry-run` (`compat/clients/node/src/candidate-credentials-steps.ts`; unit tests in `compat/clients/node/test/candidate-credentials-steps.test.ts`) |
+| simple-salesforce | acceptance step `credentials/python-hidden`, through `probe.py --credentials-hidden`: no SOQL, describe or global describe entry for either type, and no marker |
+| Browser | `web/test/named-credentials.spec.ts`, `named credentials journey en_US` and `named credentials journey iw`: an External Credential with a principal, its password set, shown as Set with an empty input |
+
+The flow HTTP Callout action has no tests: it is not built (G104-15).
