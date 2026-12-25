@@ -12,6 +12,7 @@ import { flowOperations } from "./candidate-openapi-flows.ts";
 import { assignmentRuleOperations } from "./candidate-openapi-assignment-rules.ts";
 import { territoryOperations } from "./candidate-openapi-territories.ts";
 import { approvalOperations } from "./candidate-openapi-approvals.ts";
+import { credentialOperations } from "./candidate-openapi-credentials.ts";
 import { workflowRuleOperations } from "./candidate-openapi-workflow-rules.ts";
 import {
   layoutOperations,
@@ -58,6 +59,7 @@ export const candidateOperations: readonly (readonly [
   ...assignmentRuleOperations,
   ...territoryOperations,
   ...approvalOperations,
+  ...credentialOperations,
   ...workflowRuleOperations,
   ...sessionOperations.map(
     ([p, m, id, statuses]) => [p, m, id, statuses] as const,

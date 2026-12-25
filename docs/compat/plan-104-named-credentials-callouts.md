@@ -6,7 +6,7 @@ on branch `plan-104-named-credentials-callouts`. This record does not claim
 that anything is built or merged. The
 [spec](../superpowers/specs/2026-12-24-plan-104-named-credentials-callouts-design.md)
 holds the design and the plan holds the tasks. This record holds the sources,
-the marks, the decisions D104-01 to D104-45 and the gaps G104-01 to G104-22.
+the marks, the decisions D104-01 to D104-46 and the gaps G104-01 to G104-22.
 Issue [#200](https://github.com/occupysaas/salescompel/issues/200).
 
 Builds on [Plan 35](plan-35-metadata-subset.md) (metadata subset), Plan 33
@@ -139,6 +139,7 @@ restate the spec.
 | D104-43 | Metadata refusals beyond the documented values: a `SecuredEndpoint` needs one `Authentication`; header names are HTTP tokens (RFC 9110) of at most 255 characters; a top-level Named Credential element whose name starts with `auth`, `oauth`, `jwt` or `aws` in any ASCII case is refused, documented or not (S1 lists these families as legacy authentication fields); `AuthProviderUrl` is `https` only; an element kept in the remainder may not be a known or refused element in another spelling, nor carry `password`, `token` or `secret` in any case, at any depth or in an attribute; a formula syntax error in a header is reported by position only; other header formula refusals may name an identifier or function the formula uses, never a string literal. | assumed | The remainder is stored and retrieved as it is; the token request carries the client secret |
 | D104-44 | A retrieve writes the elements in name order. A `SecuredEndpoint`'s `Url` and `Authentication` parameters are named `Url` and `ExternalCredential`, and a namespace parameter after its type: the names a deploy sent are not kept. A legacy credential is written with `namedCredentialType` `Legacy` and its `principalType` and `protocol`, also where the deploy left them to their defaults. A parameter's `description` is not returned (D104-42). The list of either type gives no dates. | the parameter names as in the documented examples (S6) assumed; the rest our design | The tables keep the model, not the file |
 | D104-45 | A callout also refuses Azure's virtual host address 168.63.129.16, which is in no IANA special-purpose registry but answers only inside Azure for the virtual machine itself (WireServer: the VM agent's goal state, extension settings and certificates). The operator's allowlist can still open it. A refusal of it is reported like the others, as a "special-purpose address". | **Director, 2026-12-25**; assumed | Extends D104-15; keeps callouts off a cloud host channel, as link-local refuses the metadata services |
+| D104-46 | A Setup secret write or clear runs its identity transaction from inside the open records transaction, which holds the credential lock and checked the owner; the identity transaction commits first. Every path that changes an owner's kind or deletes an owner (Setup, deploy, conversion) takes that lock. If the records commit fails after the identity commit, the set or clear has taken effect and Setup answers 500. | assumed | The identity login may touch `credential_secrets` only, so it cannot check the owner; replaces the spec's "after that has committed" order, and a clear then fails closed |
 
 ## Gaps
 

@@ -2,7 +2,6 @@ package credentials
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"time"
@@ -192,24 +191,7 @@ func PutSecret(ctx context.Context, tx pgx.Tx, ring *credkeys.Ring, o credkeys.O
 	if err := checkOwner(ctx, tx, o); err != nil {
 		return false, err
 	}
-	id, old, found, err := readSealed(ctx, tx, o)
-	if err != nil {
-		return false, err
-	}
-	if found {
-		if plain, err := ring.Open(o, old); err == nil {
-			same := subtle.ConstantTimeCompare(plain, value) == 1
-			clear(plain)
-			if same {
-				return false, nil
-			}
-		}
-	}
-	sealed, err := ring.Seal(o, value)
-	if err != nil {
-		return false, err
-	}
-	return true, writeSealed(ctx, tx, o, id, user, sealed)
+	return PutSecretChecked(ctx, tx, ring, o, user, value)
 }
 
 // writeSealed updates row id, or inserts a new row when id is "".

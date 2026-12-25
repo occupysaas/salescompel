@@ -409,16 +409,18 @@ identity connection (`salescompel_identity`, `AUTH_DATABASE_URL`):
   tenant-scoped transactions (as `Engine.scoped` does), since forced
   row-level security hides other organizations' rows. The rotation's count
   per key id covers every organization.
-- A Setup save runs in two transactions: the credential in the records
-  transaction (where ModifyAllData is checked and the credential's revision
-  is bumped), then, only after that has committed and outside `s.within`,
-  the secret in an identity transaction, where the foreign key re-checks that the owner row
-  exists in the same organization. If the secret write fails, the
-  credential stays with that secret "Not set" and Setup reports the error;
-  no orphan can arise. Replacing or clearing a secret alone runs the same
-  records transaction first (permission check, revision bump), then the
-  identity write; the process then drops its cached token, and other
-  processes see the new revision.
+- A Setup save runs in two transactions (D104-46): the credential in the
+  records transaction, which takes the credential lock, checks the owner and
+  bumps the credential's revision, and the secret in an identity
+  transaction run from inside it, where the foreign key re-checks that the
+  owner row exists in the same organization. The identity transaction
+  commits first, the records transaction last. If the secret write fails,
+  both roll back and the secret stays as it was, "Not set" for a new one; no
+  orphan can arise. A clear for a protocol change runs the same way, so a
+  callout between the two commits sees the old protocol without secrets and
+  sends none (a protocol that generates authorization fails). The token cache needs no drop: its key holds the revision and the
+  `(id, changed_at)` of the secret rows read (D104-03), so the next callout
+  of any process fetches a new token.
 - Tests: the isolation test runs on the identity login; a records-role
   delete removes the secret while the records role still can't select it.
 

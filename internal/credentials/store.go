@@ -26,10 +26,12 @@ const (
 // byName matches the name column against $2.
 const byName = `lower(name COLLATE "C")=lower($2::text COLLATE "C")`
 
-// Lock takes the tenant's credential lock until tx ends. Deploy and delete
-// take it, and so does the conversion of rows stored before Plan 104
-// (metadeploy.ConvertStoredCredentials), after the revision lock as a
-// deploy does, so the two never interleave.
+// Lock takes the tenant's credential lock until tx ends. Deploy, delete,
+// Setup and key rotation take it, and so does the conversion of rows stored
+// before Plan 104 (metadeploy.ConvertStoredCredentials), after the revision
+// lock as a deploy does, so they never interleave. Every write that changes
+// a secret owner's kind or deletes an owner must take it: PutSecretChecked
+// relies on it (D104-46).
 func Lock(ctx context.Context, tx pgx.Tx, tenant string) error {
 	_, err := tx.Exec(ctx, "select pg_advisory_xact_lock(35104,hashtext($1))", tenant)
 	return err
@@ -47,6 +49,9 @@ type SaveResult struct {
 	ProtocolChanged  bool // ExternalCredential only
 	// SecretsWritten counts the secrets sealed and stored.
 	SecretsWritten int64
+	// ClearSecrets: a NamedInput.SecretsByCaller save that would have
+	// deleted the credential's secrets; the caller deletes them.
+	ClearSecrets bool
 }
 
 // StoredExternal is an External Credential row with its principals.
@@ -120,6 +125,10 @@ func nullable(s string) any {
 // secrets and access, and a dropped one is deleted with them. A changed
 // protocol clears every principal's secrets.
 func SaveExternal(ctx context.Context, tx pgx.Tx, tenant string, ec *ExternalCredential) (SaveResult, error) {
+	return saveExternal(ctx, tx, tenant, ec, true)
+}
+
+func saveExternal(ctx context.Context, tx pgx.Tx, tenant string, ec *ExternalCredential, clearSecrets bool) (SaveResult, error) {
 	var r SaveResult
 	var protocol string
 	err := tx.QueryRow(ctx, `select id,protocol from sc_setup.external_credentials where tenant_id=$1 and `+byName+` for update`, tenant, ec.Name).Scan(&r.ID, &protocol)
@@ -144,8 +153,10 @@ func SaveExternal(ctx context.Context, tx pgx.Tx, tenant string, ec *ExternalCre
 		r.Changed = tag.RowsAffected() > 0
 		if protocol != ec.Protocol {
 			r.ProtocolChanged = true
-			if _, err = DeletePrincipalSecrets(ctx, tx, tenant, r.ID); err != nil {
-				return r, err
+			if clearSecrets {
+				if _, err = DeletePrincipalSecrets(ctx, tx, tenant, r.ID); err != nil {
+					return r, err
+				}
 			}
 		}
 	}
@@ -297,6 +308,9 @@ type NamedInput struct {
 	// Secrets are the secrets Parse found; Keys seals them.
 	Secrets []Secret
 	Keys    *credkeys.Ring
+	// SecretsByCaller (Setup): no secret is written or deleted here; see
+	// SaveResult.ClearSecrets.
+	SecretsByCaller bool
 }
 
 // SaveNamed creates or replaces a Named Credential. A Legacy one without a
@@ -306,6 +320,9 @@ type NamedInput struct {
 func SaveNamed(ctx context.Context, tx pgx.Tx, in NamedInput) (SaveResult, error) {
 	var r SaveResult
 	nc := in.Credential
+	if len(in.Secrets) > 0 && in.SecretsByCaller {
+		return r, errors.New("a Setup save carries no secrets")
+	}
 	if len(in.Secrets) > 0 && in.Keys == nil {
 		return r, credkeys.ErrNoKey
 	}
@@ -354,7 +371,9 @@ func SaveNamed(ctx context.Context, tx pgx.Tx, in NamedInput) (SaveResult, error
 		return r, err
 	}
 	r.Changed = r.Changed || changed
-	if nc.Kind != Legacy || nc.Protocol != "Password" {
+	if (nc.Kind != Legacy || nc.Protocol != "Password") && in.SecretsByCaller {
+		r.ClearSecrets = true
+	} else if nc.Kind != Legacy || nc.Protocol != "Password" {
 		cleared, err := DeleteSecrets(ctx, tx, in.Tenant, credkeys.OwnerNamedCredential, r.ID)
 		if err != nil {
 			return r, err

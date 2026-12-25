@@ -25,5 +25,8 @@ func setupRoutes(o Options) map[string]candidateRoute {
 		"flowFailures":    serveFlowFailures,
 		"flowErrorEmail":  serveFlowErrorEmail,
 		"territories":     serveTerritories,
+		// Plan 104: Named and External Credentials and their secrets.
+		"namedCredentials":    serveNamedCredentials,
+		"externalCredentials": serveExternalCredentials,
 	}
 }

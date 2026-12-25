@@ -151,6 +151,26 @@ func TestServeBadSMTPURLFails(t *testing.T) {
 	}
 }
 
+// A malformed credential key list or callout allowlist stops the start
+// before the store is used, naming the variable but not its value (Plan 104).
+func TestServeBadCredentialSettingsFail(t *testing.T) {
+	t.Run("keys", func(t *testing.T) {
+		t.Setenv("SALESCOMPEL_CREDENTIAL_KEYS", "bad")
+		err := serve(nil, []string{"--assets="}, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "SALESCOMPEL_CREDENTIAL_KEYS") || strings.Contains(err.Error(), "bad") {
+			t.Fatalf("error names the variable: %v; holds the value: %v", err != nil && strings.Contains(err.Error(), "SALESCOMPEL_CREDENTIAL_KEYS"),
+				err != nil && strings.Contains(err.Error(), "bad"))
+		}
+	})
+	t.Run("allowlist", func(t *testing.T) {
+		t.Setenv("SALESCOMPEL_CALLOUT_ALLOW", "not_a_host!")
+		err := serve(nil, []string{"--assets="}, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "SALESCOMPEL_CALLOUT_ALLOW") || strings.Contains(err.Error(), "not_a_host!") {
+			t.Fatalf("error: %v", err)
+		}
+	})
+}
+
 // The settings stop the start unless email is on.
 func TestServeBounceConfig(t *testing.T) {
 	env := map[string]string{

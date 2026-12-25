@@ -47,6 +47,10 @@ type Store struct {
 	// runEngine runs the metadata worker's engine; nil runs e.Run. A test
 	// sets it to see that the worker converts stored credentials first.
 	runEngine func(context.Context, *metadeploy.Engine) error
+	// afterCredentialSecrets runs after a Setup secret write's identity
+	// transaction commits and before its records transaction commits; nil
+	// in production. A test sets it.
+	afterCredentialSecrets func()
 }
 
 func OpenOperator(ctx context.Context, url string) (*Store, error) {
