@@ -1,8 +1,9 @@
 // Tests of the address policy, without network: every special-purpose block
-// is refused in its IPv4, IPv6 and mapped forms, an allowlist opens exactly
-// what it names, and a refusal or a parse error never repeats the address or
-// the entry. Allowlisted test addresses come from a policy value; the
-// refusal table itself is never changed.
+// is refused in its IPv4, IPv6 and mapped forms and the cloud host address in
+// its IPv4 and mapped forms, an allowlist opens exactly what it names, and a
+// refusal or a parse error never repeats the address or the entry.
+// Allowlisted test addresses come from a policy value; the refusal table
+// itself is never changed.
 package callout
 
 import (
@@ -26,6 +27,7 @@ func TestAddressPolicy(t *testing.T) {
 		"64:ff9b:1::1", "100::1", "2001::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2",
 		"2001:db8::1", "2002:7f00:1::1", "2002:808:808::1", "2620:4f:8000::1", "3fff::1",
 		"5f00::1", "4000::1", "fc00::1", "fd12:3456::1", "fe80::1", "fe80::1%eth0", "ff02::1",
+		"168.63.129.16", "::ffff:168.63.129.16",
 	}
 	want := refusal(reasonSpecial).Error()
 	for _, s := range refused {
@@ -40,7 +42,7 @@ func TestAddressPolicy(t *testing.T) {
 			t.Errorf("%s: refusal text is not the fixed category phrase", s)
 		}
 	}
-	for _, b := range specialBlocks {
+	for _, b := range append(append([]netip.Prefix(nil), specialBlocks...), cloudHostBlocks...) {
 		for _, ip := range []netip.Addr{b.Addr(), lastAddr(b)} {
 			if p.CheckAddr(ip, 443, false, false) == nil {
 				t.Errorf("block %s: %s passed", b, ip)
@@ -50,6 +52,7 @@ func TestAddressPolicy(t *testing.T) {
 	public := []string{
 		"8.8.8.8", "1.1.1.1", "93.184.215.14", "172.32.0.1", "100.128.0.1", "198.20.0.1",
 		"::ffff:8.8.8.8", "2606:4700::1", "2a00:1450:4001::1", "2001:200::1",
+		"168.63.129.15", "168.63.129.17",
 	}
 	for _, s := range public {
 		if err := p.CheckAddr(netip.MustParseAddr(s), 443, false, false); err != nil {
@@ -66,6 +69,13 @@ func TestAddressPolicy(t *testing.T) {
 	}
 	if allow.CheckAddr(netip.MustParseAddr("127.0.0.2"), 443, false, false) == nil {
 		t.Error("127.0.0.2 passed with only 127.0.0.1/32 allowlisted")
+	}
+	azure, err := ParseAllow("168.63.129.16")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := azure.CheckAddr(netip.MustParseAddr("168.63.129.16"), 443, false, false); err != nil {
+		t.Errorf("allowlisted Azure host address refused: %v", err)
 	}
 	if p.CheckAddr(netip.Addr{}, 443, true, false) == nil {
 		t.Error("invalid address passed")

@@ -164,7 +164,7 @@ func (p Policy) CheckAddr(ip netip.Addr, port int, hostAllowed bool, plainHTTP b
 }
 
 // publicAddr reports whether ip (already unmapped) is global unicast and
-// outside every special-purpose block.
+// outside every special-purpose block and every cloud host address.
 func publicAddr(ip netip.Addr) bool {
 	if !ip.IsGlobalUnicast() {
 		return false
@@ -177,8 +177,22 @@ func publicAddr(ip netip.Addr) bool {
 			return false
 		}
 	}
+	for _, b := range cloudHostBlocks {
+		if b.Contains(ip) {
+			return false
+		}
+	}
 	return true
 }
+
+// cloudHostBlocks are public addresses that a cloud provider answers inside
+// its own network for the virtual machine itself: Azure's virtual host
+// address (WireServer, which gives the VM agent its goal state, extension
+// settings and certificates; also DNS and health probes). They are refused
+// like special-purpose blocks; the operator's allowlist can still open them.
+var cloudHostBlocks = mustPrefixes(
+	"168.63.129.16/32", // Azure host address
+)
 
 var globalUnicast6 = netip.MustParsePrefix("2000::/3")
 

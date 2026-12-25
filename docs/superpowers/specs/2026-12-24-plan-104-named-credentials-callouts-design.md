@@ -302,7 +302,9 @@ user, a credential name, method, path, query, headers, body and a timeout.
    the IANA special-purpose registries. That refuses loopback, private,
    link-local (which holds cloud metadata services), shared, unspecified,
    reserved, multicast, documentation and benchmarking ranges, and the
-   6to4, Teredo, NAT64 and IPv4-compatible forms. Ports 80, 443 and
+   6to4, Teredo, NAT64 and IPv4-compatible forms. Azure's virtual host
+   address 168.63.129.16 is refused as well, though it is in no registry
+   (D104-45). Ports 80, 443 and
    1024–65535 only *(assumed: the documented Remote Site Setting rule)*;
    since port 80 is plain HTTP there, it opens nothing unless the host is
    allowlisted. `https` only, TLS 1.2 or later *(assumed)*, system roots,

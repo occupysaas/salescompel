@@ -24,7 +24,7 @@ A callout SHALL name a Named Credential as `callout:<Name>`, followed by nothing
 
 ### Requirement: Reach only allowed addresses
 
-- **Address rule.** Every address actually dialed SHALL be global unicast and outside the IANA special-purpose ranges after unmapping IPv4-in-IPv6 forms, unless `SALESCOMPEL_CALLOUT_ALLOW` lists its host name exactly or a range holding it.
+- **Address rule.** Unless `SALESCOMPEL_CALLOUT_ALLOW` lists its host name exactly or a range holding it, every address actually dialed SHALL be global unicast and outside the IANA special-purpose ranges after unmapping IPv4-in-IPv6 forms, and SHALL NOT be Azure's virtual host address 168.63.129.16.
 - **Transport.** Callouts SHALL use `https` with TLS 1.2 or later and certificate checks, on ports 80, 443 or 1024 to 65535; `http` only to allowlisted hosts. They SHALL use no proxy and SHALL NOT follow redirects.
 - **Token requests.** The token request SHALL follow the same rule.
 
