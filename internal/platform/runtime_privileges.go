@@ -46,6 +46,8 @@ func runtimeTablesSafe(ctx context.Context, p *pgxpool.Pool, group string) (bool
 	setupTables["approval_processes"], setupTables["process_instance_rows"], setupTables["process_instance_step_rows"], setupTables["process_instance_workitem_rows"] = true, true, true, true
 	// Plan 104: credentials and their parts; their secrets are credential_secrets below.
 	setupTables["external_credentials"], setupTables["external_credential_parameters"], setupTables["external_credential_principals"], setupTables["external_credential_principal_access"], setupTables["named_credentials"], setupTables["named_credential_headers"] = true, true, true, true, true, true
+	// Plan 105: External Service registrations and their operations.
+	setupTables["external_service_registrations"], setupTables["external_service_operations"] = true, true
 	for rows.Next() {
 		var schema, table string
 		var rls, force, closed, invoker bool
