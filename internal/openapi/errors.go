@@ -93,6 +93,21 @@ const (
 	CodeMediaType Code = "media-type"
 )
 
+// The codes of the External Services model (internal/extsvc), which reads the
+// converted 3.2 document. Its blockers point into that document.
+const (
+	// CodeOperationName refuses an operation whose flow name equals an earlier
+	// operation's, ignoring case, at the second operation.
+	CodeOperationName Code = "operation-name"
+	// CodeTypeNameLength refuses a schema whose Apex-defined type name would
+	// be longer than 255 characters, at that schema.
+	CodeTypeNameLength Code = "type-name-length"
+	// CodeTypeName refuses a schema whose Apex-defined type name equals,
+	// ignoring case, the name of another schema's type, at the second schema:
+	// Apex class names ignore case.
+	CodeTypeName Code = "type-name"
+)
+
 // maxErrorPointer is the most bytes of a pointer an Error keeps.
 const maxErrorPointer = 1024
 
