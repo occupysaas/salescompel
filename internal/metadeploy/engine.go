@@ -40,6 +40,9 @@ type Snapshot struct {
 	// creds holds the credentials this deploy validates or deletes, and the
 	// keys that seal a legacy password (Plan 104).
 	creds *credentialState
+	// services holds what the deploy's External Service registrations count
+	// (Plan 105).
+	services *serviceState
 }
 type Step struct {
 	Apply func(context.Context, pgx.Tx) (changed, created bool, err error)
@@ -88,6 +91,7 @@ func init() {
 	RegisterApplier("ApprovalProcess", validator(approvalProcess))
 	RegisterApplier("ExternalCredential", validator(externalCredential))
 	RegisterApplier("NamedCredential", validator(namedCredential))
+	RegisterApplier(externalServiceType, validator(externalService))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {
 	return mdapi.DeployMessage{FullName: c.FullName, FileName: c.FileName, ComponentType: c.Type, Success: true}
@@ -132,9 +136,10 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 	}
 	// Credentials come before the permission sets and profiles that grant
 	// their principals; an External Credential before the Named Credentials
-	// that name it (Plan 104).
+	// that name it (Plan 104). An External Service registration comes after
+	// its Named Credential and before the flows that call it (Plan 105).
 	ranks := map[string]int{"CustomObject": 10, "CustomField": 20, "RecordType": 30, "Layout": 40, "ExternalCredential": 42, "NamedCredential": 44,
-		"PermissionSet": 50, "Profile": 60, "Flow": 70, "FlowDefinition": 80,
+		"ExternalServiceRegistration": 46, "PermissionSet": 50, "Profile": 60, "Flow": 70, "FlowDefinition": 80,
 		// A template's folder comes first: it may be in the same deploy.
 		"EmailFolder": 90, "EmailTemplateFolder": 90, "EmailTemplate": 100}
 	rank := func(c mdapi.Component) int {

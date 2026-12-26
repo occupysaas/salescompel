@@ -1,0 +1,253 @@
+package metadeploy
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"salescompel/internal/contract"
+	"salescompel/internal/credentials"
+	"salescompel/internal/extsvc"
+	"salescompel/internal/mdapi"
+	"salescompel/internal/metadata"
+	"salescompel/internal/openapi"
+)
+
+// External Service registrations (Plan 105, spec "Metadata") live in their
+// own tables. Validate parses the file, converts and models the schema,
+// checks the counts and the update rules; the step writes through
+// extsvc.Store and bumps sc_catalog.revisions and sc_setup.revisions in the
+// apply transaction (D105-16). Failures name the element, the code and the
+// JSON pointer, never a value of the schema.
+
+const externalServiceType = extsvc.MetadataType
+
+// externalServiceLimits are the counts of D105-10; tests lower them.
+var externalServiceLimits = extsvc.DefaultLimits()
+
+// maxUpdateRefusals is the most update refusals a failure lists.
+const maxUpdateRefusals = 10
+
+// serviceState is what validate knows of the deploy's registrations: what
+// each stored one counts (read once) and what each one this deploy
+// validated counts, keyed by extsvc.FoldName.
+type serviceState struct {
+	stored map[string]extsvc.Usage
+	deploy map[string]extsvc.Usage
+}
+
+func (s *Snapshot) serviceState(ctx context.Context) (*serviceState, error) {
+	if s.services == nil {
+		s.services = &serviceState{deploy: map[string]extsvc.Usage{}}
+	}
+	if s.services.stored == nil {
+		stored, err := extsvc.Usages(ctx, s.Tx, s.Tenant)
+		if err != nil {
+			return nil, err
+		}
+		s.services.stored = stored
+	}
+	return s.services, nil
+}
+
+// others is what every registration but key counts: the stored ones this
+// deploy does not replace and the ones it validated.
+func (st *serviceState) others(key string) extsvc.Usage {
+	var u extsvc.Usage
+	for k, v := range st.stored {
+		if _, replaced := st.deploy[k]; k != key && !replaced {
+			u = u.Plus(v)
+		}
+	}
+	for k, v := range st.deploy {
+		if k != key {
+			u = u.Plus(v)
+		}
+	}
+	return u
+}
+
+// namedCredentialKnown reports a Named Credential this deploy validated, or
+// one in the table that it has not deleted.
+func (s *Snapshot) namedCredentialKnown(ctx context.Context, name string) (bool, error) {
+	st := s.credState()
+	key := credentials.FoldName(name)
+	if _, ok := st.named[key]; ok {
+		return true, nil
+	}
+	if st.deletedNamed[key] {
+		return false, nil
+	}
+	return credentials.NamedExists(ctx, s.Tx, s.Tenant, name)
+}
+
+// at writes a JSON pointer for a message; the root is named.
+func at(pointer string) string {
+	if pointer == "" {
+		return "the document root"
+	}
+	return pointer
+}
+
+// schemaRefusal is the failure of a schema Convert refused.
+func schemaRefusal(err error) string {
+	var oe *openapi.Error
+	if errors.As(err, &oe) {
+		return fmt.Sprintf("In field: schema - %s at %s", oe.Code, at(oe.Pointer))
+	}
+	return "In field: schema - the schema could not be read"
+}
+
+// blockerRefusal is the failure of the first blocker, with the count of the
+// others.
+func blockerRefusal(blockers []openapi.Blocker) string {
+	b := blockers[0]
+	where := "of the schema"
+	if b.Document {
+		where = "of the converted document"
+	}
+	text := fmt.Sprintf("In field: schema - %s at %s %s", b.Code, at(b.Pointer), where)
+	if n := len(blockers) - 1; n > 0 {
+		text += fmt.Sprintf(" (and %d more)", n)
+	}
+	return text
+}
+
+// updateRefusal lists the update rules a redeploy breaks, by code and the
+// names of the operation, object and property.
+func updateRefusal(name string, refusals []extsvc.Refusal) string {
+	parts := make([]string, 0, min(len(refusals), maxUpdateRefusals))
+	for _, r := range refusals[:min(len(refusals), maxUpdateRefusals)] {
+		parts = append(parts, strings.TrimPrefix(r.Error(), "extsvc: update refused "))
+	}
+	text := "In field: schema - the update of " + name + " is refused: " + strings.Join(parts, "; ")
+	if n := len(refusals) - maxUpdateRefusals; n > 0 {
+		text += fmt.Sprintf(" (and %d more)", n)
+	}
+	return text
+}
+
+// noteWarning is the deploy warning of a conversion or model warning.
+func noteWarning(c mdapi.Component, n openapi.Note) mdapi.DeployMessage {
+	if n.Pointer == "" {
+		return warning(c, fmt.Sprintf("schema: %s (%s)", n.Text, n.Code))
+	}
+	return warning(c, fmt.Sprintf("schema: %s (%s at %s)", n.Text, n.Code, n.Pointer))
+}
+
+func changedSinceValidated(name string) error {
+	return contract.Invalid("FIELD_INTEGRITY_EXCEPTION", externalServiceType+" "+name+" changed after this deploy was validated. Deploy it again.")
+}
+
+// externalService validates one registration: the file, its Named
+// Credential, the schema's size, parse and conversion, the model, the
+// counts with this deploy, and the update rules against the stored model.
+// The first error fails the component; warnings join a successful one.
+func externalService(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.DeployMessage, *Step) {
+	md, err := extsvc.ParseMetadata(c.FullName, c.Node)
+	if err != nil {
+		return failure(c, err.Error())
+	}
+	known, err := s.namedCredentialKnown(ctx, md.NamedCredential)
+	if err != nil {
+		return failure(c, err.Error())
+	}
+	if !known {
+		return failure(c, missing("namedCredential", "NamedCredential", md.NamedCredential).Error())
+	}
+	res, err := openapi.Convert(md.Schema, openapi.Options{ServiceBinding: md.Binding})
+	if err != nil {
+		return failure(c, schemaRefusal(err))
+	}
+	if len(res.Blockers) > 0 {
+		return failure(c, blockerRefusal(res.Blockers))
+	}
+	model, blockers, err := extsvc.Build(md.Registration(res.SourceVersion), res.Document)
+	if err != nil {
+		return failure(c, "In field: schema - the converted document could not be modelled")
+	}
+	if len(blockers) > 0 {
+		return failure(c, blockerRefusal(blockers))
+	}
+	if err := md.CheckOperations(model); err != nil {
+		return failure(c, err.Error())
+	}
+	st, err := s.serviceState(ctx)
+	if err != nil {
+		return failure(c, err.Error())
+	}
+	key := extsvc.FoldName(md.Name)
+	usage := model.Usage()
+	if err := externalServiceLimits.Check(st.others(key).Plus(usage)); err != nil {
+		return failure(c, "In field: schema - "+err.Error())
+	}
+	prev, err := extsvc.Load(ctx, s.Tx, s.Tenant, md.Name)
+	if err != nil {
+		return failure(c, err.Error())
+	}
+	var revision int64
+	if prev != nil {
+		revision = prev.Revision
+		// A stored document this build can't model protects nothing: the
+		// catalog leaves such a registration out (Task 15).
+		if old, err := prev.Model(); err == nil && old != nil {
+			if refusals := extsvc.CheckUpdate(old, model); len(refusals) > 0 {
+				return failure(c, updateRefusal(md.Name, refusals))
+			}
+		}
+	}
+	st.deploy[key] = usage
+	ops := make([]extsvc.OperationSetting, 0, len(model.Operations))
+	for _, o := range model.Operations {
+		ops = append(ops, extsvc.OperationSetting{Name: o.Name, Active: o.Active})
+	}
+	w := extsvc.Write{Tenant: s.Tenant, User: s.User, Name: md.Name, Label: md.Label, Description: md.Description}
+	w.NamedCredential, w.ServiceBinding, w.Status, w.ProviderType = md.NamedCredential, md.ServiceBinding, md.Status, md.ProviderType
+	w.SystemVersion, w.StoredFields, w.Operations = md.SystemVersion, md.Stored, ops
+	w.Source, w.Document, w.SourceVersion, w.SourceFormat = md.Schema, res.Document, res.SourceVersion, res.SourceFormat
+	w.Properties, w.Notes = model.Properties, res.Notes
+	w.Warnings = append(append([]openapi.Note(nil), res.Warnings...), model.Warnings...)
+	var ms []mdapi.DeployMessage
+	for _, n := range w.Warnings {
+		ms = append(ms, noteWarning(c, n))
+	}
+	for _, name := range md.Ignored {
+		ms = append(ms, warning(c, "The element "+name+" is not read by SalesCompel and was not stored."))
+	}
+	return ms, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+		return applyExternalService(ctx, tx, c, w, revision)
+	}}
+}
+
+// applyExternalService writes the registration validated at revision (0:
+// none), drops the bytes stored under its name before this plan, and bumps
+// both revisions when anything changed (D105-16).
+func applyExternalService(ctx context.Context, tx pgx.Tx, c mdapi.Component, w extsvc.Write, revision int64) (bool, bool, error) {
+	current, err := extsvc.Revision(ctx, tx, w.Tenant, w.Name)
+	if err != nil {
+		return false, false, err
+	}
+	if current != revision {
+		return false, false, changedSinceValidated(w.Name)
+	}
+	saved, err := extsvc.Store(ctx, tx, w)
+	if err != nil {
+		return false, false, err
+	}
+	dropped, err := tx.Exec(ctx, "delete from sc_setup.metadata_components where tenant_id=$1 and type=$2 and lower(full_name)=lower($3)", w.Tenant, c.Type, c.FullName)
+	if err != nil {
+		return false, false, err
+	}
+	changed := saved.Changed || dropped.RowsAffected() > 0
+	if changed {
+		if err := metadata.BumpRevisionTx(ctx, tx, w.Tenant); err != nil {
+			return false, false, err
+		}
+		if err := bumpSetupRevision(ctx, tx, w.Tenant); err != nil {
+			return false, false, err
+		}
+	}
+	return changed, saved.Created, nil
+}
