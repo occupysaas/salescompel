@@ -3,7 +3,11 @@ package value
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"strconv"
 	"time"
 
 	"salescompel/internal/fieldtype"
@@ -141,3 +145,266 @@ func FromField(f metadata.Field, raw any) (Value, error) {
 	return v, nil
 }
 func (v Value) Field(f metadata.Field) any { return v.Wire(FieldType(f)) }
+
+// WireError refuses JSON received on a callout that doesn't fit the type it
+// is read into. Path names the property by its wire names, with [i] for an
+// item ("a.b[2].c"; empty for the value itself). It never holds the value.
+type WireError struct {
+	Path string
+	// Kind is the JSON type that arrived; empty when the text isn't JSON.
+	Kind string
+}
+
+func (e *WireError) Error() string {
+	at := "the value"
+	if e.Path != "" {
+		at = fmt.Sprintf("the property %q", e.Path)
+	}
+	if e.Kind == "" {
+		return at + " isn't valid JSON"
+	}
+	return fmt.Sprintf("%s can't accept values of type %s", at, e.Kind)
+}
+
+var errWireText = errors.New("invalid JSON")
+
+// FromWire reads a value of type t from JSON received on a callout: data as
+// encoding/json decodes it into any with UseNumber (a float64 is also
+// taken), or JSON text as a json.RawMessage, at the top or at any place
+// inside it. Apex-defined types come from classes. A property a class
+// doesn't declare is ignored or, when the class has a map field, kept there:
+// byte for byte from JSON text, encoded again from decoded data. null fits
+// every type. A mismatch is a *WireError.
+func FromWire(t Type, classes Classes, raw any) (Value, error) {
+	return fromWire(t, classes, raw, "")
+}
+
+func fromWire(t Type, classes Classes, raw any, path string) (Value, error) {
+	raw, err := openWire(raw)
+	if err != nil {
+		return Null(t), &WireError{Path: path}
+	}
+	if raw == nil {
+		return Null(t), nil
+	}
+	if t.Collection {
+		items, ok := raw.([]any)
+		if !ok {
+			return Null(t), &WireError{path, wireKind(raw)}
+		}
+		values := make([]Value, len(items))
+		for i, item := range items {
+			v, err := fromWire(t.element(), classes, item, fmt.Sprintf("%s[%d]", path, i))
+			if err != nil {
+				return Null(t), err
+			}
+			values[i] = v
+		}
+		return List(t, values), nil
+	}
+	if t.Kind == KApex {
+		members, ok := wireMembers(raw)
+		if !ok {
+			return Null(t), &WireError{path, wireKind(raw)}
+		}
+		return apexFromWire(t, classes, members, path)
+	}
+	if f, ok := raw.(float64); ok {
+		raw = json.Number(strconv.FormatFloat(f, 'g', -1, 64))
+	}
+	v, problem := input(t, path, raw)
+	if problem != nil {
+		return Null(t), &WireError{path, wireKind(raw)}
+	}
+	v.typ = t
+	return v, nil
+}
+
+func apexFromWire(t Type, classes Classes, members []wireMember, path string) (Value, error) {
+	var class *ApexClass
+	if classes != nil {
+		class, _ = classes(t.Object)
+	}
+	if class == nil {
+		return Null(t), fmt.Errorf("the Apex-defined type %q is unknown", t.Object)
+	}
+	a, err := newApex(class)
+	if err != nil {
+		return Null(t), err
+	}
+	declared := make(map[string]int, len(a.fields))
+	mapField := -1
+	for i, f := range a.fields {
+		if f.isMap {
+			mapField = i
+		} else {
+			declared[f.wire] = i
+		}
+	}
+	var extra []wireMember
+	for _, m := range members {
+		i, ok := declared[m.key]
+		if !ok {
+			if mapField >= 0 {
+				extra = append(extra, m)
+			}
+			continue
+		}
+		f := &a.fields[i]
+		v, err := fromWire(f.value.typ, classes, m.raw, joinPath(path, f.wire))
+		if err != nil {
+			return Null(t), err
+		}
+		f.value = v
+	}
+	if len(extra) > 0 {
+		object, ok := joinMembers(extra)
+		if !ok {
+			return Null(t), &WireError{Path: path}
+		}
+		a.fields[mapField].extra = object
+	}
+	a.size = a.measure()
+	return Value{t, a}, nil
+}
+
+func joinPath(path, key string) string {
+	if path == "" {
+		return key
+	}
+	return path + "." + key
+}
+
+// wireMember is one property of a JSON object: raw is JSON text
+// (json.RawMessage) or decoded data.
+type wireMember struct {
+	key string
+	raw any
+}
+
+// wireObject is a JSON object read from text, its members in order.
+type wireObject []wireMember
+
+// openWire reads one level of JSON text: an object to its members in order
+// and an array to its items, each still JSON text, anything else in full.
+// Data that isn't a json.RawMessage is returned as it is.
+func openWire(raw any) (any, error) {
+	text, ok := raw.(json.RawMessage)
+	if !ok {
+		return raw, nil
+	}
+	text = bytes.TrimSpace(text)
+	if !json.Valid(text) {
+		return nil, errWireText
+	}
+	dec := json.NewDecoder(bytes.NewReader(text))
+	dec.UseNumber()
+	switch text[0] {
+	case '{':
+		return readObject(dec)
+	case '[':
+		var items []json.RawMessage
+		if err := dec.Decode(&items); err != nil {
+			return nil, err
+		}
+		out := make([]any, len(items))
+		for i, item := range items {
+			out[i] = item
+		}
+		return out, nil
+	}
+	var v any
+	err := dec.Decode(&v)
+	return v, err
+}
+
+func readObject(dec *json.Decoder) (wireObject, error) {
+	if _, err := dec.Token(); err != nil {
+		return nil, err
+	}
+	members := wireObject{}
+	at := make(map[string]int)
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		key, _ := tok.(string)
+		var value json.RawMessage
+		if err := dec.Decode(&value); err != nil {
+			return nil, err
+		}
+		// A repeated property keeps its first place and its last value, as
+		// decoding into a map keeps the last value.
+		if i, seen := at[key]; seen {
+			members[i].raw = value
+			continue
+		}
+		at[key] = len(members)
+		members = append(members, wireMember{key, value})
+	}
+	return members, nil
+}
+
+// wireMembers returns the members of a JSON object, those of decoded data
+// sorted by name; false for anything else.
+func wireMembers(raw any) ([]wireMember, bool) {
+	switch x := raw.(type) {
+	case wireObject:
+		return x, true
+	case map[string]any:
+		members := make([]wireMember, 0, len(x))
+		for _, key := range slices.Sorted(maps.Keys(x)) {
+			members = append(members, wireMember{key, x[key]})
+		}
+		return members, true
+	}
+	return nil, false
+}
+
+// joinMembers writes members as one JSON object, JSON text as it is and
+// decoded data encoded again; false when the result isn't valid JSON.
+func joinMembers(members []wireMember) (json.RawMessage, bool) {
+	var b bytes.Buffer
+	b.WriteByte('{')
+	for i, m := range members {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		key, err := marshalPlain(m.key)
+		if err != nil {
+			return nil, false
+		}
+		b.Write(key)
+		b.WriteByte(':')
+		text, ok := m.raw.(json.RawMessage)
+		if !ok {
+			if text, err = marshalPlain(m.raw); err != nil {
+				return nil, false
+			}
+		}
+		b.Write(text)
+	}
+	b.WriteByte('}')
+	if !json.Valid(b.Bytes()) {
+		return nil, false
+	}
+	return b.Bytes(), true
+}
+
+// wireKind names the JSON type of decoded data as input does.
+func wireKind(raw any) string {
+	switch raw.(type) {
+	case wireObject, map[string]any:
+		return "Object"
+	case []any:
+		return "Array"
+	case json.Number, float64:
+		return "Number"
+	case bool:
+		return "Boolean"
+	case string:
+		return "String"
+	}
+	return "unknown"
+}

@@ -11,7 +11,7 @@ func (v Value) Param() any {
 		precision, _ := n.FloatPrec()
 		return n.FloatString(precision)
 	}
-	if v.typ.Collection || v.typ.Kind == KRecord {
+	if v.typ.Collection || v.typ.Kind == KRecord || v.typ.Kind == KApex {
 		return nil
 	}
 	return v.data
@@ -35,6 +35,9 @@ func (v Value) Size() int {
 	case collection:
 		return valueSlotSize + x.size
 	case record:
+		return valueSlotSize + x.size
+	case *apexValue:
+		// Each field's value, and the map field by its bytes.
 		return valueSlotSize + x.size
 	default:
 		return valueSlotSize
