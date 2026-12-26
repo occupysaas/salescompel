@@ -34,6 +34,26 @@ const (
 	CodeRefCycle Code = "ref-cycle"
 )
 
+// The codes of conversion blockers. A blocker refuses one place of a document
+// that converted; conversion goes on past it, so every blocker is reported.
+const (
+	// CodeRefTarget refuses a local reference whose target conversion moves
+	// or reshapes, so the rewritten reference could point somewhere else:
+	// anything but a whole definition, a part of one, a whole parameter or a
+	// whole response of a 2.0 document, and a path item given by reference.
+	CodeRefTarget Code = "ref-target"
+	// CodeCollectionFormat refuses an array parameter or header whose
+	// collectionFormat has no 3.x style in its place.
+	CodeCollectionFormat Code = "collection-format"
+	// CodeKeyword refuses a keyword, or a value of one, that has no
+	// conversion: an unknown parameter location, or a body and form
+	// parameters in one operation.
+	CodeKeyword Code = "keyword"
+	// CodeBinary refuses binary content: a file parameter or a form body that
+	// only multipart/form-data may carry.
+	CodeBinary Code = "binary"
+)
+
 // maxErrorPointer is the most bytes of a pointer an Error keeps.
 const maxErrorPointer = 1024
 
@@ -82,6 +102,12 @@ func errorAt(code Code, parent *Node, token string) *Error {
 		cut--
 	}
 	return &Error{Code: code, Pointer: s[:cut] + "…"}
+}
+
+// clippedPointer returns the pointer of the child of parent at token (nil and
+// "" for the root), cut as an Error's pointer is.
+func clippedPointer(parent *Node, token string) string {
+	return errorAt("", parent, token).Pointer
 }
 
 // Error returns "openapi: <code>", followed by " at <pointer>" when the

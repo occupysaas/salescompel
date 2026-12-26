@@ -290,6 +290,18 @@ From the reader of versions and references (Task 4), assumed:
   (`ref-cycle`); so is `#`, the whole document, which contains itself.
 - `swagger: 2.0` written as a number (unquoted YAML) is read as `"2.0"`.
 
+From the 2.0 conversion (Task 5), assumed:
+- A reference to a place the conversion moves (anything but
+  `#/definitions/...`, `#/parameters/<name>` and `#/responses/<name>`, each
+  where it may stand) blocks the registration (`ref-target`), so no
+  reference can silently point elsewhere.
+- Form parameters are inlined into each operation's
+  `application/x-www-form-urlencoded` body and not kept as components; a body
+  parameter used through `$ref` stays a shared `requestBodies` entry only
+  where the operation's media types equal the document's.
+- A key outside the 2.0 vocabulary (other than `x-`) blocks (`keyword`).
+- At most 1,000 conversion notes are kept; one more note gives the count.
+
 ## Tests
 
 Task 32 fills this section.
