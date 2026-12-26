@@ -280,6 +280,16 @@ One **differs** from YAML 1.2, which makes a scalar with the non-specific tag
 it had no tag, because the parser (`go.yaml.in/yaml/v3` v3.0.6) drops that
 tag, as its source shows.
 
+From the reader of versions and references (Task 4), assumed:
+- A local reference whose target does not exist is refused with its own
+  code, `ref-missing` (D105-04 names none for it).
+- Every `$ref` key with a string value is a reference, wherever it stands,
+  also inside an example: a reference is never left unchecked.
+- Besides a cycle that passes no named schema, a loop of references that
+  never reaches a schema (`A: {$ref: B}`, `B: {$ref: A}`) is refused
+  (`ref-cycle`); so is `#`, the whole document, which contains itself.
+- `swagger: 2.0` written as a number (unquoted YAML) is read as `"2.0"`.
+
 ## Tests
 
 Task 32 fills this section.
