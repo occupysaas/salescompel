@@ -26,7 +26,7 @@ sharing one saved no time.
 - No source file over 500 lines. Commits signed off. `npm --prefix compat/clients/node run check` passes before each push.
 - No full Go suite, acceptance or Playwright run on the local machine.
 - The branch already contains `plan-82-territories` (#174, at `434a7adc`), by maintainer request, so its tests are timed and sharded from the start. #174 reaches `main` first, through its own review and `gate`. Merge its branch again if it moves. Don't open PR 1 before #174 has merged.
-- Work in `/mnt/nvme2/code/salescompel-ci-shards`, never the shared checkout.
+- Work in `/home/thomas/code/salescompel-ci-shards`, never the shared checkout.
 
 ## Review Focus
 
