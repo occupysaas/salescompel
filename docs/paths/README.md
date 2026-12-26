@@ -16,27 +16,26 @@ Open briefs have a "Keeping tests fast" section. It applies
 
 ## Where things stand
 
-As of 2026-12-24:
+As of 2026-12-25:
 
-- **Merged:** Plans 25–87, 91 (Bulk API 1.0), 99 (UI API records) and 101
-  (GraphQL reads). Each has a record in
+- **Merged:** Plans 25–87, 91 (Bulk API 1.0), 99 (UI API records), 101
+  (GraphQL reads) and 104 (Named Credentials). Each has a record in
   [docs/compat](../compat/) with its decisions, gaps and tests.
-- **Claimed:** Plan 102 (Reports API) and Plan 104 (Named Credentials).
-- **Need nothing open:** Plans 88, 93, 98, 100, 103 and 106. They can start
+- **Claimed:** Plan 102 (Reports API).
+- **Need nothing open:** Plans 88, 93, 98, 100, 103, 105 and 106. They can start
   in parallel. The other plans up to 123 wait for one of these or for a claimed
   plan; the table below has what each needs.
 - **First release:** Plans 48–50 have merged. The clean-machine test of the
   quickstart ([G50-01](../compat/plan-50-first-run-docs.md)) is done. None of the
   plans above holds up the release.
 
-Plan 104 (Named and External Credentials, track I) is implemented on branch
-`plan-104-named-credentials-callouts` and awaits review. Setup, deploy and
+Plan 104 (Named and External Credentials, track I) has merged
+([#267](https://github.com/occupysaas/salescompel/pull/267)). Setup, deploy and
 retrieve handle both credential types; secrets are sealed with the operator's
 keys and never retrieved; a callout runtime sends requests through a
 credential, to public addresses only unless the operator's allowlist opens
-others. Nothing sends a callout yet: the flow HTTP Callout action waits for
-the answer on [#200](https://github.com/occupysaas/salescompel/issues/200),
-which stays open for it. Plan 105 and Plan 119 build on it.
+others. Nothing sends a callout yet: the flow HTTP Callout action moved to
+Plan 105 (maintainer, 2026-12-25). Plan 105 and Plan 119 build on Plan 104.
 [Decisions, gaps and tests](../compat/plan-104-named-credentials-callouts.md).
 
 Designs of the open plans:

@@ -2,9 +2,9 @@
 
 Status: 2026-12-25, Tasks 1 to 16 of
 [Plan 104](../superpowers/plans/2026-12-24-plan-104-named-credentials-callouts.md)
-are built on branch `plan-104-named-credentials-callouts`, which awaits
-review. The flow HTTP Callout action is not built and is not in that pull
-request: it waits for the maintainer's answer on #200 (D104-40, G104-15). The
+are built and merged
+([#267](https://github.com/occupysaas/salescompel/pull/267)). The flow HTTP
+Callout action is not built: it moved to Plan 105 (D104-40, G104-15). The
 [spec](../superpowers/specs/2026-12-24-plan-104-named-credentials-callouts-design.md)
 holds the design and the plan holds the tasks. This record holds the sources,
 the marks, the decisions D104-01 to D104-50 and the gaps G104-01 to G104-24.
@@ -134,7 +134,7 @@ restate the spec.
 | D104-37 | Errors name the credential, method and status, never the query, a header or a body. | assumed | A secret or personal data must not reach logs |
 | D104-38 | Redirects are not followed; a 3xx is returned as the response. | assumed | Nothing documented (S16); following one could carry the credential's headers to another host |
 | D104-39 | Remote Site Settings stay on the stored-bytes path: deployed and retrieved, stored but not enforced, no table or editor. They never open an address the address rule refuses, and `disableProtocolSecurity` never turns certificate checks off. | fields and that named credential callouts don't need one documented (S3, S17); the rest assumed | Every callout here goes through a Named Credential |
-| D104-40 | The flow HTTP Callout action is not designed yet; it waits for the maintainer's answer on #200 (comment 8045017128). | assumed | S20: it is an External Service registration, which Plan 105 owns |
+| D104-40 | The flow HTTP Callout action is not part of this plan; it moved to Plan 105 (maintainer, 2026-12-25, on #200). | assumed | S20: it is an External Service registration, which Plan 105 owns |
 | D104-41 | A header value is at most 64 KiB, and so is every value its formulas make on the way (a nested BASE64ENCODE grows by a third each time); a longer one fails without showing any part of it. One header value has at most 4,000 formula nodes, as field formulas. A `}` inside a quoted string or a comment does not close a `{!…}` formula. `$Credential` names match in any ASCII case. A Blob can only be passed to BASE64ENCODE: `&` and the result of a header formula take text. | assumed | Nothing documented (S10, S11); a header formula must not exhaust memory |
 | D104-42 | Metadata defaults where a file is silent: no `namedCredentialType` reads as `Legacy` (the field came in 56.0); a legacy credential without `protocol` has `NoAuthentication`, and without `principalType` is `NamedUser` with `Password`, else `Anonymous`; `Anonymous` with `Password` is refused, and so is a `password` without protocol `Password`. A principal without `sequenceNumber` ranks 1; a header without one takes its place among the headers of its kind (`HttpHeader` or `AuthHeader`) in the file. A parameter's `description` is accepted and not kept. | assumed | S1 (56.0 field); our design |
 | D104-43 | Metadata refusals beyond the documented values: a `SecuredEndpoint` needs one `Authentication`; header names are HTTP tokens (RFC 9110) of at most 255 characters; a top-level Named Credential element whose name starts with `auth`, `oauth`, `jwt` or `aws` in any ASCII case is refused, documented or not (S1 lists these families as legacy authentication fields); `AuthProviderUrl` is `https` only; an element kept in the remainder may not be a known or refused element in another spelling, nor carry `password`, `token` or `secret` in any case, at any depth or in an attribute; a formula syntax error in a header is reported by position only; other header formula refusals may name an identifier or function the formula uses, never a string literal. | assumed | The remainder is stored and retrieved as it is; the token request carries the client secret |
@@ -164,7 +164,7 @@ restate the spec.
 | G104-12 | No Setup editor for Remote Site Settings. |
 | G104-13 | Salesforce's error text for a missing principal isn't documented (S13); ours names the External Credential. |
 | G104-14 | The system permissions Customize Application, Manage Named Credentials and View Setup and Configuration don't exist here; ModifyAllData is asked instead (D104-27). |
-| G104-15 | The flow HTTP Callout action and the callout unit (which callouts share one budget) wait for #200 (D104-40). |
+| G104-15 | The flow HTTP Callout action and the callout unit (which callouts share one budget) come with Plan 105 (D104-40). |
 | G104-16 | Legacy merge fields other than `Username` and `Password` (`OAuthToken`, `AuthorizationMethod`, `AuthorizationHeaderValue`, `OAuthConsumerKey`) are not supported. |
 | G104-17 | `AllowedManagedPackageNamespaces` and `ManagedByNamespace` are stored without effect, and a namespace prefix in `externalCredentialPrincipal` (S4) is not understood: there are no managed packages. |
 | G104-18 | Nothing observed: no authorized org. |

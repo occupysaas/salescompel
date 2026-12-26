@@ -18,5 +18,4 @@ See the [implementation plan](../../../docs/superpowers/plans/2026-12-24-plan-10
 - [x] Add the Setup endpoints.
 - [x] Add the Setup page.
 - [x] Cover the features with the clients and the browser.
-- [ ] The flow HTTP Callout action, after the answer on #200 (a later pull request).
 - [x] Write the documentation and run the final review.

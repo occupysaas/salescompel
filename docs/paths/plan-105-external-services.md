@@ -19,7 +19,8 @@ If anything here seems to need more, raise it under "Decisions needed" rather th
 
 - External Service registrations from OpenAPI 2.0 and 3.0 input, converted to and stored as the latest OpenAPI version (`docs/compat/contracts/external-services.yaml`).
 - Registration through the Metadata API and Setup, bound to a Named Credential.
-- Each registered operation as an invocable flow action.
+- Each registered operation as an invocable flow action, sent through Plan 104's callout runtime.
+- The flow HTTP Callout action, moved here from Plan 104 (maintainer, 2026-12-25). Flow Builder's "Create HTTP Callout" makes an External Service registration, so it shares this plan's storage. See D104-40 and G104-15 in the [Plan 104 record](../compat/plan-104-named-credentials-callouts.md).
 
 ## Out of scope
 
@@ -40,6 +41,7 @@ Likely to touch:
 ## Decisions needed
 
 - How the original 2.0 or 3.0 document is kept alongside the converted one.
+- Which callouts of a flow share one budget of count and time (G104-15).
 
 ## Keeping tests fast
 

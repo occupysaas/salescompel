@@ -365,7 +365,7 @@ See the [record](compat/plan-43-reports-dashboards.md).
   `AwsSv4`, `Jwt` and `JwtExchange` protocols, the OAuth browser flow and
   legacy OAuth are refused on deploy (G104-02); no certificates or private
   endpoints (G104-04, G104-05); no outgoing proxy (G104-11). Nothing sends a
-  callout yet: the flow HTTP Callout action waits for #200 (G104-15), and
+  callout yet: the flow HTTP Callout action comes with Plan 105 (G104-15), and
   Apex doesn't run (G104-10). Setup asks for Modify All Data instead of
   Salesforce's own permissions (G104-14). The full list is in the
   [record](compat/plan-104-named-credentials-callouts.md#gaps).
@@ -668,8 +668,8 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   or returned, and show in Setup only as Set or Not set. A principal's
   secrets are not metadata, so enter them in Setup after a deploy; only a
   legacy password can come in a deploy. The server can send a callout through a
-  credential, but nothing calls it yet: the flow HTTP Callout action waits for
-  [#200](https://github.com/occupysaas/salescompel/issues/200). A callout
+  credential, but nothing calls it yet: the flow HTTP Callout action comes
+  with Plan 105 ([#201](https://github.com/occupysaas/salescompel/issues/201)). A callout
   reaches only public addresses over `https`, unless the operator opens a
   host or range with `SALESCOMPEL_CALLOUT_ALLOW`
   ([Deployment](deployment.md#credential-keys-and-callouts),
