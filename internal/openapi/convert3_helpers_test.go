@@ -253,24 +253,24 @@ const paramContent = `content: {application/json: {schema: {type: object}}}`
 // serverRuleCases are the server and parameter refusals that 3.0 and native
 // 3.2 share.
 func serverRuleCases(c converter) []blockerCase {
-	variable := []Blocker{{CodeServerVariable, "/servers/0/url"}}
+	variable := []Blocker{{Code: CodeServerVariable, Pointer: "/servers/0/url"}}
 	return []blockerCase{
 		{"server variable", c.doc("servers: [{url: 'https://api.example.com/{v}', variables: {v: {default: v1}}}]\npaths: {}\n"), variable},
 		{"server variable in a relative url", c.doc("servers: [{url: '/v{n}', variables: {n: {default: \"1\"}}}]\npaths: {}\n"), variable},
 		{"servers on a path item", c.doc("paths:\n  /a:\n    servers: [{url: /x}]\n    get: {" + okResponses + "}\n"),
-			[]Blocker{{CodeOperationServers, "/paths/~1a/servers"}}},
+			[]Blocker{{Code: CodeOperationServers, Pointer: "/paths/~1a/servers"}}},
 		{"servers on an operation", c.opDoc("", "get", `{servers: [{url: /x}], `+okResponses+`}`),
-			[]Blocker{{CodeOperationServers, "/paths/~1a/get/servers"}}},
+			[]Blocker{{Code: CodeOperationServers, Pointer: "/paths/~1a/get/servers"}}},
 		{"parameter content in an operation", c.opDoc("", "get", `{parameters: [{name: q, in: query, `+paramContent+`}], `+okResponses+`}`),
-			[]Blocker{{CodeParameterContent, "/paths/~1a/get/parameters/0/content"}}},
+			[]Blocker{{Code: CodeParameterContent, Pointer: "/paths/~1a/get/parameters/0/content"}}},
 		{"parameter content on a path item",
 			c.doc("paths:\n  /a:\n    parameters: [{name: q, in: query, " + paramContent + "}]\n    get: {" + okResponses + "}\n"),
-			[]Blocker{{CodeParameterContent, "/paths/~1a/parameters/0/content"}}},
+			[]Blocker{{Code: CodeParameterContent, Pointer: "/paths/~1a/parameters/0/content"}}},
 		{"parameter content in components", c.doc("paths: {}\ncomponents:\n  parameters:\n    P: {name: q, in: header, " + paramContent + "}\n"),
-			[]Blocker{{CodeParameterContent, "/components/parameters/P/content"}}},
+			[]Blocker{{Code: CodeParameterContent, Pointer: "/components/parameters/P/content"}}},
 		{"two blockers", c.doc("servers: [{url: '/{v}', variables: {v: {default: a}}}]\npaths:\n  /a:\n    get: {parameters: [{name: q, in: query, " +
 			paramContent + "}], " + okResponses + "}\n"),
-			[]Blocker{{CodeServerVariable, "/servers/0/url"}, {CodeParameterContent, "/paths/~1a/get/parameters/0/content"}}},
+			[]Blocker{{Code: CodeServerVariable, Pointer: "/servers/0/url"}, {Code: CodeParameterContent, Pointer: "/paths/~1a/get/parameters/0/content"}}},
 	}
 }
 
@@ -301,7 +301,7 @@ func checkServers(t *testing.T, c converter) {
 	t.Run("extra servers beside a variable", func(t *testing.T) {
 		t.Parallel()
 		r := c.blocked(t, c.doc("servers: [{url: '/{x}', variables: {x: {default: a}}}, {url: /v2}]\npaths: {}\n"))
-		if want := []Blocker{{CodeServerVariable, "/servers/0/url"}}; !slices.Equal(r.blockers, want) {
+		if want := []Blocker{{Code: CodeServerVariable, Pointer: "/servers/0/url"}}; !slices.Equal(r.blockers, want) {
 			t.Errorf("blockers:\n got %v\nwant %v", r.blockers, want)
 		}
 		wantOneWarning(t, r.warnings, "servers-extra", "/servers/1")

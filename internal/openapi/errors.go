@@ -51,7 +51,9 @@ const (
 	// External Services takes.
 	CodeKeyword Code = "keyword"
 	// CodeBinary refuses binary content: a file parameter or a form body that
-	// only multipart/form-data may carry.
+	// only multipart/form-data may carry; in the common pass, a schema of
+	// format binary (at "format") and application/octet-stream content (at its
+	// media type), which a service binding never lifts.
 	CodeBinary Code = "binary"
 	// CodeServerVariable refuses a server URL that holds a variable.
 	CodeServerVariable Code = "server-variable"
@@ -61,6 +63,34 @@ const (
 	// CodeParameterContent refuses a parameter given by media type (content)
 	// rather than by schema.
 	CodeParameterContent Code = "parameter-content"
+)
+
+// The codes of the common pass, which checks the converted 3.2 document
+// whatever the source's version. Its blockers point into that document.
+const (
+	// CodeComposition refuses allOf, oneOf and anyOf, at the keyword.
+	CodeComposition Code = "composition"
+	// CodeDiscriminator refuses a discriminator, at the keyword.
+	CodeDiscriminator Code = "discriminator"
+	// CodeCallback refuses the callbacks of an operation, and each entry of
+	// components/callbacks.
+	CodeCallback Code = "callback"
+	// CodeAnyType refuses a schema that has no type and no composition or not
+	// keyword, at that schema. A reference is followed to its target, and an
+	// untyped target is refused once, at the target; additionalProperties of
+	// true or of a schema without a type is not refused.
+	CodeAnyType Code = "any-type"
+	// CodeNot refuses the not keyword.
+	CodeNot Code = "not"
+	// CodeCookieParameter refuses a parameter in a cookie.
+	CodeCookieParameter Code = "cookie-parameter"
+	// CodeGetBody refuses a request body on a GET operation.
+	CodeGetBody Code = "get-body"
+	// CodeMediaType refuses request or response content whose media type is
+	// neither supported (application/json, a +json suffix type, text/plain,
+	// application/x-www-form-urlencoded) nor mapped to one of the three by the
+	// service binding.
+	CodeMediaType Code = "media-type"
 )
 
 // maxErrorPointer is the most bytes of a pointer an Error keeps.

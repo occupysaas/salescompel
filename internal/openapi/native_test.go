@@ -100,7 +100,7 @@ func TestNativeKeywords(t *testing.T) {
 	kw := func(ps ...string) []Blocker {
 		var b []Blocker
 		for _, p := range ps {
-			b = append(b, Blocker{CodeKeyword, p})
+			b = append(b, Blocker{Code: CodeKeyword, Pointer: p})
 		}
 		return b
 	}
@@ -150,7 +150,7 @@ func TestNativeKeywords(t *testing.T) {
 		{"components mediaTypes", conv32.doc("paths: {}\ncomponents:\n  mediaTypes: {M: {schema: {type: string}}}\n"), kw("/components/mediaTypes")},
 		{"a keyword and a server variable", conv32.doc("servers: [{url: '/{v}', variables: {v: {default: a}}}]\npaths: {}\n" +
 			"components:\n  schemas:\n    X: {type: string, const: a}\n"),
-			[]Blocker{{CodeServerVariable, "/servers/0/url"}, {CodeKeyword, x + "/const"}}},
+			[]Blocker{{Code: CodeServerVariable, Pointer: "/servers/0/url"}, {Code: CodeKeyword, Pointer: x + "/const"}}},
 	})
 }
 

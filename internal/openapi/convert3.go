@@ -67,7 +67,7 @@ func convert3x(doc *Doc, lim Limits, family string) (out *Node, notes, warnings 
 	}()
 	c := &conv3{recorder: newRecorder(), b: newBuilder(lim), is32: family == "3.2"}
 	out = c.document(doc.Root)
-	return out, c.finalNotes(), c.warnings, c.blockers, nil
+	return out, c.finalNotes(), c.finalWarnings(), c.blockers, nil
 }
 
 // conv3 is one walk of a 3.0 or native 3.2 document. It reports through the

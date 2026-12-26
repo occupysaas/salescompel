@@ -63,7 +63,7 @@ func TestConvert2CollectionFormat(t *testing.T) {
 			`{"name":"a","in":"query","style":"form","explode":false,"schema":{"type":"array","items":{"type":"array","items":{"type":"string"}}}}`},
 	})
 
-	at := func(pointer string) []Blocker { return []Blocker{{CodeCollectionFormat, pointer}} }
+	at := func(pointer string) []Blocker { return []Blocker{{Code: CodeCollectionFormat, Pointer: pointer}} }
 	cf := at(p + "/collectionFormat")
 	runBlockers(t, []blockerCase{
 		{"query tsv", param("query", ", collectionFormat: tsv"), cf},
@@ -87,9 +87,9 @@ func TestConvert2CollectionFormat(t *testing.T) {
 			at("/paths/~1a/get/responses/200/headers/X/collectionFormat")},
 		{"response header multi", pathDoc("", "get", `{responses: {"200": {description: ok, headers: {X: {`+arr+`, collectionFormat: multi}}}}}`),
 			at("/paths/~1a/get/responses/200/headers/X/collectionFormat")},
-		{"unknown location", getDoc(`[{name: a, in: cookie, type: string}]`), []Blocker{{CodeKeyword, p + "/in"}}},
+		{"unknown location", getDoc(`[{name: a, in: cookie, type: string}]`), []Blocker{{Code: CodeKeyword, Pointer: p + "/in"}}},
 		{"unknown location of a component", v2("parameters:\n  C: {name: c, in: cookie, type: string}\npaths: {}\n"),
-			[]Blocker{{CodeKeyword, "/parameters/C/in"}}},
+			[]Blocker{{Code: CodeKeyword, Pointer: "/parameters/C/in"}}},
 	})
 }
 
@@ -212,14 +212,14 @@ func TestConvert2Form(t *testing.T) {
 
 	runBlockers(t, []blockerCase{
 		{"multipart only", postDoc("", `consumes: [multipart/form-data], parameters: [{name: a, in: formData, type: string}]`),
-			[]Blocker{{CodeBinary, "/paths/~1a/post/consumes"}}},
+			[]Blocker{{Code: CodeBinary, Pointer: "/paths/~1a/post/consumes"}}},
 		{"multipart only in the document", postDoc("consumes: [multipart/form-data]\n", `parameters: [{name: a, in: formData, type: string}]`),
-			[]Blocker{{CodeBinary, "/consumes"}}},
+			[]Blocker{{Code: CodeBinary, Pointer: "/consumes"}}},
 		{"file", postDoc("", `consumes: [application/x-www-form-urlencoded], parameters: [{name: f, in: formData, type: file}]`),
-			[]Blocker{{CodeBinary, "/paths/~1a/post/parameters/0/type"}}},
+			[]Blocker{{Code: CodeBinary, Pointer: "/paths/~1a/post/parameters/0/type"}}},
 		{"file by reference", postDoc("parameters:\n  F: {name: f, in: formData, type: file}\n", `parameters: [{$ref: '#/parameters/F'}]`),
-			[]Blocker{{CodeBinary, "/parameters/F/type"}}},
+			[]Blocker{{Code: CodeBinary, Pointer: "/parameters/F/type"}}},
 		{"body and form", postDoc("", `parameters: [{name: b, in: body, schema: {type: object}}, {name: f, in: formData, type: string}]`),
-			[]Blocker{{CodeKeyword, "/paths/~1a/post"}}},
+			[]Blocker{{Code: CodeKeyword, Pointer: "/paths/~1a/post"}}},
 	})
 }

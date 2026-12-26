@@ -3,22 +3,30 @@ package openapi
 import "strings"
 
 // Note records one change conversion made to a document. Pointer is the JSON
-// pointer of the place in the source document the change concerns, cut as an
-// Error's pointer is when it is longer than 1024 bytes. Text says in plain
-// English what changed; it may name keywords but never quotes a value of the
-// document.
+// pointer of the place the change concerns, cut as an Error's pointer is when
+// it is longer than 1024 bytes. Text says in plain English what changed; it
+// may name keywords but never quotes a value of the document.
 type Note struct {
 	Code    string
 	Pointer string
 	Text    string
+	// Document is false when Pointer is a place of the source document (the
+	// version converters), and true when it is a place of the converted 3.2
+	// document (the common pass). For a 3.0 or 3.2 source the two pointers
+	// are the same text; for a 2.0 source they can differ.
+	Document bool
 }
 
 // Blocker is a place of a converted document that External Services cannot
-// use. Pointer is the JSON pointer of that place in the source document, cut
-// as an Error's pointer is.
+// use. Pointer is the JSON pointer of that place, cut as an Error's pointer
+// is.
 type Blocker struct {
 	Code    Code
 	Pointer string
+	// Document is false when Pointer is a place of the source document (the
+	// version converters), and true when it is a place of the converted 3.2
+	// document (the common pass).
+	Document bool
 }
 
 // noteTexts holds the text of each note code.
@@ -40,6 +48,7 @@ var noteTexts = map[string]string{
 	"nullable-keyword":       "nullable became a null member of the type.",
 	"ref-siblings":           "The keys beside a reference were removed; only the reference is kept.",
 	"servers-extra":          "Only the first server is used; the other servers were removed.",
+	"reserved-header":        "A header parameter named Accept, Content-Type or Authorization was removed; the callout sets these headers itself.",
 }
 
 // convert2 converts a 2.0 document to a new 3.2 tree. A document of another

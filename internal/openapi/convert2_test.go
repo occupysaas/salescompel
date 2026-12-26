@@ -99,7 +99,7 @@ func TestConvert2RefTarget(t *testing.T) {
 	def := func(ref, extra string) string {
 		return v2(extra + "definitions:\n  X: {$ref: '" + ref + "'}\npaths:\n  /a: {}\n")
 	}
-	at := []Blocker{{CodeRefTarget, "/definitions/X/$ref"}}
+	at := []Blocker{{Code: CodeRefTarget, Pointer: "/definitions/X/$ref"}}
 	runBlockers(t, []blockerCase{
 		{"a path item", def("#/paths/~1a", ""), at},
 		{"a keyword of a parameter", def("#/parameters/P/type", "parameters:\n  P: {name: p, in: query, type: string}\n"), at},
@@ -108,8 +108,8 @@ func TestConvert2RefTarget(t *testing.T) {
 		{"info", def("#/info", ""), at},
 		{"a security definition", def("#/securityDefinitions/k", "securityDefinitions:\n  k: {type: basic}\n"), at},
 		{"a path item by reference", v2("paths:\n  /a: {$ref: '#/paths/~1b'}\n  /b: {}\n"),
-			[]Blocker{{CodeRefTarget, "/paths/~1a/$ref"}}},
-		{"in an extension", v2("x-a: {$ref: '#/info'}\npaths: {}\n"), []Blocker{{CodeRefTarget, "/x-a/$ref"}}},
+			[]Blocker{{Code: CodeRefTarget, Pointer: "/paths/~1a/$ref"}}},
+		{"in an extension", v2("x-a: {$ref: '#/info'}\npaths: {}\n"), []Blocker{{Code: CodeRefTarget, Pointer: "/x-a/$ref"}}},
 	})
 }
 
@@ -119,23 +119,23 @@ func TestConvert2Blockers(t *testing.T) {
 	runBlockers(t, []blockerCase{
 		{"two kinds", pathDoc("definitions:\n  X: {$ref: '#/info'}\n", "get", `{parameters: [`+tsv+`], `+okResponses+`}`),
 			[]Blocker{
-				{CodeRefTarget, "/definitions/X/$ref"},
-				{CodeCollectionFormat, "/paths/~1a/get/parameters/0/collectionFormat"},
+				{Code: CodeRefTarget, Pointer: "/definitions/X/$ref"},
+				{Code: CodeCollectionFormat, Pointer: "/paths/~1a/get/parameters/0/collectionFormat"},
 			}},
 		{"two of one kind", pathDoc("", "get", `{parameters: [`+tsv+`, {name: b, in: path, required: true, `+
 			`type: array, items: {type: string}, collectionFormat: multi}], `+okResponses+`}`),
 			[]Blocker{
-				{CodeCollectionFormat, "/paths/~1a/get/parameters/0/collectionFormat"},
-				{CodeCollectionFormat, "/paths/~1a/get/parameters/1/collectionFormat"},
+				{Code: CodeCollectionFormat, Pointer: "/paths/~1a/get/parameters/0/collectionFormat"},
+				{Code: CodeCollectionFormat, Pointer: "/paths/~1a/get/parameters/1/collectionFormat"},
 			}},
 		// An unknown key that is not an extension is blocked and left out.
-		{"unknown top-level key", v2("foo: 1\npaths: {}\n"), []Blocker{{CodeKeyword, "/foo"}}},
-		{"unknown path item key", v2("paths:\n  /a: {foo: 1}\n"), []Blocker{{CodeKeyword, "/paths/~1a/foo"}}},
-		{"unknown operation key", pathDoc("", "get", `{foo: 1, `+okResponses+`}`), []Blocker{{CodeKeyword, "/paths/~1a/get/foo"}}},
+		{"unknown top-level key", v2("foo: 1\npaths: {}\n"), []Blocker{{Code: CodeKeyword, Pointer: "/foo"}}},
+		{"unknown path item key", v2("paths:\n  /a: {foo: 1}\n"), []Blocker{{Code: CodeKeyword, Pointer: "/paths/~1a/foo"}}},
+		{"unknown operation key", pathDoc("", "get", `{foo: 1, `+okResponses+`}`), []Blocker{{Code: CodeKeyword, Pointer: "/paths/~1a/get/foo"}}},
 		{"unknown parameter key", getDoc(`[{name: q, in: query, type: string, example: 1}]`),
-			[]Blocker{{CodeKeyword, "/paths/~1a/get/parameters/0/example"}}},
+			[]Blocker{{Code: CodeKeyword, Pointer: "/paths/~1a/get/parameters/0/example"}}},
 		{"unknown response key", pathDoc("", "get", `{responses: {"200": {description: ok, foo: 1}}}`),
-			[]Blocker{{CodeKeyword, "/paths/~1a/get/responses/200/foo"}}},
+			[]Blocker{{Code: CodeKeyword, Pointer: "/paths/~1a/get/responses/200/foo"}}},
 	})
 }
 
@@ -319,10 +319,10 @@ paths:
 	}
 	sortBlockers(blockers)
 	want := []Blocker{
-		{CodeKeyword, "/paths/~1a/post/parameters/0/in"},
-		{CodeCollectionFormat, "/paths/~1a/post/parameters/1/collectionFormat"},
-		{CodeBinary, "/paths/~1a/post/parameters/2/type"},
-		{CodeRefTarget, "/paths/~1a/post/responses/200/schema/$ref"},
+		{Code: CodeKeyword, Pointer: "/paths/~1a/post/parameters/0/in"},
+		{Code: CodeCollectionFormat, Pointer: "/paths/~1a/post/parameters/1/collectionFormat"},
+		{Code: CodeBinary, Pointer: "/paths/~1a/post/parameters/2/type"},
+		{Code: CodeRefTarget, Pointer: "/paths/~1a/post/responses/200/schema/$ref"},
 	}
 	sortBlockers(want)
 	if fmt.Sprint(blockers) != fmt.Sprint(want) {
