@@ -157,23 +157,11 @@ func externalService(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mda
 	if !known {
 		return failure(c, missing("namedCredential", "NamedCredential", md.NamedCredential).Error())
 	}
-	res, err := openapi.Convert(md.Schema, openapi.Options{ServiceBinding: md.Binding})
-	if err != nil {
-		return failure(c, schemaRefusal(err))
+	sc, fault := convertService(md)
+	if fault != nil {
+		return failure(c, fault.message)
 	}
-	if len(res.Blockers) > 0 {
-		return failure(c, blockerRefusal(res.Blockers))
-	}
-	model, blockers, err := extsvc.Build(md.Registration(res.SourceVersion), res.Document)
-	if err != nil {
-		return failure(c, "In field: schema - the converted document could not be modelled")
-	}
-	if len(blockers) > 0 {
-		return failure(c, blockerRefusal(blockers))
-	}
-	if err := md.CheckOperations(model); err != nil {
-		return failure(c, err.Error())
-	}
+	model := sc.model
 	st, err := s.serviceState(ctx)
 	if err != nil {
 		return failure(c, err.Error())
@@ -199,16 +187,7 @@ func externalService(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mda
 		}
 	}
 	st.deploy[key] = usage
-	ops := make([]extsvc.OperationSetting, 0, len(model.Operations))
-	for _, o := range model.Operations {
-		ops = append(ops, extsvc.OperationSetting{Name: o.Name, Active: o.Active})
-	}
-	w := extsvc.Write{Tenant: s.Tenant, User: s.User, Name: md.Name, Label: md.Label, Description: md.Description}
-	w.NamedCredential, w.ServiceBinding, w.Status, w.ProviderType = md.NamedCredential, md.ServiceBinding, md.Status, md.ProviderType
-	w.SystemVersion, w.StoredFields, w.Operations = md.SystemVersion, md.Stored, ops
-	w.Source, w.Document, w.SourceVersion, w.SourceFormat = md.Schema, res.Document, res.SourceVersion, res.SourceFormat
-	w.Properties, w.Notes = model.Properties, res.Notes
-	w.Warnings = append(append([]openapi.Note(nil), res.Warnings...), model.Warnings...)
+	w := serviceWrite(s.Tenant, s.User, md, sc)
 	var ms []mdapi.DeployMessage
 	for _, n := range w.Warnings {
 		ms = append(ms, noteWarning(c, n))

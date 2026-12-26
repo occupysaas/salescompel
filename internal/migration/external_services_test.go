@@ -2,12 +2,14 @@ package migration
 
 import (
 	"context"
+	"encoding/xml"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/metadeploy"
 )
 
 // externalServiceTables are the Plan 105 tables, both for the records role.
@@ -15,7 +17,8 @@ var externalServiceTables = []string{"external_service_registrations", "external
 
 // TestExternalServicesUpgrade: a tenant from before the migration and one
 // seeded after it both have the External Service tables, empty, under the
-// same rules, and the interviews table has the screen busy columns (Plan 105).
+// same rules, and the interviews table has the screen busy columns; the
+// conversion of registrations stored before the plan runs on it (Plan 105).
 func TestExternalServicesUpgrade(t *testing.T) {
 	p := testPool(t)
 	ctx := t.Context()
@@ -34,6 +37,11 @@ func TestExternalServicesUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	seedTenant(t, p, "fresh")
+	// The conversion of rows stored before Plan 105 runs on the upgraded
+	// database; with nothing stored both tenants stay empty and equal.
+	if err := metadeploy.ConvertStoredExternalServices(ctx, p, t.Logf); err != nil {
+		t.Fatal(err)
+	}
 	for _, table := range externalServiceTables {
 		var exists bool
 		if e := p.QueryRow(ctx, "SELECT to_regclass('sc_setup.'||$1) IS NOT NULL", table).Scan(&exists); e != nil || !exists {
@@ -93,6 +101,81 @@ func TestExternalServicesUpgrade(t *testing.T) {
 	want := []string{"busy_token text YES", "busy_until timestamp with time zone YES"}
 	if !slices.Equal(got, want) {
 		t.Errorf("sc_flow.interviews busy columns = %q, want %q", got, want)
+	}
+	storedServicesConverted(t, p)
+}
+
+// storedServicesConverted: the upgraded tenant's registration stored before
+// Plan 105 becomes a row and its stored row goes, raising the catalog and
+// setup revisions; a blocked one stays as stored; a second run changes
+// nothing. The worker converts the Named Credential it names first.
+func storedServicesConverted(t *testing.T, p *pgxpool.Pool) {
+	t.Helper()
+	ctx := t.Context()
+	const doc = `{"openapi":"3.0.3","info":{"title":"Pets","version":"1"},"paths":{"/pets/{id}":{"get":{"operationId":"getPet","parameters":[` +
+		`{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],` +
+		`"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Pet"}}}}}}}},` +
+		`"components":{"schemas":{"Pet":{"type":"object","properties":{"name":{"type":"string"}}}}}}`
+	registration := func(label, schema string) []byte {
+		var b strings.Builder
+		if e := xml.EscapeText(&b, []byte(schema)); e != nil {
+			t.Fatal(e)
+		}
+		return []byte(`<?xml version="1.0" encoding="UTF-8"?><ExternalServiceRegistration xmlns="http://soap.sforce.com/2006/04/metadata"><label>` + label +
+			`</label><namedCredential>Api</namedCredential><schema>` + b.String() + `</schema><operations><active>true</active><name>getPet</name></operations></ExternalServiceRegistration>`)
+	}
+	named := []byte(`<?xml version="1.0" encoding="UTF-8"?><NamedCredential xmlns="http://soap.sforce.com/2006/04/metadata"><label>Api</label>` +
+		`<endpoint>https://legacy.example.com</endpoint><principalType>NamedUser</principalType><protocol>Password</protocol><username>svc</username></NamedCredential>`)
+	insert := `INSERT INTO sc_setup.metadata_components(tenant_id,type,full_name,path,content,sha256,modified_by) VALUES('upgraded',$1,$2,$3,$4,'x','fixture')`
+	for _, c := range []struct {
+		kind, name, path string
+		content          []byte
+	}{
+		{"NamedCredential", "Api", "namedCredentials/Api.namedCredential", named},
+		{"ExternalServiceRegistration", "Pets", "externalServiceRegistrations/Pets.externalServiceRegistration", registration("Pets", doc)},
+		{"ExternalServiceRegistration", "Blocked", "externalServiceRegistrations/Blocked.externalServiceRegistration",
+			registration("Blocked", strings.Replace(doc, `"Pet":{"type":"object",`, `"Pet":{"type":"object","not":{"type":"string"},`, 1))},
+	} {
+		if e := execIn(p, "upgraded", insert, c.kind, c.name, c.path, c.content); e != nil {
+			t.Fatal(e)
+		}
+	}
+	state := func() string {
+		var s string
+		if e := inTenant(p, "upgraded", func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT (SELECT revision FROM sc_catalog.revisions WHERE tenant_id='upgraded')||'/'||
+				(SELECT revision FROM sc_setup.revisions WHERE tenant_id='upgraded')||'/'||
+				(SELECT coalesce(string_agg(name||':'||revision, ',' ORDER BY name),'') FROM sc_setup.external_service_registrations WHERE tenant_id='upgraded')||'/'||
+				(SELECT coalesce(string_agg(name||':'||active::text, ',' ORDER BY name),'') FROM sc_setup.external_service_operations WHERE tenant_id='upgraded')||'/'||
+				(SELECT coalesce(string_agg(full_name, ',' ORDER BY full_name),'') FROM sc_setup.metadata_components WHERE tenant_id='upgraded' AND type='ExternalServiceRegistration')`).Scan(&s)
+		}); e != nil {
+			t.Fatal(e)
+		}
+		return s
+	}
+	revisions := func(s string) (string, string) {
+		parts := strings.SplitN(s, "/", 3)
+		return parts[0], parts[1]
+	}
+	before := state()
+	convert := func() {
+		if err := metadeploy.ConvertStoredCredentials(ctx, p, nil, t.Logf); err != nil {
+			t.Fatal(err)
+		}
+		if err := metadeploy.ConvertStoredExternalServices(ctx, p, t.Logf); err != nil {
+			t.Fatal(err)
+		}
+	}
+	convert()
+	after := state()
+	catalog0, setup0 := revisions(before)
+	catalog1, setup1 := revisions(after)
+	if !strings.HasSuffix(after, "/Pets:1/getPet:true/Blocked") || catalog1 == catalog0 || setup1 == setup0 {
+		t.Fatalf("after the conversion: %s (before: %s)", after, before)
+	}
+	convert()
+	if again := state(); again != after {
+		t.Fatalf("a second run changed %s to %s", after, again)
 	}
 }
 

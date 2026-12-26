@@ -102,9 +102,13 @@ func (s *Store) deployMetadata(ctx context.Context, tenant, user string, zip []b
 		})
 	}
 	// The metadata worker converts every tenant's credentials stored before
-	// Plan 104 when it starts (Task 10); import converts its own tenant
-	// before it deploys, and fails when that fails.
+	// Plan 104 (Task 10), then its External Service registrations stored
+	// before Plan 105, when it starts; import converts its own tenant before
+	// it deploys, in the same order, and fails when that fails.
 	if err := metadeploy.ConvertTenantCredentials(ctx, s.pool, s.keys, tenant, nil); err != nil {
+		return nil, err
+	}
+	if err := metadeploy.ConvertTenantExternalServices(ctx, s.pool, tenant, nil); err != nil {
 		return nil, err
 	}
 	var id string
