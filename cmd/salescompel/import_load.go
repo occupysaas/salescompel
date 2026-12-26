@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	"salescompel/internal/bundle"
+	"salescompel/internal/credkeys"
 	"salescompel/internal/load"
 	"salescompel/internal/platform"
 )
@@ -86,6 +87,12 @@ func loadEntry(args []string, out io.Writer) (int, error) {
 	if err != nil {
 		return 1, err
 	}
+	// The deploy seals a legacy password with these keys. A malformed list
+	// stops the command; the error names the variable, never its value.
+	keys, err := credkeys.FromEnv()
+	if err != nil {
+		return 1, err
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	// After the first signal the default handling returns, so a second
@@ -96,6 +103,7 @@ func loadEntry(args []string, out io.Writer) (int, error) {
 		return 1, err
 	}
 	defer s.Close()
+	s.SetCredentialKeys(keys)
 	if err := s.WarnRehearsal(ctx, a.opts.Tenant, os.Stderr); err != nil {
 		return 1, err
 	}

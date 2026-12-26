@@ -361,6 +361,14 @@ See the [record](compat/plan-43-reports-dashboards.md).
   A version can't be deleted or replaced while it has actions that haven't
   run. An edit that moves an action while the worker holds its lock can be
   missed. Cancellations are recorded for the next worker transaction (G74-09).
+- Named and External Credentials: no per-user principals (G104-01); the
+  `AwsSv4`, `Jwt` and `JwtExchange` protocols, the OAuth browser flow and
+  legacy OAuth are refused on deploy (G104-02); no certificates or private
+  endpoints (G104-04, G104-05); no outgoing proxy (G104-11). Nothing sends a
+  callout yet: the flow HTTP Callout action waits for #200 (G104-15), and
+  Apex doesn't run (G104-10). Setup asks for Modify All Data instead of
+  Salesforce's own permissions (G104-14). The full list is in the
+  [record](compat/plan-104-named-credentials-callouts.md#gaps).
 
 ### Migration
 
@@ -476,9 +484,16 @@ restrictions are the exception, and the first item below.
   ([`presentation-stored`](migration/dry-run-codes.md#presentation-stored),
   [`config-stored`](migration/dry-run-codes.md#config-stored),
   [`settings-stored`](migration/dry-run-codes.md#settings-stored), G35-08).
-- **Integrations:** custom metadata records, remote site settings, named
-  credentials, external data sources, connected apps and auth providers
+- **Integrations:** custom metadata records, external data sources,
+  connected apps and auth providers
   ([`integration-not-run`](migration/dry-run-codes.md#integration-not-run)).
+  Named and External Credentials deploy into their own tables; a part they
+  refuse is
+  [`credential-part-unsupported`](migration/dry-run-codes.md#credential-part-unsupported),
+  and secrets to enter in Setup are
+  [`credential-secrets-needed`](migration/dry-run-codes.md#credential-secrets-needed)
+  (Plan 104). Remote site settings are stored
+  ([`config-stored`](migration/dry-run-codes.md#config-stored)).
 
 ## What works
 
@@ -642,6 +657,23 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   option to evaluate a record several times in one transaction works. Setup →
   Flows lists them as processes, with their scheduled work, and turns them on
   and off ([record](compat/plan-74-process-builder.md)).
+- **Named and External Credentials:** they deploy, retrieve and delete
+  through the Metadata API, and Setup → Named Credentials creates and edits
+  them; both need Modify All Data. Built are current Named Credentials whose
+  External Credential uses `NoAuthentication`, `Basic`, `Custom` or `Oauth`
+  client credentials with named principals, and legacy ones with an
+  `Anonymous` or `NamedUser` principal and no authentication or a password
+  (D104-16). A user may use a principal through a permission set or the
+  profile. Secrets are encrypted with the operator's key, are never retrieved
+  or returned, and show in Setup only as Set or Not set. A principal's
+  secrets are not metadata, so enter them in Setup after a deploy; only a
+  legacy password can come in a deploy. The server can send a callout through a
+  credential, but nothing calls it yet: the flow HTTP Callout action waits for
+  [#200](https://github.com/occupysaas/salescompel/issues/200). A callout
+  reaches only public addresses over `https`, unless the operator opens a
+  host or range with `SALESCOMPEL_CALLOUT_ALLOW`
+  ([Deployment](deployment.md#credential-keys-and-callouts),
+  [record](compat/plan-104-named-credentials-callouts.md)).
 - **Metadata API:** deploy and retrieve of objects, fields, layouts and
   validation rules. Profiles, permission sets and record types deploy and
   retrieve too, but are only partly applied: see

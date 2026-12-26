@@ -133,6 +133,16 @@ func TestDryRunEmailTemplateMetaUnreadable(t *testing.T) {
 	}
 }
 
+// A meta file whose bytes name a credential gets the deploy's fixed text:
+// the decoder's would quote the text after a raw "&" (Plan 104).
+func TestDryRunEmailTemplateMetaCredentialHidden(t *testing.T) {
+	const marker = "Plan104DryRunMarker"
+	it := emailTemplateItem(t, map[string]string{"email/Docs/T.email": "x", "email/Docs/T.email-meta.xml": "<NamedCredential>\n<password>Pa&ss" + marker + "</password>\n</NamedCredential>"}, "Docs/T")
+	if it.Message != "Error parsing file: the file is not well-formed XML" || strings.Contains(it.Message, marker) || it.Line == nil || *it.Line != 2 {
+		t.Fatalf("item = %+v", it)
+	}
+}
+
 // Templates the deploy accepts keep their row.
 func TestDryRunEmailTemplateAccepted(t *testing.T) {
 	tests := []struct {

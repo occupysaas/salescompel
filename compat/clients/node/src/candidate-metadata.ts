@@ -14,6 +14,7 @@ import { flowFlows } from "./candidate-flow-steps.ts";
 import { assignmentFlows } from "./candidate-assignment-steps.ts";
 import { workflowFlows } from "./candidate-workflow-steps.ts";
 import { processFlows } from "./candidate-process-steps.ts";
+import { credentialFlows } from "./candidate-credentials-steps.ts";
 import {
   FIXTURE,
   OBJECT,
@@ -274,6 +275,8 @@ export async function metadataFlows(c: GateContext, o: Options) {
   await workflowFlows(c, o);
   // process/rule (Plan 74) runs after the workflow step.
   await processFlows(c, o);
+  // credentials/* (Plan 104) run after the process step.
+  await credentialFlows(c, o);
 
   async function assertDeployed() {
     const d = await conn.sobject(OBJECT).describe();

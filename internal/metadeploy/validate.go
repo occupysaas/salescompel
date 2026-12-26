@@ -37,7 +37,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 		if err != nil {
 			return err
 		}
-		s := &Snapshot{Snapshot: catalog, workflows: map[string]workflowPreview{}, workflowMembers: manifestMembers(a.Manifest), ruleExists: map[string]bool{}, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}, deployingFlows: map[string]bool{}, flowDefinitions: map[string]bool{}, computed: map[string]bool{}}
+		s := &Snapshot{Snapshot: catalog, workflows: map[string]workflowPreview{}, workflowMembers: manifestMembers(a.Manifest), ruleExists: map[string]bool{}, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}, deployingFlows: map[string]bool{}, flowDefinitions: map[string]bool{}, computed: map[string]bool{}, creds: &credentialState{keys: e.Keys}}
 		for _, c := range cs {
 			if c.Type == "Flow" {
 				base, _, err := flowName(c.FullName)
@@ -94,6 +94,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				v = StoredApplier()
 			}
 			ms, step := v.Validate(ctx, s, c)
+			ms = s.credentialWarnings(c, ms)
 			if len(ms) == 0 {
 				ms = []mdapi.DeployMessage{message(c)}
 			}
@@ -147,9 +148,9 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				if !del && c.Type == "ValidationRule" && missingStandard(s, c.Parent) {
 					op.step = &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) { return writeStoredRule(ctx, tx, j, c, false) }}
 				}
-				if !del && c.Type != "ValidationRule" && c.Type != "Flow" && c.Type != "FlowDefinition" && c.Type != "AssignmentRules" && c.Type != "ApprovalProcess" && c.Type != "EmailTemplate" && c.Type != "EmailFolder" && c.Type != "EmailTemplateFolder" && c.Type != "Workflow" && !contains(territoryTypes, c.Type) && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
+				if !del && c.Type != "ValidationRule" && c.Type != "Flow" && c.Type != "FlowDefinition" && c.Type != "AssignmentRules" && c.Type != "ApprovalProcess" && c.Type != "EmailTemplate" && c.Type != "EmailFolder" && c.Type != "EmailTemplateFolder" && c.Type != "Workflow" && !contains(territoryTypes, c.Type) && !credentialType(c.Type) && !s.whole[c.FullName] && (appliers[c.Type] != nil || c.Parent != "") {
 					if c.Parent == "" && c.Type != "CustomObject" {
-						op.xml = string(s.Files[c.FileName])
+						op.xml = withoutPrincipalAccess(c, s.Files[c.FileName])
 					} else {
 						op.xml = string(c.Node.Marshal())
 					}
@@ -166,6 +167,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				// Resolve rule references in this destructive manifest before its actions.
 				types := slices.Clone(p.Types)
 				sort.SliceStable(types, func(i, j int) bool { return types[i].Name == "WorkflowRule" && types[j].Name != "WorkflowRule" })
+				types = namedBeforeExternal(types)
 				for _, typ := range types {
 					for _, name := range typ.Members {
 						if err := visit(mdapi.Component{Type: typ.Name, FullName: name, FileName: path}, true); err != nil {

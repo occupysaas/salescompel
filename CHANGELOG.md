@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- **Named and External Credentials.** Create them in Setup, or deploy and
+  retrieve them with the Metadata API. Secrets are encrypted with keys the
+  operator sets, and are never retrieved or shown again. Nothing sends a
+  callout through them yet. See the
+  [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-104-named-credentials-callouts.md)
+  and the [keys](https://github.com/occupysaas/salescompel/blob/main/docs/deployment.md).
 - **User Interface API.** Read object info, picklist values, layouts and
   records under `/services/data/v65.0/ui-api/`, and create, update and
   delete records there, with the same access rules as REST. See the

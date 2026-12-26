@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"log"
+	"salescompel/internal/credkeys"
 	"salescompel/internal/mdapi"
 	"time"
 )
@@ -14,6 +15,10 @@ import (
 type Engine struct {
 	Pool  *pgxpool.Pool
 	Clock func() time.Time
+	// Keys seal a legacy Named Credential password on deploy (D104-05). nil
+	// means no keys: a deploy that carries a password fails that component,
+	// and validation (Check, the dry run) is the same either way.
+	Keys *credkeys.Ring
 	// last is the tenant whose job ran most recently. RunOnceDeploy starts after it,
 	// so a tenant that always has work cannot starve the others. One goroutine
 	// drives an Engine.

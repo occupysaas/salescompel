@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"time"
 
+	"salescompel/internal/callout"
+	"salescompel/internal/credkeys"
 	"salescompel/internal/mail"
 	"salescompel/internal/mail/bounce"
 	"salescompel/internal/mail/pop3"
@@ -198,6 +200,16 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 	if err != nil {
 		return err
 	}
+	// A malformed key list or callout allowlist stops the start; each error
+	// names its variable, never the value (Plan 104).
+	keys, err := credkeys.FromEnv()
+	if err != nil {
+		return err
+	}
+	if _, err = callout.ParseAllow(os.Getenv(callout.EnvAllow)); err != nil {
+		return err
+	}
+	s.SetCredentialKeys(keys)
 	done, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err = s.BackfillSearch(done, out); err != nil {

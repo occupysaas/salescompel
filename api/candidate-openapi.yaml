@@ -3527,6 +3527,421 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/namedCredentials:
+    get:
+      operationId: candidateNamedCredentialsList
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Lists the Named Credentials ordered by name. A secret is shown as set or not set, never its value. Requires Modify All Data."
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidateNamedCredential'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    post:
+      operationId: candidateNamedCredentialsCreate
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Creates a Named Credential. The body is checked by the same rules as a deployed namedCredential file; an omitted field takes the file's default. A name in use in any case, or waiting for the conversion of credentials stored before Plan 104, returns 400 DUPLICATE_VALUE. A password is set through the secrets path only. Requires Modify All Data."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateNamedCredentialInput'
+      responses:
+        '201':
+          description: The created Named Credential
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateNamedCredential'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/namedCredentials/{name}:
+    get:
+      operationId: candidateNamedCredentialsGet
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Returns one Named Credential by name, in any case. Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateNamedCredential'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    patch:
+      operationId: candidateNamedCredentialsUpdate
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Replaces a Named Credential with the body; an omitted field takes the file's default, and the stored namespaces are kept. It can't be renamed. Leaving a Legacy credential with protocol Password clears its password and needs confirmProtocolChange true, else 400. Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateNamedCredentialInput'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateNamedCredential'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    delete:
+      operationId: candidateNamedCredentialsDelete
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Deletes a Named Credential with its headers and password. Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Successful response
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/namedCredentials/{name}/secrets:
+    patch:
+      operationId: candidateNamedCredentialsSecretsUpdate
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Sets (a string) or clears (null) the password of a Legacy Named Credential with protocol Password; any other name or credential returns 400. The value is sealed and never returned. Without a configured credential key the answer is 400 naming the variable. Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateCredentialSecretsInput'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateNamedCredential'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/externalCredentials:
+    get:
+      operationId: candidateExternalCredentialsList
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Lists the External Credentials ordered by name, with their principals, the names of each principal's stored secrets (never a value) and the Named Credentials that use them. Requires Modify All Data."
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidateExternalCredential'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    post:
+      operationId: candidateExternalCredentialsCreate
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Creates an External Credential with its parameters and principals, checked by the same rules as a deployed externalCredential file. Principals go in principals only. A name in use in any case, or waiting for conversion, returns 400 DUPLICATE_VALUE. Requires Modify All Data."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateExternalCredentialInput'
+      responses:
+        '201':
+          description: The created External Credential
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateExternalCredential'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/externalCredentials/{name}:
+    get:
+      operationId: candidateExternalCredentialsGet
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Returns one External Credential by name, in any case. Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateExternalCredential'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    patch:
+      operationId: candidateExternalCredentialsUpdate
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Replaces an External Credential with the body; a kept principal keeps its secrets and access, a dropped one loses them. It can't be renamed. A protocol change clears the secrets of every principal, and dropping a principal that has secrets clears them; each needs confirmProtocolChange true, else 400 (D104-13). Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateExternalCredentialInput'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateExternalCredential'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    delete:
+      operationId: candidateExternalCredentialsDelete
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Deletes an External Credential with its parameters, principals and their secrets. One that a Named Credential uses returns 400 DELETE_FAILED naming them. Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Successful response
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/externalCredentials/{name}/principals/{principal}/secrets:
+    patch:
+      operationId: candidateExternalCredentialPrincipalSecretsUpdate
+      x-source: docs/compat/plan-104-named-credentials-callouts.md
+      description: "Sets (a string) or clears (null) secrets of one principal: Username and Password for Basic, ClientId and ClientSecret for Oauth, any parameter name for Custom that no AuthParameter uses; NoAuthentication takes none. 1 to 50 names, each value 1 to 8192 bytes. Values are sealed and never returned. Without a configured credential key the answer is 400 naming the variable. Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: principal
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateCredentialSecretsInput'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateExternalCredential'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/emailDeliverability:
     get:
       operationId: candidateEmailDeliverabilityGet
@@ -16045,6 +16460,152 @@ components:
             type: string
       required:
       - recipients
+      additionalProperties: false
+    CandidateCredentialSecretState:
+      type: object
+      properties:
+        name: {type: string}
+        set: {type: boolean}
+      required: [name, set]
+      additionalProperties: false
+    CandidateCredentialSecretsInput:
+      type: object
+      description: "Secret name to value (set or replace) or null (clear); 1 to 50 names. Write-only: no answer returns a value."
+      maxProperties: 50
+      properties: {}
+      patternProperties:
+        ^[A-Za-z][A-Za-z0-9_]*$:
+          type: [string, "null"]
+      additionalProperties: false
+    CandidateNamedCredentialHeader:
+      type: object
+      properties:
+        name: {type: string}
+        value: {type: string}
+        sequence: {type: integer}
+      additionalProperties: false
+    CandidateNamedCredentialInput:
+      type: object
+      properties:
+        name: {type: string}
+        label: {type: string}
+        description: {type: string}
+        kind: {type: string}
+        calloutStatus: {type: string}
+        generateAuthorizationHeader: {type: boolean}
+        allowMergeFieldsInHeader: {type: boolean}
+        allowMergeFieldsInBody: {type: boolean}
+        url: {type: string}
+        externalCredential: {type: string}
+        headers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateNamedCredentialHeader'
+        principalType: {type: string}
+        protocol: {type: string}
+        username: {type: string}
+        confirmProtocolChange: {type: boolean}
+      additionalProperties: false
+    CandidateNamedCredential:
+      type: object
+      properties:
+        name: {type: string}
+        label: {type: string}
+        description: {type: string}
+        kind:
+          enum: [SecuredEndpoint, Legacy]
+        calloutStatus:
+          enum: [Enabled, Disabled]
+        generateAuthorizationHeader: {type: boolean}
+        allowMergeFieldsInHeader: {type: boolean}
+        allowMergeFieldsInBody: {type: boolean}
+        url: {type: string}
+        externalCredential: {type: string}
+        headers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateNamedCredentialHeader'
+        principalType: {type: string}
+        protocol: {type: string}
+        username: {type: string}
+        revision: {type: integer}
+        secrets:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateCredentialSecretState'
+      required: [name, label, description, kind, calloutStatus, generateAuthorizationHeader, allowMergeFieldsInHeader, allowMergeFieldsInBody,
+        url, externalCredential, headers, principalType, protocol, username, revision, secrets]
+      additionalProperties: false
+    CandidateExternalCredentialParameterInput:
+      type: object
+      properties:
+        type: {type: string}
+        name: {type: string}
+        value: {type: string}
+        sequence: {type: integer}
+      additionalProperties: false
+    CandidateExternalCredentialPrincipalInput:
+      type: object
+      properties:
+        name: {type: string}
+        sequence: {type: integer}
+        permissionSet: {type: string}
+      additionalProperties: false
+    CandidateExternalCredentialInput:
+      type: object
+      properties:
+        name: {type: string}
+        label: {type: string}
+        description: {type: string}
+        protocol: {type: string}
+        parameters:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalCredentialParameterInput'
+        principals:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalCredentialPrincipalInput'
+        confirmProtocolChange: {type: boolean}
+      additionalProperties: false
+    CandidateExternalCredential:
+      type: object
+      properties:
+        name: {type: string}
+        label: {type: string}
+        description: {type: string}
+        protocol:
+          enum: [NoAuthentication, Basic, Custom, Oauth]
+        parameters:
+          type: array
+          items:
+            type: object
+            properties:
+              type: {type: string}
+              name: {type: string}
+              value: {type: string}
+              sequence: {type: [integer, "null"]}
+            required: [type, name, value, sequence]
+            additionalProperties: false
+        principals:
+          type: array
+          items:
+            type: object
+            properties:
+              name: {type: string}
+              sequence: {type: integer}
+              permissionSet: {type: string}
+              secrets:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidateCredentialSecretState'
+            required: [name, sequence, permissionSet, secrets]
+            additionalProperties: false
+        revision: {type: integer}
+        usedBy:
+          type: array
+          items: {type: string}
+      required: [name, label, description, protocol, parameters, principals, revision, usedBy]
       additionalProperties: false
     CandidateEmailDeliverability:
       type: object

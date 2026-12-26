@@ -13,12 +13,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/credkeys"
 	"salescompel/internal/files"
 	"salescompel/internal/layout"
 	"salescompel/internal/listviews"
 	"salescompel/internal/mail"
 	"salescompel/internal/mail/bounce"
 	"salescompel/internal/metadata"
+	"salescompel/internal/metadeploy"
 	"salescompel/internal/migration"
 	"salescompel/internal/policy"
 	"salescompel/internal/records"
@@ -42,6 +44,16 @@ type Store struct {
 	// uncounted is set only on the copy that the operator's export reads
 	// through in-process: its requests use no daily allowance (D48-24).
 	uncounted bool
+	// keys are the operator's credential keys (D104-05), nil when none are
+	// set. The metadata worker and import load seal a legacy password with them.
+	keys *credkeys.Ring
+	// runEngine runs the metadata worker's engine; nil runs e.Run. A test
+	// sets it to see that the worker converts stored credentials first.
+	runEngine func(context.Context, *metadeploy.Engine) error
+	// afterCredentialSecrets runs after a Setup secret write's identity
+	// transaction commits and before its records transaction commits; nil
+	// in production. A test sets it.
+	afterCredentialSecrets func()
 }
 
 func OpenOperator(ctx context.Context, url string) (*Store, error) {

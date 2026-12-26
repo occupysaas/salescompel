@@ -366,6 +366,119 @@ mail worker runs.
 With a bounce mailbox, `serve` opens 2 more connections to `DATABASE_URL`
 for the poll.
 
+## Credential keys and callouts
+
+Named and External Credentials keep their secrets (a legacy password, a
+principal's user name and password, an OAuth client secret) in the database,
+encrypted with AES-256-GCM under a key that you provide. The key never goes
+into the database. See the
+[record](compat/plan-104-named-credentials-callouts.md) for the details.
+
+### Keys
+
+Set the key list in one of two variables, never both:
+
+- `SALESCOMPEL_CREDENTIAL_KEYS` holds the list itself.
+- `SALESCOMPEL_CREDENTIAL_KEYS_FILE` names a file that holds the list.
+  Spaces and line breaks around the list are ignored.
+
+The list is comma-separated `<id>:<key>` entries, for example
+`2:<base64 of 32 random bytes>,1:<base64 of 32 random bytes>`:
+
+- An id is 1 to 32 letters, digits, `_` or `-`, and each id is used once.
+- A key is exactly 32 random bytes in standard base64, on one line.
+- The first key encrypts new secrets. Every key in the list decrypts.
+
+Make a key file that only its owner can read:
+
+```sh
+umask 077
+printf '1:%s\n' "$(openssl rand -base64 32)" > /etc/salescompel/credential-keys
+```
+
+Give the same list to every process that reads it: `serve`,
+`metadata worker`, `import load` and `admin rotate-credential-keys`.
+`export` and the import dry run don't read it. A malformed list, a variable
+that is set but blank, or both variables set stops the command at start. The
+error names the variable and the entry's number, never the key.
+
+Without a key list, `serve`, the metadata worker and `import load` still
+start, but no secret can be used:
+
+- Setup refuses to save a secret, and its message names the variable.
+- A deploy that carries a legacy `<password>` fails that component.
+- A callout through a credential that needs a secret fails.
+- Rows stored before this version are still converted into the credential
+  tables, but a legacy password stays where it was, and the credential
+  can't be used, until a worker or `import load` runs again with a key.
+  Until then Setup refuses to change or delete it.
+
+`admin rotate-credential-keys` refuses to run without a key.
+
+### Rotating the key
+
+1. Make a new key and put it first in the list. Keep the old keys after it,
+   for example `2:<new key>,1:<old key>`.
+2. Restart every process that reads the list, so that new secrets are
+   encrypted with the new key.
+3. Run `salescompel admin rotate-credential-keys` with
+   `MIGRATION_DATABASE_URL` set to the operator URL and the same list. It
+   encrypts every secret of every tenant again with the first key, in
+   batches of 100, while the server keeps running. It prints the number of
+   secrets per key id, and it fails while any secret is still under another
+   key, for example one that no key in the list can open.
+4. When it succeeds, remove the old key from the list and restart the
+   processes again.
+
+### Backups and keys
+
+- A database backup without the keys can't decrypt the secrets. Keep the
+  keys apart from the database backups, and back the keys up on their own.
+- To restore a backup, you need the keys that encrypted its secrets. Keep a
+  retired key as long as you keep backups taken before the rotation.
+- Losing every key that encrypted a secret loses that secret: enter it again
+  in Setup.
+- Before this version, a legacy Named Credential's password was stored in
+  plain text with the deployed metadata. The metadata worker and
+  `import load` encrypt it and remove the plain text once per tenant.
+  Backups taken before the upgrade still hold it: protect them as you
+  would the passwords themselves, or delete them when you no longer need
+  them.
+
+### Callout addresses
+
+A callout through a credential reaches only public addresses: after an
+IPv4-mapped address is unmapped, it must be global unicast and outside every
+IANA special-purpose block. Azure's virtual host address 168.63.129.16 is
+refused as well. The address is checked on every connection the callout
+opens, after the name is resolved. A callout uses `https` with TLS 1.2 or
+later and checked certificates, and the ports 80, 443 or 1024 to 65535. It
+ignores `HTTP_PROXY` and `HTTPS_PROXY` and doesn't follow redirects.
+
+`SALESCOMPEL_CALLOUT_ALLOW`, read by `serve`, opens more targets. It is a
+comma-separated list of host names, IP addresses and CIDR ranges, for
+example `crm-api.internal.example,10.20.0.0/16`. A host name matches only
+itself, in any case and with or without a trailing dot, never its
+subdomains. An allowlisted host name may resolve to a public address or to a
+private one (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10,
+fc00::/7) and may use plain `http`; any other special-purpose address, such
+as loopback, link-local (cloud metadata) or 168.63.129.16, is still refused
+for it. Only an IP address or CIDR range entry opens such an address, and
+plain `http` to it; the same goes for the metadata services that lie in the
+private ranges: 100.100.100.200 (Alibaba Cloud), fd00:ec2::/32 (AWS) and
+fd20:ce::254 (Google Cloud). A range entry that holds them, such as
+`100.64.0.0/10` or `fc00::/7`, opens them too, so leave them out of your
+ranges. The port rule applies to every entry. Other metadata services may
+lie in the private ranges as well and stay open to a host name, and the
+ranges also hold the server's own private addresses, so list a name only if
+you control its DNS. A bad entry stops `serve`, and the error names the
+entry's position, not its text. Open only the hosts your credentials must
+reach.
+
+Nothing sends callouts yet: the flow HTTP Callout action is still to come
+([#200](https://github.com/occupysaas/salescompel/issues/200)). `serve`
+already checks the variable at start.
+
 ## Administration and maintenance
 
 **Every day,** run `salescompel recyclebin purge` with the operator URL, for
@@ -386,6 +499,7 @@ These commands also use the operator URL (`MIGRATION_DATABASE_URL`):
 | `sharing` | Sets org-wide defaults and sharing rules ([record](compat/plan-34-sharing.md)) |
 | `cutover rehearse`, `cutover cleanup` | Rehearse a move from Salesforce in a staging tenant, and delete that tenant ([guide](migration/cutover.md)) |
 | `layout` | Lists, sets and assigns page layouts ([record](compat/plan-36-application-shell.md)) |
+| `admin rotate-credential-keys` | Encrypts every credential secret again with the first key of the list ([Rotating the key](#rotating-the-key)) |
 
 `org set` reads `SALESCOMPEL_TENANT` and changes only the values you set:
 
@@ -424,3 +538,6 @@ business or OAuth data; see the
 - `salescompel recyclebin purge` runs every day.
 - Behind a proxy, `--trusted-proxy` names only the proxy's addresses.
 - Backups run on a schedule, and you have restored one to test it.
+- `SALESCOMPEL_CREDENTIAL_KEYS` or `SALESCOMPEL_CREDENTIAL_KEYS_FILE` is set
+  for `serve`, the metadata worker and `import load`, and the keys are kept
+  outside the database backups.

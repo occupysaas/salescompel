@@ -283,6 +283,43 @@ def main():
         # Exit 0 so the parent reads the error type, as --flow-views does.
         print(json.dumps(out))
         return 0
+    if sys.argv[1:] == ['--credentials-hidden']:
+        # Plan 104: Named and External Credentials are no sObjects, so SOQL
+        # and describe of either are refused and the global describe lists
+        # neither. The parent passes the run's synthetic marker password; only
+        # statuses, error codes, object names and whether the marker was seen
+        # are printed, never a response body.
+        try:
+            marker = json.loads(os.environ['COMPAT_PROBE_BODY'])['marker']
+            seen = []
+
+            def refusal(call):
+                try:
+                    seen.append(json.dumps(call()))
+                    return {'refused': False}
+                except Exception as exc:
+                    content = getattr(exc, 'content', None)
+                    seen.append(json.dumps(content))
+                    first = content[0] if isinstance(content, list) and content else {}
+                    return {'refused': True, 'status': getattr(exc, 'status', None),
+                            'errorCode': first.get('errorCode') if isinstance(first, dict) else None}
+
+            out = {}
+            for name in ['NamedCredential', 'ExternalCredential']:
+                out[name] = {
+                    'query': refusal(lambda name=name: sf.query('SELECT Id FROM %s' % name)),
+                    'describe': refusal(lambda name=name: getattr(sf, name).describe()),
+                }
+            listed = sf.describe()
+            seen.append(json.dumps(listed))
+            out['listed'] = sorted(o['name'] for o in listed['sobjects'] if 'credential' in o['name'].lower())
+            out['markerSeen'] = any(marker in text for text in seen)
+            print(json.dumps(out))
+            return 0
+        except Exception as exc:
+            # Exit 0 so the parent reads the error type and HTTP status.
+            print(json.dumps({'error': type(exc).__name__, 'status': getattr(exc, 'status', None)}))
+            return 0
     if sys.argv[1:] in [['--opportunities-query'], ['--campaigns-query']]:
         # Read-only public SOQL probe; the parent checks the returned rows.
         try:

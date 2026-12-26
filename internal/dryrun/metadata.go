@@ -55,6 +55,10 @@ func ClassifyMetadata(r metadeploy.CheckResult, code []mdapi.Component, namespac
 	return ClassifyMetadataIn(nil, r, code, namespace, hasData)
 }
 
+// accessDropped introduces a principal access entry the deploy drops while
+// the rest of its permission set or profile applies (D104-08).
+const accessDropped = "The deploy drops this principal access entry, because its External Credential is not here; the rest of the component applies."
+
 // ClassifyMetadataIn is ClassifyMetadata with the target catalog, so an
 // active flow is compiled against it. A nil catalog defers catalog lookups.
 func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code []mdapi.Component, namespace string, hasData func(object string) bool) MetadataView {
@@ -105,6 +109,12 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 			continue
 		}
 		v.classify(c, hasData)
+		if cp.Type == "PermissionSet" || cp.Type == "Profile" {
+			for _, w := range metadeploy.AccessNotApplied(c.Messages) {
+				v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Unsupported, Severity: Blocker,
+					Code: "credential-part-unsupported", Message: accessDropped + " " + w})
+			}
+		}
 		if cp.Type == "AssignmentRules" {
 			v.assignmentReasons(c, r.Files[cp.FileName], r.Catalog)
 		}
@@ -139,6 +149,11 @@ func (v *MetadataView) add(it Item) {
 
 func (v *MetadataView) failed(c metadeploy.Checked) {
 	cp := c.Component
+	if f := c.Credential; f != nil && f.Unsupported {
+		v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Unsupported, Severity: Blocker,
+			Code: "credential-part-unsupported", Message: Codes["credential-part-unsupported"] + " " + f.Refusal})
+		return
+	}
 	it := Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Invalid, Severity: Blocker, Code: "metadata-invalid"}
 	m := mdapi.DeployMessage{}
 	if len(c.Messages) > 0 {
@@ -201,6 +216,11 @@ func (v *MetadataView) classify(c metadeploy.Checked, hasData func(string) bool)
 	if cp.Type == "Territory2Rule" && c.Outcome == metadeploy.OutcomeApplied && metadeploy.TerritoryRuleInactive(c.Messages) {
 		// Plan 82 (D82-13): the rule is loaded but places no account.
 		v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: StoredNotEnforced, Severity: Warning, Code: "territory-rule-inactive"})
+		return
+	}
+	if f := c.Credential; f != nil && f.SecretsNeeded && c.Outcome == metadeploy.OutcomeApplied {
+		// Plan 104 (D104-11): applied, but unusable until Setup has its secrets.
+		v.add(Item{Area: "metadata", Type: cp.Type, Name: cp.FullName, Path: cp.FileName, Classification: Supported, Severity: Warning, Code: "credential-secrets-needed"})
 		return
 	}
 	if c.Outcome == metadeploy.OutcomeApplied {

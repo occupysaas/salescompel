@@ -56,6 +56,8 @@ var Codes = map[string]string{
 	"asset-stored":                   "Assets are stored but not served.",
 	"config-stored":                  "Configuration is stored but has no effect.",
 	"integration-not-run":            "Integration settings are stored but nothing uses them.",
+	"credential-part-unsupported":    "The credential uses a part SalesCompel doesn't support, so the deploy refuses it.",
+	"credential-secrets-needed":      "The credential is deployed without its secrets: enter them in Setup before it is used.",
 	"settings-stored":                "Organization settings are stored but have no effect.",
 	"type-not-reviewed":              "This metadata type is stored but has not been reviewed.",
 

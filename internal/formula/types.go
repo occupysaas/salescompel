@@ -17,6 +17,10 @@ const (
 	TAny
 	// TUnsupported marks flow resources without a scalar formula representation.
 	TUnsupported
+	// TBlob is binary data. Only named credential header formulas make one
+	// (BLOB), and only to pass it to BASE64ENCODE: no field, validation,
+	// default or flow formula can store, compare or return it.
+	TBlob
 )
 
 func (t Type) String() string {
@@ -33,6 +37,8 @@ func (t Type) String() string {
 		return "Date/Time"
 	case TPicklist:
 		return "Picklist"
+	case TBlob:
+		return "Blob"
 	default:
 		return "Any"
 	}

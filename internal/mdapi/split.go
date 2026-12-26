@@ -1,6 +1,7 @@
 package mdapi
 
 import (
+	"bytes"
 	"fmt"
 	"maps"
 	"path"
@@ -101,7 +102,7 @@ func split(a *Archive, perFile, remaining int) ([]Component, []DeployMessage) {
 		}
 		if e != nil {
 			p := e.(*ParseError)
-			msgs = append(msgs, DeployMessage{FileName: file, FullName: name, ComponentType: kind, LineNumber: p.Line, ColumnNumber: p.Column, Problem: "Error parsing file: " + p.Msg, ProblemType: "Error"})
+			msgs = append(msgs, DeployMessage{FileName: file, FullName: name, ComponentType: kind, LineNumber: p.Line, ColumnNumber: p.Column, Problem: "Error parsing file: " + ParseProblem(file, kind, a.Files[file], p.Msg), ProblemType: "Error"})
 			continue
 		}
 		if kind == "" {
@@ -131,6 +132,44 @@ func split(a *Archive, perFile, remaining int) ([]Component, []DeployMessage) {
 		}
 	}
 	return out, msgs
+}
+
+// credentialParseProblem replaces the decoder's text for a credential file,
+// which may quote a secret (Plan 104).
+const credentialParseProblem = "the file is not well-formed XML"
+
+// ParseProblem is the problem text for a file of type kind that the XML
+// decoder refused with msg. The decoder's text can quote the file's content
+// (a raw "&" in a password reads "invalid character entity &..."), so a file
+// that is or may be a credential (credentialFile) gets a fixed text.
+func ParseProblem(file, kind string, data []byte, msg string) string {
+	if credentialFile(file, kind, data) {
+		return credentialParseProblem
+	}
+	return msg
+}
+
+// credentialFile reports a file that is or may be a Named or External
+// Credential: by its type, its path (CredentialPath) or its bytes naming
+// either type in any case, as a credential may be sent at any path.
+func credentialFile(file, kind string, data []byte) bool {
+	if kind == "NamedCredential" || kind == "ExternalCredential" || CredentialPath(file) {
+		return true
+	}
+	lower := bytes.ToLower(data)
+	return bytes.Contains(lower, []byte("namedcredential")) || bytes.Contains(lower, []byte("externalcredential"))
+}
+
+// CredentialPath reports a zip path with a namedCredentials or
+// externalCredentials folder at any depth, or a .namedCredential or
+// .externalCredential suffix, in any case.
+func CredentialPath(name string) bool {
+	parts := strings.Split(strings.ToLower(strings.ReplaceAll(name, "\\", "/")), "/")
+	if slices.ContainsFunc(parts[:len(parts)-1], func(dir string) bool { return dir == "namedcredentials" || dir == "externalcredentials" }) {
+		return true
+	}
+	last := parts[len(parts)-1]
+	return strings.HasSuffix(last, ".namedcredential") || strings.HasSuffix(last, ".externalcredential")
 }
 
 // DirectoryType returns the metadata type of a folder Split resolves without

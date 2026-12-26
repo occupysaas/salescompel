@@ -101,6 +101,12 @@ func (s *Store) deployMetadata(ctx context.Context, tenant, user string, zip []b
 			return fn(tx)
 		})
 	}
+	// The metadata worker converts every tenant's credentials stored before
+	// Plan 104 when it starts (Task 10); import converts its own tenant
+	// before it deploys, and fails when that fails.
+	if err := metadeploy.ConvertTenantCredentials(ctx, s.pool, s.keys, tenant, nil); err != nil {
+		return nil, err
+	}
 	var id string
 	err := scoped(func(tx pgx.Tx) (err error) {
 		id, err = metadeploy.StartDeploy(ctx, tx, tenant, user, zip, mdapi.DeployOptions{RollbackOnError: !partial})
@@ -109,7 +115,7 @@ func (s *Store) deployMetadata(ctx context.Context, tenant, user string, zip []b
 	if err != nil {
 		return nil, err
 	}
-	engine := &metadeploy.Engine{Pool: s.pool}
+	engine := &metadeploy.Engine{Pool: s.pool, Keys: s.keys}
 	for {
 		ran, err := engine.RunOnceDeploy(ctx)
 		if err != nil {

@@ -33,6 +33,10 @@ func (f *frame) global(x *Global, t *typedNode, pick bool) {
 	start := f.index[x.Pos()]
 	// Token start is the $, start+1 the root, then a dot before each part.
 	partPos := func(i int) Pos { return f.tokens[start+1+2*i].pos }
+	if isCredentialRoot(x.Parts[0]) {
+		f.fail(x.Pos(), CodeUnsupportedFunction, credentialOutsideHeader)
+		return
+	}
 	root, ok := globalRoots[strings.ToLower(x.Parts[0])]
 	if !ok {
 		f.fail(x.Pos(), CodeUnsupportedFunction, "Global $%s is not supported yet", x.Parts[0])

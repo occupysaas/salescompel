@@ -434,7 +434,7 @@ The metadata holds static resources, documents or content assets.
 
 ## config-stored
 
-The metadata holds configuration that is stored and has no effect: value sets, custom permissions, quick actions, paths, business processes, sharing reasons, record types, queues, Lightning pages without custom components, inactive validation rules and inactive duplicate rules.
+The metadata holds configuration that is stored and has no effect: value sets, custom permissions, quick actions, paths, business processes, sharing reasons, record types, queues, remote site settings, Lightning pages without custom components, inactive validation rules and inactive duplicate rules.
 
 **After a load:** It comes back on retrieve but changes nothing. This is a warning, except for an inactive validation rule: SalesCompel stores it in its rule table just as Salesforce keeps it, inactive, so it is reported as supported with severity info.
 
@@ -442,11 +442,29 @@ The metadata holds configuration that is stored and has no effect: value sets, c
 
 ## integration-not-run
 
-The metadata holds custom metadata records, remote site settings, named credentials, external data sources, connected apps or auth providers.
+The metadata holds custom metadata records, external data sources, connected apps or auth providers.
 
 **After a load:** They are stored but nothing uses them. Integrations and code that depend on them will not work. This is a blocker.
 
 **To remove it:** Set up the integration again through SalesCompel's supported routes, or accept the loss.
+
+## credential-part-unsupported
+
+A named credential or external credential uses a part SalesCompel refuses, for example a per-user principal, a JWT, AWS or certificate protocol, a private endpoint or a legacy OAuth field. The item says which part.
+
+**After a load:** The deploy refuses the credential, so callouts that use it fail. This is a blocker.
+
+**To remove it:** Change the credential to a supported protocol (no authentication, basic, custom headers or OAuth client credentials) before the load, or set it up again in Setup afterwards.
+
+The same code marks a permission set or profile with a principal access entry (`externalCredentialPrincipalAccesses`) whose external credential is neither in the target nor deployed by this load (absent, deleted, or refused with no earlier copy). The item names the entry. The deploy applies the permission set or profile and drops only that entry, so its users can't use that principal. Deploy the credential first, or grant the access again in Setup once it exists.
+
+## credential-secrets-needed
+
+A named credential or external credential is deployed, but its secrets are not metadata: a basic or OAuth principal's username, password or client secret, a custom principal's parameters, or the password of a legacy named credential sent without one.
+
+**After a load:** The credential exists, but callouts through it fail until the secrets are entered. This is a warning.
+
+**To remove it:** Enter the secrets in Setup after the load. A legacy named credential can also carry its password in the deployed file.
 
 ## settings-stored
 

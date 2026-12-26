@@ -41,6 +41,10 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		}
 	case "Territory2Type", "Territory2Model", "Territory2", "Territory2Rule":
 		return destructiveTerritory(ctx, s, c)
+	case "NamedCredential", "ExternalCredential":
+		if m, step, ok := destructiveCredential(ctx, s, c); ok {
+			return m, step
+		}
 	case "CustomObject":
 		if o.Name != "" {
 			if o.Standard {

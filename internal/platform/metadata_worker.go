@@ -2,9 +2,33 @@ package platform
 
 import (
 	"context"
+	"salescompel/internal/credentials"
+	"salescompel/internal/credkeys"
 	"salescompel/internal/metadeploy"
 )
 
+// SetCredentialKeys gives the store the operator's credential keys, read once
+// at start-up with credkeys.FromEnv (D104-05). nil means none are set.
+func (s *Store) SetCredentialKeys(keys *credkeys.Ring) { s.keys = keys }
+
+// RunMetadataWorker converts the credentials stored before Plan 104 in every
+// tenant (Task 10), then runs the worker. A tenant whose conversion fails is
+// logged and converted at the next start; the worker still starts. Only a
+// failure to list the tenants, or ctx ending, stops it before it claims a
+// job.
 func (s *Store) RunMetadataWorker(ctx context.Context) error {
-	return (&metadeploy.Engine{Pool: s.pool}).Run(ctx)
+	if err := metadeploy.ConvertStoredCredentials(ctx, s.pool, s.keys, nil); err != nil {
+		return err
+	}
+	e := &metadeploy.Engine{Pool: s.pool, Keys: s.keys}
+	if s.runEngine != nil {
+		return s.runEngine(ctx, e)
+	}
+	return e.Run(ctx)
+}
+
+// RotateCredentialKeys re-seals every tenant's credential secrets with the
+// first of keys (Task 11), as the owner.
+func (s *Store) RotateCredentialKeys(ctx context.Context, keys *credkeys.Ring) (credentials.RotateReport, error) {
+	return credentials.RotateKeys(ctx, s.pool, keys, credentials.Rotation{})
 }

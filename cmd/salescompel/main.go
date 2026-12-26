@@ -15,7 +15,7 @@ import (
 func run() error { return dispatch(os.Args[1:], os.Stdout) }
 func dispatch(args []string, out io.Writer) error {
 	if len(args) < 1 {
-		return errors.New("usage: salescompel serve|migrate|metadata|bulk|user|oauth-app|auth-provider|org|extract|import|cutover|export|recyclebin|schema|sharing|layout|currency|person-accounts|provision|version")
+		return errors.New("usage: salescompel serve|migrate|metadata|bulk|user|oauth-app|auth-provider|org|admin|extract|import|cutover|export|recyclebin|schema|sharing|layout|currency|person-accounts|provision|version")
 	}
 	if args[0] == "version" {
 		_, err := fmt.Fprintln(out, buildinfo.String())
@@ -44,6 +44,9 @@ func dispatch(args []string, out io.Writer) error {
 	}
 	if args[0] == "export" {
 		return exportCommand(args[1:], out, os.Stderr, runExport)
+	}
+	if args[0] == "admin" {
+		return adminEntry(args, out)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

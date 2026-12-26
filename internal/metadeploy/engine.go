@@ -37,6 +37,9 @@ type Snapshot struct {
 	computed map[string]bool
 	// email holds the email folders and templates this deploy validated.
 	email *emailState
+	// creds holds the credentials this deploy validates or deletes, and the
+	// keys that seal a legacy password (Plan 104).
+	creds *credentialState
 }
 type Step struct {
 	Apply func(context.Context, pgx.Tx) (changed, created bool, err error)
@@ -83,6 +86,8 @@ func init() {
 	RegisterApplier("EmailTemplate", validator(emailTemplate))
 	RegisterApplier("Workflow", validator(workflowRules))
 	RegisterApplier("ApprovalProcess", validator(approvalProcess))
+	RegisterApplier("ExternalCredential", validator(externalCredential))
+	RegisterApplier("NamedCredential", validator(namedCredential))
 }
 func message(c mdapi.Component) mdapi.DeployMessage {
 	return mdapi.DeployMessage{FullName: c.FullName, FileName: c.FileName, ComponentType: c.Type, Success: true}
@@ -125,19 +130,24 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 			failures = append(failures, m)
 		}
 	}
-	ranks := map[string]int{"CustomObject": 1, "CustomField": 2, "RecordType": 3, "Layout": 4, "PermissionSet": 5, "Profile": 6, "Flow": 7, "FlowDefinition": 8,
+	// Credentials come before the permission sets and profiles that grant
+	// their principals; an External Credential before the Named Credentials
+	// that name it (Plan 104).
+	ranks := map[string]int{"CustomObject": 10, "CustomField": 20, "RecordType": 30, "Layout": 40, "ExternalCredential": 42, "NamedCredential": 44,
+		"PermissionSet": 50, "Profile": 60, "Flow": 70, "FlowDefinition": 80,
 		// A template's folder comes first: it may be in the same deploy.
-		"EmailFolder": 9, "EmailTemplateFolder": 9, "EmailTemplate": 10}
+		"EmailFolder": 90, "EmailTemplateFolder": 90, "EmailTemplate": 100}
 	rank := func(c mdapi.Component) int {
 		// A roll-up comes after the other custom fields: its detail's fields
 		// may be in the same bundle.
 		if c.Type == "CustomField" && summaryField(c.Node) {
-			return 2*ranks["CustomField"] + 1
+			return ranks["CustomField"] + 1
 		}
 		if n := ranks[c.Type]; n != 0 {
-			return 2 * n
+			return n
 		}
-		return 18
+		// Other types rank with the email folders, before the templates.
+		return 90
 	}
 	// A definition sees the versions of the same deploy; X-n goes by n, then X.
 	sort.SliceStable(cs, func(i, k int) bool {

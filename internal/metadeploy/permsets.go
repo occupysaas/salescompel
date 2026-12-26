@@ -127,6 +127,8 @@ func permissionEntry(ctx context.Context, s *Snapshot, n *mdapi.Node, profile bo
 			}
 			return true, layout.AssignTx(ctx, tx, p.tenant, obj, p.profile, name)
 		}, false, nil
+	case accessTag:
+		return principalAccess(ctx, s, n)
 	default:
 		return nil, true, nil
 	}
