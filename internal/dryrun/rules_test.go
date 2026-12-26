@@ -2,6 +2,7 @@ package dryrun
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadeploy"
+	"salescompel/internal/openapi"
 )
 
 func node(t *testing.T, xml string) *mdapi.Node {
@@ -80,6 +82,7 @@ func TestRuleRows(t *testing.T) {
 		{name: "standard value set", c: s("StandardValueSet", "Industry", "<StandardValueSet/>"), class: StoredNotEnforced, sev: Warning, code: "config-stored"},
 		{name: "remote site", c: s("RemoteSiteSetting", "R", "<RemoteSiteSetting/>"), class: StoredNotEnforced, sev: Warning, code: "config-stored"},
 		{name: "credential without facts", c: s("NamedCredential", "N", "<NamedCredential/>"), class: Unsupported, sev: Blocker, code: "credential-part-unsupported"},
+		{name: "external service without facts", c: s("ExternalServiceRegistration", "E", "<ExternalServiceRegistration/>"), class: Unsupported, sev: Blocker, code: "external-service-blocked"},
 		{name: "account settings", c: s("AccountSettings", "Account", "<AccountSettings/>"), class: StoredNotEnforced, sev: Warning, code: "settings-stored"},
 		{name: "unlisted settings", c: s("FooSettings", "Foo", "<FooSettings/>"), class: StoredNotEnforced, sev: Warning, code: "settings-stored"},
 		{name: "unknown type", c: s("FooBar", "X", "<FooBar/>"), class: StoredNotEnforced, sev: Blocker, code: "type-not-reviewed"},
@@ -229,5 +232,94 @@ func TestTerritoryMetadataClassified(t *testing.T) {
 	}
 	if it := v.Items[3]; it.Classification != StoredNotEnforced || it.Severity != Warning || it.Code != "territory-rule-inactive" || it.Message != Codes[it.Code] {
 		t.Fatalf("%+v", it)
+	}
+}
+
+// serviceMarker is a value in the dry run's documents; no item may quote it.
+const serviceMarker = "VALUE-MARKER-105-dry"
+
+// serviceChecked is a registration file holding schema, with the operations
+// named listed active, as Check reports it with outcome.
+func serviceChecked(t *testing.T, name, schema string, outcome metadeploy.Outcome, active ...string) metadeploy.Checked {
+	t.Helper()
+	var b strings.Builder
+	if err := xml.EscapeText(&b, []byte(schema)); err != nil {
+		t.Fatal(err)
+	}
+	var ops string
+	for _, op := range active {
+		ops += "<operations><active>true</active><name>" + op + "</name></operations>"
+	}
+	n := node(t, "<ExternalServiceRegistration><label>"+name+"</label><namedCredential>Api</namedCredential><schema>"+b.String()+"</schema>"+ops+"</ExternalServiceRegistration>")
+	return metadeploy.Checked{Component: mdapi.Component{Type: "ExternalServiceRegistration", FullName: name,
+		FileName: "externalServiceRegistrations/" + name + ".externalServiceRegistration", Node: n}, Outcome: outcome}
+}
+
+// TestExternalServiceDryRun (D105-05): a 2.0 registration that converts is
+// one Supported Info item with its source version and its count of active
+// operations; a blocked one is one Unsupported Blocker item per blocker,
+// "<code> at <pointer>"; a registration the deploy refuses for another
+// reason keeps the deploy's message; no item quotes a value.
+func TestExternalServiceDryRun(t *testing.T) {
+	t.Parallel()
+	v2 := `{"swagger":"2.0","info":{"title":"` + serviceMarker + `","version":"1"},"basePath":"/v1","produces":["application/json"],"paths":{` +
+		`"/pets":{"get":{"operationId":"listPets","responses":{"200":{"description":"ok","schema":{"type":"object","properties":{"name":{"type":"string"}}}}}}},` +
+		`"/owners":{"get":{"operationId":"listOwners","responses":{"200":{"description":"ok","schema":{"type":"object","properties":{"city":{"type":"string"}}}}}}}}}`
+	blocked := `{"openapi":"3.0.3","info":{"title":"t","version":"1"},"paths":{"/pets":{"get":{"operationId":"listPets","parameters":[` +
+		`{"name":"session","in":"cookie","schema":{"type":"string","example":"` + serviceMarker + `"}}],` +
+		`"responses":{"200":{"description":"ok","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Pet"}}}}}}}},` +
+		`"components":{"schemas":{"Pet":{"type":"object","example":"` + serviceMarker + `","not":{"type":"string"},"properties":{"name":{"type":"string"}}}}}}`
+	res, err := openapi.Convert([]byte(blocked), openapi.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	var codes []string
+	for _, b := range res.Blockers {
+		if b.Pointer == "" {
+			t.Fatalf("blocker %s without a pointer", b.Code)
+		}
+		want = append(want, string(b.Code)+" at "+b.Pointer)
+		codes = append(codes, string(b.Code))
+	}
+	if !slices.Contains(codes, "not") || !slices.Contains(codes, "cookie-parameter") {
+		t.Fatalf("the blocked document gives the codes %v", codes)
+	}
+	refused := serviceChecked(t, "Refused", v2, metadeploy.OutcomeFailed)
+	refused.Messages = []mdapi.DeployMessage{{FullName: "Refused", ComponentType: "ExternalServiceRegistration", ProblemType: "Error",
+		Problem: "In field: namedCredential - no NamedCredential named Api found"}}
+	v := ClassifyMetadata(metadeploy.CheckResult{Components: []metadeploy.Checked{
+		serviceChecked(t, "Pets2", v2, metadeploy.OutcomeApplied, "listPets"),
+		serviceChecked(t, "Blocked", blocked, metadeploy.OutcomeFailed, "listPets"),
+		refused,
+	}}, nil, "", nil)
+
+	var converted, refusedItems []Item
+	var got []string
+	for _, it := range v.Items {
+		if strings.Contains(it.Message, serviceMarker) {
+			t.Errorf("%s quotes a value: %s", it.Name, it.Message)
+		}
+		switch it.Name {
+		case "Pets2":
+			converted = append(converted, it)
+		case "Blocked":
+			if it.Classification != Unsupported || it.Severity != Blocker || it.Code != "external-service-blocked" || it.Type != "ExternalServiceRegistration" {
+				t.Errorf("blocked item %+v", it)
+			}
+			got = append(got, it.Message)
+		case "Refused":
+			refusedItems = append(refusedItems, it)
+		}
+	}
+	if len(converted) != 1 || converted[0].Classification != Supported || converted[0].Severity != Info || converted[0].Code != "external-service-converted" ||
+		!strings.Contains(converted[0].Message, "Source version 2.0, 1 active operation.") {
+		t.Errorf("converted %+v", converted)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("blocked messages %q, want %q", got, want)
+	}
+	if len(refusedItems) != 1 || refusedItems[0].Code != "metadata-refused" {
+		t.Errorf("refused %+v", refusedItems)
 	}
 }

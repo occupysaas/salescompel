@@ -45,6 +45,10 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		if m, step, ok := destructiveCredential(ctx, s, c); ok {
 			return m, step
 		}
+	case externalServiceType:
+		if m, step, ok := destructiveExternalService(ctx, s, c); ok {
+			return m, step
+		}
 	case "CustomObject":
 		if o.Name != "" {
 			if o.Standard {

@@ -466,6 +466,22 @@ A named credential or external credential is deployed, but its secrets are not m
 
 **To remove it:** Enter the secrets in Setup after the load. A legacy named credential can also carry its password in the deployed file.
 
+## external-service-converted
+
+An External Service registration's schema (OpenAPI 2.0 or 3.0, JSON or YAML) converts to OpenAPI 3.2 without changing behavior. The item names the source version and the number of active operations.
+
+**After a load:** The registration is deployed, and each active operation can be called from a flow. A retrieve returns the schema as it was deployed. This is information.
+
+**To remove it:** Nothing is needed.
+
+## external-service-blocked
+
+An External Service registration's schema uses something SalesCompel can't convert without changing behavior, for example `allOf`, `oneOf` or `anyOf`, `not`, a discriminator, a callback, a binary body or a cookie parameter, or it can't be read at all. There is one item per place, written as the code and the JSON pointer of that place; no value of the document is quoted. For a 2.0 schema, a pointer that ends in "of the converted document" points into the converted 3.2 document.
+
+**After a load:** The deploy refuses the registration, so flows that call its operations can't be activated. This is a blocker.
+
+**To remove it:** Change the schema so that it no longer uses the construct at each pointer, then deploy it again.
+
 ## settings-stored
 
 The metadata holds an organization settings file (a type whose name ends in `Settings`).

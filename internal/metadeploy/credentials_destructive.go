@@ -57,10 +57,16 @@ func destructiveCredential(ctx context.Context, s *Snapshot, c mdapi.Component) 
 				return nil, nil, false
 			}
 		}
+		if m, used := s.namedCredentialUsed(ctx, c); used {
+			return m, nil, true
+		}
 		st.deletedNamed[key] = true
 		delete(st.named, key)
 		return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 			if err := credentials.Lock(ctx, tx, tenant); err != nil {
+				return false, false, err
+			}
+			if err := refuseNamedInUse(ctx, tx, tenant, c.FullName); err != nil {
 				return false, false, err
 			}
 			deleted, err := credentials.DeleteNamed(ctx, tx, tenant, c.FullName)

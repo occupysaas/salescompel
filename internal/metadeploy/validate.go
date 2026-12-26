@@ -167,7 +167,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				// Resolve rule references in this destructive manifest before its actions.
 				types := slices.Clone(p.Types)
 				sort.SliceStable(types, func(i, j int) bool { return types[i].Name == "WorkflowRule" && types[j].Name != "WorkflowRule" })
-				types = namedBeforeExternal(types)
+				types = destructiveOrder(types)
 				for _, typ := range types {
 					for _, name := range typ.Members {
 						if err := visit(mdapi.Component{Type: typ.Name, FullName: name, FileName: path}, true); err != nil {
