@@ -261,7 +261,24 @@ is accepted.
 
 ## Changes met while building
 
-Task 32 fills this section.
+Task 32 completes this section. Found while building the YAML reader (Task 3).
+The first four are our own parser bounds (assumed):
+- An octal or hexadecimal integer with more than 64 significant digits is
+  refused (`syntax`): converting it to a decimal JSON number costs more than
+  linear time.
+- Beside the node budget, the document after alias expansion may hold at most
+  `JSONChars` characters of map keys and string and number text, counted per
+  copy (`nodes`). Quotes, escapes, separators, `true`, `false` and `null` are
+  not counted, so this bounds the expansion, not the exact size of the JSON
+  written from it.
+- The YAML reader checks `YAMLChars` itself (`size`), whoever calls it.
+- A pointer in a refusal that is longer than 1,024 bytes is cut at a character
+  boundary to at most 1,024 bytes and ends with `…`.
+
+One **differs** from YAML 1.2, which makes a scalar with the non-specific tag
+`!` a string (documented, YAML 1.2.2 core schema): here `! 123` resolves as if
+it had no tag, because the parser (`go.yaml.in/yaml/v3` v3.0.6) drops that
+tag, as its source shows.
 
 ## Tests
 
