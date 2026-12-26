@@ -60,23 +60,12 @@ func (c *conv2) schema(out *Node, key string, src *Node, keep func(string) bool,
 		case "x-nullable":
 		case "enum":
 			if nullable && v.Kind == KindArray {
-				c.nullableEnum(m, v)
+				c.b.nullableEnum(m, v)
 			} else {
 				c.copy(m, k, v)
 			}
-		case "maximum", "minimum":
-			if !isTrue(has(exclusiveOf[k])) {
-				c.copy(m, k, v)
-			}
-		case "exclusiveMaximum", "exclusiveMinimum":
-			if v.Kind != KindBool {
-				c.copy(m, k, v)
-				break
-			}
-			c.note("exclusive-bound", src, k)
-			if bound := has(boundOf[k]); isTrue(v) && bound != nil {
-				c.copy(m, k, bound)
-			}
+		case "maximum", "minimum", "exclusiveMaximum", "exclusiveMinimum":
+			boundKeyword(c.b, &c.recorder, m, src, k, v, has)
 		case "discriminator":
 			if v.Kind == KindString {
 				d := c.b.addMap(m, k, v.Line)
@@ -137,9 +126,7 @@ func (c *conv2) schemaType(m, v *Node, typeText string, nullable bool) {
 	}
 	switch {
 	case nullable:
-		arr := c.b.addArray(m, "type", v.Line)
-		c.b.addString(arr, "", name, v.Line)
-		c.b.addString(arr, "", "null", 0)
+		c.b.nullableType(m, v, name)
 	case typeText == "file":
 		c.b.addString(m, "type", name, v.Line)
 	default:
@@ -147,19 +134,6 @@ func (c *conv2) schemaType(m, v *Node, typeText string, nullable bool) {
 	}
 	if typeText == "file" {
 		c.b.addString(m, "format", "binary", 0)
-	}
-}
-
-// nullableEnum copies an enum and adds null when it does not hold one.
-func (c *conv2) nullableEnum(m, v *Node) {
-	arr := c.b.addArray(m, "enum", v.Line)
-	hasNull := false
-	for _, item := range v.Items {
-		c.copy(arr, "", item)
-		hasNull = hasNull || item.Kind == KindNull
-	}
-	if !hasNull {
-		c.b.add(arr, "", KindNull, "", 0)
 	}
 }
 

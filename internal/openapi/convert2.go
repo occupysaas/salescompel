@@ -1,9 +1,6 @@
 package openapi
 
-import (
-	"strconv"
-	"strings"
-)
+import "strings"
 
 // Note records one change conversion made to a document. Pointer is the JSON
 // pointer of the place in the source document the change concerns, cut as an
@@ -24,10 +21,6 @@ type Blocker struct {
 	Pointer string
 }
 
-// maxNotes is the most notes a conversion returns before its last note, which
-// counts the rest.
-const maxNotes = 1000
-
 // noteTexts holds the text of each note code.
 var noteTexts = map[string]string{
 	"servers":                "The base path became the server URL; host and schemes are kept as an extension with no effect.",
@@ -42,8 +35,11 @@ var noteTexts = map[string]string{
 	"response-content":       "The response schema became content for each media type.",
 	"exclusive-bound":        "A boolean exclusive bound became a number or was removed.",
 	"nullable":               "x-nullable became a null member of the type.",
-	"nullable-no-type":       "x-nullable was removed from a schema without a type.",
+	"nullable-no-type":       "A nullable marker was removed from a schema without a type.",
 	"operation-schemes":      "The schemes of the operation are ignored.",
+	"nullable-keyword":       "nullable became a null member of the type.",
+	"ref-siblings":           "The keys beside a reference were removed; only the reference is kept.",
+	"servers-extra":          "Only the first server is used; the other servers were removed.",
 }
 
 // convert2 converts a 2.0 document to a new 3.2 tree. A document of another
@@ -81,32 +77,13 @@ func convert2(doc *Doc, lim Limits) (out *Node, notes []Note, blockers []Blocker
 	return out, c.finalNotes(), c.blockers, nil
 }
 
-// location is a place in the source: the child of parent at token.
-type location struct {
-	parent *Node
-	token  string
-}
-
-type noteKey struct {
-	code string
-	at   location
-}
-
-type blockKey struct {
-	code Code
-	at   location
-}
-
-// conv2 is one conversion of a 2.0 document.
+// conv2 is one conversion of a 2.0 document. It reports through the
+// embedded recorder.
 type conv2 struct {
-	b        *builder
-	root     *Node
-	res      resolver
-	notes    []Note
-	more     int
-	noted    map[noteKey]bool
-	blockers []Blocker
-	blocked  map[blockKey]bool
+	recorder
+	b    *builder
+	root *Node
+	res  resolver
 
 	// consumes and produces are the document's media types, deduplicated.
 	consumes, produces []string
@@ -114,58 +91,15 @@ type conv2 struct {
 
 func newConv2(root *Node, lim Limits) *conv2 {
 	c := &conv2{
+		recorder: newRecorder(),
 		b:        newBuilder(lim),
 		root:     root,
 		res:      resolver{root: root, keys: make(map[*Node]map[string]int)},
-		noted:    make(map[noteKey]bool),
-		blocked:  make(map[blockKey]bool),
 		consumes: mediaList(lookup(root, "consumes")),
 		produces: mediaList(lookup(root, "produces")),
 	}
 	c.b.ref = c.anyRef
 	return c
-}
-
-// note records the note code for the child of parent at token, once.
-func (c *conv2) note(code string, parent *Node, token string) {
-	k := noteKey{code, location{parent, token}}
-	if c.noted[k] {
-		return
-	}
-	c.noted[k] = true
-	if len(c.notes) >= maxNotes {
-		c.more++
-		return
-	}
-	c.notes = append(c.notes, Note{Code: code, Pointer: clippedPointer(parent, token), Text: noteTexts[code]})
-}
-
-// noteAt records the note code for the source node n.
-func (c *conv2) noteAt(code string, n *Node) {
-	c.note(code, n.parent, n.token)
-}
-
-// block records the blocker code for the child of parent at token, once.
-func (c *conv2) block(code Code, parent *Node, token string) {
-	k := blockKey{code, location{parent, token}}
-	if c.blocked[k] {
-		return
-	}
-	c.blocked[k] = true
-	c.blockers = append(c.blockers, Blocker{Code: code, Pointer: clippedPointer(parent, token)})
-}
-
-// blockAt records the blocker code for the source node n.
-func (c *conv2) blockAt(code Code, n *Node) {
-	c.block(code, n.parent, n.token)
-}
-
-// finalNotes returns the notes, with the count of those left out.
-func (c *conv2) finalNotes() []Note {
-	if c.more == 0 {
-		return c.notes
-	}
-	return append(c.notes, Note{Code: "notes-truncated", Text: strconv.Itoa(c.more) + " more notes"})
 }
 
 // copy copies src into out at key, rewriting references.

@@ -46,12 +46,21 @@ const (
 	// collectionFormat has no 3.x style in its place.
 	CodeCollectionFormat Code = "collection-format"
 	// CodeKeyword refuses a keyword, or a value of one, that has no
-	// conversion: an unknown parameter location, or a body and form
-	// parameters in one operation.
+	// conversion: an unknown parameter location, a body and form parameters
+	// in one operation, or a key of a 3.x document outside the vocabulary
+	// External Services takes.
 	CodeKeyword Code = "keyword"
 	// CodeBinary refuses binary content: a file parameter or a form body that
 	// only multipart/form-data may carry.
 	CodeBinary Code = "binary"
+	// CodeServerVariable refuses a server URL that holds a variable.
+	CodeServerVariable Code = "server-variable"
+	// CodeOperationServers refuses servers given on a path item or an
+	// operation.
+	CodeOperationServers Code = "operation-servers"
+	// CodeParameterContent refuses a parameter given by media type (content)
+	// rather than by schema.
+	CodeParameterContent Code = "parameter-content"
 )
 
 // maxErrorPointer is the most bytes of a pointer an Error keeps.
