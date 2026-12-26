@@ -1,12 +1,16 @@
 package platform
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	"salescompel/internal/credentials"
+	"salescompel/internal/credkeys"
 	"salescompel/internal/mdapi"
 )
 
@@ -79,6 +83,20 @@ func credentialNotFound(what string) error { return problem(404, "NOT_FOUND", wh
 
 func credentialPending(name string) error {
 	return invalid("DUPLICATE_VALUE", name+" waits for conversion of credentials stored before this version; try again after the metadata worker has run.")
+}
+
+// refusePendingChange refuses to change a credential whose row stored before
+// Plan 104 is still there: one converted without a key keeps its password in
+// it. The next conversion writes that row again, which would undo the change
+// or bring a deleted credential back (D104-50). The caller holds
+// credentials.Lock, as the conversion does.
+func refusePendingChange(ctx context.Context, tx pgx.Tx, tenant, kind, name string) error {
+	pending, err := credentials.Pending(ctx, tx, tenant, kind, name)
+	if err != nil || !pending {
+		return err
+	}
+	return invalid("FIELD_INTEGRITY_EXCEPTION", name+" still has a password stored before this version, so it can't be changed yet. Set "+
+		credkeys.EnvKeys+" or "+credkeys.EnvKeysFile+", restart the metadata worker and try again.")
 }
 
 // credentialRefusal turns a parser refusal into 400 FIELD_INTEGRITY_EXCEPTION.

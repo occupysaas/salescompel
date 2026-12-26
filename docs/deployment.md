@@ -411,6 +411,7 @@ start, but no secret can be used:
 - Rows stored before this version are still converted into the credential
   tables, but a legacy password stays where it was, and the credential
   can't be used, until a worker or `import load` runs again with a key.
+  Until then Setup refuses to change or delete it.
 
 `admin rotate-credential-keys` refuses to run without a key.
 

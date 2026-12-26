@@ -206,8 +206,8 @@ organization naming the credential (never the value), and the credential
 can't be used until a key is set and the conversion runs again. Retrieve and
 export strip `password` from stored bytes in any case *(assumed: the
 documentation doesn't say whether a retrieve returns it)*. Until an
-organization is converted, Setup refuses to create a credential whose name
-a stored component already uses.
+organization is converted, Setup refuses to create, change or delete a
+credential whose name a stored component already uses (D104-50).
 
 ## Secrets
 

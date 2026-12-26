@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -109,4 +110,53 @@ func TestLoadConvertsStoredCredentials(t *testing.T) {
 	if !legacyConverted(t, f.s, f.p.Tenant) {
 		t.Fatal("the stored credential was not converted")
 	}
+}
+
+// TestCredentialSetupWaitsForConversion: a credential converted without a key
+// keeps its stored row, which the next conversion writes again. Setup refuses
+// to change, delete or set the password of such a credential, so that run
+// can't undo it (D104-50); after a run with a key it takes all three.
+func TestCredentialSetupWaitsForConversion(t *testing.T) {
+	c := newCredFixture(t)
+	convert := func(keys *credkeys.Ring) {
+		t.Helper()
+		if err := metadeploy.ConvertTenantCredentials(context.Background(), c.f.s.pool, keys, c.f.tenant, func(string, ...any) {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const path = "namedCredentials/Leg"
+	const edited = `{"label":"Leg","url":"https://new.example.com","principalType":"NamedUser","protocol":"Password","username":"svc2"}`
+	password := `{"Password":"` + credMarker + `new"}`
+	storeLegacyCredential(t, c.f.s, c.f.tenant)
+	convert(nil)
+	for _, r := range []struct{ name, method, path, body string }{
+		{"edit", "PATCH", path, edited},
+		{"edit in another case", "PATCH", "namedCredentials/LEG", edited},
+		{"delete", "DELETE", path, ""},
+		{"set password", "PATCH", path + "/secrets", password},
+		{"clear password", "PATCH", path + "/secrets", `{"Password":null}`},
+	} {
+		t.Run(r.name, func(t *testing.T) {
+			code, out := c.send(c.f.readFixture, r.method, r.path, r.body)
+			if code != 400 || !strings.Contains(out, "FIELD_INTEGRITY_EXCEPTION") || !strings.Contains(out, credkeys.EnvKeys) {
+				t.Errorf("%d %s, want 400 naming %s", code, safeText(out), credkeys.EnvKeys)
+			}
+		})
+	}
+	if t.Failed() {
+		return
+	}
+	convert(c.ring)
+	if v := credObj(c.want("GET", path, "", 200)); v["url"] != "https://legacy.example.com" || !secretSet(v["secrets"], "Password") {
+		t.Fatalf("after the conversion: url %v, password set %v", v["url"], secretSet(v["secrets"], "Password"))
+	}
+	c.want("PATCH", path, edited, 200)
+	c.want("PATCH", path+"/secrets", password, 200)
+	convert(c.ring)
+	if v := credObj(c.want("GET", path, "", 200)); v["url"] != "https://new.example.com" || v["username"] != "svc2" {
+		t.Errorf("a later conversion undid the edit: url %v, username %v", v["url"], v["username"])
+	}
+	c.want("DELETE", path, "", 204)
+	convert(c.ring)
+	c.want("GET", path, "", 404)
 }

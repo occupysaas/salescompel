@@ -391,7 +391,7 @@ answer of every UI API operation against the OpenAPI document
 ## Named and External Credentials (Plan 104)
 
 [Plan 104](plan-104-named-credentials-callouts.md) records the public pages it
-was built from, decisions D104-01 to D104-49, gaps G104-01 to G104-24 and the
+was built from, decisions D104-01 to D104-50, gaps G104-01 to G104-24 and the
 tests. No org was authorized, so nothing in it is `observed`. The CI
 acceptance deploys and retrieves the credential types with JSforce
 (`credentials/deploy`, `credentials/retrieve`), checks the dry run

@@ -121,6 +121,9 @@ func writeNamed(ctx context.Context, s *Store, p Principal, r *http.Request, pat
 			if len(rows) == 0 {
 				return credentialNotFound("Named Credential")
 			}
+			if err := refusePendingChange(ctx, tx, p.Tenant, "NamedCredential", rows[0].Name); err != nil {
+				return err
+			}
 			if stored = &rows[0]; name == "" {
 				name = stored.Name
 			}
@@ -211,6 +214,9 @@ func writeExternal(ctx context.Context, s *Store, p Principal, r *http.Request, 
 			if len(rows) == 0 {
 				return credentialNotFound("External Credential")
 			}
+			if err := refusePendingChange(ctx, tx, p.Tenant, "ExternalCredential", rows[0].Name); err != nil {
+				return err
+			}
 			if stored = &rows[0]; name == "" {
 				name = stored.Name
 			}
@@ -277,6 +283,9 @@ func deleteCredential(ctx context.Context, s *Store, p Principal, external bool,
 			return err
 		}
 		if !external {
+			if err := refusePendingChange(ctx, tx, p.Tenant, "NamedCredential", name); err != nil {
+				return err
+			}
 			deleted, err := credentials.DeleteNamed(ctx, tx, p.Tenant, name)
 			if err != nil {
 				return err
@@ -292,6 +301,9 @@ func deleteCredential(ctx context.Context, s *Store, p Principal, external bool,
 		}
 		if e == nil {
 			return credentialNotFound("External Credential")
+		}
+		if err := refusePendingChange(ctx, tx, p.Tenant, "ExternalCredential", e.Name); err != nil {
+			return err
 		}
 		users, err := credentials.NamedUsing(ctx, tx, p.Tenant, e.Name)
 		if err != nil {

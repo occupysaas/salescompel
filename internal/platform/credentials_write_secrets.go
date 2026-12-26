@@ -184,6 +184,13 @@ func writeSecrets(ctx context.Context, s *Store, p Principal, r *http.Request, e
 				protocol = "LegacyPassword"
 			}
 		}
+		credentialKind := "NamedCredential"
+		if external {
+			credentialKind = "ExternalCredential"
+		}
+		if err := refusePendingChange(ctx, tx, p.Tenant, credentialKind, credential); err != nil {
+			return err
+		}
 		owners := make([]credkeys.Owner, len(entries))
 		for i, e := range entries {
 			name, err := secretName(protocol, e.name, params)
