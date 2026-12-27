@@ -238,7 +238,9 @@ export async function startCandidate(
         SALESCOMPEL_CREDENTIAL_KEYS: credentialKeyList(c),
         // Flow callouts may reach the External Service steps' listener, which
         // binds a free port on this address (Plan 105). Ports below 1024 stay
-        // closed to callouts whatever the list says.
+        // closed to callouts whatever the list says. The /32 opens every port
+        // from 1024 up on this address, not only the listener's: a setting
+        // for this throwaway acceptance candidate, never for a deployment.
         SALESCOMPEL_CALLOUT_ALLOW: CALLOUT_LISTENER_HOST + "/32",
         SSL_CERT_FILE: join(c.scratch, "cert.pem"),
       },
