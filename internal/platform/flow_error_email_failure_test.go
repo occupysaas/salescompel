@@ -161,7 +161,7 @@ func TestFlowErrorEmailProblemInScheduler(t *testing.T) {
 				}
 				f.exec("UPDATE sc_setup.users SET is_active=false WHERE tenant_id=$1", f.tenant)
 				f.recipients("ops@example.com")
-				s, err := OpenSchedulerWorker(t.Context(), os.Getenv("TEST_RECORDS_URL"), 1)
+				s, err := OpenSchedulerWorker(t.Context(), os.Getenv("TEST_RECORDS_URL"), os.Getenv("TEST_IDENTITY_URL"), 1)
 				if err != nil {
 					t.Fatal(err)
 				}

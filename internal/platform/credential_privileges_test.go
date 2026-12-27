@@ -298,12 +298,30 @@ func TestIdentityWithinScopes(t *testing.T) {
 	if _, _, called, e := count(runtime, ""); e == nil || called {
 		t.Fatalf("no tenant: called=%v, %v", called, e)
 	}
-	scheduler, e := OpenSchedulerWorker(ctx, urls[0], 1)
+	// The bulk worker's store holds the records login alone and never falls
+	// back to it.
+	recordsOnly, e := OpenBulkWorker(ctx, urls[0], 1)
+	if e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(recordsOnly.Close)
+	if _, _, called, e := count(recordsOnly, a.Tenant); !errors.Is(e, errNoIdentityPool) || called {
+		t.Fatalf("store without an identity login: called=%v, %v", called, e)
+	}
+	// The scheduler worker holds an identity login (D105-11), scoped by
+	// tenant as the runtime's is.
+	scheduler, e := OpenSchedulerWorker(ctx, urls[0], urls[1], 1)
 	if e != nil {
 		t.Fatal(e)
 	}
 	t.Cleanup(scheduler.Close)
-	if _, _, called, e := count(scheduler, a.Tenant); !errors.Is(e, errNoIdentityPool) || called {
-		t.Fatalf("store without an identity login: called=%v, %v", called, e)
+	if n, scope, _, e := count(scheduler, a.Tenant); e != nil || n != 1 || scope != a.Tenant {
+		t.Fatalf("scheduler, tenant a: %d secrets in scope %q, %v", n, scope, e)
+	}
+	if n, scope, _, e := count(scheduler, b.Tenant); e != nil || n != 0 || scope != b.Tenant {
+		t.Fatalf("scheduler, tenant b: %d secrets in scope %q, %v", n, scope, e)
+	}
+	if _, _, called, e := count(scheduler, ""); e == nil || called {
+		t.Fatalf("scheduler, no tenant: called=%v, %v", called, e)
 	}
 }

@@ -79,18 +79,10 @@ func OpenRuntime(ctx context.Context, c StoreConfig) (*Store, error) {
 	if e != nil {
 		return nil, e
 	}
-	a, e := checkedPool(ctx, c.IdentityURL, "salescompel_identity")
+	a, e := openIdentity(ctx, r, c.IdentityURL, 0)
 	if e != nil {
 		r.Close()
 		return nil, e
-	}
-	var ru, au string
-	r.QueryRow(ctx, "SELECT session_user").Scan(&ru)
-	a.QueryRow(ctx, "SELECT session_user").Scan(&au)
-	if ru == au {
-		r.Close()
-		a.Close()
-		return nil, errors.New("record and identity logins must differ")
 	}
 	records.SetBlobStore(files.NewPostgres(r)) // file bodies, for requests and the bulk worker
 	return &Store{sidePool: new(sidePool), pool: r, auth: a, passwordWork: make(chan struct{}, 4), perms: &policy.Cache{}, gqlSchemas: newGQLSchemaCache()}, nil
@@ -121,7 +113,7 @@ func (s *Store) withinTx(ctx context.Context, p Principal, opts pgx.TxOptions, f
 		return e
 	}
 	o := new(records.Outcomes)
-	e = records.WithTenantTx(records.WithFlowEmailer(records.WithOutcomes(ctx, o), s), s.pool, execution, func(tx pgx.Tx) error { return s.scoped(ctx, tx, p, metadata.Load, fn) }, opts)
+	e = records.WithTenantTx(s.withCallouts(records.WithFlowEmailer(records.WithOutcomes(ctx, o), s)), s.pool, execution, func(tx pgx.Tx) error { return s.scoped(ctx, tx, p, metadata.Load, fn) }, opts)
 	s.flushOutcomes(ctx, p.Tenant, o, e)
 	return e
 }

@@ -270,13 +270,16 @@ func TestCalloutSource(t *testing.T) {
 	})
 
 	t.Run("no identity login", func(t *testing.T) {
-		scheduler, err := OpenSchedulerWorker(ctx, urls[0], 1)
+		// The bulk worker's store holds the records login alone; given the
+		// keys, it still opens no secret (the scheduler worker's has an
+		// identity login since D105-11).
+		recordsOnly, err := OpenBulkWorker(ctx, urls[0], 1)
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(scheduler.Close)
-		scheduler.SetCredentialKeys(ring)
-		ld, err := calloutSource{s: scheduler}.Load(ctx, a.Tenant, adminA, "CallApi")
+		t.Cleanup(recordsOnly.Close)
+		recordsOnly.SetCredentialKeys(ring)
+		ld, err := calloutSource{s: recordsOnly}.Load(ctx, a.Tenant, adminA, "CallApi")
 		if ld != nil || !errors.Is(err, errNoIdentityPool) {
 			t.Errorf("store without an identity login: loaded %v, %v", ld != nil, err)
 		}

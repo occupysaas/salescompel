@@ -12,11 +12,19 @@ import (
 	"salescompel/internal/records"
 )
 
-// OpenSchedulerWorker opens a separate records pool. Each worker borrows at
-// most one connection at a time, including its record transaction.
-func OpenSchedulerWorker(ctx context.Context, recordsURL string, n int) (*Store, error) {
+// OpenSchedulerWorker opens a separate records pool and an identity pool,
+// whose logins must differ as in OpenRuntime (Plan 105 D105-11). Each worker
+// borrows at most one records connection at a time, including its record
+// transaction, and loads at most one callout at a time from the identity
+// pool. The store opens a credential's secrets only with the keys given by
+// SetCredentialKeys; without them no secret is opened, and a callout whose
+// credential holds secrets fails with credkeys.ErrNoKey.
+func OpenSchedulerWorker(ctx context.Context, recordsURL, identityURL string, n int) (*Store, error) {
 	if recordsURL == "" {
 		return nil, errors.New("DATABASE_URL required")
+	}
+	if identityURL == "" {
+		return nil, errors.New("AUTH_DATABASE_URL required")
 	}
 	if n < 1 || n > math.MaxInt32 {
 		return nil, fmt.Errorf("invalid scheduler worker count: %d", n)
@@ -25,7 +33,12 @@ func OpenSchedulerWorker(ctx context.Context, recordsURL string, n int) (*Store,
 	if err != nil {
 		return nil, err
 	}
-	return &Store{sidePool: new(sidePool), pool: pool, perms: &policy.Cache{}}, nil
+	auth, err := openIdentity(ctx, pool, identityURL, int32(n))
+	if err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return &Store{sidePool: new(sidePool), pool: pool, auth: auth, perms: &policy.Cache{}}, nil
 }
 
 type schedulerRecords struct{ store *Store }
