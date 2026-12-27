@@ -78,9 +78,12 @@ func addFailure(db database, u *saveContext, user string, f FlowFailure) {
 	}
 }
 
-// AddEmailReservation tracks the allowance backing one outbox row.
+// AddEmailReservation tracks the allowance backing one outbox row, and marks
+// the bound unit written, also without a sink.
 func AddEmailReservation(tx pgx.Tx, r EmailReservation) {
-	if o, _ := transactionOutcomes(tx); o != nil {
+	o, u := transactionOutcomes(tx)
+	u.markWritten()
+	if o != nil {
 		o.reservations = append(o.reservations, r)
 	}
 }

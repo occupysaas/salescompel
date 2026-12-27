@@ -33,6 +33,7 @@ func removeRecord(ctx context.Context, db database, p Principal, object, id stri
 	if err != nil {
 		return dbError(pgx.ErrNoRows)
 	}
+	markWrittenOn(ctx, db) // before the statement: a failed one is not undone yet
 	tag, err := db.Exec(ctx, "DELETE FROM "+table(p, object)+" WHERE tenant_id=$1 AND id=$2", p.Tenant, id)
 	if err != nil {
 		return dbErrorFor(err, "delete")

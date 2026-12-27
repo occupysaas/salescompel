@@ -273,6 +273,10 @@ func runStageSequence(ctx context.Context, s *saveState, stages []Stage, run fun
 			}
 		}
 	}
+	// Every save, delete, undelete and master save passes here, with its
+	// hooks, roll-ups and sharing writes. Marked before the first stage, so a
+	// save refused before it writes still counts: that fails closed (Plan 105).
+	u.markWritten()
 	for i, st := range stages {
 		if !s.mask[st] || (st == StageAccess && s.mode == ModeSystem) {
 			continue

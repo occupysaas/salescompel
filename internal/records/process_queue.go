@@ -54,6 +54,7 @@ func (a *Automation) CancelProcessWaits(ctx context.Context, definitionID, recor
 		return nil
 	}
 	definition, path := runningEvent(ctx, recordID)
+	a.wrote(ctx)
 	_, err := a.db.Exec(ctx, `WITH candidates AS (SELECT id`+processItems+` AND definition_id=$5 AND split_part(path_name,'.',1)=ANY($6)),
  gone AS (SELECT id`+processItems+` AND definition_id=$5 AND split_part(path_name,'.',1)=ANY($6) FOR UPDATE SKIP LOCKED),
  skipped AS (INSERT INTO sc_flow.process_cancellations(tenant_id,item_id)
@@ -79,6 +80,7 @@ func (a *Automation) WaitingProcessItems(ctx context.Context, recordID string) (
 
 // FailParkedProcessItems records why the worker cannot run this version's undated items.
 func (a *Automation) FailParkedProcessItems(ctx context.Context, recordID, versionID, message string) error {
+	a.wrote(ctx)
 	_, err := a.db.Exec(ctx, `WITH parked AS (SELECT id FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND record_id=$2 AND version_id=$3
  AND kind='process' AND state='pending' AND due_at IS NULL ORDER BY id FOR UPDATE SKIP LOCKED)
  UPDATE sc_flow.scheduled_items i SET state='failed',last_error=$4,updated_at=now() FROM parked WHERE i.tenant_id=$1 AND i.id=parked.id`,
@@ -92,6 +94,7 @@ func (a *Automation) RetimeProcessItem(ctx context.Context, item ProcessItem, no
 	if err := checkProcessDue(ctx, item.DefinitionID, item.PathName, item.RecordID, now, due); err != nil {
 		return err
 	}
+	a.wrote(ctx)
 	_, err := a.db.Exec(ctx, `UPDATE sc_flow.scheduled_items SET due_at=$3,state='pending',attempts=0,reclaims=0,last_error=NULL,
  lease_owner=NULL,lease_until=NULL,updated_at=now() WHERE tenant_id=$1 AND id=$2 AND kind='process'`, a.principal.Tenant, item.ID, dueOrParked(due))
 	return err
@@ -120,6 +123,7 @@ func (a *Automation) QueueProcessItems(ctx context.Context, now time.Time, items
 		if item.RunAs == "" {
 			item.RunAs = a.principal.User
 		}
+		a.wrote(ctx)
 		// The record's lock already keeps two saves from queueing at once. Each
 		// item has its own pending slot, because a shared one would make this
 		// insert wait for a worker that is returning the old item to pending.

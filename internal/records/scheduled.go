@@ -26,6 +26,7 @@ func (a *Automation) writeScheduled(ctx context.Context, item ScheduledItem, que
 	if item.RunAs == "" {
 		item.RunAs = a.principal.User
 	}
+	a.wrote(ctx)
 	_, err = a.db.Exec(ctx, query, a.principal.Tenant, id, item.Kind, item.DefinitionID, item.VersionID, item.PathName, item.RecordID, item.RunAs, item.DueAt)
 	return err
 }
@@ -57,6 +58,7 @@ func (a *Automation) QueueScheduled(ctx context.Context, items []ScheduledItem) 
 }
 
 func (a *Automation) CancelScheduled(ctx context.Context, definitionID, recordID string) error {
+	a.wrote(ctx)
 	_, err := a.db.Exec(ctx, `DELETE FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND definition_id=$2 AND record_id=$3 AND state='pending'`, a.principal.Tenant, definitionID, recordID)
 	return err
 }
@@ -64,6 +66,7 @@ func (a *Automation) CancelScheduled(ctx context.Context, definitionID, recordID
 // RetimeScheduled preserves the original queuing user on an existing item.
 // A zero due time removes the pending path.
 func (a *Automation) RetimeScheduled(ctx context.Context, definitionID, recordID, pathName string, due time.Time, versionID string) error {
+	a.wrote(ctx)
 	if due.IsZero() {
 		_, err := a.db.Exec(ctx, `DELETE FROM sc_flow.scheduled_items WHERE tenant_id=$1 AND definition_id=$2 AND record_id=$3 AND path_name=$4 AND kind='path' AND state='pending'`, a.principal.Tenant, definitionID, recordID, pathName)
 		return err
