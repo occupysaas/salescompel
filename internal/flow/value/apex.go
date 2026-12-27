@@ -32,11 +32,18 @@ type ApexField struct {
 // Classes looks up an Apex-defined type by its class name.
 type Classes func(name string) (*ApexClass, bool)
 
+// MaxApexDepth is how many levels an Apex-defined value may nest, counting
+// the value itself, through fields and lists of a self-referencing class.
+// Encoding, the wire and saved state recurse through every level.
+const MaxApexDepth = 64
+
 // apexValue is a non-null Apex-defined value. It is never changed once
 // built; WithMember returns a copy.
 type apexValue struct {
 	fields []apexEntry
 	size   int
+	// depth is 1 plus the deepest Apex-defined value in a field.
+	depth int
 }
 
 type apexEntry struct {
@@ -58,6 +65,40 @@ func (a *apexValue) measure() int {
 		}
 	}
 	return n
+}
+
+// setDepth sets a.depth from its fields and refuses one over MaxApexDepth.
+func (a *apexValue) setDepth() error {
+	deepest := 0
+	for _, f := range a.fields {
+		if !f.isMap {
+			deepest = max(deepest, apexDepth(f.value))
+		}
+	}
+	a.depth = deepest + 1
+	if a.depth > MaxApexDepth {
+		return fmt.Errorf("an Apex-defined value can nest at most %d levels", MaxApexDepth)
+	}
+	return nil
+}
+
+// apexDepth is the depth of an Apex-defined value, the deepest item of a
+// collection of them, and 0 for null and every other kind.
+func apexDepth(v Value) int {
+	switch x := v.data.(type) {
+	case *apexValue:
+		return x.depth
+	case collection:
+		if v.typ.Kind != KApex {
+			return 0
+		}
+		deepest := 0
+		for _, item := range x.items() {
+			deepest = max(deepest, apexDepth(item))
+		}
+		return deepest
+	}
+	return 0
 }
 
 // find returns the index of the field with flow name name: the exact name
@@ -113,7 +154,7 @@ func newApex(c *ApexClass) (*apexValue, error) {
 	if maps > 1 {
 		return nil, fmt.Errorf("the Apex-defined type %q has more than one map field", c.Name)
 	}
-	a.size = a.measure()
+	a.size, a.depth = a.measure(), 1
 	return a, nil
 }
 
@@ -189,6 +230,9 @@ func decodeApex(t Type, data json.RawMessage) (Value, error) {
 	}
 	if maps > 1 {
 		return Value{}, invalid
+	}
+	if err := a.setDepth(); err != nil {
+		return Value{}, err
 	}
 	a.size = a.measure()
 	return Value{t, a}, nil

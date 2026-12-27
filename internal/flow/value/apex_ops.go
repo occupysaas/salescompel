@@ -77,5 +77,8 @@ func (v Value) WithMember(name string, x Value) (Value, error) {
 	}
 	b := &apexValue{fields: slices.Clone(a.fields), size: a.size - old.Size() + set.Size()}
 	b.fields[i].value = set
+	if err := b.setDepth(); err != nil {
+		return v, err
+	}
 	return Value{v.typ, b}, nil
 }

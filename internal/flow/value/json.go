@@ -264,6 +264,10 @@ func apexFromWire(t Type, classes Classes, members []wireMember, path string) (V
 		}
 		a.fields[mapField].extra = object
 	}
+	if a.setDepth() != nil {
+		// A response from a remote service: refused as one that doesn't fit.
+		return Null(t), &WireError{path, fmt.Sprintf("object nested over %d levels", MaxApexDepth)}
+	}
 	a.size = a.measure()
 	return Value{t, a}, nil
 }
