@@ -1,6 +1,10 @@
 package extsvc
 
-import "strings"
+import (
+	"strings"
+
+	"salescompel/internal/openapi"
+)
 
 // formMedia is the media type whose body properties are separate inputs
 // (S9).
@@ -66,12 +70,32 @@ func (b *builder) parameters(item, opNode *node, opName string) []Param {
 		if !ok {
 			continue
 		}
+		style, explode := paramStyle(e.def, e.in)
 		out = append(out, Param{
 			Name: e.name, FlowName: flow, In: e.in, Type: dt,
 			Required: isTrue(e.def, "required"), Default: b.defaultOf(schema, dt, nil),
+			Style: style, Explode: explode,
 		})
 	}
 	return out
+}
+
+// paramStyle returns the style and explode of a parameter, or of a form
+// property's encoding, def placed in in: OpenAPI 3's defaults, form with
+// explode for query and form, simple without explode otherwise, where def
+// names none.
+func paramStyle(def *node, in string) (string, bool) {
+	style, _ := str(def, "style")
+	if style == "" {
+		style = "simple"
+		if in == "query" || in == "form" {
+			style = "form"
+		}
+	}
+	if v := get(def, "explode"); v != nil && v.Kind == openapi.KindBool {
+		return style, v.Text == "true"
+	}
+	return style, style == "form"
 }
 
 // requestBody adds the request body of an operation: its media types, and
@@ -82,7 +106,7 @@ func (b *builder) requestBody(o *Operation, opNode *node) {
 	if !isMap(content) {
 		return
 	}
-	var schema *node
+	var schema, encoding *node
 	mapped := ""
 	for i, mt := range content.Keys {
 		m := b.mapMedia(mt)
@@ -91,6 +115,7 @@ func (b *builder) requestBody(o *Operation, opNode *node) {
 		if schema == nil {
 			if s := get(content.Values[i], "schema"); s != nil {
 				schema, mapped = s, m
+				encoding = get(content.Values[i], "encoding")
 			}
 		}
 	}
@@ -98,7 +123,7 @@ func (b *builder) requestBody(o *Operation, opNode *node) {
 		return
 	}
 	if mediaBase(mapped) == formMedia {
-		b.formInputs(o, schema)
+		b.formInputs(o, schema, encoding)
 		return
 	}
 	dt, ok := b.dataType(schema, b.typeName(o.Name, "IN", "body"), 0)
@@ -110,8 +135,9 @@ func (b *builder) requestBody(o *Operation, opNode *node) {
 	})
 }
 
-// formInputs adds one input per property of the form body schema.
-func (b *builder) formInputs(o *Operation, schema *node) {
+// formInputs adds one input per property of the form body schema, written
+// as its entry of encoding says.
+func (b *builder) formInputs(o *Operation, schema, encoding *node) {
 	obj := b.follow(schema)
 	props := get(obj, "properties")
 	if !isMap(props) {
@@ -125,9 +151,11 @@ func (b *builder) formInputs(o *Operation, schema *node) {
 		if !ok {
 			continue
 		}
+		style, explode := paramStyle(get(encoding, key), "form")
 		o.Inputs = append(o.Inputs, Param{
 			Name: key, FlowName: flow, In: "form", Type: dt,
 			Required: required[key], Default: b.defaultOf(ps, dt, nil),
+			Style: style, Explode: explode,
 		})
 	}
 }

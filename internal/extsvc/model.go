@@ -34,6 +34,9 @@ type Model struct {
 	Server string
 	// Properties counts the fields of every type, a map field as one (S4).
 	Properties int
+	// ProviderType is the registration's provider type: MapResponse faults
+	// every status of 300 or more of a SchemaInferred one (S14).
+	ProviderType string
 	// Warnings name the places the model leaves out.
 	Warnings []openapi.Note
 }
@@ -65,6 +68,12 @@ type Param struct {
 	Required bool
 	// Default is a string, a *big.Rat, a bool or nil (S10).
 	Default any
+	// Style and Explode say how a path, query, header or form value is
+	// written (OpenAPI 3 "style" and "explode"; a form input's from its
+	// media type's "encoding"). An empty Style means the default of In: form
+	// with explode for query and form, simple without explode otherwise.
+	Style   string
+	Explode bool
 }
 
 // Output is one output of an operation: responseCode, a status, a range
@@ -131,7 +140,7 @@ func Build(reg Registration, doc []byte) (*Model, []openapi.Blocker, error) {
 		reg:      reg,
 		root:     root,
 		res:      openapi.NewResolver(root),
-		m:        &Model{Types: make(map[string]*Type)},
+		m:        &Model{Types: make(map[string]*Type), ProviderType: reg.ProviderType},
 		v2:       strings.HasPrefix(reg.SourceVersion, "2."),
 		active:   make(map[string]bool),
 		visiting: make(map[*node]bool),
