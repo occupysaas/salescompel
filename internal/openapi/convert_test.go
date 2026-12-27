@@ -72,6 +72,28 @@ func TestConvertResultReadErrors(t *testing.T) {
 	}
 }
 
+// TestConvertDocumentSize checks that the canonical document is held to the
+// JSON size limit too: escapes and conversion can make it larger than the
+// characters Read counted. Forty U+0001 characters count 40 in the source
+// and are written as 240 characters of \u0001 escapes.
+func TestConvertDocumentSize(t *testing.T) {
+	t.Parallel()
+	src := header30 + "paths: {}\nx-a: \"" + strings.Repeat(`\u0001`, 40) + "\"\n"
+	lim := loweredLimits(func(l *Limits) { l.JSONChars = 150 })
+	if _, err := Read([]byte(src), lim); err != nil {
+		t.Fatalf("Read: %v; the source must pass the limit", err)
+	}
+	res, err := Convert([]byte(src), Options{Limits: lim})
+	if res != nil {
+		t.Error("Convert returned a result together with an error")
+	}
+	if e := asError(t, err); e.Code != CodeSize || e.Pointer != "" {
+		t.Errorf("got %q at %q, want %q at the root", e.Code, e.Pointer, CodeSize)
+	}
+	lim.JSONChars = 1000
+	convertResult(t, src, Options{Limits: lim})
+}
+
 // TestConvertResultLimits checks that zero Options mean DefaultLimits, and
 // that the node budget of Options holds for conversion as for Read.
 func TestConvertResultLimits(t *testing.T) {

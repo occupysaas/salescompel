@@ -1,5 +1,7 @@
 package openapi
 
+import "unicode/utf8"
+
 // Options are the settings of one conversion.
 type Options struct {
 	// Limits bound the source; zero Limits mean DefaultLimits.
@@ -35,7 +37,9 @@ type Result struct {
 // converted tree (commonPass) and writes the canonical document.
 //
 // A refusal of Read, or a converter over the node budget, is the *Error it
-// returned, and nothing else is returned. Blockers do not stop conversion:
+// returned, and nothing else is returned. So is a canonical document of more
+// characters than lim.JSONChars (CodeSize): escapes, and the copies 2.0
+// conversion makes, can make it larger than the source Read counted. Blockers do not stop conversion:
 // the Result holds every blocker and a Document without the refused places.
 // The source is read once.
 func Convert(src []byte, opt Options) (*Result, error) {
@@ -66,10 +70,14 @@ func Convert(src []byte, opt Options) (*Result, error) {
 		return nil, converted
 	}
 	p := commonPass(tree, opt.ServiceBinding, warnings)
+	document := canonicalJSON(tree, p.drop)
+	if utf8.RuneCount(document) > lim.JSONChars {
+		return nil, &Error{Code: CodeSize}
+	}
 	return &Result{
 		SourceVersion: doc.Version,
 		SourceFormat:  doc.Format,
-		Document:      canonicalJSON(tree, p.drop),
+		Document:      document,
 		Notes:         notes,
 		Warnings:      p.finalWarnings(),
 		Blockers:      append(blockers, p.blockers...),
