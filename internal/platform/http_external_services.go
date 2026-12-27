@@ -342,7 +342,7 @@ var serviceReadTx = pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.Repeat
 
 // downloadExternalService sends the stored source (in its own format) or
 // the converted 3.2 document (JSON) as an attachment named after the
-// registration, whose name is letters, digits and underscores only.
+// registration (serviceAttachment).
 func downloadExternalService(ctx context.Context, s *Store, p Principal, w http.ResponseWriter, name string, source bool) error {
 	var stored *extsvc.Stored
 	err := s.withinTx(ctx, p, serviceReadTx, func(sc *Store, p Principal) error {
@@ -364,9 +364,19 @@ func downloadExternalService(ctx context.Context, s *Store, p Principal, w http.
 		}
 	}
 	w.Header().Set("Content-Type", kind)
-	w.Header().Set("Content-Disposition", `attachment; filename="`+stored.Name+"."+ext+`"`)
+	w.Header().Set("Content-Disposition", serviceAttachment(stored.Name, ext))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(200)
 	_, _ = w.Write(body)
 	return nil
+}
+
+// serviceAttachment is the Content-Disposition of a download: the registration
+// name when it is a valid one (letters, digits and underscores only), else a
+// fixed name, so a stored name never reaches the header unchecked.
+func serviceAttachment(name, ext string) string {
+	if !extsvc.ValidName(name) {
+		name = "external_service"
+	}
+	return `attachment; filename="` + name + "." + ext + `"`
 }
