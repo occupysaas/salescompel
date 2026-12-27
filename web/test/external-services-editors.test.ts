@@ -42,7 +42,7 @@ test('an editor closes only from its X, Escape or a footer action, and asks firs
 });
 
 test('the mapping step is absent while the document needs none; Save waits for a valid answer about the current form', async ctx => {
-  const m = await mountAt(ctx, 'ExternalServiceEditor', [page, `${page}/new`]);
+  const m = await mountAt(ctx, 'ExternalServiceEditor', [page, `${page}/new-service`]);
   const d = m.editor;
   assert.equal(marked(d, 'data-media-step').length, 0);
   assert.equal(footer(d, 'action.save').props.disabled, true, 'nothing validated yet');
@@ -58,7 +58,7 @@ test('the mapping step is absent while the document needs none; Save waits for a
 
 test('a document that needs a media type mapping shows the step; errors point at their place; the choice is sent as serviceBinding', async ctx => {
   const pointer = '/paths/~1pets/post/requestBody/content/application~1vnd.pets+json';
-  const m = await mountAt(ctx, 'ExternalServiceEditor', [page, `${page}/new`], { validate: (_, n) => n === 0
+  const m = await mountAt(ctx, 'ExternalServiceEditor', [page, `${page}/new-service`], { validate: (_, n) => n === 0
     ? validation({ valid: false, operations: [], mediaTypes: ['application/vnd.pets+json'], errors: [{ code: 'media-type', pointer, message: `media-type at ${pointer} of the schema` }] })
     : validation({ warnings: [{ code: 'header-ignored', pointer: '/paths/~1pets/get/parameters/0', text: 'a reserved header parameter is ignored' }] }) });
   const d = m.editor;
@@ -106,12 +106,12 @@ test('an edit keeps the stored document and the stored active flags, and sends n
 });
 
 test('a refused save keeps the editor open with the reason', async ctx => {
-  const m = await mountAt(ctx, 'ExternalServiceEditor', [page, `${page}/new`], { refuse: (call, ApiError) => call === 'POST candidate/externalServices'
+  const m = await mountAt(ctx, 'ExternalServiceEditor', [page, `${page}/new-service`], { refuse: (call, ApiError) => call === 'POST candidate/externalServices'
     ? Object.assign(new ApiError(400, 'DUPLICATE_VALUE'), { message: 'An External Service named Pets already exists.' }) : undefined });
   await fill(m.editor);
   await validate(m.editor);
   await submit(m.editor);
-  assert.deepEqual([m.editor.open, m.path()], [true, `${page}/new`]);
+  assert.deepEqual([m.editor.open, m.path()], [true, `${page}/new-service`]);
   assert.ok(m.editor.findAll(el => el.props.role === 'alert').map(label).includes('An External Service named Pets already exists.'));
 });
 
@@ -173,7 +173,7 @@ test('Edit HTTP Callout starts from the stored method, path and query parameters
 });
 
 test('every field of both editors has its own label and every button a name', async ctx => {
-  const service = await mountAt(ctx, 'ExternalServiceEditor', [page, `${page}/new`], { validate: () => validation({ valid: false, mediaTypes: ['text/csv'], operations: [] }) });
+  const service = await mountAt(ctx, 'ExternalServiceEditor', [page, `${page}/new-service`], { validate: () => validation({ valid: false, mediaTypes: ['text/csv'], operations: [] }) });
   await fill(service.editor);
   await validate(service.editor);
   assertLabelled(service.root, 6);

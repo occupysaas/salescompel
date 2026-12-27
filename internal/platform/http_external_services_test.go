@@ -296,6 +296,32 @@ func TestExternalServiceSetupInfer(t *testing.T) {
 	}
 }
 
+// TestExternalServiceRouteNames shows that the POST-only paths validate and
+// httpCallout do not take a registration's name away: its GET, PATCH and
+// DELETE reach the registration, and POST validate still validates.
+func TestExternalServiceRouteNames(t *testing.T) {
+	c := newSvcFixture(t, true)
+	callout := map[string]any{"label": "Get", "method": "GET", "path": "/x", "responseSample": `{"id":"x"}`}
+	for _, name := range []string{"validate", "httpCallout"} {
+		c.do("POST", "externalServices", map[string]any{"name": name, "label": name, "namedCredential": "Svc", "httpCallout": callout}, 201)
+		if got := c.do("GET", "externalServices/"+name, nil, 200); got["name"] != name {
+			t.Errorf("GET %s: %s", name, svcText(jsonText(got)))
+		}
+		if got := c.do("PATCH", "externalServices/"+name, map[string]any{"description": "kept"}, 200); got["description"] != "kept" {
+			t.Errorf("PATCH %s: %s", name, svcText(jsonText(got)))
+		}
+	}
+	check := map[string]any{"name": "Checked", "label": "Checked", "namedCredential": "Svc", "httpCallout": callout}
+	if got := c.do("POST", "externalServices/validate", check, 200); got["valid"] != true {
+		t.Errorf("validate beside a registration named validate: %s", svcText(jsonText(got)))
+	}
+	c.fail("PUT", "externalServices/validate", check, 405, "METHOD_NOT_ALLOWED")
+	for _, name := range []string{"validate", "httpCallout"} {
+		c.do("DELETE", "externalServices/"+name, nil, 204)
+	}
+	c.fail("GET", "externalServices/validate", nil, 404, "NOT_FOUND")
+}
+
 // guardReader gives one byte and fails the test when read again.
 type guardReader struct {
 	t *testing.T

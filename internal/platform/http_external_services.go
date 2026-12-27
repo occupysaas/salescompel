@@ -125,19 +125,16 @@ func serveExternalServices(s *Store, p Principal, w http.ResponseWriter, r *http
 			out, err = writeExternalService(ctx, s, p, r, "")
 			status = 201
 		}
-	case len(parts) == 1 && parts[0] == "validate":
-		if !method(w, r, "POST") {
-			return
-		}
+	// validate and httpCallout/infer take only POST, which a registration's
+	// own path never takes, so a registration may be named validate or
+	// httpCallout: its GET, PATCH and DELETE reach it below.
+	case len(parts) == 1 && parts[0] == "validate" && r.Method == "POST":
 		out, err = validateExternalService(ctx, s, p, r)
 	case len(parts) == 2 && parts[0] == "httpCallout" && parts[1] == "infer":
 		if !method(w, r, "POST") {
 			return
 		}
 		out, err = inferHTTPCallout(r)
-	case len(parts) == 1 && parts[0] == "httpCallout":
-		// Reserved, as validate is: never a registration's name.
-		err = routeNotFound()
 	case len(parts) == 1:
 		if !method(w, r, "GET", "PATCH", "DELETE") {
 			return

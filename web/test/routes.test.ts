@@ -45,3 +45,11 @@ test('regional language tags resolve to registered catalogs with stored preferen
   assert.equal(sessionLanguage('fr', 'en-US'), 'en_US');
   assert.equal(sessionLanguage('de', 'constructor'), 'de');
 });
+
+test('a registration named new keeps its detail page beside the create form', () => {
+  const editor = { render: () => null }; const detail = { render: () => null };
+  const router = createRouter({ history: createMemoryHistory(), routes: appRoutes({ externalServiceEditor: editor, externalServiceDetail: detail }) });
+  for (const name of ['new', 'New', 'NEW', 'Shop']) assert.equal(router.resolve(`/setup/external-services/${name}`).matched.at(-1)?.components?.default, detail, name);
+  assert.equal(router.resolve('/setup/external-services/new-service').matched.at(-1)?.components?.default, editor);
+  assert.equal(router.resolve('/setup/external-services/new/edit').matched.at(-1)?.components?.default, editor);
+});

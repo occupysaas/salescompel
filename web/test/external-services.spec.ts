@@ -74,7 +74,7 @@ for (const locale of ['en_US', 'iw']) test(`external services journey ${locale}`
 
     // New External Service: Save waits for a valid answer about the form as it is; the one operation is picked.
     await page.getByRole('link', { name: text['setup.externalServices.newService'], exact: true }).click();
-    await expect(page).toHaveURL(/#\/setup\/external-services\/new$/);
+    await expect(page).toHaveURL(/#\/setup\/external-services\/new-service$/);
     const create = page.getByRole('dialog', { name: text['setup.externalServices.newService'], exact: true });
     await expect(create).toBeVisible();
     await create.getByLabel(text['setup.externalServices.name']!, { exact: true }).fill(service);

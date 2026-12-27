@@ -25,7 +25,7 @@ function deleted(name: string) { state.rows = state.rows.filter(r => r.name !== 
     <div class="bar">
       <h1 tabindex="-1">{{ t('setup.externalServices.title') }}</h1>
       <div class="actions">
-        <RouterLink class="p-primary" to="/setup/external-services/new" data-new="service">{{ t('setup.externalServices.newService') }}</RouterLink>
+        <RouterLink class="p-primary" to="/setup/external-services/new-service" data-new="service">{{ t('setup.externalServices.newService') }}</RouterLink>
         <RouterLink class="p-primary" to="/setup/http-callouts/new" data-new="callout">{{ t('setup.externalServices.newCallout') }}</RouterLink>
       </div>
     </div>

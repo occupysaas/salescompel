@@ -15,12 +15,12 @@ test('the list, the detail and the editors have their own addresses; the detail 
   assert.deepEqual(at(page), [{}, 'Page', {}]);
   assert.deepEqual(at(`${page}/A%2FB`), [{ modal: 'full', kind: 'detail' }, 'Detail', { name: 'A/B' }]);
   const form = { modal: 'full', kind: 'form' };
-  assert.deepEqual(at(`${page}/new`), [form, 'Editor', {}]);
+  assert.deepEqual(at(`${page}/new-service`), [form, 'Editor', {}]);
   assert.deepEqual(at(`${page}/Pets/edit`), [form, 'Editor', { name: 'Pets' }]);
   assert.deepEqual(at('/setup/http-callouts/new'), [form, 'Callout', {}]);
   assert.deepEqual(at('/setup/http-callouts/Weather/edit'), [form, 'Callout', { name: 'Weather' }]);
   // Opened or reloaded at its own address, a detail or an editor lies over the External Services list.
-  for (const path of [`${page}/Pets`, `${page}/new`, `${page}/Pets/edit`, '/setup/http-callouts/new', '/setup/http-callouts/Weather/edit']) {
+  for (const path of [`${page}/Pets`, `${page}/new-service`, `${page}/Pets/edit`, '/setup/http-callouts/new', '/setup/http-callouts/Weather/edit']) {
     const r = router.resolve(path);
     assert.deepEqual(fallbackLayers({ path: r.path, params: r.params, query: r.query, meta: r.meta } as never), { page }, path);
   }
@@ -40,7 +40,7 @@ test('the list shows name, label, Named Credential, source version, active opera
   assert.equal(m.path(), `${page}/Pets`);
   await m.router.push(page);
   await click(m.link('setup.externalServices.newService'));
-  assert.equal(m.path(), `${page}/new`);
+  assert.equal(m.path(), `${page}/new-service`);
   await m.router.push(page);
   await click(m.link('setup.externalServices.newCallout'));
   assert.equal(m.path(), '/setup/http-callouts/new');
