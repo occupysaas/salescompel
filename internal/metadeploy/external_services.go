@@ -33,16 +33,19 @@ var externalServiceLimits = extsvc.DefaultLimits()
 const maxUpdateRefusals = 10
 
 // serviceState is what validate knows of the deploy's registrations: what
-// each stored one counts (read once) and what each one this deploy
-// validated counts, keyed by extsvc.FoldName.
+// each stored one counts (read once), what each one this deploy validated
+// counts and which ones it deletes, keyed by extsvc.FoldName. rechecked is
+// set once the apply has counted again (recheck).
 type serviceState struct {
-	stored map[string]extsvc.Usage
-	deploy map[string]extsvc.Usage
+	stored    map[string]extsvc.Usage
+	deploy    map[string]extsvc.Usage
+	deleted   map[string]bool
+	rechecked bool
 }
 
 func (s *Snapshot) serviceState(ctx context.Context) (*serviceState, error) {
 	if s.services == nil {
-		s.services = &serviceState{deploy: map[string]extsvc.Usage{}}
+		s.services = &serviceState{deploy: map[string]extsvc.Usage{}, deleted: map[string]bool{}}
 	}
 	if s.services.stored == nil {
 		stored, err := extsvc.Usages(ctx, s.Tx, s.Tenant)
@@ -69,6 +72,37 @@ func (st *serviceState) others(key string) extsvc.Usage {
 		}
 	}
 	return u
+}
+
+// recheck counts again, in the apply's transaction, what validate counted:
+// the registrations in the table now that this deploy neither replaces nor
+// deletes, and every one it validated. The conversion of registrations
+// stored before Plan 105 runs outside the deploy queue (import load, the
+// worker's start) and can add rows between validate and apply; it takes the
+// catalog lock that the apply holds, so what the apply reads stays (G105-20).
+// The first registration applied counts for the whole deploy.
+func (st *serviceState) recheck(ctx context.Context, tx pgx.Tx, tenant string) error {
+	if st.rechecked {
+		return nil
+	}
+	stored, err := extsvc.Usages(ctx, tx, tenant)
+	if err != nil {
+		return err
+	}
+	var u extsvc.Usage
+	for k, v := range stored {
+		if _, replaced := st.deploy[k]; !replaced && !st.deleted[k] {
+			u = u.Plus(v)
+		}
+	}
+	for _, v := range st.deploy {
+		u = u.Plus(v)
+	}
+	if err := externalServiceLimits.Check(u); err != nil {
+		return contract.Invalid("FIELD_INTEGRITY_EXCEPTION", "In field: schema - "+err.Error())
+	}
+	st.rechecked = true
+	return nil
 }
 
 // namedCredentialKnown reports a Named Credential this deploy validated, or
@@ -198,7 +232,11 @@ func externalService(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mda
 	for _, name := range md.Ignored {
 		ms = append(ms, warning(c, "The element "+name+" is not read by SalesCompel and was not stored."))
 	}
+	tenant := s.Tenant
 	return ms, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
+		if err := st.recheck(ctx, tx, tenant); err != nil {
+			return false, false, err
+		}
 		return applyExternalService(ctx, tx, c, w, revision)
 	}}
 }

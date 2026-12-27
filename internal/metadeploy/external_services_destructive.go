@@ -87,6 +87,7 @@ func destructiveExternalService(ctx context.Context, s *Snapshot, c mdapi.Compon
 	// Gone for what follows: the counts and a Named Credential's delete.
 	delete(st.stored, key)
 	delete(st.deploy, key)
+	st.deleted[key] = true
 	tenant := s.Tenant
 	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		return applyServiceDelete(ctx, tx, tenant, c)
