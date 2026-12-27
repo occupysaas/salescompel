@@ -9,7 +9,8 @@ import (
 )
 
 // The JSON views of the External Services Setup endpoints. A default value
-// of the document is never shown, nor any other value of it.
+// of the document is never shown, nor any other value of it; its names are
+// (operationIds, paths, parameter and property names).
 
 type serviceSummaryView struct {
 	Name             string `json:"name"`
@@ -40,6 +41,7 @@ type serviceOutputView struct {
 
 type serviceOperationView struct {
 	Name    string              `json:"name"`
+	Label   string              `json:"label"`
 	Method  string              `json:"method"`
 	Path    string              `json:"path"`
 	Active  bool                `json:"active"`
@@ -120,7 +122,7 @@ func noteViews(notes []openapi.Note) []serviceNoteView {
 func operationViews(m *extsvc.Model) []serviceOperationView {
 	out := make([]serviceOperationView, 0, len(m.Operations))
 	for _, o := range m.Operations {
-		v := serviceOperationView{Name: o.Name, Method: o.Method, Path: o.Path, Active: o.Active,
+		v := serviceOperationView{Name: o.Name, Label: o.Label, Method: o.Method, Path: o.Path, Active: o.Active,
 			Inputs: make([]serviceInputView, 0, len(o.Inputs)), Outputs: make([]serviceOutputView, 0, len(o.Outputs))}
 		for _, in := range o.Inputs {
 			v.Inputs = append(v.Inputs, serviceInputView{Name: in.Name, FlowName: in.FlowName, In: in.In, Type: typeText(in.Type), Required: in.Required})

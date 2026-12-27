@@ -160,7 +160,7 @@ test('an inference refusal shows its pointer and no sample text', async ctx => {
 });
 
 test('Edit HTTP Callout starts from the stored method, path and query parameters, and sends no name', async ctx => {
-  const stored = detail({ name: 'Weather', label: 'Get Forecast', providerType: 'SchemaInferred', operations: [{ name: 'Getx20Forecast', method: 'GET', path: '/forecast', active: true,
+  const stored = detail({ name: 'Weather', label: 'Get Forecast', providerType: 'SchemaInferred', operations: [{ name: 'Getx20Forecast', label: 'Get Forecast', method: 'GET', path: '/forecast', active: true,
     inputs: [{ name: 'city', flowName: 'city', in: 'query', type: 'String', required: true }], outputs: [] }] });
   const m = await mountAt(ctx, 'HttpCalloutEditor', [page, '/setup/http-callouts/Weather/edit'], { details: [stored] });
   const d = m.editor;

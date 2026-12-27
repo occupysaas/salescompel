@@ -44,9 +44,12 @@ type Model struct {
 // Operation is one invocable action.
 type Operation struct {
 	Name, Method, Path string
-	Inputs             []Param
-	Outputs            []Output
-	Active             bool
+	// Label is the operationId as the document gives it, empty when it gives
+	// none: for an HTTP Callout, its action label (Name encodes it).
+	Label   string
+	Inputs  []Param
+	Outputs []Output
+	Active  bool
 
 	// RequestMedia and ResponseMedia are the media types of the request body
 	// and of the responses, mapped by the service binding.
@@ -276,6 +279,9 @@ func (b *builder) operations() {
 // operation builds one operation.
 func (b *builder) operation(item, opNode *node, name, method, path string) Operation {
 	o := Operation{Name: name, Method: method, Path: path, Active: b.active[strings.ToLower(name)]}
+	if id, ok := str(opNode, "operationId"); ok {
+		o.Label = id
+	}
 	o.Inputs = b.parameters(item, opNode, name)
 	b.requestBody(&o, opNode)
 	b.responses(&o, opNode)

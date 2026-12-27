@@ -291,7 +291,8 @@ func TestExternalServiceSetupInfer(t *testing.T) {
 		t.Errorf("empty body: valid %v errors %v", got["valid"], codes)
 	}
 	created := c.do("POST", "externalServices", map[string]any{"name": "Shop", "label": "Shop", "namedCredential": "Svc", "httpCallout": callout}, 201)
-	if created["providerType"] != "SchemaInferred" || operation(created, "Getx20Order")["active"] != true {
+	// The detail gives the action label, which differs from the registration's.
+	if op := operation(created, "Getx20Order"); created["providerType"] != "SchemaInferred" || op["active"] != true || op["label"] != "Get Order" {
 		t.Errorf("created %s", svcText(jsonText(created)))
 	}
 }

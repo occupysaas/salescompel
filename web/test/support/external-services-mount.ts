@@ -34,9 +34,9 @@ export const detail = (over: Partial<ServiceDetail> = {}): ServiceDetail => ({
   name: 'Pets', label: 'Pet store', description: '', namedCredential: 'Billing', status: 'Complete', providerType: 'Custom', systemVersion: 9,
   sourceVersion: '3.0.3', sourceFormat: 'yaml', activeOperations: 1, serviceBinding: null, revision: 2,
   operations: [
-    { name: 'listPets', method: 'GET', path: '/pets', active: true, inputs: [{ name: 'limit', flowName: 'limit', in: 'query', type: 'Integer', required: false }],
+    { name: 'listPets', label: 'listPets', method: 'GET', path: '/pets', active: true, inputs: [{ name: 'limit', flowName: 'limit', in: 'query', type: 'Integer', required: false }],
       outputs: [{ name: '2XX', type: 'ExternalService__Pets_listPets_OUT_2XX' }] },
-    { name: 'addPet', method: 'POST', path: '/pets', active: false, inputs: [], outputs: [] },
+    { name: 'addPet', label: 'addPet', method: 'POST', path: '/pets', active: false, inputs: [], outputs: [] },
   ],
   types: [{ name: 'ExternalService__Pets_Pet', fields: [{ name: 'id', flowName: 'id', type: 'Integer', required: true }], mapType: null }],
   notes: [{ code: 'renamed', pointer: '/components/schemas/Pet', text: 'a property was renamed for flows' }],

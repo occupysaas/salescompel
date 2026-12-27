@@ -425,6 +425,20 @@ func TestModelMethods(t *testing.T) {
 	}
 }
 
+// TestModelOperationLabel: an operation's Label is its operationId as
+// written, and empty when the operation has none.
+func TestModelOperationLabel(t *testing.T) {
+	t.Parallel()
+	src := head + "paths:\n  /m:\n    get: {operationId: Get Order, responses: " + okText + "}\n    put: {responses: " + okText + "}\n"
+	m := buildDoc(t, reg(), src)
+	if o := op(t, m, "Getx20Order"); o.Label != "Get Order" {
+		t.Errorf("label %q, want Get Order", o.Label)
+	}
+	if o := op(t, m, "putm"); o.Label != "" {
+		t.Errorf("label %q, want none", o.Label)
+	}
+}
+
 // TestModelServer checks Server: the path of the first server URL, without
 // a trailing slash.
 func TestModelServer(t *testing.T) {

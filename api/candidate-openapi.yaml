@@ -4019,7 +4019,7 @@ paths:
     get:
       operationId: candidateExternalServicesGet
       x-source: docs/compat/plan-105-external-services.md
-      description: "Returns one registration by name, in any case: its operations with their inputs and outputs, its Apex-defined types, and the conversion notes and warnings. No default or other value of the document is shown. Requires Modify All Data."
+      description: "Returns one registration by name, in any case: its operations with their inputs and outputs, its Apex-defined types, and the conversion notes and warnings. No default or other value of the document is shown; its names (operationIds, paths, parameter and property names) are. Requires Modify All Data."
       parameters:
       - name: name
         in: path
@@ -16964,6 +16964,9 @@ components:
       type: object
       properties:
         name: {type: string}
+        label:
+          type: string
+          description: The operationId as the document gives it, empty when it gives none or the registration is not loaded; for an HTTP Callout, its action label.
         method: {type: string}
         path: {type: string}
         active: {type: boolean}
@@ -16988,7 +16991,7 @@ components:
               type: {type: string}
             required: [name, type]
             additionalProperties: false
-      required: [name, method, path, active, inputs, outputs]
+      required: [name, label, method, path, active, inputs, outputs]
       additionalProperties: false
     CandidateExternalServiceType:
       type: object

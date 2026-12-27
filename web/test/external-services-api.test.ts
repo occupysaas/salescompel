@@ -14,7 +14,7 @@ const t = (key: string, values?: Record<string, string | number>) => values ? `$
 const detail = (over: Partial<ServiceDetail> = {}): ServiceDetail => ({
   name: 'Weather', label: 'Get Forecast', description: '', namedCredential: 'Billing', status: 'Complete', providerType: 'SchemaInferred',
   systemVersion: 9, sourceVersion: '3.2.0', sourceFormat: 'json', activeOperations: 1, serviceBinding: null, revision: 1,
-  operations: [{ name: 'Getx20Forecast', method: 'get', path: '/forecast/{day}', active: true, outputs: [], inputs: [
+  operations: [{ name: 'Getx20Forecast', label: 'Get Forecast', method: 'get', path: '/forecast/{day}', active: true, outputs: [], inputs: [
     { name: 'day', flowName: 'day', in: 'path', type: 'String', required: true },
     { name: 'city', flowName: 'city', in: 'query', type: 'String', required: true },
     { name: 'units', flowName: 'units', in: 'query', type: 'Integer', required: false },
@@ -94,6 +94,11 @@ test('a stored HTTP Callout fills the form from its operation; the samples start
   assert.deepEqual([form.name, form.label, form.namedCredential, form.method, form.path, form.requestSample, form.responseSample],
     ['Weather', 'Get Forecast', 'Billing', 'GET', '/forecast/{day}', '', '']);
   assert.deepEqual(form.query.map(q => [q.name, q.type, q.required]), [['city', 'String', true], ['units', 'Integer', false]], 'query inputs only');
+  assert.equal(form.actionLabel, '', 'the action label is the registration label');
+  assert.equal(calloutBody({ ...form, label: 'Renamed' }).label, 'Renamed');
+  const deployed = calloutForm(detail({ label: 'Weather Service' }));
+  assert.equal(deployed.label, 'Weather Service');
+  assert.equal(calloutServiceBody({ ...deployed, label: 'Renamed' }, false).httpCallout?.label, 'Get Forecast', 'a deployed action label is kept');
   assert.equal(editPath(detail()), '/setup/http-callouts/Weather/edit');
   assert.equal(editPath(detail({ name: 'Pet Store', providerType: 'Custom' })), '/setup/external-services/Pet%20Store/edit');
 });

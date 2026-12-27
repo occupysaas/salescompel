@@ -18,7 +18,8 @@ export interface ServiceSummary {
 }
 export interface ServiceInput { name: string; flowName: string; in: string; type: string; required: boolean }
 export interface ServiceOutput { name: string; type: string }
-export interface ServiceOperation { name: string; method: string; path: string; active: boolean; inputs: ServiceInput[]; outputs: ServiceOutput[] }
+/** label is the operationId as the document gives it (an HTTP Callout's action label), or empty. */
+export interface ServiceOperation { name: string; label: string; method: string; path: string; active: boolean; inputs: ServiceInput[]; outputs: ServiceOutput[] }
 export interface ServiceField { name: string; flowName: string; type: string; required: boolean }
 export interface ServiceType { name: string; fields: ServiceField[]; mapType: string | null }
 export interface ServiceNote { code: string; pointer: string; text: string }
@@ -163,18 +164,21 @@ export function serviceBody(f: ServiceForm, opts: { create: boolean; validate?: 
 }
 
 export interface QueryRow { key: number; name: string; type: string; required: boolean }
-/** The New and Edit HTTP Callout form. overrides maps a place of a sample (samplePlaces) to one of CALLOUT_TYPES. */
+/** The New and Edit HTTP Callout form. overrides maps a place of a sample (samplePlaces) to one of CALLOUT_TYPES.
+ * actionLabel, not shown, is a stored action label that differs from the registration's label, else empty. */
 export interface CalloutForm {
-  name: string; label: string; namedCredential: string; method: string; path: string; query: QueryRow[];
+  name: string; label: string; actionLabel: string; namedCredential: string; method: string; path: string; query: QueryRow[];
   requestSample: string; responseSample: string; overrides: Record<string, string>;
 }
 export const queryRow = (q?: CalloutQuery): QueryRow => ({ key: nextKey(), name: q?.name ?? '', type: q?.type || 'String', required: q?.required ?? false });
 /** The form of a stored HTTP Callout: its one operation's method, path and query inputs. The samples are not
- * stored, so they start empty; the action label starts as the registration's label, which a create sets to it. */
+ * stored, so they start empty. A create sets the action label to the registration's label; one that differs
+ * (a deployed registration) is kept as actionLabel, so that a save keeps the operation's name. */
 export function calloutForm(d?: ServiceDetail): CalloutForm {
   const op = d?.operations[0];
   return {
-    name: d?.name ?? '', label: d?.label ?? '', namedCredential: d?.namedCredential ?? '',
+    name: d?.name ?? '', label: d?.label ?? '', actionLabel: op?.label && op.label !== d?.label ? op.label : '',
+    namedCredential: d?.namedCredential ?? '',
     method: op && CALLOUT_METHODS.includes(op.method.toUpperCase()) ? op.method.toUpperCase() : 'GET', path: op?.path ?? '/',
     query: (op?.inputs ?? []).filter(i => i.in === 'query')
       .map(i => queryRow({ name: i.name, type: CALLOUT_TYPES.includes(i.type) ? i.type : 'String', required: i.required })),
@@ -191,13 +195,13 @@ export function calloutBody(f: CalloutForm): CalloutBody {
   const places = new Set(overridePlaces(f));
   const overrides = Object.fromEntries(Object.entries(f.overrides).filter(([k, v]) => v && places.has(k)));
   return {
-    label: f.label, method: f.method, path: f.path, query: f.query.map(q => ({ name: q.name, type: q.type, required: q.required })),
+    label: f.actionLabel || f.label, method: f.method, path: f.path, query: f.query.map(q => ({ name: q.name, type: q.type, required: q.required })),
     ...(takesBody(f.method) && f.requestSample.trim() ? { requestSample: f.requestSample } : {}),
     responseSample: f.responseSample,
     ...(Object.keys(overrides).length ? { overrides } : {}),
   };
 }
-/** The save body of form: the action label is the registration's label too. */
+/** The save body of form: the action label is the registration's label too, unless the form keeps another. */
 export const calloutServiceBody = (f: CalloutForm, create: boolean): ServiceBody =>
   ({ ...(create ? { name: f.name.trim() } : {}), label: f.label, namedCredential: f.namedCredential, httpCallout: calloutBody(f) });
 
