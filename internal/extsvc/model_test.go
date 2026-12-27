@@ -1,7 +1,9 @@
 package extsvc
 
 import (
+	"math/big"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -170,6 +172,9 @@ func TestModelDefaults(t *testing.T) {
 		"        - {name: bText, in: query, schema: {type: boolean, default: \"yes\"}}\n" +
 		"        - {name: iText, in: query, schema: {type: integer, format: int64, default: \"7\"}}\n" +
 		"        - {name: none, in: query, schema: {type: string}}\n" +
+		"        - {name: long, in: query, schema: {type: integer, format: int64, default: " + strings.Repeat("9", maxDigits) + "}}\n" +
+		"        - {name: tooLong, in: query, schema: {type: integer, format: int64, default: " + strings.Repeat("9", maxDigits+1) + "}}\n" +
+		"        - {name: tooLongFrac, in: query, schema: {type: number, default: 1." + strings.Repeat("0", maxDigits) + "}}\n" +
 		"      responses: {\"200\": {description: ok, content: {application/json: {schema: {$ref: '#/components/schemas/Birthday'}}}}}\n" +
 		"components: {schemas: {Birthday: " + birthday + "}}\n"
 	m := buildDoc(t, reg(), src)
@@ -180,7 +185,7 @@ func TestModelDefaults(t *testing.T) {
 	}{
 		{"s", "x"}, {"dt", "2024-01-31"}, {"b", true}, {"n", rat(1, 2)}, {"n3", rat(3, 1)},
 		{"i32", rat(10, 1)}, {"i64", rat(-7, 1)}, {"i", nil}, {"frac", nil}, {"sNum", nil},
-		{"bText", nil}, {"iText", nil}, {"none", nil},
+		{"bText", nil}, {"iText", nil}, {"none", nil}, {"long", nines(maxDigits)}, {"tooLong", nil}, {"tooLongFrac", nil},
 	} {
 		sameDefault(t, "input "+c.name, input(t, o, c.name, "query").Default, c.want)
 	}
@@ -193,6 +198,12 @@ func TestModelDefaults(t *testing.T) {
 	}{{"month", "December"}, {"day", rat(3, 1)}, {"year", nil}, {"week", rat(1, 1)}} {
 		sameDefault(t, "field "+c.name, field(t, bd, c.name).Default, c.want)
 	}
+}
+
+// nines is the integer of n nines.
+func nines(n int) *big.Rat {
+	r, _ := new(big.Rat).SetString(strings.Repeat("9", n))
+	return r
 }
 
 // TestModelDefaults2 checks S10's rule for a 2.0 document: only the

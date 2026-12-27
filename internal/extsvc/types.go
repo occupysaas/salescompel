@@ -298,13 +298,24 @@ func (b *builder) defaultOf(s *node, dt DataType, outer *node) any {
 // can't make parsing it allocate without bound.
 const maxExponent = 400
 
-// parseNumber returns the JSON number text as a fraction, or nil.
+// maxDigits bounds the digits of a number before its exponent, leading and
+// trailing zeros included, as each one grows the fraction.
+const maxDigits = 100
+
+// parseNumber returns the JSON number text as a fraction, or nil. The
+// exponent and the digits are bounded first: big.Rat's parsing time grows
+// with the square of the digits, and a default is parsed on every build.
 func parseNumber(text string) *big.Rat {
+	mantissa := text
 	if i := strings.IndexAny(text, "eE"); i >= 0 {
 		exp, err := strconv.Atoi(strings.TrimPrefix(text[i+1:], "+"))
 		if err != nil || exp > maxExponent || exp < -maxExponent {
 			return nil
 		}
+		mantissa = text[:i]
+	}
+	if digits := len(mantissa) - strings.Count(mantissa, ".") - strings.Count(mantissa, "-") - strings.Count(mantissa, "+"); digits > maxDigits {
+		return nil
 	}
 	r, ok := new(big.Rat).SetString(text)
 	if !ok {

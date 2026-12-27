@@ -181,6 +181,8 @@ func TestResponseMismatch(t *testing.T) {
 		{"nested in a list", `[{"name":"a"},{"ok":"` + respMarker + `"}]`, `"[1].ok"`, 404},
 		{"fraction for an integer", `{"n":1.5}`, `"n"`, 200},
 		{"huge exponent", `{"price":1e999999999}`, `"price"`, 200},
+		{"too many digits", `{"price":` + strings.Repeat("9", maxDigits+1) + `}`, `"price"`, 200},
+		{"too many fraction digits", `{"price":0.` + strings.Repeat("0", maxDigits) + `1}`, `"price"`, 200},
 		{"list for an object", `["` + respMarker + `"]`, "", 200},
 	} {
 		_, err := MapResponse(m, &items, c.status, jsonHeader, []byte(c.body))
@@ -189,6 +191,10 @@ func TestResponseMismatch(t *testing.T) {
 			named = append(named, c.path)
 		}
 		callErr(t, c.label, err, CodeInvalidResponse, named, respMarker, "12345", "1e999999999")
+	}
+	atLimit := `{"price":0.` + strings.Repeat("9", maxDigits-1) + `e2}`
+	if _, err := MapResponse(m, &items, 200, jsonHeader, []byte(atLimit)); err != nil {
+		t.Errorf("a number of %d digits: %v", maxDigits, err)
 	}
 	for label, body := range map[string]string{
 		"not JSON":      `{"name":"` + respMarker,
