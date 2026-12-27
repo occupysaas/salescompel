@@ -362,10 +362,10 @@ func TestCalloutPrincipalAccess(t *testing.T) {
 	}
 }
 
-// TestCalloutAfterWriteFaults (REST): a write then a callout faults
+// TestFlowCalloutAfterWriteFaults (REST): a write then a callout faults
 // CALLOUT_UNCOMMITTED_WORK; nothing is sent, the write is rolled back and
 // the failure is logged (Review Focus 8).
-func TestCalloutAfterWriteFaults(t *testing.T) {
+func TestFlowCalloutAfterWriteFaults(t *testing.T) {
 	c := newFlowCalloutFixture(t)
 	name := fmt.Sprintf("after-write-%d", time.Now().UnixNano())
 	seedAction(t, c.readFixture, "EchoWrite", echoFlow(1, name), true)

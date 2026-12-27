@@ -3048,7 +3048,10 @@ paths:
         '405':
           $ref: '#/components/responses/MethodError'
         '409':
-          $ref: '#/components/responses/Error'
+          description: FLOW_UNAVAILABLE uses the standard error list. STEP_IN_PROGRESS uses the standard error list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Errors'}
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -3091,7 +3094,7 @@ paths:
     get:
       operationId: candidateScreenFlowsGet
       x-source: candidate
-      description: Reloads the current screen or paused text. Another user’s run and a missing run both return 404 NOT_FOUND. An unavailable flow returns 409 FLOW_UNAVAILABLE.
+      description: Reloads the current screen or paused text. Another user’s run and a missing run both return 404 NOT_FOUND. An unavailable flow returns 409 FLOW_UNAVAILABLE. A run whose step is in progress and whose screen can't be described returns 409 STEP_IN_PROGRESS.
       parameters:
       - name: id
         in: path
@@ -3143,6 +3146,11 @@ paths:
           $ref: '#/components/responses/Error'
         '405':
           $ref: '#/components/responses/MethodError'
+        '409':
+          description: STEP_IN_PROGRESS uses the standard error list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Errors'}
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -3184,7 +3192,7 @@ paths:
         '405':
           $ref: '#/components/responses/MethodError'
         '409':
-          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list. STEP_IN_PROGRESS uses the standard error list.
           content:
             application/json:
               schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}
@@ -3226,7 +3234,7 @@ paths:
         '405':
           $ref: '#/components/responses/MethodError'
         '409':
-          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list. STEP_IN_PROGRESS uses the standard error list.
           content:
             application/json:
               schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}
@@ -3268,7 +3276,7 @@ paths:
         '405':
           $ref: '#/components/responses/MethodError'
         '409':
-          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list. STEP_IN_PROGRESS uses the standard error list.
           content:
             application/json:
               schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}
@@ -3310,7 +3318,7 @@ paths:
         '405':
           $ref: '#/components/responses/MethodError'
         '409':
-          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list. STEP_IN_PROGRESS uses the standard error list.
           content:
             application/json:
               schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}

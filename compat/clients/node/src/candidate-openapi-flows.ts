@@ -33,7 +33,7 @@ export const flowOperations = [
   ],
   [runs, "get", "candidateScreenFlowsPaused", ["200"]],
   [run, "get", "candidateScreenFlowsGet", ["200", "409"]],
-  [run, "delete", "candidateScreenFlowsDiscard", ["204"]],
+  [run, "delete", "candidateScreenFlowsDiscard", ["204", "409"]],
   [run + "/next", "post", "candidateScreenFlowsNext", ["200", "409"]],
   [run + "/previous", "post", "candidateScreenFlowsPrevious", ["200", "409"]],
   [run + "/pause", "post", "candidateScreenFlowsPause", ["200", "409"]],

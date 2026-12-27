@@ -200,7 +200,9 @@ func (s *Store) runCalloutInterview(ctx context.Context, p Principal, execution 
 	ctx = s.withCallouts(records.WithFlowEmailer(records.WithOutcomes(records.BeginUnit(ctx), o), s))
 	var res run.Result
 	var base calloutAccess
-	reload := func(ctx context.Context, db pgx.Tx) error { return s.reloadCallout(ctx, db, p, f, base) }
+	reload := func(ctx context.Context, db pgx.Tx) error {
+		return s.reloadCallout(ctx, db, p, f.name, f.current, base)
+	}
 	segs := records.NewSegments(s.pool, execution, reload, records.SegmentOptions{})
 	err := segs.Run(ctx, func(ctx context.Context, db pgx.Tx) error {
 		fresh := p
@@ -242,9 +244,10 @@ func (s *Store) runCalloutInterview(ctx context.Context, p Principal, execution 
 // transaction bound in the first segment keeps the access and catalog that
 // segment read, so a changed registration fails the callout
 // (errServicesChanged), as do any difference in the access
-// (errAccessChanged) and a changed graph (calloutFlow.current). An access
-// that no longer resolves returns its error.
-func (s *Store) reloadCallout(ctx context.Context, db pgx.Tx, p Principal, f *calloutFlow, base calloutAccess) error {
+// (errAccessChanged) and a changed graph (current, such as
+// calloutFlow.current). name only labels the errors. An access that no
+// longer resolves returns its error.
+func (s *Store) reloadCallout(ctx context.Context, db pgx.Tx, p Principal, name string, current func(context.Context, pgx.Tx, *metadata.Snapshot) error, base calloutAccess) error {
 	if !base.set {
 		return errNoAccessRead
 	}
@@ -263,10 +266,10 @@ func (s *Store) reloadCallout(ctx context.Context, db pgx.Tx, p Principal, f *ca
 	p.Catalog = &catalog
 	now := accessOf(p)
 	if now.services != base.services {
-		return fmt.Errorf("flow %s: %w", f.name, errServicesChanged)
+		return fmt.Errorf("flow %s: %w", name, errServicesChanged)
 	}
 	if !reflect.DeepEqual(now, base) {
-		return fmt.Errorf("flow %s: %w", f.name, errAccessChanged)
+		return fmt.Errorf("flow %s: %w", name, errAccessChanged)
 	}
-	return f.current(ctx, db, &catalog)
+	return current(ctx, db, &catalog)
 }
