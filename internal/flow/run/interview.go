@@ -180,6 +180,10 @@ func (r *runner) set(i *interview, target string, v value.Value) {
 		r.store(i, target, v)
 		return
 	}
+	if _, ok := r.g.ApexRefs[target]; ok {
+		r.setApex(i, base, target, v)
+		return
+	}
 	f := r.g.Fields[target]
 	typ := r.g.Resources[base].Type
 	m, _ := i.values[base].Wire(typ).(map[string]any)

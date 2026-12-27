@@ -12,7 +12,7 @@ var dataTypes = map[string]value.Kind{"String": value.KString, "Number": value.K
 var globals = map[string]value.Kind{"CurrentDate": value.KDate, "CurrentDateTime": value.KDateTime, "InterviewStartTime": value.KDateTime, "InterviewGuid": value.KString, "FaultMessage": value.KString}
 
 func (c *compiler) resource(e *xmlOption, r *Resource) {
-	if r.Kind != TextTemplate {
+	if r.Kind != TextTemplate && !c.apexResource(e, r) {
 		if _, ok := dataTypes[e.field("dataType")]; !ok {
 			c.unsupported(e.at("dataType"), e.field("dataType"))
 		}
@@ -154,6 +154,9 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 	}
 	if !qualified || r.Kind == ScreenInput && c.g.Resources[ref] == r {
 		return &r.Type
+	}
+	if r.Type.Kind == value.KApex {
+		return c.apexReference(at, ref, r)
 	}
 	if strings.Contains(field, ".") {
 		if write || !c.g.IsProcess() {

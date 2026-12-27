@@ -59,6 +59,7 @@ type compiler struct {
 	processWriters                map[string][]string
 	resourceRefs                  map[string][]string
 	formulaEnv                    *formulaEnv
+	apex                          *apexIndex
 	names                         map[string]string
 	g                             *Graph
 	snap                          *metadata.Snapshot
@@ -201,6 +202,7 @@ func (c *compiler) declare(doc *xmlOption) bool {
 				r := &Resource{Name: name, Kind: ResourceKind(k), Input: e.field("isInput") == "true", Output: e.field("isOutput") == "true"}
 				r.Type = value.Type{Kind: dataTypes[e.field("dataType")], Object: e.field("objectType"), Collection: e.field("isCollection") == "true"}
 				r.Type.Scale, _ = strconv.Atoi(e.field("scale"))
+				c.declareApex(e, r)
 				g.Resources[name] = r
 				if r.Input {
 					g.Inputs = append(g.Inputs, name)
@@ -338,7 +340,7 @@ var schemas = map[string]string{
 	"waitEvents":          "name label description conditionLogic conditions connector eventType inputParameters",
 	"scheduledPaths":      "name label connector pathType timeSource recordField offsetNumber offsetUnit maxBatchSize",
 	"schedule":            "frequency startDate startTime",
-	"variables":           "name description dataType objectType scale isCollection isInput isOutput value",
+	"variables":           "name description dataType objectType apexClass scale isCollection isInput isOutput value",
 	"constants":           "name description dataType scale value",
 	"formulas":            "name description dataType scale expression",
 	"textTemplates":       "name description text isViewedAsPlainText",

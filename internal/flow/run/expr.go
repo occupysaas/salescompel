@@ -117,6 +117,7 @@ func (e *evaluation) ref(name string) []value.Value {
 	defer delete(e.active, name)
 	res := e.g.Resources[name]
 	rel, isRelated := e.g.Related[name]
+	apexType, isApex := e.g.ApexRefs[name]
 	switch {
 	case strings.HasPrefix(name, "$Flow."):
 		for j, i := range e.members {
@@ -128,6 +129,8 @@ func (e *evaluation) ref(name string) []value.Value {
 		}
 	case isRelated:
 		e.relatedField(rel, out)
+	case isApex:
+		e.apexField(name, apexType, out)
 	case res == nil:
 		base, _, _ := strings.Cut(name, ".")
 		f, ok := e.g.Fields[name]

@@ -13,7 +13,9 @@ type Graph struct {
 	Schedule                                        *Schedule
 	Trigger                                         *Trigger
 	Fields                                          map[string]metadata.Field
-	Related                                         map[string]RelatedField // by reference, in processes only
+	Related                                         map[string]RelatedField     // by reference, in processes only
+	Apex                                            map[string]*value.ApexClass // the resolved Apex-defined classes, by lower-case name
+	ApexRefs                                        map[string]value.Type       // the type of each Apex-defined field path, by reference
 	ProcessType, TriggerType, RunInMode, APIVersion string
 	Start                                           string
 	Resources                                       map[string]*Resource

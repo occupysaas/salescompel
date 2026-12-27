@@ -22,6 +22,41 @@ func (v Value) Member(name string) (Value, bool) {
 	return a.fields[i].value, true
 }
 
+// apexCanAssign is CanAssign when either side is Apex-defined. A flow can
+// assign a whole value of the same class, add a value or a collection of the
+// class to a collection of it, and count such a collection. Nothing else
+// applies: an Apex-defined value has no text form to assign and no equality
+// the removing operators could use.
+func (t Type) apexCanAssign(op string, u Type) bool {
+	switch op {
+	case "Assign":
+		return t.accepts(u)
+	case "Add":
+		return t.Kind == KApex && t.Collection && (t.accepts(u) || t.element().accepts(u))
+	case "AssignCount":
+		return !t.Collection && t.numeric() && u.Collection
+	}
+	return false
+}
+
+// apexCanCompare is CanCompare when either side is Apex-defined: only
+// IsNull, IsBlank on a single value (true when it is null, as Compare
+// finds) and IsEmpty on a collection, each against a Boolean.
+func (t Type) apexCanCompare(op string, u Type) bool {
+	if t.Kind != KApex || u.Kind != KBoolean || u.Collection {
+		return false
+	}
+	switch op {
+	case "IsNull":
+		return true
+	case "IsBlank":
+		return !t.Collection
+	case "IsEmpty":
+		return t.Collection
+	}
+	return false
+}
+
 // WithMember returns a copy of the Apex-defined value v whose declared field
 // name holds x, converted as an "Assign" to a variable of the field's type
 // would convert it. v itself is unchanged. A null v, an unknown name, the
