@@ -209,3 +209,45 @@ func TestYAMLAliasCacheCounts(t *testing.T) {
 		})
 	}
 }
+
+// TestYAMLSlots checks that a YAML document is decoded only in a free slot:
+// a decode waits while every slot is taken, and gives its slot back when it
+// ends, also on a refusal. The reader gets its own one-slot channel, so the
+// process-wide slots of the parallel tests are not touched.
+func TestYAMLSlots(t *testing.T) {
+	t.Parallel()
+	if cap(yamlSlots) != maxYAMLDecodes || maxYAMLDecodes < 1 {
+		t.Fatalf("yamlSlots holds %d slots, want maxYAMLDecodes (%d)", cap(yamlSlots), maxYAMLDecodes)
+	}
+	r := newYAMLReader(DefaultLimits())
+	r.slots = make(chan struct{}, 1)
+	waited := make(chan struct{})
+	r.waiting = func() { close(waited) }
+	r.slots <- struct{}{}
+	done := make(chan error, 1)
+	go func() {
+		_, err := r.decode([]byte(header30 + "paths: {}\n"))
+		done <- err
+	}()
+	<-waited
+	select {
+	case err := <-done:
+		t.Fatalf("decode ended (%v) while every slot was taken", err)
+	default:
+	}
+	<-r.slots
+	if err := <-done; err != nil {
+		t.Fatalf("decode after the slot was freed: %v", err)
+	}
+	if len(r.slots) != 0 {
+		t.Fatal("decode kept its slot")
+	}
+	r2 := newYAMLReader(DefaultLimits())
+	r2.slots = r.slots
+	if _, err := r2.decode([]byte("a: [")); err == nil {
+		t.Fatal("decode of a syntax error: no refusal")
+	}
+	if len(r.slots) != 0 {
+		t.Fatal("a refused decode kept its slot")
+	}
+}

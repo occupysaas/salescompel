@@ -74,8 +74,20 @@ func decodeYAML(src []byte, lim Limits) (*Node, error) {
 	return newYAMLReader(lim).decode(src)
 }
 
+// maxYAMLDecodes is the most YAML documents this process decodes at once.
+// yaml.v3 builds its whole tree before the node budget is counted, about
+// 250 MB for a flow sequence of numbers at the YAML size limit, so the slots
+// bound that memory to a known multiple however many deploys, imports and
+// Setup requests convert a document at the same time. A JSON document is
+// counted as it is read and takes no slot.
+const maxYAMLDecodes = 2
+
+// yamlSlots holds one token per YAML document being decoded.
+var yamlSlots = make(chan struct{}, maxYAMLDecodes)
+
 func newYAMLReader(lim Limits) *yamlReader {
 	return &yamlReader{
+		slots:   yamlSlots,
 		lim:     lim,
 		scalars: make(map[*yaml.Node]*scalarInfo),
 		maps:    make(map[*yaml.Node]*mapInfo),
@@ -83,12 +95,22 @@ func newYAMLReader(lim Limits) *yamlReader {
 	}
 }
 
-// decode refuses src over the YAML size limit, then parses it and reads its
-// only document.
+// decode refuses src over the YAML size limit, then, in a slot of r.slots,
+// parses it and reads its only document. It waits for a free slot, and gives
+// it back when it ends, whatever the outcome.
 func (r *yamlReader) decode(src []byte) (*Node, error) {
 	if utf8.RuneCount(src) > r.lim.YAMLChars {
 		return nil, &Error{Code: CodeSize}
 	}
+	select {
+	case r.slots <- struct{}{}:
+	default:
+		if r.waiting != nil {
+			r.waiting()
+		}
+		r.slots <- struct{}{}
+	}
+	defer func() { <-r.slots }()
 	root, err := parseYAML(src)
 	if err != nil {
 		return nil, err
@@ -128,6 +150,11 @@ func parseYAML(src []byte) (node *yaml.Node, err error) {
 // yamlReader turns a yaml.Node tree into a Node tree, counting what it
 // produces against the node and character budgets.
 type yamlReader struct {
+	// slots bounds the decodes at once (yamlSlots); waiting, when set, is
+	// called before a decode waits for a slot, for the tests.
+	slots   chan struct{}
+	waiting func()
+
 	lim   Limits
 	nodes int
 	chars int
