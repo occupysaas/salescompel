@@ -185,6 +185,8 @@ func calloutServices() map[string]metadata.ExternalService {
 	types := map[string]*extsvc.Type{}
 	types["Pet"] = &extsvc.Type{Name: "Pet", Fields: []extsvc.Field{{Name: "name", FlowName: "name", Type: str}, {Name: "owner", FlowName: "owner", Type: owner}}}
 	types["Owner"] = &extsvc.Type{Name: "Owner", Fields: []extsvc.Field{{Name: "name", FlowName: "name", Type: str}}}
+	// Visit only holds a Pet, for an output bound to a field path.
+	types["Visit"] = &extsvc.Type{Name: "Visit", Fields: []extsvc.Field{{Name: "pet", FlowName: "pet", Type: pet}}}
 	media := []string{"application/json"}
 
 	getPet := extsvc.Operation{Name: "getPet", Method: http.MethodGet, Path: "/pets/{id}", Active: true}

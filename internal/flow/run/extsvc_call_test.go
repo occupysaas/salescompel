@@ -66,6 +66,19 @@ func TestExternalServiceCall(t *testing.T) {
 	}
 }
 
+// An output bound to a field path of an Apex-defined variable takes the
+// field's type, not a text field's.
+func TestExternalServiceOutputToField(t *testing.T) {
+	f := newCalloutFixture(t)
+	src := svcHead + apexVariable("visit", "Visit", false) + apexOutput("name", "String") +
+		svcAction("Pets.getPet", svcIn("id", apexText("ok"))+svcOut("2XX", "visit.pet")+apexNext("connector", "Read")) +
+		apexAssign("Read", "", apexItem("name", "Assign", apexRef("visit.pet.name"))) + "</Flow>"
+	r := f.run(t, f.compile(t, src), input{}, nil)
+	if !r.OK || fmt.Sprint(r.Outputs["name"]) != "Rex" {
+		t.Fatalf("%+v", r)
+	}
+}
+
 func TestExternalServiceFaults(t *testing.T) {
 	f := newCalloutFixture(t)
 	for _, tc := range []struct {

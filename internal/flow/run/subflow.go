@@ -169,6 +169,8 @@ func (r *runner) assignOutput(i *interview, target string, v value.Value) {
 	typ := value.FieldType(r.g.Fields[target])
 	if res := r.g.Resources[target]; res != nil {
 		typ = res.Type
+	} else if apex, ok := r.g.ApexRefs[target]; ok {
+		typ = apex
 	}
 	if !typ.CanAssign("Assign", v.Type()) {
 		i.fail("UNKNOWN_EXCEPTION", "Incompatible output type for "+target)
