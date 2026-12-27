@@ -97,6 +97,13 @@ func (b *Budget) Left(l Limits) time.Duration {
 	return max(l.TotalTime-b.used, 0)
 }
 
+// Count returns how many callouts the budget has started.
+func (b *Budget) Count() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.count
+}
+
 // finish settles a reservation: the time a callout took, clamped to 0 and
 // its reserved timeout, replaces the reserved time.
 func (b *Budget) finish(reserved, elapsed time.Duration) {

@@ -41,6 +41,16 @@ func calloutsFrom(ctx context.Context) *callout.Runtime {
 	return r
 }
 
+// CalloutPrincipal returns the tenant and user a callout of the automation
+// runs as; Callout refuses a Call that names others. A nil automation has
+// neither.
+func (a *Automation) CalloutPrincipal() (tenant, user string) {
+	if a == nil {
+		return "", ""
+	}
+	return a.principal.Tenant, a.principal.User
+}
+
 // Callout sends call between two segments of the driver the automation is
 // bound to: the segment commits, the call runs with no transaction, lock or
 // records connection held, and the next segment begins and reloads. The

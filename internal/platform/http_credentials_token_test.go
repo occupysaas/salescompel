@@ -84,6 +84,7 @@ func TestTokenCacheAfterSecretChange(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		resp, err := runtime.Do(ctx, callout.Call{Tenant: c.f.tenant, User: c.f.user, Credential: "TokApi", Method: http.MethodGet})
+		defer resp.Release() // safe on nil
 		if err == nil && resp.Status != http.StatusOK {
 			return fmt.Errorf("callout status %d", resp.Status)
 		}

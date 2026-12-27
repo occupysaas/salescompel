@@ -18,11 +18,17 @@ const serviceAction = "externalService"
 // registration compiled against; a compile without a catalog keeps the
 // names as written, with no ID and revision 0. Inputs are by the model's
 // flow name, Outputs by the output's name (responseCode, a status, a range
-// such as 2XX, or default).
+// such as 2XX, or default). NamedCredential, Model and Op are the
+// registration's credential, model and operation compiled against; a
+// compile without a catalog leaves them empty. Model and Op are shared with
+// the snapshot's model cache: read-only.
 type ServiceCall struct {
 	Registration, Operation string
 	ID                      string
 	Revision                int64
+	NamedCredential         string
+	Model                   *extsvc.Model
+	Op                      *extsvc.Operation
 	Inputs                  []CallParam
 	Outputs                 []CallOutput
 }
@@ -94,7 +100,9 @@ func (c *compiler) serviceCall(e *xmlOption, n *Node) {
 			return
 		}
 		sc.Registration, sc.Operation, sc.ID, sc.Revision = svc.Name, op.Name, svc.ID, svc.Revision
+		sc.NamedCredential, sc.Model, sc.Op = svc.NamedCredential, svc.Model, op
 		c.useService(svc)
+		c.serviceClasses(op)
 	}
 	a.Service = sc
 	c.g.Callouts = true
@@ -150,7 +158,7 @@ func (c *compiler) serviceInput(ch *xmlOption, what string, op *extsvc.Operation
 		return CallParam{}, false
 	}
 	given[key] = true
-	want, ok := serviceType(p.Type)
+	want, ok := ServiceType(p.Type)
 	if !ok {
 		c.reason(ch, CodeUnsupportedOption, what+": flows can't hold the type of the input "+p.FlowName)
 		return CallParam{}, false
@@ -182,7 +190,7 @@ func (c *compiler) serviceOutput(ch *xmlOption, what string, op *extsvc.Operatio
 		c.reason(ch, CodeUnsupportedOption, what+" has no output "+name)
 		return CallOutput{}, false
 	}
-	typ, ok := serviceType(out.Type)
+	typ, ok := ServiceType(out.Type)
 	if !ok {
 		c.reason(ch, CodeUnsupportedOption, what+": flows can't hold the type of the output "+out.Name)
 		return CallOutput{}, false
@@ -204,13 +212,52 @@ func operationOutput(op *extsvc.Operation, name string) *extsvc.Output {
 	return nil
 }
 
-// serviceType is the flow type of an input or output; false for a nested
-// anonymous array (S5) or a type a flow can't hold.
-func serviceType(d extsvc.DataType) (value.Type, bool) {
+// ServiceType is the flow type of an External Service input or output; false
+// for a nested anonymous array (S5) or a type a flow can't hold.
+func ServiceType(d extsvc.DataType) (value.Type, bool) {
 	if apexNested(d) {
 		return value.Type{}, false
 	}
 	return apexFieldType(d)
+}
+
+// serviceClasses records in the graph the class of every Apex-defined type
+// reachable from op's inputs and outputs, so the run can read a response into
+// them even where the flow declares no variable of that class.
+func (c *compiler) serviceClasses(op *extsvc.Operation) {
+	seen := map[string]bool{}
+	for _, p := range op.Inputs {
+		if t, ok := ServiceType(p.Type); ok {
+			c.reachClasses(t, seen)
+		}
+	}
+	for _, o := range op.Outputs {
+		if t, ok := ServiceType(o.Type); ok {
+			c.reachClasses(t, seen)
+		}
+	}
+}
+
+// reachClasses resolves the class of t, then of each of its fields, once
+// each: classes can be recursive.
+func (c *compiler) reachClasses(t value.Type, seen map[string]bool) {
+	if t.Kind != value.KApex || t.Object == "" {
+		return
+	}
+	key := strings.ToLower(t.Object)
+	if seen[key] {
+		return
+	}
+	seen[key] = true
+	cl, ok := c.apexClass(t.Object)
+	if !ok {
+		return
+	}
+	for _, f := range cl.Fields {
+		if !f.Map {
+			c.reachClasses(f.Type, seen)
+		}
+	}
 }
 
 // serviceOutputRef types ref, an output an External Service action stores
@@ -233,7 +280,7 @@ func (c *compiler) serviceOutputRef(at *xmlOption, ref string, op *extsvc.Operat
 		c.invalid(at, ref)
 		return nil
 	}
-	typ, ok := serviceType(out.Type)
+	typ, ok := ServiceType(out.Type)
 	if write || !ok || listed("variables constants", c.element.XMLName.Local) {
 		c.unsupported(at, ref)
 		return nil
@@ -251,7 +298,7 @@ func (c *compiler) declareServiceRef(node, output string, op *extsvc.Operation) 
 	}
 	env := c.formulaResources()
 	key := strings.ToLower(node + "." + output)
-	typ, ok := serviceType(out.Type)
+	typ, ok := ServiceType(out.Type)
 	if !ok {
 		env.types[key] = formula.TUnsupported
 		return

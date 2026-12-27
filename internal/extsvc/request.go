@@ -65,6 +65,9 @@ func (e *CallError) Error() string { return e.Message }
 // always needed. Query parameters follow their style and explode (form,
 // spaceDelimited, pipeDelimited, deepObject); path and header parameters
 // the simple style (label and matrix for a path too).
+//
+// Content-Type is set from the operation's request media type, which comes
+// from the model, not from a value; headerValueOK does not check it.
 func BuildRequest(m *Model, op *Operation, in map[string]any) (Request, error) {
 	if m == nil || op == nil {
 		return Request{}, &CallError{CodeFailed, "The operation can't be called."}

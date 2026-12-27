@@ -105,6 +105,7 @@ func TestRequestOnTheWire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("callout: %v", err)
 	}
+	defer resp.Release()
 
 	mu.Lock()
 	if len(got) != 1 {
@@ -144,10 +145,12 @@ func TestRequestOnTheWire(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%q: BuildRequest: %v", value, err)
 		}
-		if _, err := rt.Do(ctx, callout.Call{Tenant: "t1", User: "005000000000001AAA", Credential: "Api",
-			Method: req.Method, Path: req.Path, Header: req.Header, Body: req.Body}); err != nil {
+		resp, err := rt.Do(ctx, callout.Call{Tenant: "t1", User: "005000000000001AAA", Credential: "Api",
+			Method: req.Method, Path: req.Path, Header: req.Header, Body: req.Body})
+		if err != nil {
 			t.Fatalf("%q: callout: %v", value, err)
 		}
+		resp.Release()
 		mu.Lock()
 		w := got[len(got)-1]
 		mu.Unlock()

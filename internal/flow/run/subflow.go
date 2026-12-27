@@ -23,7 +23,7 @@ func (r *runner) element(g group, original map[string]any) {
 	case g.node.Subflow != nil:
 		r.subflow(g)
 	case g.node.Action != nil && g.node.Action.Service != nil:
-		r.serviceUnavailable(g)
+		r.service(g)
 	default:
 		r.action(g)
 	}
@@ -93,7 +93,8 @@ func (r *runner) subflow(g group) {
 		}
 		return
 	}
-	child := runner{origin: r.origin, ctx: r.ctx, q: r.q, g: d.graph, auto: r.auto, now: r.now, budget: r.budget, depth: r.depth + 1, path: r.path + n.Name + " > "}
+	// A subflow is part of the interview: it shares its callout budget.
+	child := runner{origin: r.origin, ctx: r.ctx, q: r.q, g: d.graph, auto: r.auto, now: r.now, budget: r.budget, callouts: r.calloutBudget(), depth: r.depth + 1, path: r.path + n.Name + " > "}
 	child.scheduledLimits = r.scheduledLimits
 	child.mode = runMode(d.graph, r.mode)
 	if r.triggerKey != "" {

@@ -59,7 +59,7 @@ func TestExternalServiceActionOutsideDriver(t *testing.T) {
 	})
 	t.Run("fault connector", func(t *testing.T) {
 		r := run(t, "Caught")
-		if !r.OK || r.Outputs["outFault"] != "An External Service action can't run here." {
+		if !r.OK || r.Outputs["outFault"] != records.ErrCalloutNotAvailableHere.Error() {
 			t.Fatalf("%+v", r)
 		}
 	})
