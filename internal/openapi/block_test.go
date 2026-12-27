@@ -41,6 +41,9 @@ func TestBlockSchemas(t *testing.T) {
 	schema("reference to a typed schema", "", "", `{$ref: '#/components/schemas/Y'}`)
 	schema("property by reference", "", "", `{type: object, properties: {p: {$ref: '#/components/schemas/Y'}}}`)
 	schema("other string format", "", "", `{type: string, format: byte}`)
+	schema("misspelt type", CodeKeyword, bx+"/type", `{type: strin}`)
+	schema("type file", CodeKeyword, bx+"/properties/p/type", `{type: object, properties: {p: {type: file}}}`)
+	schema("unknown items type", CodeKeyword, bx+"/items/type", `{type: array, items: {type: strng}}`)
 	docs = append(docs, in3x("recursive schema", "", "", func(c converter) string {
 		return c.doc("paths: {}\ncomponents:\n  schemas:\n    N: {type: object, properties: {next: {$ref: '#/components/schemas/N'}, " +
 			"all: {type: array, items: {$ref: '#/components/schemas/N'}}}}\n")
@@ -52,6 +55,9 @@ func TestBlockSchemas(t *testing.T) {
 	docs = append(docs,
 		blockDoc{"3.0 nullable type", conv30.schemaDoc(`{type: string, nullable: true}`), "", "", nil},
 		blockDoc{"3.2 type with null", conv32.schemaDoc(`{type: [string, "null"]}`), "", "", nil},
+		// Native 3.2 refuses a type that is not a name in its converter.
+		blockDoc{"3.0 type not a name", conv30.schemaDoc(`{type: 42}`), CodeKeyword, bx + "/type", nil},
+		blockDoc{"2.0 misspelt type", defs2(`{type: strin}`), CodeKeyword, bx + "/type", nil},
 		blockDoc{"2.0 allOf", defs2(`{allOf: [{type: object}, {$ref: '#/definitions/Y'}]}`), CodeComposition, bx + "/allOf", nil},
 		blockDoc{"2.0 allOf in a property", defs2(`{type: object, properties: {p: {allOf: [{$ref: '#/definitions/Y'}]}}}`),
 			CodeComposition, bx + "/properties/p/allOf", nil},

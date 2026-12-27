@@ -28,7 +28,8 @@ type pass struct {
 // keyword; callbacks at an operation's "callbacks" and at each entry of
 // components/callbacks; binary at a "format: binary" and at an
 // application/octet-stream content entry, which no binding lifts; any-type
-// at a schema with no type (CodeAnyType); cookie-parameter at the parameter;
+// at a schema with no type (CodeAnyType); keyword at a type that is no
+// known type name (knownType); cookie-parameter at the parameter;
 // get-body at a GET operation's requestBody; media-type at a request or
 // response content entry that is neither supported nor mapped.
 func commonPass(tree *Node, binding map[string]string, warnings []Note) *pass {

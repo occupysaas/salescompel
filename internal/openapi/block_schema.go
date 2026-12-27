@@ -8,8 +8,8 @@ import "strings"
 // (reference) rather than walked: its target is checked where it is.
 //
 // Composition, not and discriminator are refused at the keyword, a "format"
-// of binary at "format", and the schemas inside a refused keyword are not
-// walked. Properties, items and additionalProperties are walked.
+// of binary at "format", a type outside knownType at "type" (CodeKeyword),
+// and the schemas inside a refused keyword are not walked. Properties, items and additionalProperties are walked.
 func (p *pass) schema(s *Node, typed bool) {
 	if s.Kind != KindMap {
 		return
@@ -31,6 +31,10 @@ func (p *pass) schema(s *Node, typed bool) {
 			p.refuse(CodeNot, v)
 		case "discriminator":
 			p.refuse(CodeDiscriminator, v)
+		case "type":
+			if !knownType(v) {
+				p.refuse(CodeKeyword, v)
+			}
 		case "format":
 			if v.Kind == KindString && v.Text == "binary" {
 				p.refuse(CodeBinary, v)
@@ -63,6 +67,32 @@ func hasType(s *Node) bool {
 		if lookup(s, k) != nil {
 			return true
 		}
+	}
+	return false
+}
+
+// typeNames are the JSON Schema type names External Services takes.
+var typeNames = map[string]bool{
+	"string": true, "integer": true, "number": true, "boolean": true, "array": true, "object": true,
+}
+
+// knownType reports whether v, the value of a converted schema's type, is one
+// of typeNames, or an array of one of them and "null". Any other value (a
+// misspelt name, a 2.0 "file" outside a response, two names) has no field
+// type, and the model would leave its parameter or property out.
+func knownType(v *Node) bool {
+	switch v.Kind {
+	case KindString:
+		return typeNames[v.Text]
+	case KindArray:
+		if len(v.Items) == 1 {
+			return knownType(v.Items[0])
+		}
+		if len(v.Items) != 2 || v.Items[0].Kind != KindString || v.Items[1].Kind != KindString {
+			return false
+		}
+		a, b := v.Items[0].Text, v.Items[1].Text
+		return (typeNames[a] && b == "null") || (a == "null" && typeNames[b])
 	}
 	return false
 }
