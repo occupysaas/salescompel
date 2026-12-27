@@ -28,6 +28,7 @@ func (c *compiler) resource(e *xmlOption, r *Resource) {
 				if _, err := c.snap.Object(s); err != nil {
 					c.invalid(ch, s)
 				}
+				c.use(s)
 			}
 		case "scale":
 			if n, err := strconv.Atoi(s); err != nil || n < 0 || n > 18 {
@@ -88,6 +89,9 @@ func (c *compiler) parts(e *xmlOption) []Part {
 func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type {
 	base, field, qualified := strings.Cut(ref, ".")
 	if c.autoSubflows[base] && qualified && field != "" && !strings.Contains(field, ".") {
+		if op, ok := c.services[base]; ok {
+			return c.serviceOutputRef(at, ref, op, write)
+		}
 		if write || listed("variables constants formulas", c.element.XMLName.Local) {
 			c.unsupported(at, ref)
 		} else {
@@ -177,6 +181,7 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		c.invalid(at, ref)
 		return nil
 	}
+	c.use(r.Type.Object, f.Name)
 	if write && base == "$Record" && (strings.EqualFold(f.Name, "Id") || !f.Updateable || f.Calculated || f.AutoNumber || f.Formula != nil || f.CalculatedFormula != nil) {
 		c.invalid(at, ref)
 		return nil

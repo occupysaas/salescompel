@@ -56,6 +56,7 @@ type compiler struct {
 	recordVariable, priorVariable string
 	refusedFields                 map[string]bool
 	autoSubflows                  map[string]bool
+	services                      serviceIndex
 	processWriters                map[string][]string
 	resourceRefs                  map[string][]string
 	formulaEnv                    *formulaEnv

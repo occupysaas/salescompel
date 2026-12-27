@@ -266,6 +266,7 @@ func (c *compiler) component(e *xmlOption, f *ScreenField) {
 		return
 	}
 	obj, _ := c.snap.Object(f.Object)
+	c.use(obj.Name, field.Name)
 	f.Object = obj.Name
 	f.LookupField = field.Name
 }

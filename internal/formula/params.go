@@ -16,7 +16,10 @@ type mergeField struct {
 	name string
 }
 
-var mergeName = regexp.MustCompile(`^\$?[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)*$`)
+// mergeName is a flow merge reference. A segment after a dot may start with
+// a digit, as an External Service output such as Call.200 or Call.2XX does
+// (Plan 105, D105-06).
+var mergeName = regexp.MustCompile(`^\$?[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z0-9_]+)*$`)
 
 func (l *lexer) mergeToken(pos Pos) token {
 	l.take() // !

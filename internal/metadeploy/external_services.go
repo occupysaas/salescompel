@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -187,6 +189,7 @@ func externalService(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mda
 		}
 	}
 	st.deploy[key] = usage
+	s.addService(prev, md, model)
 	w := serviceWrite(s.Tenant, s.User, md, sc)
 	var ms []mdapi.DeployMessage
 	for _, n := range w.Warnings {
@@ -198,6 +201,34 @@ func externalService(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mda
 	return ms, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		return applyExternalService(ctx, tx, c, w, revision)
 	}}
+}
+
+// addService puts a validated registration into the deploy's catalog, so a
+// flow of the same bundle (ranked after it) compiles against its model
+// (D105-15). As the catalog load does, a registration that isn't Complete
+// offers no active operation. The ID is the stored row's, "" for a new one;
+// the revision after the apply isn't known while validating (an unchanged
+// write keeps it), so it is 0. The map is copied, never changed in place.
+func (s *Snapshot) addService(prev *extsvc.Stored, md *extsvc.Metadata, model *extsvc.Model) {
+	svc := metadata.ExternalService{Name: md.Name, NamedCredential: md.NamedCredential, Status: md.Status,
+		ProviderType: md.ProviderType, Model: model}
+	if prev != nil {
+		svc.ID = prev.ID
+	}
+	if md.Status != extsvc.StatusComplete {
+		inactive := *model
+		inactive.Operations = slices.Clone(model.Operations)
+		for i := range inactive.Operations {
+			inactive.Operations[i].Active = false
+		}
+		svc.Model = &inactive
+	}
+	services := maps.Clone(s.ExternalServices)
+	if services == nil {
+		services = map[string]metadata.ExternalService{}
+	}
+	services[extsvc.FoldName(md.Name)] = svc
+	s.ExternalServices = services
 }
 
 // applyExternalService writes the registration validated at revision (0:

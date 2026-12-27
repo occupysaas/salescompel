@@ -22,6 +22,8 @@ func (r *runner) element(g group, original map[string]any) {
 		r.record(g, original)
 	case g.node.Subflow != nil:
 		r.subflow(g)
+	case g.node.Action != nil && g.node.Action.Service != nil:
+		r.serviceUnavailable(g)
 	default:
 		r.action(g)
 	}
