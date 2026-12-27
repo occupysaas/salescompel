@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"salescompel/internal/callout"
 	"salescompel/internal/flow"
 	"salescompel/internal/flow/run"
 	"salescompel/internal/flow/value"
@@ -51,6 +52,7 @@ func serveFlowAction(s *Store, ctx context.Context, p Principal, o Options, w ht
 	now := o.now()
 	status := 200
 	var body any
+	var callouts *calloutFlow
 	err := s.within(ctx, p, func(s *Store, p Principal) error {
 		version, found, err := flow.Active(ctx, s.tx, name)
 		if err != nil {
@@ -101,28 +103,47 @@ func serveFlowAction(s *Store, ctx context.Context, p Principal, o Options, w ht
 			body = describeFlowAction(name, version, graph)
 			return nil
 		}
+		if graph.Callouts {
+			// Its interviews run after this transaction ends, each in a
+			// segment driver of its own (flow_callout_driver.go).
+			callouts = newCalloutFlow(name, version, graph, origin)
+			return nil
+		}
 		results, err := run.Run(ctx, s.recordTx(p), graph, origin, inputs, now)
 		if err != nil {
 			return err
 		}
-		rows := make([]map[string]any, len(results))
-		if len(rows) > 0 {
-			status = 400
-		}
-		for i, res := range results {
-			rows[i] = flowResult(name, res)
-			if res.OK {
-				status = 200
-			}
-		}
-		body = rows
+		status, body = flowResults(name, results)
 		return nil
 	})
+	if err == nil && callouts != nil {
+		var results []run.Result
+		if results, err = s.runCalloutFlow(ctx, p, callouts, inputs, callout.NewBudget(), now); err == nil {
+			status, body = flowResults(name, results)
+		}
+	}
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	writeJSON(w, status, body)
+}
+
+// flowResults is the response to a call's results: 400 when every
+// interview failed, else 200.
+func flowResults(name string, results []run.Result) (int, []map[string]any) {
+	status := 200
+	rows := make([]map[string]any, len(results))
+	if len(rows) > 0 {
+		status = 400
+	}
+	for i, res := range results {
+		rows[i] = flowResult(name, res)
+		if res.OK {
+			status = 200
+		}
+	}
+	return status, rows
 }
 
 func flowResult(name string, result run.Result) map[string]any {

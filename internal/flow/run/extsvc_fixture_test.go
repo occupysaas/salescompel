@@ -297,8 +297,8 @@ func (f *calloutFixture) segment(ctx context.Context, work func(context.Context,
 }
 
 // run runs one interview of g in a segment driver, with no retry savepoint
-// in between, sharing budget (a fresh one when nil). The entry point that
-// does this in production comes with the drivers (Plan 105, Task 26).
+// in between, sharing budget (a fresh one when nil). RunInterview does this
+// in production, one interview per driver.
 func (f *calloutFixture) run(t *testing.T, g *flow.Graph, in input, budget *callout.Budget) Result {
 	t.Helper()
 	out, err := f.runAll(f.ctx, g, []input{in}, budget)

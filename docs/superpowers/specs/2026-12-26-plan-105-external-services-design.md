@@ -518,9 +518,17 @@ invocation, a queued asynchronous or scheduled item, and a screen step.
      *(assumed)*. The callout's result is then lost, and the fault message
      says so. An unrelated Setup change in a busy organization therefore
      doesn't fault the interview.
+   - **Also changed** *(assumed, stricter)*. A change to any External Service
+     registration, used by the graph or not, and a change to the caller's
+     access (permissions, profile, currency, time zone, sharing) fault the
+     interview the same way: a subflow's registrations are not in the
+     graph's fingerprint, and the interview's records transaction keeps the
+     access of its first segment.
 
-   A metadata deploy never waits on a callout. Reads after a callout see a
-   new snapshot.
+   A metadata deploy never waits on a callout. The interview keeps the catalog
+   of its first segment *(assumed; gap)*: the metadata of objects outside the
+   graph's fingerprint, and the record-triggered flows cached with that
+   catalog, are read as they were before the callout.
 
 5. **Request.** Built from the model:
    - Path parameters are substituted and percent-encoded per segment. Plan
