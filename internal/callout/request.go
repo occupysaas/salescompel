@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"salescompel/internal/calloutpath"
 )
 
 // Runtime sends callouts through Named Credentials (spec "Callout runtime"
@@ -68,7 +70,7 @@ func ParseCalloutURL(s string) (name, rest string, err error) {
 	if !validName(name) {
 		return "", "", &Error{Kind: KindConfig}
 	}
-	if !checkRest(rest) {
+	if !calloutpath.CheckRest(rest) {
 		return "", "", &Error{Credential: name, Kind: KindConfig}
 	}
 	return name, rest, nil
@@ -90,61 +92,11 @@ func validName(s string) bool {
 	return true
 }
 
-// checkRest reports whether the text after callout:<Name> may extend the
-// credential's URL (Review Focus 3). The host can't change: buildURL also
-// checks it. Within the path it refuses @, a leading //, . and ..
-// segments (also percent-encoded), an encoded /, \ or @, and an encoded
-// percent sign (%25), which a server that decodes twice could read as one
-// of these. Anywhere it refuses a backslash, a fragment, controls, spaces,
-// non-ASCII bytes and a percent sign that doesn't start a valid escape. It
-// does not know how the endpoint maps the path it accepts.
-func checkRest(rest string) bool {
-	if rest == "" {
-		return true
-	}
-	if rest[0] != '/' && rest[0] != '?' {
-		return false
-	}
-	path, _, _ := strings.Cut(rest, "?")
-	for i := 0; i < len(rest); i++ {
-		switch c := rest[i]; {
-		case c <= ' ' || c >= 0x7f || c == '#' || c == '\\':
-			return false
-		case c == '@' && i < len(path):
-			return false
-		case c == '%':
-			if i+2 >= len(rest) || !isHex(rest[i+1]) || !isHex(rest[i+2]) {
-				return false
-			}
-		}
-	}
-	// The query may hold an encoded /, \ or @ (an e-mail address as a
-	// parameter): buildURL parses the result again and keeps the host.
-	path = strings.ToLower(path)
-	for _, bad := range []string{"%2f", "%5c", "%40", "%25"} {
-		if strings.Contains(path, bad) {
-			return false
-		}
-	}
-	if strings.HasPrefix(path, "//") {
-		return false
-	}
-	for _, seg := range strings.Split(path, "/") {
-		if s := strings.ReplaceAll(seg, "%2e", "."); s == "." || s == ".." {
-			return false
-		}
-	}
-	return true
-}
-
-func isHex(c byte) bool {
-	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
-}
-
-// buildURL extends the credential's URL by rest, which checkRest accepted:
-// the path is joined without doubling the slash, the query appended after
-// the credential's own. The result must keep the credential's scheme, host
-// (in any case) and port, and hold no userinfo or fragment.
+// buildURL extends the credential's URL by rest, which
+// calloutpath.CheckRest accepted: the path is joined without doubling the
+// slash, the query appended after the credential's own. The result must
+// keep the credential's scheme, host (in any case) and port, and hold no
+// userinfo or fragment.
 func buildURL(base, rest string) (string, bool) {
 	u, err := url.Parse(base)
 	if err != nil || u.Opaque != "" || u.User != nil || u.Host == "" || u.Fragment != "" || strings.Contains(base, "#") {
@@ -212,7 +164,7 @@ func (r *Runtime) Do(ctx context.Context, call Call) (*Response, error) {
 		name = call.Credential
 	}
 	fail := func(kind string) error { return &Error{Credential: name, Method: method, Kind: kind} }
-	if r == nil || r.Client == nil || r.Source == nil || name == "" || method == "" || call.Tenant == "" || !checkRest(call.Path) {
+	if r == nil || r.Client == nil || r.Source == nil || name == "" || method == "" || call.Tenant == "" || !calloutpath.CheckRest(call.Path) {
 		return nil, fail(KindConfig)
 	}
 	lim := r.Client.Limits
