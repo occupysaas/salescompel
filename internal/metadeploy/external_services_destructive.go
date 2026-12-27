@@ -244,6 +244,13 @@ func (s *Snapshot) serviceStays(key string) bool {
 	return stored
 }
 
+// RefuseNamedCredentialInUse is refuseNamedInUse for the Named Credential
+// Setup delete, so Setup refuses what a deploy refuses: 400 DELETE_FAILED
+// while a registration names named.
+func RefuseNamedCredentialInUse(ctx context.Context, tx pgx.Tx, tenant, named string) error {
+	return refuseNamedInUse(ctx, tx, tenant, named)
+}
+
 // refuseNamedInUse is the step's check of a Named Credential delete: no
 // registration in the table, this deploy's included, may name it.
 func refuseNamedInUse(ctx context.Context, tx pgx.Tx, tenant, named string) error {

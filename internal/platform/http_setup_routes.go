@@ -28,5 +28,7 @@ func setupRoutes(o Options) map[string]candidateRoute {
 		// Plan 104: Named and External Credentials and their secrets.
 		"namedCredentials":    serveNamedCredentials,
 		"externalCredentials": serveExternalCredentials,
+		// Plan 105: External Service registrations.
+		"externalServices": serveExternalServices,
 	}
 }

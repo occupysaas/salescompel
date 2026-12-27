@@ -10,6 +10,7 @@ import (
 
 	"salescompel/internal/credentials"
 	"salescompel/internal/credkeys"
+	"salescompel/internal/metadeploy"
 )
 
 // Writes of the credential Setup endpoints. Each runs in one records
@@ -284,6 +285,11 @@ func deleteCredential(ctx context.Context, s *Store, p Principal, external bool,
 		}
 		if !external {
 			if err := refusePendingChange(ctx, tx, p.Tenant, "NamedCredential", name); err != nil {
+				return err
+			}
+			// A deploy refuses this delete while a registration names the
+			// credential; Setup applies the same rule.
+			if err := metadeploy.RefuseNamedCredentialInUse(ctx, tx, p.Tenant, name); err != nil {
 				return err
 			}
 			deleted, err := credentials.DeleteNamed(ctx, tx, p.Tenant, name)
