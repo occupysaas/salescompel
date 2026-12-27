@@ -25,6 +25,7 @@ func apexRunSnapshot() metadata.Snapshot {
 			{Name: "name", FlowName: "name", Type: str},
 			{Name: "count", FlowName: "count", Type: extsvc.DataType{Kind: extsvc.KindNumber}},
 			{Name: "address", FlowName: "address", Type: extsvc.DataType{Kind: extsvc.KindObject, Object: "Address"}},
+			{Name: "tags", FlowName: "tags", Type: extsvc.DataType{List: true, Elem: &str}},
 		}},
 		"Address": {Name: "Address", Fields: []extsvc.Field{{Name: "city", FlowName: "city", Type: str}}},
 		"Contact": {Name: "Contact", Fields: []extsvc.Field{{Name: "full-name", FlowName: "fullName", Type: str}}},
@@ -133,6 +134,26 @@ func TestApexVariablesRun(t *testing.T) {
 			apexNext("nextValueConnector", "Join") + "</loops>" +
 			apexAssign("Join", "Each", apexItem("names", "Add", apexRef("Each.fullName")), apexItem("names", "Add", apexRef("other.fullName")))
 		check(t, "Build", body, map[string]string{"count": "2", "names": "AnnAnnBobBob"})
+	})
+
+	// A copy of an Apex-defined value doesn't share a collection field with
+	// the original: changing a.tags in place leaves b.tags as it was.
+	t.Run("copies own their collections", func(t *testing.T) {
+		body := apexVariable("a", "Acct", false) + apexVariable("b", "Acct", false) +
+			"<variables><name>list</name><dataType>String</dataType><isCollection>true</isCollection></variables>" +
+			"<variables><name>tag</name><dataType>String</dataType></variables>" +
+			apexOutput("joined", "String") +
+			apexAssign("Build", "Each",
+				apexItem("a.tags", "Add", apexText("x")),
+				apexItem("a.tags", "Add", apexText("y")),
+				apexItem("b", "Assign", apexRef("a")),
+				apexItem("a.tags", "RemoveAll", apexText("x")),
+				apexItem("a.tags", "Add", apexText("z")),
+				apexItem("list", "Assign", apexRef("b.tags"))) +
+			"<loops><name>Each</name><collectionReference>list</collectionReference><assignNextValueToReference>tag</assignNextValueToReference>" +
+			apexNext("nextValueConnector", "Join") + "</loops>" +
+			apexAssign("Join", "Each", apexItem("joined", "Add", apexRef("tag")))
+		check(t, "Build", body, map[string]string{"joined": "xy"})
 	})
 
 	t.Run("nulls", func(t *testing.T) {
