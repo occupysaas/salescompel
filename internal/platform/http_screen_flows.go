@@ -89,15 +89,18 @@ type screenStepBody struct {
 
 // screenCalloutStep runs a start or next of a callout graph outside any
 // request transaction: the screen driver owns the step's transactions, so
-// that a callout runs with none open.
-func screenCalloutStep(s *Store, p Principal, r *http.Request, op, key string, start startScreenBody, step screenStepBody, now time.Time) (any, error) {
+// that a callout runs with none open. Its deadline is the request's, moved
+// on by the time its callouts take (calloutContext).
+func screenCalloutStep(s *Store, p Principal, w http.ResponseWriter, r *http.Request, op, key string, start startScreenBody, step screenStepBody, now time.Time) (any, error) {
+	ctx, stop := calloutContext(r.Context(), w)
+	defer stop()
 	c := interviews.Caller{Tenant: p.Tenant, User: p.User, Now: now}
 	var result interviews.Run
 	var err error
 	if op == "start" {
-		result, err = interviews.StartCallouts(r.Context(), s.screenDriver(p), c, key, start.RequestID, start.Inputs)
+		result, err = interviews.StartCallouts(ctx, s.screenDriver(p), c, key, start.RequestID, start.Inputs)
 	} else {
-		result, err = interviews.NextCallouts(r.Context(), s.screenDriver(p), c, key, *step.Revision, step.Answers)
+		result, err = interviews.NextCallouts(ctx, s.screenDriver(p), c, key, *step.Revision, step.Answers)
 	}
 	if isLimit(err) {
 		return nil, invalid("INVALID_INPUT", "The saved run would be too large.")
@@ -212,7 +215,7 @@ func serveScreenFlows(s *Store, p Principal, w http.ResponseWriter, r *http.Requ
 		return err
 	})
 	if errors.Is(err, interviews.ErrCallouts) && (op == "start" || op == "next") {
-		body, err = screenCalloutStep(s, p, r, op, key, start, step, now)
+		body, err = screenCalloutStep(s, p, w, r, op, key, start, step, now)
 	}
 	if err != nil {
 		screenFlowError(w, err)

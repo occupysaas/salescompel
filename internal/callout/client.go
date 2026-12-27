@@ -159,6 +159,10 @@ func (c *Client) Exchange(ctx context.Context, o Outbound) (*Response, error) {
 		return nil, fail(KindLimit, "", 0)
 	}
 	defer c.release(o.Tenant)
+	if w := watching(ctx); w != nil {
+		w.Begin()
+		defer w.End()
+	}
 	// The process-wide slot: wait for one until the callout's deadline, then
 	// send with what is left of it (D105-12).
 	free, timeout, kind := c.takeSlot(ctx, timeout, lim.MinTimeout)

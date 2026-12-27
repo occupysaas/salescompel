@@ -30,7 +30,9 @@ var (
 	ErrCallouts = errors.New("the step belongs to a flow that calls out")
 )
 
-// busyMargin is how long a mark outlasts the deadline of its callout.
+// busyMargin is how long a mark outlasts the deadline of its callout. A
+// step's own work, outside its callouts, keeps the request's 15 s bound
+// (platform's calloutContext), so a step ends before its last mark expires.
 const busyMargin = 60 * time.Second
 
 // clock is the wall clock of a busy mark.

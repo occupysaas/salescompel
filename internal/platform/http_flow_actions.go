@@ -117,8 +117,11 @@ func serveFlowAction(s *Store, ctx context.Context, p Principal, o Options, w ht
 		return nil
 	})
 	if err == nil && callouts != nil {
+		cctx, stop := calloutContext(ctx, w)
 		var results []run.Result
-		if results, err = s.runCalloutFlow(ctx, p, callouts, inputs, callout.NewBudget(), now); err == nil {
+		results, err = s.runCalloutFlow(cctx, p, callouts, inputs, callout.NewBudget(), now)
+		stop()
+		if err == nil {
 			status, body = flowResults(name, results)
 		}
 	}
