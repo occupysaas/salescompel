@@ -30,12 +30,14 @@ func credentialType(kind string) bool {
 }
 
 // lockCredentials takes the tenant's credential lock when an operation
-// writes credential or principal access rows. The steps take it again,
-// which is harmless.
+// writes credential or principal access rows, or an External Service
+// registration, which names a Named Credential that a Setup delete (under
+// the same lock) refuses to remove while a registration names it. The steps
+// take it again, which is harmless.
 func lockCredentials(ctx context.Context, tx pgx.Tx, tenant string, ops []operation) error {
 	for _, op := range ops {
 		access := (op.c.Type == "PermissionSet" || op.c.Type == "Profile") && op.c.Node != nil && op.c.Node.Child(accessTag) != nil
-		if credentialType(op.c.Type) || access {
+		if credentialType(op.c.Type) || access || op.c.Type == externalServiceType {
 			return credentials.Lock(ctx, tx, tenant)
 		}
 	}

@@ -271,7 +271,10 @@ func (s *Snapshot) addService(prev *extsvc.Stored, md *extsvc.Metadata, model *e
 
 // applyExternalService writes the registration validated at revision (0:
 // none), drops the bytes stored under its name before this plan, and bumps
-// both revisions when anything changed (D105-16).
+// both revisions when anything changed (D105-16). Its Named Credential must
+// still exist: the apply holds the credential lock (lockCredentials), so a
+// Setup delete has either committed, and is seen here, or waits and then
+// finds this registration naming it.
 func applyExternalService(ctx context.Context, tx pgx.Tx, c mdapi.Component, w extsvc.Write, revision int64) (bool, bool, error) {
 	current, err := extsvc.Revision(ctx, tx, w.Tenant, w.Name)
 	if err != nil {
@@ -279,6 +282,15 @@ func applyExternalService(ctx context.Context, tx pgx.Tx, c mdapi.Component, w e
 	}
 	if current != revision {
 		return false, false, changedSinceValidated(w.Name)
+	}
+	if w.NamedCredential != "" {
+		known, err := credentials.NamedExists(ctx, tx, w.Tenant, w.NamedCredential)
+		if err != nil {
+			return false, false, err
+		}
+		if !known {
+			return false, false, contract.Invalid("FIELD_INTEGRITY_EXCEPTION", missing("namedCredential", "NamedCredential", w.NamedCredential).Error())
+		}
 	}
 	saved, err := extsvc.Store(ctx, tx, w)
 	if err != nil {
