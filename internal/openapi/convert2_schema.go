@@ -145,7 +145,7 @@ func (c *conv2) schemaRef(m, src, v *Node) {
 		return
 	}
 	p := c.place(v.Text)
-	if p.section != "definitions" || p.depth < 1 {
+	if !p.schema(v.Text) {
 		c.block(CodeRefTarget, src, "$ref")
 		return
 	}
@@ -160,6 +160,17 @@ type refPlace struct {
 	depth   int
 	target  *Node
 	rest    string
+}
+
+// schema reports whether the place of ref is a definition or a schema below
+// one (schemaBelow): its example, an extension or a properties map is copied
+// unchecked, so it is no target.
+func (p refPlace) schema(ref string) bool {
+	if p.section != "definitions" || p.depth < 1 {
+		return false
+	}
+	tokens, ok := refTokens(ref)
+	return ok && len(tokens) >= 2 && schemaBelow(tokens[2:])
 }
 
 // place finds the target of a local reference. A reference that names its
@@ -189,7 +200,7 @@ func (c *conv2) place(ref string) refPlace {
 func (c *conv2) anyRef(owner *Node, ref string) (string, bool) {
 	p := c.place(ref)
 	switch {
-	case p.section == "definitions" && p.depth >= 1:
+	case p.schema(ref):
 		return "#/components/schemas/" + p.rest, true
 	case p.section == "responses" && p.depth == 1:
 		return "#/components/responses/" + p.rest, true

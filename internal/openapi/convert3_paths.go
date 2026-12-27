@@ -61,7 +61,9 @@ func (c *conv3) pathItem(out *Node, key string, item *Node) {
 		return
 	}
 	if lookup(item, "$ref") != nil {
-		c.copy(out, key, item)
+		if c.walkedRef(item, refPathItem) {
+			c.copy(out, key, item)
+		}
 		return
 	}
 	m := c.b.addMap(out, key, item.Line)
@@ -129,7 +131,7 @@ func (c *conv3) parameter(out *Node, key string, p *Node) {
 		c.blockAt(CodeKeyword, p)
 		return
 	}
-	if c.reference(out, key, p) {
+	if c.reference(out, key, p, refParameter) {
 		return
 	}
 	m := c.b.addMap(out, key, p.Line)
@@ -155,10 +157,11 @@ func (c *conv3) parameter(out *Node, key string, p *Node) {
 }
 
 // reference adds src to out at key when it holds "$ref", and reports whether
-// it did; src is a parameter, request body, response or header. In 3.0 only
+// it did; src is a parameter, request body, response or header, as kind
+// says, and a reference to anything else is blocked. In 3.0 only
 // the reference is kept, and its siblings are noted. In 3.2 a reference may
 // carry a summary and a description; any other sibling is blocked.
-func (c *conv3) reference(out *Node, key string, src *Node) bool {
+func (c *conv3) reference(out *Node, key string, src *Node, kind refKind) bool {
 	if lookup(src, "$ref") == nil {
 		return false
 	}
@@ -167,7 +170,9 @@ func (c *conv3) reference(out *Node, key string, src *Node) bool {
 		v := src.Values[i]
 		switch {
 		case k == "$ref":
-			c.copy(m, k, v)
+			if c.walkedRef(src, kind) {
+				c.copy(m, k, v)
+			}
 		case !c.is32:
 			c.noteAt("ref-siblings", src)
 		case k == "summary" || k == "description":
@@ -185,7 +190,7 @@ func (c *conv3) requestBody(out *Node, key string, rb *Node) {
 		c.blockAt(CodeKeyword, rb)
 		return
 	}
-	if c.reference(out, key, rb) {
+	if c.reference(out, key, rb, refRequestBody) {
 		return
 	}
 	m := c.b.addMap(out, key, rb.Line)
@@ -257,7 +262,7 @@ func (c *conv3) response(out *Node, key string, r *Node) {
 		c.blockAt(CodeKeyword, r)
 		return
 	}
-	if c.reference(out, key, r) {
+	if c.reference(out, key, r, refResponse) {
 		return
 	}
 	m := c.b.addMap(out, key, r.Line)
@@ -282,7 +287,7 @@ func (c *conv3) header(out *Node, key string, h *Node) {
 		c.blockAt(CodeKeyword, h)
 		return
 	}
-	if c.reference(out, key, h) {
+	if c.reference(out, key, h, refHeader) {
 		return
 	}
 	m := c.b.addMap(out, key, h.Line)

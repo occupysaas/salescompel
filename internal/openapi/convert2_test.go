@@ -99,6 +99,11 @@ func TestConvert2RefTarget(t *testing.T) {
 	def := func(ref, extra string) string {
 		return v2(extra + "definitions:\n  X: {$ref: '" + ref + "'}\npaths:\n  /a: {}\n")
 	}
+	// below returns a document whose definition X refers to ref, a place in
+	// the definition Y.
+	below := func(ref, y string) string {
+		return v2("definitions:\n  X: {$ref: '" + ref + "'}\n  Y: " + y + "\npaths:\n  /a: {}\n")
+	}
 	at := []Blocker{{Code: CodeRefTarget, Pointer: "/definitions/X/$ref"}}
 	runBlockers(t, []blockerCase{
 		{"a path item", def("#/paths/~1a", ""), at},
@@ -110,7 +115,14 @@ func TestConvert2RefTarget(t *testing.T) {
 		{"a path item by reference", v2("paths:\n  /a: {$ref: '#/paths/~1b'}\n  /b: {}\n"),
 			[]Blocker{{Code: CodeRefTarget, Pointer: "/paths/~1a/$ref"}}},
 		{"in an extension", v2("x-a: {$ref: '#/info'}\npaths: {}\n"), []Blocker{{Code: CodeRefTarget, Pointer: "/x-a/$ref"}}},
+		// Below a definition only a schema may be named: not its example,
+		// an extension or the properties map itself.
+		{"a definition's example", below("#/definitions/Y/example", "{type: object, example: {type: string}}"), at},
+		{"a definition's extension", below("#/definitions/Y/x-s", "{type: string, x-s: {type: file}}"), at},
+		{"a definition's properties map", below("#/definitions/Y/properties", "{type: object, properties: {a: {type: string}}}"), at},
 	})
+	// A schema below a definition is kept.
+	convertOK(t, below("#/definitions/Y/properties/a/items", "{type: object, properties: {a: {type: array, items: {type: string}}}}"))
 }
 
 func TestConvert2Blockers(t *testing.T) {

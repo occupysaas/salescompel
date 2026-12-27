@@ -37,10 +37,13 @@ const (
 // The codes of conversion blockers. A blocker refuses one place of a document
 // that converted; conversion goes on past it, so every blocker is reported.
 const (
-	// CodeRefTarget refuses a local reference whose target conversion moves
-	// or reshapes, so the rewritten reference could point somewhere else:
-	// anything but a whole definition, a part of one, a whole parameter or a
-	// whole response of a 2.0 document, and a path item given by reference.
+	// CodeRefTarget refuses a local reference whose target conversion moves,
+	// reshapes or copies unchecked, so the reference could point somewhere
+	// else or carry content no check saw. A 2.0 document may name a whole
+	// definition or a schema below one, a whole parameter or a whole
+	// response, and no path item by reference. A 3.x reference must name a
+	// place walked as its own kind: a schema under /components/schemas, a
+	// whole component of its section, or a path item under /paths.
 	CodeRefTarget Code = "ref-target"
 	// CodeCollectionFormat refuses an array parameter or header whose
 	// collectionFormat has no 3.x style in its place.

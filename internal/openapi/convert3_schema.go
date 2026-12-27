@@ -39,7 +39,9 @@ func (c *conv3) schema30(out *Node, key string, src *Node) {
 	}
 	if ref := lookup(src, "$ref"); ref != nil {
 		m := c.b.addMap(out, key, src.Line)
-		c.copy(m, "$ref", ref)
+		if c.walkedRef(src, refSchema) {
+			c.copy(m, "$ref", ref)
+		}
 		if len(src.Keys) > 1 {
 			c.noteAt("ref-siblings", src)
 		}

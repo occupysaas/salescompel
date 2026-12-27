@@ -17,7 +17,9 @@ func (c *conv3) schema32(out *Node, key string, src *Node) {
 	if lookup(src, "$ref") != nil {
 		for i, k := range src.Keys {
 			if k == "$ref" {
-				c.copy(m, k, src.Values[i])
+				if c.walkedRef(src, refSchema) {
+					c.copy(m, k, src.Values[i])
+				}
 			} else {
 				c.block(CodeKeyword, src, k)
 			}
