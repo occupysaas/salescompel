@@ -31,6 +31,13 @@ type Limits struct {
 	// PerTenant bounds the callouts running at once for one tenant in this
 	// process. A callout beyond it fails at once; it does not wait.
 	PerTenant int
+	// InFlight bounds the callouts in flight in this process, over all
+	// tenants, to bound the memory of responses (D105-10). A callout beyond it
+	// waits for a slot within its own deadline and then fails with KindLimit
+	// (D105-12); while it waits it holds its request body, so waiting request
+	// bodies are bounded only by PerTenant per tenant. A slot is held until
+	// the Response is released.
+	InFlight int
 }
 
 // DefaultLimits returns the production limits.
@@ -45,6 +52,7 @@ func DefaultLimits() Limits {
 		MaxResponseBytes: 12 * 1024 * 1024,
 		MaxHeaderBytes:   64 << 10,
 		PerTenant:        20,
+		InFlight:         64,
 	}
 }
 
@@ -79,6 +87,14 @@ func (b *Budget) start(l Limits, timeout time.Duration) (time.Duration, bool) {
 	}
 	b.used += timeout
 	return timeout, true
+}
+
+// Left returns the time left of l.TotalTime: zero when it is spent, never
+// negative. Time reserved by callouts still running counts as used.
+func (b *Budget) Left(l Limits) time.Duration {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return max(l.TotalTime-b.used, 0)
 }
 
 // finish settles a reservation: the time a callout took, clamped to 0 and

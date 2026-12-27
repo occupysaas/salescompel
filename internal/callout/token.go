@@ -176,7 +176,10 @@ func (r *Runtime) fetchToken(ctx context.Context, ld *Loaded, tenant, name, meth
 		}
 		return fail(KindToken, 0)
 	}
-	defer func() { clear(resp.Body) }()
+	defer func() {
+		clear(resp.Body)
+		resp.Release()
+	}()
 	if len(resp.Body) > tokenResponseLimit || resp.Status != http.StatusOK {
 		return fail(KindToken, resp.Status)
 	}

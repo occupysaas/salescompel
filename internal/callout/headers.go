@@ -132,8 +132,10 @@ func evalHeader(raw string, values map[string]string) (string, bool) {
 // caller's, of which one named like a credential header is dropped
 // (assumed: the credential's header wins). Every name and every evaluated
 // value is checked. A caller's value may use $Credential merge fields only
-// with allowMergeFieldsInHeader.
-func buildHeaders(ld *Loaded, caller http.Header, values map[string]string) (http.Header, bool) {
+// with allowMergeFieldsInHeader. With verbatim the caller's values are sent
+// as they are: never expanded and never refused for a merge field, whatever
+// that flag says; the name and value checks still apply.
+func buildHeaders(ld *Loaded, caller http.Header, values map[string]string, verbatim bool) (http.Header, bool) {
 	generate := ld.Named.GenerateAuthorizationHeader
 	out := http.Header{}
 	taken := map[string]bool{}
@@ -182,12 +184,15 @@ func buildHeaders(ld *Loaded, caller http.Header, values map[string]string) (htt
 				return nil, false
 			}
 			v := raw
-			if ld.Named.AllowMergeFieldsInHeader {
+			switch {
+			case verbatim:
+				// Sent as given (spec "Request", Verbatim).
+			case ld.Named.AllowMergeFieldsInHeader:
 				var ok bool
 				if v, ok = evalHeader(raw, values); !ok || !headerValueAllowed(v) {
 					return nil, false
 				}
-			} else if mergeField.MatchString(raw) {
+			case mergeField.MatchString(raw):
 				return nil, false
 			}
 			vals = append(vals, v)
@@ -207,10 +212,11 @@ func buildHeaders(ld *Loaded, caller http.Header, values map[string]string) (htt
 // are replaced by their values HTML-encoded (D104-33): Username and Password
 // for a Legacy credential, <External>.<Name> of this credential's External
 // Credential for a SecuredEndpoint. Any other text is left as it is; a body
-// is never read as a formula.
-func buildBody(ld *Loaded, body []byte, values map[string]string) ([]byte, bool) {
-	if body == nil {
-		return nil, true
+// is never read as a formula. With verbatim the body is sent as it is,
+// whatever allowMergeFieldsInBody says.
+func buildBody(ld *Loaded, body []byte, values map[string]string, verbatim bool) ([]byte, bool) {
+	if body == nil || verbatim {
+		return body, true
 	}
 	if !ld.Named.AllowMergeFieldsInBody {
 		if mergeField.Match(body) {

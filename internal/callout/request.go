@@ -3,6 +3,7 @@ package callout
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -43,6 +44,12 @@ type Call struct {
 	// Budget is shared with the caller's other callouts; nil means a fresh
 	// one. A token request and a repeated request count toward it.
 	Budget *Budget
+	// Verbatim sends Header and Body as they are: a $Credential merge field
+	// in them is never expanded and never refused, whatever the credential's
+	// allowMergeFieldsInHeader and allowMergeFieldsInBody say (External
+	// Services). The header name and value checks, the path check and the
+	// credential's own header formulas still apply.
+	Verbatim bool
 }
 
 // calloutMethods are the methods a callout may use (assumed: the methods
@@ -148,7 +155,8 @@ func (r *Runtime) now() time.Time {
 }
 
 // Do sends one callout through the credential call.Credential. The answer of
-// the endpoint, whatever its status, is the Response; every error is an
+// the endpoint, whatever its status, is the Response, which the caller
+// releases (Response.Release) once it has read it; every error is an
 // *Error that names the credential, the method, the kind and a status, and
 // never a URL, query, header, body, token or secret.
 func (r *Runtime) Do(ctx context.Context, call Call) (*Response, error) {
@@ -182,9 +190,22 @@ func (r *Runtime) Do(ctx context.Context, call Call) (*Response, error) {
 		budget = NewBudget()
 	}
 
-	ld, err := r.Source.Load(ctx, call.Tenant, call.User, name)
+	// The credential read is bounded by the callout's deadline.
+	loadCtx, cancel := context.WithTimeout(ctx, timeout)
+	ld, err := r.Source.Load(loadCtx, call.Tenant, call.User, name)
+	ended := loadCtx.Err()
+	cancel()
 	if err != nil || ld == nil {
 		ld.Clear()
+		switch {
+		case err == nil:
+		case errors.Is(ended, context.DeadlineExceeded):
+			// The read did not finish in time: not a fault of the credential.
+			return nil, fail(KindTimeout)
+		case errors.Is(ended, context.Canceled):
+			// The caller went away, as Exchange reports it.
+			return nil, fail(KindTransport)
+		}
 		return nil, fail(KindConfig)
 	}
 	defer ld.Clear()
@@ -207,7 +228,9 @@ func (r *Runtime) Do(ctx context.Context, call Call) (*Response, error) {
 		return resp, err
 	}
 	// A 401 or an AdditionalRefreshStatusCode: one new token, one repeat
-	// (D104-34; the repeat is assumed). The second answer is returned as it is.
+	// (D104-34; the repeat is assumed). The second answer is returned as it is;
+	// the caller never sees the first, so its in-flight slot is freed here.
+	resp.Release()
 	r.dropToken(key, token)
 	token, err = r.token(ctx, ld, call.Tenant, name, method, key, stamp, deadline, budget, true)
 	ld.Clear()
@@ -253,11 +276,11 @@ func prepare(ld *Loaded, call Call, name, method string) (*prepared, error) {
 		return nil, fail(KindConfig)
 	}
 	values := credentialValues(ld)
-	header, ok := buildHeaders(ld, call.Header, values)
+	header, ok := buildHeaders(ld, call.Header, values, call.Verbatim)
 	if !ok {
 		return nil, fail(KindConfig)
 	}
-	body, ok := buildBody(ld, call.Body, values)
+	body, ok := buildBody(ld, call.Body, values, call.Verbatim)
 	if !ok {
 		return nil, fail(KindConfig)
 	}

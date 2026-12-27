@@ -172,6 +172,30 @@ func TestCalloutSource(t *testing.T) {
 		}
 	})
 
+	t.Run("side pool", func(t *testing.T) {
+		// TestCalloutSourceSidePool: the records read runs on the small callout
+		// pool; neither the Store's own pool, which requests use, nor the
+		// reservations' side pool is acquired.
+		before := rt.pool.Stat().AcquireCount()
+		ld, err := src.Load(ctx, a.Tenant, adminA, "CallApi")
+		if err != nil || ld == nil || ld.Principal == nil {
+			t.Fatalf("load: %v", err)
+		}
+		ld.Clear()
+		if n := rt.pool.Stat().AcquireCount() - before; n != 0 {
+			t.Errorf("the request pool was acquired %d times, want 0", n)
+		}
+		rt.sidePool.mu.Lock()
+		reserve, own := rt.sidePool.pool, rt.sidePool.callout
+		rt.sidePool.mu.Unlock()
+		if own == nil || own.Stat().AcquireCount() == 0 {
+			t.Error("the callout pool was not used")
+		}
+		if reserve != nil && reserve.Stat().AcquireCount() != 0 {
+			t.Error("the reservations' side pool was used")
+		}
+	})
+
 	t.Run("no access", func(t *testing.T) {
 		ld, err := src.Load(ctx, a.Tenant, plainA, "CallApi")
 		if err != nil || ld == nil || ld.External == nil {

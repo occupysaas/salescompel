@@ -32,9 +32,15 @@ type Client struct {
 	Roots *x509.CertPool
 	// Limits bounds every callout. A zero value refuses every callout.
 	Limits Limits
+	// After is the timer for the wait on an in-flight slot; nil means
+	// time.After. It runs on the same clock as Now.
+	After func(time.Duration) <-chan time.Time
 
 	once sync.Once
 	hc   *http.Client
+
+	slotOnce sync.Once
+	slots    chan struct{}
 
 	mu      sync.Mutex
 	running map[string]int
@@ -78,11 +84,22 @@ type Outbound struct {
 	MaxResponseBytes int64
 }
 
-// Response is a callout's answer with its whole body.
+// Response is a callout's answer with its whole body. It holds one of the
+// process's in-flight slots until Release.
 type Response struct {
 	Status int
 	Header http.Header
 	Body   []byte
+
+	release func()
+}
+
+// Release frees the response's in-flight slot. The caller calls it once it
+// has read the body; a second call, and a call on nil, do nothing.
+func (r *Response) Release() {
+	if r != nil && r.release != nil {
+		r.release()
+	}
 }
 
 // Exchange sends one request within the limits and returns the whole response.
@@ -142,6 +159,18 @@ func (c *Client) Exchange(ctx context.Context, o Outbound) (*Response, error) {
 		return nil, fail(KindLimit, "", 0)
 	}
 	defer c.release(o.Tenant)
+	// The process-wide slot: wait for one until the callout's deadline, then
+	// send with what is left of it (D105-12).
+	free, timeout, kind := c.takeSlot(ctx, timeout, lim.MinTimeout)
+	if kind != "" {
+		return nil, fail(kind, "", 0)
+	}
+	kept := false
+	defer func() {
+		if !kept {
+			free()
+		}
+	}()
 	budget := o.Budget
 	if budget == nil {
 		budget = NewBudget()
@@ -189,7 +218,8 @@ func (c *Client) Exchange(ctx context.Context, o Outbound) (*Response, error) {
 	if int64(len(data)) > maxBody {
 		return nil, fail(KindSize, "", resp.StatusCode)
 	}
-	return &Response{Status: resp.StatusCode, Header: resp.Header, Body: data}, nil
+	kept = true
+	return &Response{Status: resp.StatusCode, Header: resp.Header, Body: data, release: free}, nil
 }
 
 // plainAllowed decides before any network whether http may be tried: to an
