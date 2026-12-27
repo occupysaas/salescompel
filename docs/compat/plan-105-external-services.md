@@ -1,13 +1,14 @@
 # Plan 105 — External Services: sources and decisions
 
-Status: 2026-12-26, written in Task 1 of
-[Plan 105](../superpowers/plans/2026-12-26-plan-105-external-services.md),
-before any code. The
+Status: 2026-12-27, Tasks 1 to 32 of
+[Plan 105](../superpowers/plans/2026-12-26-plan-105-external-services.md)
+are built on the branch `plan-105-external-services`, not merged yet. The
+record was written in Task 1, before any code, and finished in Task 32. The
 [spec](../superpowers/specs/2026-12-26-plan-105-external-services-design.md)
 holds the design and the plan holds the tasks. This record holds the sources,
-the marks, the decisions D105-01 to D105-18 with the spec's own decisions, and
-the gaps G105-01 to G105-12. Issue
-[#201](https://github.com/occupysaas/salescompel/issues/201).
+the marks, the decisions D105-01 to D105-18 with the spec's own decisions,
+the gaps G105-01 to G105-21, the changes met while building and the tests.
+Issue [#201](https://github.com/occupysaas/salescompel/issues/201).
 
 Builds on [Plan 104](plan-104-named-credentials-callouts.md) (Named
 Credentials and the callout runtime; the flow HTTP Callout moved here, D104-40,
@@ -116,13 +117,15 @@ subset. Reading these notes is an observation item.
 
 The Director decided two on 2026-12-26: the YAML module and the core subset
 with its exclusions. D105-01 to D105-18 are the plan's. The spec's own
-decisions follow in a second table.
+decisions follow in a second table. Three rows were changed while building,
+and say so: D105-03 (the cache key), D105-14 (the edit form) and D105-16
+(Setup writes). The other changes are under "Changes met while building".
 
 | ID | Decision | Mark | Source or reason |
 |---|---|---|---|
 | D105-01 | Packages `internal/openapi` (no database), `internal/extsvc` (model, update rules, inference, request and response, tables; imports none of `metadata`, `formula`, `callout`, `flow`), `internal/calloutpath`. Requests are `extsvc.Request{Method, Path, Header, Body}`; values are `any` trees that `flow/run` converts. | assumed | Our design; no import cycle |
 | D105-02 | Tables `sc_setup.external_service_registrations` (name unique per tenant ignoring ASCII case; Named Credential by name; `status` (`Complete` or `Incomplete`, accepted in any case because S1 lists the values in lower case while its sample capitalises them, stored capitalised), `provider_type`, `system_version` default 9, `service_binding`; source bytes, version and format; the canonical 3.2 document as `text`; property count; notes; stored-only fields; `revision`) and `sc_setup.external_service_operations` (`active`, cascade); `sc_flow.interviews` gains `busy_token` and `busy_until`. One migration, numbered at merge. | assumed | Fields from S1; our design |
-| D105-03 | `LoadSnapshot` reads no document; a process-wide model cache keyed by tenant, registration id and revision, bounded at 256 entries and 2,000,000 properties, least recently used first. | assumed | The bound's numbers are ours |
+| D105-03 | `LoadSnapshot` reads no document; a process-wide model cache keyed by tenant, registration id, revision and the row's transaction id (`xmin`), bounded at 256 entries and 2,000,000 properties, least recently used first. | assumed | The bound's numbers are ours; the `xmin` keeps a rolled-back write's model from being served (changed while building) |
 | D105-04 | Fault codes `CALLOUT_UNCOMMITTED_WORK`, `CALLOUT_NOT_AVAILABLE_HERE`, `CALLOUT_FAILED`, `CALLOUT_INVALID_PARAMETER`, `CALLOUT_CATALOG_CHANGED`, `CALLOUT_UNEXPECTED_STATUS`, `CALLOUT_INVALID_RESPONSE`; the conversion codes listed in the plan. Nested anonymous arrays are no blocker; flow activation refuses such a field. | the ≥ 300 fault of HTTP Callout documented (S14); the nested array limit documented (S5); the codes assumed | Our names |
 | D105-05 | Dry run: `external-service-converted` (Supported, Info) with source version and active count; `external-service-blocked` (Unsupported, Blocker) per blocker, as `<code> at <pointer>`. | assumed | The contract asks for the source version |
 | D105-06 | Action `actionType` `externalService`, `actionName` `<Registration>.<operation>`; outputs `responseCode`, each declared status, `<n>XX` and `default`; a merge name may have a segment of letters, digits and `_` after a dot, so `{!Call.200}` works. | output names documented (S6, S14 `2XX`); the metadata form and the reference form assumed | Not on the pages read |
@@ -133,7 +136,7 @@ decisions follow in a second table.
 | D105-11 | The scheduler worker opens the identity pool with the logins-differ check and gets the key ring; without keys an action faults `CALLOUT_FAILED` and reads no secret. | assumed | Asynchronous paths need the credential |
 | D105-12 | Only the process-wide limit waits, within the callout's deadline and before the budget starts; the per-tenant limit of 20 fails at once (D104-06). The slot is held until `Response.Release()` (idempotent, nil-safe); the runtime releases the responses the caller never sees. | assumed | Bounds memory without stalling a tenant |
 | D105-13 | Stored rows are converted by the metadata worker and `import load` under the deploy's locks, bump both revisions, skip the update rules, and stay stored and reported when blocked or over a count limit. | assumed | Never drop a customer's registration |
-| D105-14 | The HTTP Callout edit form is filled from the stored document; a new sample re-infers; no sample is stored. | S14 documents editing the sample; not storing it assumed | The document holds the inferred types |
+| D105-14 | The HTTP Callout edit form is filled with the stored method, path and query parameters; no sample is stored, so an edit asks for the samples again and infers anew. | S14 documents editing the sample; not storing it assumed | The document holds the inferred types (changed while building Task 30: the form does not rebuild samples from the document) |
 | D105-15 | A registration validated in a deploy joins the deploy's snapshot, so a flow in the same bundle compiles against it. | assumed | Rank 46 before Flow 70 |
 | D105-16 | Every registration write bumps `sc_catalog.revisions` and `sc_setup.revisions` in its transaction, in the caller (`extsvc` can't import `metadata`). A Setup write converts once with no transaction open, then queues a deploy and waits for the metadata worker, which writes and bumps under the deploy's locks. | assumed | Running flows must see changes; the records login can't write `sc_catalog` (changed while building Task 29) |
 | D105-17 | Each callout's timeout is 120 s, capped by the interview budget left. A queued item's lease is renewed to that timeout plus 60 s; the screen busy mark expires at the callout's deadline plus 60 s. | 120 s documented (S11); the 60 s margins assumed | Plan 104's 10 s default would cut documented callouts short |
@@ -209,7 +212,16 @@ decisions follow in a second table.
 | G105-09 | A REST batch of a callout graph runs its interviews one by one and loses batched queries. |
 | G105-10 | Asynchronous callouts are at least once: a crash after a callout and before the commit runs it again. |
 | G105-11 | Server URLs with variables are refused; Salesforce registers them and fails at run time (S2). |
-| G105-12 | Setup request bodies are capped at 12 MB while a JSON document may hold 10,000,000 characters; a multi-byte document under the character limit but over 12 MB is refused by Setup and accepted by a deploy. |
+| G105-12 | Setup request bodies are capped at 12 MB while a JSON document may hold 10,000,000 characters; a multi-byte document under the character limit but over 12 MB is refused by Setup and accepted by a deploy. Also, a Setup write runs as a deploy whose registration file may hold at most 5 MiB of XML, so a Setup document over about 5 MB fails at the deploy although the body cap is 12 MB (met while building Task 29). |
+| G105-13 | The web app and the Node client don't handle the 409 `STEP_IN_PROGRESS` answer of a screen flow step that is still calling out (start, next, previous, pause, resume, discard, get): they show it as any other failure. |
+| G105-14 | A Setup edit is built from the registration as read when the request arrives, and its deploy carries no expected revision: of two edits at the same time the later one wins and the earlier one's change is lost; two creates of one name are both accepted, the second applied as an update of the first. |
+| G105-15 | When no metadata worker answers, a Setup write answers 503 and nothing is stored yet, but its deploy stays queued and is applied when a worker runs. |
+| G105-16 | Setup page: Edit External Service doesn't show the stored document (an empty text keeps it); Edit HTTP Callout asks for the samples again, since none is stored (D105-14); any 400 answer to a delete is shown as "in use by a flow", the server's `INVALID_FIELD` refusal. |
+| G105-17 | Screen steps: the busy mark is renewed before a callout, not after it. A last segment that runs more than about 60 s past the callout's deadline lets a resubmit after the expiry send the callout again (only one result is saved). A run error after a callout leaves the mark set and saves no failure; the mark ends at its expiry. |
+| G105-18 | Queued items: an item that called out and then failed is failed for good, not retried (stricter than the plan, so no callout is repeated). Later items of the same group have their lease renewed only to the usual lease from now, so a long interview can let another worker claim them; that claim is counted. |
+| G105-19 | A schema object with a property named `properties` and typed `additionalProperties` gives an Apex-defined class with the field `properties` twice; a flow that makes a value of that class fails when it runs. |
+| G105-20 | A deploy checks the count limits when it validates a registration, and its apply re-checks only the registration's revision; a conversion of stored rows by `import load` that ran between the two could leave a tenant over a count limit. Not tested. |
+| G105-21 | The model cache (D105-03) assumes that a row's transaction id is not reused while the process runs; a database failover or transaction id wraparound under a running process could serve an old model for one revision. |
 
 ## What an observation should check
 
@@ -262,7 +274,7 @@ is accepted.
 
 ## Changes met while building
 
-Task 32 completes this section. Found while building the YAML reader (Task 3).
+Found while building the YAML reader (Task 3).
 The first four are our own parser bounds (assumed):
 - An octal or hexadecimal integer with more than 64 significant digits is
   refused (`syntax`): converting it to a decimal JSON number costs more than
@@ -303,6 +315,116 @@ From the 2.0 conversion (Task 5), assumed:
 - A key outside the 2.0 vocabulary (other than `x-`) blocks (`keyword`).
 - At most 1,000 conversion notes are kept; one more note gives the count.
 
+From the model (Task 8), assumed:
+- Model warnings are not capped as conversion notes are.
+- An inline object inside a shared `components/responses` entry gets one type
+  per operation that uses it.
+- A character outside ASCII in a name is encoded as `x` and the hex code of
+  each byte of its UTF-8 form.
+
+From the flow and value work (Tasks 16, 17 and 20), assumed:
+- A field of a nested anonymous array type is left out of the flow's
+  Apex-defined class, so a flow can't reach it; activation refuses a flow that
+  names it (S5).
+- A schema property named `properties` beside typed `additionalProperties`
+  repeats a field name (G105-19).
+
+From the snapshot and its cache: the model cache key also holds the row's
+transaction id (D105-03, G105-21). Cached models are shared read-only by
+every snapshot that reads them. Only `extsvc.Store` writes the operations
+table, and every such write rewrites the registration row, so its revision
+and transaction id move with it.
+
+From the callout runtime (Task 21): `Runtime.Do` gives the credential read a
+context derived from the request's, with the callout's deadline, so a
+cancelled request also ends the read (the spec said "not the request's
+context" and was aligned with the code). The credential is read on the
+callout's own small records pool; its secrets are read on the shared identity
+pool. Found in the final review: callouts never reuse a connection, so Go's
+transport can't send a GET again after the server read it and dropped the
+connection; a callout reaches the server at most once
+(`TestCalloutNotResent`).
+
+From the written flag (Task 22): approval processing and emptying the recycle
+bin don't set the flag. No flow can reach them today.
+
+From the screen and queued paths (Tasks 27 and 28): the busy mark and the
+queued lease behave as G105-17 and G105-18 say. The queued path's tests sit in
+`internal/platform` (`scheduled_callouts_test.go`), beside the driver they
+need, and not in `internal/flow/schedule`.
+
+From the Setup endpoints (Task 29, D105-16 changed): the records login can
+only read `sc_catalog`, so a Setup write converts the document once with no
+transaction open to refuse early, then queues a Metadata API deploy and waits
+for the metadata worker, which writes, checks the counts and the update rules
+and bumps both revisions under the deploy's locks. The planned tests of a lock
+held by Setup were replaced by `TestExternalServiceSetupRevisions`,
+`TestExternalServiceSetupWithoutWorker` and
+`TestSetupConvertsOutsideTransaction`. Consequences: G105-12 (5 MiB file),
+G105-14 (no expected revision) and G105-15 (a 503 leaves the deploy queued).
+The validate endpoint's usage count builds every model of the tenant under
+the shared catalog lock.
+
+From the Setup page (Task 30): see G105-16. Save needs a fresh, valid answer
+of Validate for the form as it stands.
+
+From the clients (Task 31): the JSforce journey deploys a Legacy Named
+Credential without authentication that points at a local listener, a Swagger
+2.0 registration and an autolaunched flow; it retrieves the registration byte
+for byte, invokes the flow over REST and checks that the listener was called
+exactly once, and checks the dry run codes. For that the acceptance candidate
+runs with `SALESCOMPEL_CALLOUT_ALLOW=127.0.0.1/32`. This closes Plan 104's
+open journey (G104-15). G105-13 was found here.
+
 ## Tests
 
-Task 32 fills this section.
+These tests use synthetic documents, a local listener and synthetic marker
+values; a check reports only whether a marker was found. Nothing here was
+observed on an org.
+
+The plan's "Security analysis and Review Focus", item by item. Where the plan
+named a test that is called otherwise in the code, the row gives the name in
+the code.
+
+| Item | Threat | Tests |
+| --- | --- | --- |
+| 1 | Parser exhaustion | `TestYAMLAliasBomb`, `TestYAMLDepthLimit`, `TestYAMLDuplicateKey`, `TestYAMLTags`, `TestYAMLCharBudget`, `TestYAMLRadixDigits`, `TestJSONDepthLimit`, `TestJSONDuplicateKey`, `TestJSONNodeBudget`, `TestSizeLimit`, `TestRefCycles` (`internal/openapi`); `TestSetupBodyCap` (`internal/platform`) |
+| 2 | Moving the call to another host | `TestPathParameterEncoding`, `TestServerURLPathOnly`, `TestRequestOnTheWire` (`internal/extsvc`); `TestCheckRest`, `TestIsHex` (`internal/calloutpath`) |
+| 3 | Header injection | `TestHeaderParameterRefusals` (`internal/extsvc`); `TestVerbatimStillChecksHeaders` (`internal/callout`); `TestReservedHeaderParameters` (`internal/openapi`) |
+| 4 | Memory from a response | `TestResponseDecodeLimits` (`internal/extsvc`); `TestInFlightLimit`, `TestInFlightReleasedInside` (`internal/callout`) |
+| 5 | Database held during a callout | `TestNoTransactionDuringCallout` (`internal/records`); `TestSetupConvertsOutsideTransaction` (`internal/platform`) |
+| 6 | Stale graph | `TestCatalogChangedDuringCallout`, `TestQueuedCalloutCatalogChanged`, `TestScreenFlowCalloutCatalogChanged` (`internal/platform`); `TestCatalogChangedStopsTheRun` (`internal/flow/run`); `TestFingerprintFieldType` (`internal/flow`) |
+| 7 | Running twice | `TestLeaseLapsedDuringCallout`, `TestQueuedCalloutChunkErrorNoRepeat` (for the plan's `TestChunkErrorAfterCalloutNoRepeat`), `TestQueuedCalloutDriverErrorNoRepeat`, `TestQueuedCalloutRunsOnce`, `TestScreenFlowStepBusy` (`internal/platform`); `TestScreenStepBusy`, `TestScreenGetBusy`, `TestScreenStartBusy`, `TestScreenStepBusyExpired`, `TestScreenStepBusyPrune` (`internal/flow/interviews`); `TestCalloutNotResent` (`internal/callout`) |
+| 8 | A callout after a write | `TestWrittenFlag` (`internal/records`); `TestCalloutAfterWriteFaults` (`internal/flow/run`: a save unit and a non-callout subflow); `TestFlowCalloutAfterWriteFaults`, `TestScreenFlowCalloutAfterWrite`, `TestQueuedCalloutAfterWrite`, `TestProcessLaunchCalloutFaults` (`internal/platform`: REST, screen, queued and process) |
+| 9 | A secret through flow data | `TestVerbatimMergeFields` (`internal/callout`); `TestExternalServiceVerbatim` (`internal/flow/run`) |
+| 10 | Another organization | `TestExternalServiceIsolation` (`internal/migration`); `TestModelCacheByTenant` (`internal/metadata`) |
+| 11 | Principal access | `TestCalloutPrincipalAccess`, `TestCalloutAccessChangedDuringCallout`, `TestCalloutAccessLostDuringCallout`, `TestQueuedCalloutPrincipalAccess`, `TestScreenFlowCalloutAccessChanged`, `TestSchedulerWorkerWithoutKeys` (`internal/platform`) |
+| 12 | Secrets in errors | `TestCalloutErrorsHideValues` (`internal/flow/run`); `TestErrorsHoldNoValue`, `TestConvert2NoValues`, `TestConvert3NoValues`, `TestNativeNoValues`, `TestConvertResultNoValues` (`internal/openapi`); `TestRequestErrorsHideValues` (`internal/extsvc`); `TestExternalServiceLogCodeQuoted` (`internal/metadeploy`) |
+| 13 | A download rendered as a page | `TestExternalServiceDownloads` (`internal/platform`) |
+
+Other coverage:
+
+| Area | Tests |
+| --- | --- |
+| YAML and JSON reading | `TestYAMLCoreSchema`, `TestYAMLKeyOrder`, `TestYAMLSyntax`, `TestYAMLSize`, `TestYAMLPointerMemory`, `TestYAMLAliasCache`, `TestYAMLAliasCacheCounts`, `TestYAMLErrorPointerClip`, `TestNodeTypes`, `TestJSONKeyOrder`, `TestJSONSyntax`, `TestReadVersion`, `TestReadFormat`, `TestRefErrorOrder`, `TestExternalRefRefused`, `TestRefMissing`, `TestRefNotString`, `TestTreeDecodeJSON`, `TestTreeLookup`, `TestTreeResolve`, `TestTreeClipPointer` (`internal/openapi`) |
+| Conversion to 3.2 | `TestConvert2Document`, `TestConvert2Components`, `TestConvert2RefTarget`, `TestConvert2Blockers`, `TestConvert2Family`, `TestConvert2Notes`, `TestConvert2NotesCap`, `TestConvert2NodeBudget`, `TestConvert2Tree`, `TestConvert2Parameters`, `TestConvert2CollectionFormat`, `TestConvert2Body`, `TestConvert2Operation`, `TestConvert2Form`, `TestConvert2Schemas`, `TestConvert2Responses`, `TestConvert3Document`, `TestConvert3Kept`, `TestConvert3Nullable`, `TestConvert3ExclusiveBounds`, `TestConvert3Example`, `TestConvert3RefSiblings`, `TestConvert3ServerRules`, `TestConvert3Family`, `TestConvert3NodeBudget`, `TestConvert3Tree`, `TestNativeDocument`, `TestNativeAccepted`, `TestNativeKeywords`, `TestNativeServerRules`, `TestNativeLeavesTask7`, `TestNativePassthrough`, `TestNativeFamily`, `TestNativeNodeBudget`, `TestNativeTree` (`internal/openapi`) |
+| Blockers and the canonical document | `TestBlockSchemas`, `TestBlockOperations`, `TestBlockMediaTypes`, `TestBlockServiceBinding`, `TestBlockReachOfRules`, `TestBlockersNeverDropSilently`, `TestReservedHeaderWarningsCap`, `TestCanonicalStable`, `TestCanonicalCompact`, `TestCanonicalKeyOrder`, `TestCanonicalNoHTMLEscape`, `TestCanonicalNumbers`, `TestCanonicalInfo`, `TestConvertResultSource`, `TestConvertResultReadErrors`, `TestConvertResultLimits`, `TestConvertResultNotes` (`internal/openapi`) |
+| Model and names | `TestModelDataTypes`, `TestModelTypeKinds`, `TestModelProperties`, `TestModelDefaults`, `TestModelDefaults2`, `TestModelInputs`, `TestModelOutputs`, `TestModelMedia`, `TestModelMethods`, `TestModelServer`, `TestModelMalformed`, `TestModelConvertedDepth`, `TestNameEncoding`, `TestNameOperations`, `TestNameOperationClash`, `TestNameProperties`, `TestTypeNames`, `TestTypeNameLength`, `TestTypeNameClash`, `TestTypeNestedArray`, `TestEquivalence` (2.0 and 3.0 fixtures, JSON and YAML, give equal models), `TestEinsteinBot` (`internal/extsvc`) |
+| Update rules | `TestUpdateRefused`, `TestUpdateAllowed`, `TestUpdateRefusalText`, `TestUpdateOrder` (`internal/extsvc`) |
+| HTTP Callout inference | `TestInferRows`, `TestInferModelTypes`, `TestInferNames`, `TestInferDepth`, `TestInferMixedArray`, `TestInferEmptyBody`, `TestInferInvalidJSON`, `TestInferOverrides`, `TestInferInputs`, `TestInferRefused`, `TestInferDocument` (`internal/extsvc`) |
+| Requests and responses | `TestRequestQueryStyles`, `TestRequestPathStyles`, `TestRequestHeaderObjects`, `TestRequestFormStyles`, `TestRequestRatNumbers`, `TestRequestBodyDepth`, `TestRequestBodies`, `TestRequestMediaBinding`, `TestResponseStatusOrder`, `TestResponseSchemaInferred`, `TestResponseMismatch` (`internal/extsvc`) |
+| Tables | `TestExternalServicesUpgrade` (`internal/migration`); `TestExternalServicePrivileges` (`internal/platform`) |
+| Metadata and deploy | `TestParseMetadata`, `TestParseMetadataOperations`, `TestParseMetadataNames`, `TestExternalServiceStore`, `TestExternalServiceUsage` (`internal/extsvc`); `TestExternalServiceRank`, `TestExternalServiceDeploy`, `TestExternalServiceDeployBumpsCatalog`, `TestExternalServiceRefusals`, `TestExternalServiceFlowBundle` (`internal/metadeploy`) |
+| Retrieve, delete and dry run | `TestExternalServiceRetrieve`, `TestExternalServiceNodeEscapes`, `TestExternalServiceDelete` (a flow's action or type, and a Named Credential a registration names), `TestExternalServiceDestructiveOrder` (`internal/metadeploy`); `TestExternalServiceDryRun` (`internal/dryrun`) |
+| Stored rows | `TestConvertExternalServices`, `TestConvertExternalServicesLimit`, `TestConvertExternalServicesConcurrent`, `TestConvertExternalServicesRowError`, `TestConvertExternalServicesPanic` (`internal/metadeploy`) |
+| Snapshot and cache | `TestExternalServiceSnapshot`, `TestModelCacheRolledBackWrite`, `TestModelCacheEntryBound`, `TestModelCachePropertyBound`, `TestModelCacheHeavyModel`, `TestModelCacheRevisions`, `TestModelCacheDefaults`, `TestModelCacheRowVersion`, `TestModelCacheWeight` (`internal/metadata`) |
+| Flow values and compile | `TestApexEncodeRoundTrip`, `TestApexDecodeRefusesDamage`, `TestApexWireRoundTrip`, `TestApexSize`, `TestApexWireMismatch`, `TestApexMembers`, `TestNewApexRefusesClass` (`internal/flow/value`); `TestApexCompile`, `TestExternalServiceCompile`, `TestExternalServiceRefusedBeforeSave`, `TestExternalServiceRefusedInProcess` (`internal/flow`); `TestApexVariablesRun` (`internal/flow/run`); `TestMergeNameDigitSegment` (`internal/formula`) |
+| Running the action | `TestExternalServiceCall`, `TestExternalServiceFaults`, `TestExternalServiceActionOutsideDriver`, `TestCalloutBudgetSharedWithSubflow`, `TestCalloutTimeoutShrinksToBudget`, `TestSpentBudgetFaultsBeforeCallout`, `TestCalloutRunErrorsEndTheRun`, `TestJoinedCalloutErrorEndsTheRun` (`internal/flow/run`) |
+| Callout runtime | `TestBudgetLeft`, `TestLoadUsesDeadline` (`internal/callout`); `TestCalloutSource`, subtest `side pool` (`internal/platform`, for the plan's `TestCalloutSourceSidePool`) |
+| Segments | `TestSegments`, `TestSegmentHandleWithoutSegment` (`internal/records`) |
+| Wiring | `TestCalloutsContext`, `TestSchedulerWorkerCallouts`, `TestSchedulerWorkerLoginsDiffer` (`internal/platform`); `TestServeSchedulerWorkerSharesClient`, `TestServeSchedulerWorkerLogins` (`cmd/salescompel`) |
+| Entry points | `TestFlowCalloutREST`, `TestScreenFlowCallout`, `TestScreenFlowStartCallout`, `TestScreenFlowStartRefused`, `TestScreenFlowCalloutMarkRenewed`, `TestCalloutItemsNeedDriver`, `TestScheduledCalloutProgressPerInterview` (`internal/platform`); `TestScreenStepLostMark`, `TestScreenCalloutsUnmark` (`internal/flow/interviews`); `TestProcessItemNeverSegmented` (`internal/flow/schedule`) |
+| Setup endpoints | `TestExternalServiceSetupCRUD`, `TestExternalServiceSetupForbidden`, `TestExternalServiceSetupValidate`, `TestExternalServiceSetupInfer`, `TestExternalServiceSetupDeleteInUse`, `TestExternalServiceSetupRevisions`, `TestExternalServiceSetupWithoutWorker`, `TestExternalServiceSetupOpenAPI` (`internal/platform`); the inventory entries in `compat/clients/node/test/candidate-openapi-inventory-plan105.ts` |
+| Setup page | `web/test/external-services-setup.test.ts` (list, detail, delete, switches, closing rules), `web/test/external-services-editors.test.ts` (both editors, the mapping step, Validate and Infer, labels), `web/test/external-services-api.test.ts` (client calls, request bodies, locale keys in all five catalogs) |
+| JSforce | acceptance steps `external-services/deploy`, `external-services/retrieve`, `external-services/flow-callout` and `external-services/dry-run` (`compat/clients/node/src/candidate-external-services-steps.ts`; unit tests in `compat/clients/node/test/candidate-external-services-steps.test.ts`) |
+| Browser | `web/test/external-services.spec.ts`, `external services journey en_US` and `external services journey iw` |

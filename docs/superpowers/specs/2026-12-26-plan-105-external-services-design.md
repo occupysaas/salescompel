@@ -505,8 +505,10 @@ invocation, a queued asynchronous or scheduled item, and a screen step.
 3. **Call out** with no transaction open and no records connection held. The
    credential is loaded on a small separate pool (as
    `platform/side_pool.go`), bounded by the callout's deadline.
-   `callout.Runtime.Do` passes the deadline, not the request's context, to
-   `Load`.
+   `callout.Runtime.Do` gives `Load` a context derived from the request's,
+   with the callout's deadline added, so a cancelled request also ends the
+   read. The secrets are read from the identity database on the shared
+   identity pool, not on the side pool.
 
 4. **Begin the next segment.** A new records transaction, with the catalog lock
    taken again. If the catalog revision changed during the callout, the
