@@ -151,6 +151,9 @@ func (w *Worker) runSchedule(ctx context.Context, tenant, token string, k pathKe
 			return err
 		}
 	}
+	if graph.Callouts {
+		return w.runScheduleCallouts(ctx, tenant, token, k, it, graph, o, cadence, zone, now)
+	}
 
 	for {
 		final := false

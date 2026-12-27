@@ -6,8 +6,12 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"salescompel/internal/flow/schedule"
+	"salescompel/internal/metadata"
 	"salescompel/internal/policy"
 	"salescompel/internal/records"
 )
@@ -43,8 +47,23 @@ func OpenSchedulerWorker(ctx context.Context, recordsURL, identityURL string, n 
 
 type schedulerRecords struct{ store *Store }
 
+// The worker runs callout graphs only through Segments.
+var _ schedule.Segmented = schedulerRecords{}
+
 func (r schedulerRecords) Within(ctx context.Context, tenant, user string, fn func(*records.Tx) error) error {
 	return r.store.within(ctx, Principal{Tenant: tenant, User: user}, func(s *Store, p Principal) error { return fn(s.recordTx(p)) })
+}
+
+// Segments runs one interview of a callout graph for the schedule worker
+// (schedule.Segmented) in the store's segment driver: renew runs before each
+// callout, current checks the graph after it.
+func (r schedulerRecords) Segments(ctx context.Context, tenant, user string,
+	renew func(ctx context.Context, tx pgx.Tx, timeout time.Duration) error,
+	current func(ctx context.Context, tx pgx.Tx, catalog *metadata.Snapshot) error,
+	work func(ctx context.Context, rtx *records.Tx, tx pgx.Tx) error,
+	finish func(ctx context.Context, rtx *records.Tx, tx pgx.Tx, err error) error) error {
+	return r.store.calloutDriver(ctx, Principal{Tenant: tenant, User: user}, "scheduled flow", renew, current,
+		func(ctx context.Context, _ Principal, rtx *records.Tx, tx pgx.Tx) error { return work(ctx, rtx, tx) }, finish)
 }
 
 func (s *Store) schedulerWorker(i int) *schedule.Worker {

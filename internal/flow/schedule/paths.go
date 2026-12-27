@@ -72,8 +72,12 @@ func (w *Worker) process(ctx context.Context, tenant, token string, k pathKey, i
 }
 
 // runPath runs the items in batches, each in one transaction with the removal
-// or retry of its items.
+// or retry of its items. A path of a callout graph runs each item alone in a
+// segment driver instead (runCalloutItems); a process never calls out.
 func (w *Worker) runPath(ctx context.Context, tenant, token, user string, k pathKey, path *flow.ScheduledPath, o run.Origin, items []item) error {
+	if k.kind != "process" && path.Graph.Callouts {
+		return w.runCalloutItems(ctx, tenant, token, user, k, path, o, items)
+	}
 	for chunk := range slices.Chunk(items, path.BatchSize) {
 		e := w.scoped(ctx, tenant, func(tx pgx.Tx) error { return w.renewLease(ctx, tx, tenant, token) })
 		if e != nil {

@@ -25,6 +25,24 @@ const changedBeforeStart = "The setup this flow uses changed before the intervie
 // When the result is not OK, the caller rolls the interview's work back; an
 // error ends the run and is not logged.
 func RunInterview(ctx context.Context, tx *records.Tx, g *flow.Graph, o Origin, index int, input map[string]json.RawMessage, budget *callout.Budget, now time.Time) (Result, error) {
+	return runOneInterview(ctx, tx, g, o, index, input, budget, now, func(r *runner) { r.mode = runMode(g, records.ModeUser) })
+}
+
+// RunScheduledInterview is RunInterview for one record of a queued item or
+// of a schedule-triggered flow, run as RunScheduled runs its records: with
+// system access, the scheduled limits and the clock now. rec is the stored
+// record, nil for a schedule-triggered flow without an object. It is logged
+// as the interview at index 0.
+func RunScheduledInterview(ctx context.Context, tx *records.Tx, g *flow.Graph, o Origin, rec map[string]any, budget *callout.Budget, now time.Time) (Result, error) {
+	ctx = context.WithValue(ctx, scheduledTimeKey{}, now)
+	return runOneInterview(ctx, tx, g, o, 0, nil, budget, now, func(r *runner) {
+		r.mode, r.scheduled, r.scheduledLimits = records.ModeSystem, []map[string]any{rec}, true
+	})
+}
+
+// runOneInterview runs the one interview of RunInterview and
+// RunScheduledInterview; set gives the runner what differs between them.
+func runOneInterview(ctx context.Context, tx *records.Tx, g *flow.Graph, o Origin, index int, input map[string]json.RawMessage, budget *callout.Budget, now time.Time, set func(*runner)) (Result, error) {
 	if tx == nil {
 		return Result{}, errors.New("run: an interview of a callout graph needs a bound transaction")
 	}
@@ -32,7 +50,8 @@ func RunInterview(ctx context.Context, tx *records.Tx, g *flow.Graph, o Origin, 
 		budget = callout.NewBudget()
 	}
 	ctx, a := tx.Automation(ctx)
-	r := runner{origin: o, ctx: ctx, q: tx.FormulaQuerier(), g: g, now: now, auto: a, mode: runMode(g, records.ModeUser), callouts: budget}
+	r := runner{origin: o, ctx: ctx, q: tx.FormulaQuerier(), g: g, now: now, auto: a, callouts: budget}
+	set(&r)
 	out := make([]Result, 1)
 	guids := make([]string, 1)
 	r.attempt([]map[string]json.RawMessage{input}, guids, nil, out)
