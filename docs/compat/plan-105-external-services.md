@@ -176,6 +176,7 @@ decisions follow in a second table.
 | Flow | Refused at activation: unknown class or field, the map field, a nested-array field, an Apex variable as flow input or output. | map and nested array documented (S10, S5); the rest assumed | G105-07 |
 | Flow | Callout graphs run through the driver on REST, screen and queued paths; elsewhere `CALLOUT_NOT_AVAILABLE_HERE`. | assumed | G105-06 |
 | Flow | A callout after a write faults `CALLOUT_UNCOMMITTED_WORK`. | documented (S11) | G105-08 |
+| Flow | The segment's transaction also refuses a callout once it holds a transaction id: after a write that was rolled back (a handled fault of a save) or a row lock a save took before it failed. This fails closed. | assumed | |
 | Flow | A changed fingerprint after a callout faults `CALLOUT_CATALOG_CHANGED`. | assumed | |
 | Flow | Path parameters encoded per segment; a value Plan 104's check refuses faults `CALLOUT_INVALID_PARAMETER`. | assumed | |
 | Flow | URL `callout:<NamedCredential>` + server path + operation path. | documented (S12, S15) | |
