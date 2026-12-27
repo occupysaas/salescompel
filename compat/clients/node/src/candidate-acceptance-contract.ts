@@ -24,6 +24,7 @@ import {
   metadataFlowSteps,
 } from "./candidate-acceptance-oauth-steps.ts";
 import { DEFAULTS_STEP, limitSteps } from "./candidate-limits-steps.ts";
+import { externalServiceSteps } from "./candidate-acceptance-contract-plan105.ts";
 import { goCoverage } from "./candidate-acceptance-go-coverage.ts";
 import {
   goGates,
@@ -150,6 +151,7 @@ export const requiredCoverage: Record<GateID, readonly string[]> = {
     "credentials/retrieve",
     "credentials/dry-run",
     "credentials/python-hidden",
+    ...externalServiceSteps,
     ...limitSteps,
     "search/admin",
     "search/restricted",
