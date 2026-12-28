@@ -64,6 +64,9 @@ func run(args []string, git func(...string) ([]byte, error), out io.Writer) erro
 		if err := writeSummary(file, s.Reasons); err != nil {
 			return err
 		}
+		// The selection becomes a job output, and a job's outputs are limited
+		// to 1 MiB, which the reasons of a large change exceed.
+		s.Reasons = nil
 	}
 	return json.NewEncoder(out).Encode(s)
 }

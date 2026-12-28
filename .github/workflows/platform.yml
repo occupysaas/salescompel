@@ -184,8 +184,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check required job results
-        # Only the results: the select job's full output (its selection
-        # reasons) can exceed the 128 KiB limit on one environment value.
+        # Only the results: the select job's full output could exceed the
+        # 128 KiB limit on one environment value.
         env:
           RESULTS: ${{ needs.select.result }} ${{ needs.core.result }} ${{ needs.acceptance.result }}
         run: |
