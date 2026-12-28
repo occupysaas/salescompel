@@ -103,7 +103,7 @@ func TestListInfo(t *testing.T) {
 			map[string]any{"fieldApiName": "Phone", "inlineEditAttributes": map[string]any{}, "label": phone.Label, "lookupId": nil, "searchable": false, "sortable": phone.Sortable},
 		},
 		"filteredByInfo": []any{
-			map[string]any{"fieldApiName": "Name", "label": name.Label, "operandLabels": []any{"Ac", "me"}, "operator": "Contains"},
+			map[string]any{"fieldApiName": "Name", "label": name.Label, "operandLabels": []any{"Ac,me"}, "operator": "Contains"},
 		},
 		"orderedByInfo": []any{map[string]any{"fieldApiName": "Name", "isAscending": false, "label": name.Label}},
 	} {
@@ -144,6 +144,12 @@ func TestListInfo(t *testing.T) {
 		if got := ListReference(v, "Account"); got != (ListRef{ID: v.ID, APIName: "__Recent", Object: "Account", Type: "mru"}) {
 			t.Fatalf("ListReference = %#v", got)
 		}
+		if _, ok := fieldOf(account, v.SortField); !ok {
+			t.Fatalf("the sort field %q is not described", v.SortField)
+		}
+		if order := info["orderedByInfo"]; !reflect.DeepEqual(order, []any{}) {
+			t.Fatalf("Recent orderedByInfo = %#v, want [] (recency order, D100-19)", order)
+		}
 		v.ID = ""
 		if ref := ListInfo(account, v, d)["listReference"].(map[string]any); ref["id"] != nil {
 			t.Fatalf("listReference id = %#v, want nil", ref["id"])
@@ -164,11 +170,25 @@ func TestListInfo(t *testing.T) {
 				t.Fatalf("%s: operator = %#v, want %s", op, got, want)
 			}
 		}
-		v := listTestView()
-		v.Filters = []listviews.Filter{{Field: "Name", Operation: "equals", Value: ""}}
-		entry := ListInfo(account, v, d)["filteredByInfo"].([]any)[0].(map[string]any)
-		if !reflect.DeepEqual(entry["operandLabels"], []any{}) {
-			t.Fatalf("operandLabels of an empty value = %#v", entry["operandLabels"])
+	})
+
+	t.Run("operand labels", func(t *testing.T) {
+		t.Parallel()
+		for _, c := range []struct {
+			name, field, value string
+			want               []any
+		}{
+			{name: "picklist split and trimmed", field: "Industry", value: "A, B", want: []any{"A", "B"}},
+			{name: "picklist empty", field: "Industry", value: "", want: []any{""}},
+			{name: "text kept whole", field: "Name", value: "a,b", want: []any{"a,b"}},
+			{name: "text empty", field: "Name", value: "", want: []any{""}},
+		} {
+			v := listTestView()
+			v.Filters = []listviews.Filter{{Field: c.field, Operation: "equals", Value: c.value}}
+			entry := ListInfo(account, v, d)["filteredByInfo"].([]any)[0].(map[string]any)
+			if !reflect.DeepEqual(entry["operandLabels"], c.want) {
+				t.Fatalf("%s: operandLabels = %#v, want %#v", c.name, entry["operandLabels"], c.want)
+			}
 		}
 	})
 
@@ -198,12 +218,8 @@ func TestListInfo(t *testing.T) {
 
 	t.Run("hidden object", func(t *testing.T) {
 		t.Parallel()
-		info := ListInfo(account, listTestView(), testDescriber([]string{"Account"}, nil))
-		body := asJSON(t, info)
-		for _, key := range []string{"displayColumns", "filteredByInfo", "listShares", "orderedByInfo"} {
-			if !strings.Contains(body, `"`+key+`":[]`) {
-				t.Fatalf("%s is not [] in %s", key, body)
-			}
+		if info := ListInfo(account, listTestView(), testDescriber([]string{"Account"}, nil)); info != nil {
+			t.Fatalf("ListInfo of an object the describe lacks = %#v, want nil", info)
 		}
 	})
 
@@ -248,7 +264,7 @@ func TestListSummaries(t *testing.T) {
 	views := summaryViews()
 	base := "/services/data/v65.0/ui-api/list-ui/Account?"
 
-	first := ListSummaries("Account", views, Page{Size: 2}, "", false)
+	first := ListSummaries("Account", views, Page{Size: 2}, SummaryPaging, "", false)
 	if got := sortedKeys(first); !reflect.DeepEqual(got, listSummaryKeys) {
 		t.Fatalf("keys = %q, want %q", got, listSummaryKeys)
 	}
@@ -281,7 +297,7 @@ func TestListSummaries(t *testing.T) {
 		{2, []string{"00B000000000003AAA", "00B000000000004AAA"}, [3]any{"2", "4", "0"}},
 		{4, []string{"00B000000000005AAA"}, [3]any{"4", nil, "2"}},
 	} {
-		out := ListSummaries("Account", views, Page{Size: 2, Offset: tc.offset}, "", false)
+		out := ListSummaries("Account", views, Page{Size: 2, Offset: tc.offset}, SummaryPaging, "", false)
 		if got := summaryIDs(t, out); !reflect.DeepEqual(got, tc.ids) {
 			t.Fatalf("offset %d: ids = %q, want %q", tc.offset, got, tc.ids)
 		}
@@ -297,7 +313,7 @@ func TestListSummaries(t *testing.T) {
 
 	t.Run("q", func(t *testing.T) {
 		t.Parallel()
-		out := ListSummaries("Account", views, Page{Size: 20}, "ACCOUNTS", false)
+		out := ListSummaries("Account", views, Page{Size: 20}, SummaryPaging, "ACCOUNTS", false)
 		want := []string{"00B000000000001AAA", "00B000000000003AAA", "00B000000000004AAA"}
 		if got := summaryIDs(t, out); !reflect.DeepEqual(got, want) {
 			t.Fatalf("ids = %q, want %q", got, want)
@@ -305,11 +321,11 @@ func TestListSummaries(t *testing.T) {
 		if out["queryString"] != "ACCOUNTS" || out["currentPageUrl"] != base+"pageSize=20&pageToken=0&q=ACCOUNTS" {
 			t.Fatalf("queryString %#v, currentPageUrl %#v", out["queryString"], out["currentPageUrl"])
 		}
-		star := ListSummaries("Account", views, Page{Size: 20}, "*", false)
+		star := ListSummaries("Account", views, Page{Size: 20}, SummaryPaging, "*", false)
 		if got := summaryIDs(t, star); !reflect.DeepEqual(got, []string{"00B000000000004AAA"}) {
 			t.Fatalf("q=* ids = %q", got)
 		}
-		none := ListSummaries("Account", views, Page{Size: 20}, "%", false)
+		none := ListSummaries("Account", views, Page{Size: 20}, SummaryPaging, "%", false)
 		if asJSON(t, none["lists"]) != "[]" || none["count"] != 0 {
 			t.Fatalf("q=%% lists = %#v", none["lists"])
 		}
@@ -318,7 +334,7 @@ func TestListSummaries(t *testing.T) {
 	t.Run("recent lists only", func(t *testing.T) {
 		t.Parallel()
 		recent := []listviews.View{views[4], views[2], views[0]}
-		out := ListSummaries("Account", recent, Page{Size: 2}, "", true)
+		out := ListSummaries("Account", recent, Page{Size: 2}, SummaryPaging, "", true)
 		if got := summaryIDs(t, out); !reflect.DeepEqual(got, []string{"00B000000000005AAA", "00B000000000003AAA"}) {
 			t.Fatalf("ids = %q", got)
 		}
@@ -327,14 +343,51 @@ func TestListSummaries(t *testing.T) {
 		}
 	})
 
+	t.Run("pages of the kept views", func(t *testing.T) {
+		t.Parallel()
+		// q keeps 3 of the 5 views; nextPageToken compares with the 3.
+		for _, c := range []struct {
+			offset         int
+			count          int
+			next, previous any
+		}{
+			{offset: 0, count: 2, next: "2", previous: nil},
+			{offset: 2, count: 1, next: nil, previous: "0"},
+			{offset: 10, count: 0, next: nil, previous: "8"},
+		} {
+			out := ListSummaries("Account", views, Page{Size: 2, Offset: c.offset}, SummaryPaging, "accounts", false)
+			if out["count"] != c.count || len(out["lists"].([]any)) != c.count {
+				t.Fatalf("offset %d: count %#v, lists %#v", c.offset, out["count"], out["lists"])
+			}
+			if out["nextPageToken"] != c.next || out["previousPageToken"] != c.previous {
+				t.Fatalf("offset %d: next %#v, previous %#v; want %#v, %#v", c.offset, out["nextPageToken"], out["previousPageToken"], c.next, c.previous)
+			}
+		}
+		if past := ListSummaries("Account", views, Page{Size: 2, Offset: 10}, SummaryPaging, "accounts", false); asJSON(t, past["lists"]) != "[]" {
+			t.Fatalf("lists past the end = %s, want []", asJSON(t, past["lists"]))
+		}
+	})
+
+	t.Run("MaxOffset of the paging", func(t *testing.T) {
+		t.Parallel()
+		many := append(summaryViews(), summaryViews()...) // ten views
+		pg := Paging{Default: 2, Max: 10, MaxOffset: 4}
+		if out := ListSummaries("Account", many, Page{Size: 2, Offset: 4}, pg, "", false); out["nextPageToken"] != nil || out["nextPageUrl"] != nil {
+			t.Fatalf("offset 4: nextPageToken %#v, nextPageUrl %#v, want nil", out["nextPageToken"], out["nextPageUrl"])
+		}
+		if out := ListSummaries("Account", many, Page{Size: 2, Offset: 2}, pg, "", false); out["nextPageToken"] != "4" {
+			t.Fatalf("offset 2: nextPageToken %#v, want \"4\"", out["nextPageToken"])
+		}
+	})
+
 	t.Run("eTag", func(t *testing.T) {
 		t.Parallel()
-		a, b := ListSummaries("Account", views, Page{Size: 2}, "", false), ListSummaries("Account", views, Page{Size: 2}, "", false)
+		a, b := ListSummaries("Account", views, Page{Size: 2}, SummaryPaging, "", false), ListSummaries("Account", views, Page{Size: 2}, SummaryPaging, "", false)
 		tag, ok := a["eTag"].(string)
 		if !ok || tag == "" || tag != b["eTag"] {
 			t.Fatalf("eTags = %#v, %#v", a["eTag"], b["eTag"])
 		}
-		if ListSummaries("Account", views, Page{Size: 2, Offset: 2}, "", false)["eTag"] == tag {
+		if ListSummaries("Account", views, Page{Size: 2, Offset: 2}, SummaryPaging, "", false)["eTag"] == tag {
 			t.Fatal("another page kept the eTag")
 		}
 	})

@@ -94,6 +94,10 @@ func TestParsePaging(t *testing.T) {
 		{page: "999999999", size: "200", bad: true},
 		{page: "1", size: "201", bad: true},
 		{page: "1", size: "0", bad: true},
+		{page: "286", size: "7", want: Page{Size: 7, Offset: 1995}}, // 7 does not divide 2000
+		{page: "287", size: "7", bad: true},
+		{page: "14", size: "150", want: Page{Size: 150, Offset: 1950}},
+		{page: "15", size: "150", bad: true},
 	}
 	for _, c := range lookups {
 		got, err := ParseLookupPage(c.page, c.size, LookupPaging)
@@ -122,6 +126,9 @@ func TestParsePaging(t *testing.T) {
 	}
 	if rows, err := SplitRows(7, 3); err != nil || !reflect.DeepEqual(rows, []int{3, 2, 2}) {
 		t.Fatalf("SplitRows(7, 3) = %v, %v", rows, err)
+	}
+	if rows, err := SplitRows(3, 3); err != nil || !reflect.DeepEqual(rows, []int{1, 1, 1}) {
+		t.Fatalf("SplitRows(3, 3) = %v, %v", rows, err)
 	}
 	_, err = SplitRows(5, 20)
 	wantAPIError(t, err, http.StatusBadRequest, codeIllegal, msgIllegal)
@@ -207,6 +214,73 @@ func TestListLimits(t *testing.T) {
 	entries[1].Optional = append(entries[1].Optional, "Phone")
 	err = CheckBatch(entries, MaxRelatedBatchRows, MaxFieldEntries)
 	wantAPIError(t, err, http.StatusBadRequest, codeIllegal, msgTooMany)
+
+	// The POST body keeps the same limits.
+	names := func(name string, n int) string { return `["` + strings.Join(repeated(name, n), `","`) + `"]` }
+	for _, c := range []struct {
+		name, body string
+		pg         Paging
+		maxSort    int
+		ok         bool
+	}{
+		{"1,000 field entries", `{"fields":` + names("Name", 600) + `,"optionalFields":` + names("Phone", 400) + `}`, ListPaging, MaxListSort, true},
+		{"1,001 field entries", `{"fields":` + names("Name", 600) + `,"optionalFields":` + names("Phone", 401) + `}`, ListPaging, MaxListSort, false},
+		{"list sort keys at the limit", `{"sortBy":` + names("Name", MaxListSort) + `}`, ListPaging, MaxListSort, true},
+		{"list sort keys past the limit", `{"sortBy":` + names("Name", MaxListSort+1) + `}`, ListPaging, MaxListSort, false},
+		{"related sort keys at the limit", `{"sortBy":` + names("Name", MaxRelatedSort) + `}`, RelatedPaging, MaxRelatedSort, true},
+		{"related sort keys past the limit", `{"sortBy":` + names("Name", MaxRelatedSort+1) + `}`, RelatedPaging, MaxRelatedSort, false},
+		{"related pageSize at the limit", `{"pageSize":1999}`, RelatedPaging, MaxRelatedSort, true},
+		{"related pageSize past the limit", `{"pageSize":2000}`, RelatedPaging, MaxRelatedSort, false},
+	} {
+		_, err := DecodeListBody(strings.NewReader(c.body), c.pg, c.maxSort)
+		if !c.ok {
+			wantAPIError(t, err, http.StatusBadRequest, codeInput, msgBody)
+			continue
+		}
+		if err != nil {
+			t.Fatalf("body %s: %v", c.name, err)
+		}
+	}
+
+	// A lookup's q counts characters, not bytes: "é" is two bytes.
+	if err := CheckLookupQuery(strings.Repeat("é", MaxLookupQuery)); err != nil {
+		t.Fatalf("q of %d characters: %v", MaxLookupQuery, err)
+	}
+	wantAPIError(t, CheckLookupQuery(strings.Repeat("é", MaxLookupQuery+1)), http.StatusBadRequest, codeIllegal, msgTooMany)
+	if err := CheckLookupQuery(""); err != nil {
+		t.Fatalf("empty q: %v", err)
+	}
+}
+
+func TestPageValue(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name   string
+		values []string // nil: absent
+		want   string
+		bad    bool
+	}{
+		{name: "absent", values: nil, want: ""},
+		{name: "one value", values: []string{"5"}, want: "5"},
+		{name: "last counts", values: []string{"5", "7"}, want: "7"},
+		{name: "empty", values: []string{""}, bad: true},
+		{name: "last empty", values: []string{"5", ""}, bad: true},
+		{name: "empty before the last", values: []string{"", "5"}, want: "5"},
+		{name: "not checked as a decimal here", values: []string{"abc"}, want: "abc"},
+	} {
+		q := url.Values{}
+		if c.values != nil {
+			q["pageSize"] = c.values
+		}
+		got, err := PageValue(q, "pageSize")
+		if c.bad {
+			wantAPIError(t, err, http.StatusBadRequest, codeIllegal, msgIllegal)
+			continue
+		}
+		if err != nil || got != c.want {
+			t.Fatalf("%s: PageValue = %q, %v; want %q", c.name, got, err, c.want)
+		}
+	}
 }
 
 // repeatedInt returns n copies of v.

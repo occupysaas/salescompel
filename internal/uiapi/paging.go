@@ -1,5 +1,10 @@
 package uiapi
 
+import (
+	"net/url"
+	"unicode/utf8"
+)
+
 // Fixed limits of the list resources (D100-17, D100-47), checked before any
 // query is built.
 const (
@@ -8,7 +13,31 @@ const (
 	MaxRelatedSort      = 5    // sortBy names on a related list (documented)
 	MaxListSort         = 1    // sortBy names on a list view (D100-18)
 	MaxRelatedBatchRows = 1999 // the sum of a POST related-list batch's page sizes
+	MaxLookupQuery      = 255  // characters of a lookup's q (assumed)
 )
+
+// CheckLookupQuery refuses a lookup's q of more than MaxLookupQuery
+// characters as too many (D100-47).
+func CheckLookupQuery(q string) error {
+	if utf8.RuneCountInString(q) > MaxLookupQuery {
+		return tooMany()
+	}
+	return nil
+}
+
+// PageValue is the last value of the query parameter name (D99-45), "" when
+// absent; a present but empty last value is refused.
+func PageValue(q url.Values, name string) (string, error) {
+	values := q[name]
+	if len(values) == 0 {
+		return "", nil
+	}
+	v := lastValue(values)
+	if v == "" {
+		return "", illegalValue() // not a plain decimal (D100-17)
+	}
+	return v, nil
+}
 
 // maxDigits bounds a decimal parameter before it is converted, so that no
 // value can overflow an int.
@@ -59,9 +88,10 @@ func parseSize(s string, pg Paging) (int, error) {
 }
 
 // ParsePage reads pageSize and pageToken (D100-16, D100-17). The token is a
-// decimal offset, 0 when empty, at most pg.MaxOffset. Every refusal is the
-// one fixed ILLEGAL_QUERY_PARAMETER_VALUE body, which never repeats the
-// value.
+// decimal offset, 0 when empty, at most pg.MaxOffset; an empty size or token
+// is absent here, and PageValue refuses one a request gave empty. Every
+// refusal is the one fixed ILLEGAL_QUERY_PARAMETER_VALUE body, which never
+// repeats the value.
 func ParsePage(size, token string, pg Paging) (Page, error) {
 	n, err := parseSize(size, pg)
 	if err != nil {

@@ -28,6 +28,10 @@ func TestParseListParams(t *testing.T) {
 		{name: "repeated pageToken last counts", q: url.Values{"pageToken": {"2", "4"}}, maxSort: MaxListSort, want: ListParams{Page: Page{Size: 50, Offset: 4}}},
 		{name: "bad pageSize refused", q: url.Values{"pageSize": {"0"}}, maxSort: MaxListSort, message: msgIllegal},
 		{name: "bad pageToken refused", q: url.Values{"pageToken": {"2001"}}, maxSort: MaxListSort, message: msgIllegal},
+		{name: "empty pageSize refused", q: url.Values{"pageSize": {""}}, maxSort: MaxListSort, message: msgIllegal},
+		{name: "empty pageToken refused", q: url.Values{"pageToken": {""}}, maxSort: MaxListSort, message: msgIllegal},
+		{name: "last pageSize empty refused", q: url.Values{"pageSize": {"5", ""}}, maxSort: MaxListSort, message: msgIllegal},
+		{name: "empty pageSize before the last ignored", q: url.Values{"pageSize": {"", "5"}}, maxSort: MaxListSort, want: ListParams{Page: Page{Size: 5}}},
 		{
 			name: "sortBy two keys", q: url.Values{"sortBy": {"-CreatedDate,Name"}}, maxSort: MaxRelatedSort,
 			want: ListParams{Page: page, SortBy: []SortKey{{Field: "CreatedDate", Desc: true}, {Field: "Name"}}},
@@ -50,7 +54,7 @@ func TestParseListParams(t *testing.T) {
 		{name: "space refused", q: url.Values{"optionalFields": {"a b"}}, maxSort: MaxListSort, message: msgIllegal},
 		{name: "quote refused", q: url.Values{"fields": {"Name'"}}, maxSort: MaxListSort, message: msgIllegal},
 		{name: "empty element refused", q: url.Values{"fields": {"Name,,Phone"}}, maxSort: MaxListSort, message: msgIllegal},
-		{name: "seven segments", q: url.Values{"fields": {"A.B.C.D.E.F.G"}}, maxSort: MaxListSort, want: ListParams{Fields: []string{"A.B.C.D.E.F.G"}, Page: page}},
+		{name: "seven segments accepted by the parse, Qualify checks again", q: url.Values{"fields": {"A.B.C.D.E.F.G"}}, maxSort: MaxListSort, want: ListParams{Fields: []string{"A.B.C.D.E.F.G"}, Page: page}},
 		{name: "eight segments refused", q: url.Values{"fields": {"A.B.C.D.E.F.G.H"}}, maxSort: MaxListSort, message: msgTooMany},
 		{name: "unknown and query includeColumnLabels ignored", q: url.Values{"bogus": {"x"}, "includeColumnLabels": {"true"}}, maxSort: MaxListSort, want: ListParams{Page: page}},
 		{name: "1,000 entries", q: url.Values{"fields": {strings.Join(repeated("Name", MaxFieldEntries), ",")}}, maxSort: MaxListSort, want: ListParams{Fields: repeated("Name", MaxFieldEntries), Page: page}},
@@ -76,7 +80,8 @@ func TestParseListParams(t *testing.T) {
 
 	every := `{"fields":["Name"],"optionalFields":["Account.Name"],"sortBy":["-Name","Phone"],"pageSize":10,` +
 		`"pageToken":"20","includeColumnLabels":true,"where":null,"searchTerm":null}`
-	nulls := `{"fields":null,"optionalFields":null,"sortBy":null,"pageSize":null,"pageToken":null,"includeColumnLabels":null}`
+	nulls := `{"fields":null,"optionalFields":null,"sortBy":null,"pageSize":null,"pageToken":null,` +
+		`"includeColumnLabels":null,"where":null,"searchTerm":null}`
 	tooManyFields := `{"fields":["` + strings.Join(repeated("Name", 600), `","`) + `"],"optionalFields":["` +
 		strings.Join(repeated("Phone", 401), `","`) + `"]}`
 	bodies := []struct {
@@ -91,7 +96,7 @@ func TestParseListParams(t *testing.T) {
 				SortBy: []SortKey{{Field: "Name", Desc: true}, {Field: "Phone"}}, ColumnLabels: true,
 			},
 		},
-		{name: "null members absent", body: nulls, want: ListParams{Page: page}},
+		{name: "null members absent", body: nulls, want: ListParams{Page: Page{Size: ListPaging.Default}}},
 		{name: "empty object", body: ` {} `, want: ListParams{Page: page}},
 		{name: "empty arrays", body: `{"fields":[],"sortBy":[]}`, want: ListParams{Page: page}},
 		{name: "includeColumnLabels false", body: `{"includeColumnLabels":false}`, want: ListParams{Page: page}},
@@ -111,6 +116,8 @@ func TestParseListParams(t *testing.T) {
 		{name: "pageSize past max refused", body: `{"pageSize":2001}`, code: codeInput},
 		{name: "pageToken number refused", body: `{"pageToken":5}`, code: codeInput},
 		{name: "pageToken past max refused", body: `{"pageToken":"2001"}`, code: codeInput},
+		{name: "pageToken empty refused", body: `{"pageToken":""}`, code: codeInput},
+		{name: "pageSize empty string refused", body: `{"pageSize":""}`, code: codeInput},
 		{name: "fields string refused", body: `{"fields":"Name"}`, code: codeInput},
 		{name: "fields number element refused", body: `{"fields":[1]}`, code: codeInput},
 		{name: "fields null element refused", body: `{"fields":[null]}`, code: codeInput},
@@ -151,27 +158,44 @@ func TestParseListParams(t *testing.T) {
 
 func TestQualify(t *testing.T) {
 	t.Parallel()
-	got := Qualify("Contact", []string{"Name", "Contact.Name", "Account.Name", "contact.Name", "Contact"})
+	got, err := Qualify("Contact", []string{"Name", "Contact.Name", "Account.Name", "contact.Name", "Contact"})
 	want := []string{"Contact.Name", "Contact.Name", "Contact.Account.Name", "contact.Name", "Contact.Contact"}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("Qualify = %q, want %q", got, want)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("Qualify = %q, %v; want %q", got, err, want)
 	}
-	if got := Qualify("Contact", nil); got != nil {
-		t.Fatalf("Qualify(nil) = %q, want nil", got)
+	if got, err := Qualify("Contact", nil); got != nil || err != nil {
+		t.Fatalf("Qualify(nil) = %q, %v; want nil", got, err)
 	}
 	in := []string{"Contact.Name"}
-	out := Qualify("Contact", in)
+	out, err := Qualify("Contact", in)
+	if err != nil {
+		t.Fatalf("Qualify: %v", err)
+	}
 	out[0] = "changed"
 	if in[0] != "Contact.Name" {
 		t.Fatalf("Qualify returned its input slice: %q", in)
 	}
-	keys := QualifySort("Contact", []SortKey{{Field: "Name", Desc: true}, {Field: "Contact.Email"}, {Field: "Account.Name", Desc: true}})
+	keys, err := QualifySort("Contact", []SortKey{{Field: "Name", Desc: true}, {Field: "Contact.Email"}, {Field: "Account.Name", Desc: true}})
 	wantSort := []SortKey{{Field: "Contact.Name", Desc: true}, {Field: "Contact.Email"}, {Field: "Contact.Account.Name", Desc: true}}
-	if !reflect.DeepEqual(keys, wantSort) {
-		t.Fatalf("QualifySort = %+v, want %+v", keys, wantSort)
+	if err != nil || !reflect.DeepEqual(keys, wantSort) {
+		t.Fatalf("QualifySort = %+v, %v; want %+v", keys, err, wantSort)
 	}
-	if got := QualifySort("Contact", nil); got != nil {
-		t.Fatalf("QualifySort(nil) = %+v, want nil", got)
+	if got, err := QualifySort("Contact", nil); got != nil || err != nil {
+		t.Fatalf("QualifySort(nil) = %+v, %v; want nil", got, err)
+	}
+
+	// Seven segments pass the parse; relative, they are eight once Contact
+	// is in front (six hops), qualified they stay seven.
+	relative, qualified := "A.B.C.D.E.F.G", "Contact.A.B.C.D.E.F"
+	_, err = Qualify("Contact", []string{"Name", relative})
+	wantAPIError(t, err, http.StatusBadRequest, codeIllegal, msgTooMany)
+	if got, err := Qualify("Contact", []string{qualified}); err != nil || !reflect.DeepEqual(got, []string{qualified}) {
+		t.Fatalf("Qualify(%q) = %q, %v; want it unchanged", qualified, got, err)
+	}
+	_, err = QualifySort("Contact", []SortKey{{Field: "Name"}, {Field: relative, Desc: true}})
+	wantAPIError(t, err, http.StatusBadRequest, codeIllegal, msgTooMany)
+	if got, err := QualifySort("Contact", []SortKey{{Field: qualified, Desc: true}}); err != nil || !reflect.DeepEqual(got, []SortKey{{Field: qualified, Desc: true}}) {
+		t.Fatalf("QualifySort(%q) = %+v, %v; want it unchanged", qualified, got, err)
 	}
 	if s := (SortKey{Field: "Name", Desc: true}).String(); s != "-Name" {
 		t.Fatalf("SortKey.String = %q", s)

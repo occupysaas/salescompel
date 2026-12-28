@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"salescompel/internal/fieldtype"
 	"salescompel/internal/listviews"
 	"salescompel/internal/records"
 )
@@ -60,16 +61,17 @@ func listReferenceMap(ref ListRef) map[string]any {
 // columns already left out, the sort already the fallback, a filter on a
 // hidden field already refused. Every field and label comes from d, the
 // caller's describe, written with its canonical name; a column, filter or
-// sort field d lacks is left out, and when d does not describe o, all three
-// lists are empty. eTag is a hash of the other keys.
+// sort field d lacks is left out. When d does not describe o, ListInfo
+// returns nil, as RecordQuery does. eTag is a hash of the other keys.
 func ListInfo(o records.Object, prepared listviews.View, d Describer) map[string]any {
-	ref := ListReference(prepared, o.Name)
-	columns, filters, order := []any{}, []any{}, []any{}
-	if described, ok := d(o.Name); ok {
-		columns = displayColumns(described, prepared.Columns)
-		filters = filteredBy(described, prepared.Filters)
-		order = orderedBy(described, prepared)
+	described, ok := d(o.Name)
+	if !ok {
+		return nil
 	}
+	ref := ListReference(prepared, o.Name)
+	columns := displayColumns(described, prepared.Columns)
+	filters := filteredBy(described, prepared.Filters)
+	order := orderedBy(described, prepared)
 	var scope any
 	if prepared.FilterScope == "Mine" {
 		scope = map[string]any{"apiName": "mine", "entity": nil, "label": nil, "relatedEntity": nil}
@@ -127,7 +129,10 @@ func displayColumns(o records.Object, names []string) []any {
 }
 
 // filteredBy is one entry per filter on a field o describes and with a known
-// operation, in order. operandLabels is the stored value split at commas.
+// operation, in order. On a picklist or multi-select picklist field,
+// operandLabels is the stored value split at commas, each element trimmed,
+// as the list view engine splits it; on any other field it is the stored
+// value as one operand. An empty value is one empty operand on every field.
 func filteredBy(o records.Object, filters []listviews.Filter) []any {
 	out := []any{}
 	for _, filter := range filters {
@@ -136,10 +141,11 @@ func filteredBy(o records.Object, filters []listviews.Filter) []any {
 		if !ok || !known {
 			continue
 		}
-		operands := []any{}
-		if filter.Value != "" {
+		operands := []any{filter.Value}
+		if f.Kind() == fieldtype.Picklist || f.Kind() == fieldtype.MultiselectPicklist {
+			operands = []any{}
 			for _, s := range strings.Split(filter.Value, ",") {
-				operands = append(operands, s)
+				operands = append(operands, strings.TrimSpace(s))
 			}
 		}
 		out = append(out, map[string]any{
@@ -152,8 +158,13 @@ func filteredBy(o records.Object, filters []listviews.Filter) []any {
 	return out
 }
 
-// orderedBy is the one sort of v when o describes its field, else empty.
+// orderedBy is the one sort of v when o describes its field, else empty. The
+// Recent built-in's is always empty: its rows are in recency order whatever
+// the stored sort (D100-19).
 func orderedBy(o records.Object, v listviews.View) []any {
+	if v.Builtin == "Recent" {
+		return []any{}
+	}
 	f, ok := fieldOf(o, v.SortField)
 	if !ok {
 		return []any{}
@@ -168,9 +179,10 @@ func orderedBy(o records.Object, v listviews.View) []any {
 // ListSummaries is the List View Summary Collection of object (D100-23).
 // views are the views the caller may see, in the order to answer them; q,
 // when not empty, keeps those whose label contains it, case ignored and
-// every character literal. p is the page of the kept views. eTag is a hash
-// of the other keys.
-func ListSummaries(object string, views []listviews.View, p Page, q string, recentOnly bool) map[string]any {
+// every character literal. p is the page of the kept views; nextPageToken is
+// set only when a kept view follows and its offset is within pg.MaxOffset.
+// eTag is a hash of the other keys.
+func ListSummaries(object string, views []listviews.View, p Page, pg Paging, q string, recentOnly bool) map[string]any {
 	needle := strings.ToLower(q)
 	var kept []listviews.View
 	for _, v := range views {
@@ -203,7 +215,7 @@ func ListSummaries(object string, views []listviews.View, p Page, q string, rece
 		"queryString":       nullable(q),
 		"recentListsOnly":   recentOnly,
 	}
-	if next := p.Offset + p.Size; next < len(kept) && next <= MaxOffset {
+	if next := p.Offset + p.Size; next < len(kept) && next <= pg.MaxOffset {
 		out["nextPageToken"] = strconv.Itoa(next)
 		out["nextPageUrl"] = summaryURL(object, p.Size, next, q, recentOnly)
 	}

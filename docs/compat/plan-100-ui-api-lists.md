@@ -143,8 +143,10 @@ Keys: `cloneable`, `createable`, `deletable`, `displayColumns`, `eTag`,
   `searchable` `false`, `sortable` from the caller's describe.
 - `eTag`: a hash of the other keys.
 - `filteredByInfo`: one entry per stored filter, `{fieldApiName, label,
-  operandLabels, operator}`; `operandLabels` the stored value split at
-  commas; `operator` from the table below.
+  operandLabels, operator}`; `operandLabels` for a picklist or multi-select
+  picklist field the stored value split at commas, each value trimmed, as
+  the filter is run; for any other field the stored value as one operand,
+  also when empty; `operator` from the table below.
 - `filterLogicString`: `null`; stored filters are always joined with AND.
 - `id`, `listReference`: the same object as the collection's
   `listReference`.
@@ -154,7 +156,8 @@ Keys: `cloneable`, `createable`, `deletable`, `displayColumns`, `eTag`,
 - `listShares`: `[]` (G100-22).
 - `objectApiNames`: the list's object, alone.
 - `orderedByInfo`: one entry, `{fieldApiName, isAscending, label}`, for the
-  sort that applies to the caller (D100-20).
+  sort that applies to the caller (D100-20); `[]` for the Recent list,
+  whose rows are always in recency order (D100-19).
 - `scope`: `null` for a view of every record; for a view of the caller's
   own records `{apiName: "mine", entity: null, label: null,
   relatedEntity: null}`.
@@ -371,7 +374,31 @@ needed" of the plan is given.
 
 ## Changed while building
 
-Filled in by Task 14.
+Filled in by Task 14; these were settled while building Tasks 4 and 5 (all
+`assumed`):
+
+- A related-list `GET` batch whose `pageSize` is smaller than its number of
+  lists answers 400: a list would get no row (D100-37).
+- `nextPageToken` is `null` when the next page would start past an offset of
+  2,000, also when more rows exist (D100-16, D100-17).
+- The page URLs of a list's records are always
+  `list-records/{object}/{listViewApiName}`, also when the request came
+  through another path, the Recent list's included (`__Recent`).
+- A body member over a limit of D100-47 answers 400 `INVALID_INPUT`, like any
+  other bad member (D100-02).
+- `pageSize` or `pageToken` given empty, in the query (the last of repeated
+  values counts) or as `"pageToken": ""` in a body, is not a plain decimal
+  and answers 400 (D100-17); only an absent one takes the default.
+- A body member whose value is `null` counts as absent, `where` and
+  `searchTerm` included: a `null` asks for nothing. Plan 99 refuses a `null`
+  `allowSaveOnDuplicate` (D99-43); here a client that writes unset members as
+  `null` still reads the list it asked for.
+- A relative name of `fields`, `optionalFields` or `sortBy` is checked for
+  the hop limit again once the object is in front (D100-11, D100-12): a
+  relative name of seven segments is one hop too many.
+- List Info: `orderedByInfo` of the Recent list and `operandLabels` as under
+  "Shapes"; for an object the caller's describe lacks there is no List Info
+  (the caller answers the one 404 of D100-04).
 
 ## Tests
 

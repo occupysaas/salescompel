@@ -37,7 +37,8 @@ type ListParams struct {
 // (Contact.Name) (D100-11), so it follows nameSegments' grammar with a single
 // segment allowed: at most MaxHops+2 segments. A bare name gets one segment
 // in front so that nameSegments, which wants two, checks its grammar; a
-// dotted name is checked as it stands, so the segment limit stays the same.
+// dotted name is checked as it stands, and Qualify checks the limit again
+// once the object is in front.
 func checkListName(name string) error {
 	if !strings.Contains(name, ".") {
 		name = "x." + name
@@ -138,6 +139,7 @@ func lastValue(values []string) string {
 
 // ParseListParams reads the query parameters of a list read: fields,
 // optionalFields, pageSize, pageToken and sortBy (at most maxSort keys).
+// A pageSize or pageToken whose last value is empty is refused (PageValue).
 // where and searchTerm are refused, also empty, so a client never takes an
 // unfiltered list for a filtered one (D100-46). includeColumnLabels is read
 // from a POST body only (D100-35); it and every other parameter are ignored
@@ -159,7 +161,15 @@ func ParseListParams(q url.Values, pg Paging, maxSort int) (ListParams, error) {
 	if len(lp.Fields)+len(lp.Optional) > MaxFieldEntries {
 		return ListParams{}, tooMany()
 	}
-	if lp.Page, err = ParsePage(lastValue(q["pageSize"]), lastValue(q["pageToken"]), pg); err != nil {
+	size, err := PageValue(q, "pageSize")
+	if err != nil {
+		return ListParams{}, err
+	}
+	token, err := PageValue(q, "pageToken")
+	if err != nil {
+		return ListParams{}, err
+	}
+	if lp.Page, err = ParsePage(size, token, pg); err != nil {
 		return ListParams{}, err
 	}
 	if lp.SortBy, err = parseSortList(q["sortBy"], maxSort); err != nil {
@@ -179,8 +189,11 @@ var listBodyMembers = map[string]bool{
 // each), pageSize (an integer), pageToken (a string) and includeColumnLabels
 // (a boolean), checked as ParseListParams checks the query. A member whose
 // value is null counts as absent; where and searchTerm are accepted only
-// absent or null. Malformed JSON answers JSON_PARSER_ERROR; every other
-// refusal is the one INVALID_INPUT body (D100-02).
+// absent or null. This differs on purpose from Plan 99's refusal of a null
+// allowSaveOnDuplicate: a null here asks for nothing. An empty pageToken is
+// refused, never taken as the first page. Malformed JSON answers
+// JSON_PARSER_ERROR; every other refusal is the one INVALID_INPUT body
+// (D100-02).
 func DecodeListBody(r io.Reader, pg Paging, maxSort int) (ListParams, error) {
 	if r == nil {
 		return ListParams{}, bodyNotObject()
@@ -230,8 +243,8 @@ func listBody(members map[string]json.RawMessage, pg Paging, maxSort int) (ListP
 			return ListParams{}, false
 		}
 	}
-	if raw, has := members["pageToken"]; has && json.Unmarshal(raw, &token) != nil {
-		return ListParams{}, false
+	if raw, has := members["pageToken"]; has && (json.Unmarshal(raw, &token) != nil || token == "") {
+		return ListParams{}, false // an empty token is not a decimal (D100-17)
 	}
 	var err error
 	if lp.Page, err = ParsePage(size, token, pg); err != nil {
@@ -292,36 +305,51 @@ func bodyNames(raw json.RawMessage) ([]string, bool) {
 // Qualify puts object in front of each name (D100-11): a name with more
 // than one segment whose first segment is object, in any case, is kept as
 // given; any other gets "object." in front (Name on Contact becomes
-// Contact.Name, Account.Name becomes Contact.Account.Name). It returns a
-// new slice, nil for nil.
-func Qualify(object string, names []string) []string {
+// Contact.Name, Account.Name becomes Contact.Account.Name). A qualified name
+// of more than MaxHops+2 segments is refused as too many: a relative name
+// that passed the parse with MaxHops+2 segments has one hop too many once
+// the object is in front. It returns a new slice, nil for nil.
+func Qualify(object string, names []string) ([]string, error) {
 	if names == nil {
-		return nil
+		return nil, nil
 	}
 	out := make([]string, len(names))
 	for i, name := range names {
-		out[i] = qualify(object, name)
+		q, err := qualify(object, name)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = q
 	}
-	return out
+	return out, nil
 }
 
 // QualifySort is Qualify for sort keys; each key keeps its direction.
-func QualifySort(object string, keys []SortKey) []SortKey {
+func QualifySort(object string, keys []SortKey) ([]SortKey, error) {
 	if keys == nil {
-		return nil
+		return nil, nil
 	}
 	out := make([]SortKey, len(keys))
 	for i, k := range keys {
-		out[i] = SortKey{Field: qualify(object, k.Field), Desc: k.Desc}
+		q, err := qualify(object, k.Field)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = SortKey{Field: q, Desc: k.Desc}
 	}
-	return out
+	return out, nil
 }
 
-func qualify(object, name string) string {
-	if first, _, dotted := strings.Cut(name, "."); dotted && strings.EqualFold(first, object) {
-		return name
+// qualify is name with object in front (see Qualify), refused as too many
+// past MaxHops+2 segments.
+func qualify(object, name string) (string, error) {
+	if first, _, dotted := strings.Cut(name, "."); !dotted || !strings.EqualFold(first, object) {
+		name = object + "." + name
 	}
-	return object + "." + name
+	if strings.Count(name, ".")+1 > MaxHops+2 {
+		return "", tooMany()
+	}
+	return name, nil
 }
 
 // CheckBatch checks the totals of a batch before any query (D100-47): at

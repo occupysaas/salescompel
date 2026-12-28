@@ -22,11 +22,11 @@ type ListRef struct{ ID, APIName, Object, Type string }
 type RelatedRef struct{ ParentRecordID, ParentObject, RecordTypeID, RelatedListID, Child string }
 
 // ListCollection is a List Record Collection (D100-14, D100-16): the page p
-// of a list, recs its rows, more whether another row follows. lp.SortBy is
-// the sort that applied; infoETag is the list's List Info eTag.
-func ListCollection(ref ListRef, lp ListParams, p Page, recs []Record, more bool, infoETag string) map[string]any {
+// of a list, pg its paging, recs its rows, more whether another row follows.
+// lp.SortBy is the sort that applied; infoETag is the list's List Info eTag.
+func ListCollection(ref ListRef, lp ListParams, p Page, pg Paging, recs []Record, more bool, infoETag string) map[string]any {
 	base := listRecordsBase + url.PathEscape(ref.Object) + "/" + url.PathEscape(ref.APIName)
-	out := pageKeys(base, lp, p, recs, more)
+	out := pageKeys(base, lp, p, pg, recs, more)
 	out["listInfoETag"] = infoETag
 	out["listReference"] = listReferenceMap(ref)
 	out["searchTerm"] = nil
@@ -37,12 +37,13 @@ func ListCollection(ref ListRef, lp ListParams, p Page, recs []Record, more bool
 	return out
 }
 
-// RelatedCollection is a Related List Record Collection (D100-15, D100-16).
-// columnLabels is labels (empty when nil) when lp.ColumnLabels asks for it
-// (D100-35), else null; sortBy is an array of the keys that applied.
-func RelatedCollection(ref RelatedRef, lp ListParams, p Page, recs []Record, more bool, labels map[string]string, infoETag string) map[string]any {
+// RelatedCollection is a Related List Record Collection (D100-15, D100-16),
+// paged as ListCollection is. columnLabels is labels (empty when nil) when
+// lp.ColumnLabels asks for it (D100-35), else null; sortBy is an array of the
+// keys that applied.
+func RelatedCollection(ref RelatedRef, lp ListParams, p Page, pg Paging, recs []Record, more bool, labels map[string]string, infoETag string) map[string]any {
 	base := relatedRecordsBase + url.PathEscape(ref.ParentRecordID) + "/" + url.PathEscape(ref.RelatedListID)
-	out := pageKeys(base, lp, p, recs, more)
+	out := pageKeys(base, lp, p, pg, recs, more)
 	out["columnLabels"] = nil
 	if lp.ColumnLabels {
 		if labels == nil {
@@ -67,10 +68,10 @@ func RelatedCollection(ref RelatedRef, lp ListParams, p Page, recs []Record, mor
 
 // pageKeys are the keys both collections share: the names asked for, the
 // rows, and the three page tokens and their URLs. nextPageToken is set only
-// when another row follows and its offset is within MaxOffset;
+// when another row follows and its offset is within pg.MaxOffset;
 // previousPageToken is null on the first page. A URL is null where its token
 // is.
-func pageKeys(base string, lp ListParams, p Page, recs []Record, more bool) map[string]any {
+func pageKeys(base string, lp ListParams, p Page, pg Paging, recs []Record, more bool) map[string]any {
 	if recs == nil {
 		recs = []Record{}
 	}
@@ -88,7 +89,7 @@ func pageKeys(base string, lp ListParams, p Page, recs []Record, more bool) map[
 		"records":           recs,
 		"where":             nil,
 	}
-	if next := p.Offset + p.Size; more && next <= MaxOffset {
+	if next := p.Offset + p.Size; more && next <= pg.MaxOffset {
 		out["nextPageToken"] = strconv.Itoa(next)
 		out["nextPageUrl"] = pageURL(base, lp, p.Size, next)
 	}
