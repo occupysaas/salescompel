@@ -39,7 +39,7 @@ func endBoundDuringCallout(t *testing.T, c *flowCalloutFixture) {
 // TestFlowCalloutOutlivesRequestBound: a callout may run up to the callout
 // limits (120 s), longer than the request's 15 s bound. A REST flow action
 // that calls out runs on its own deadline (calloutContext, whose moves
-// TestCalloutDeadline shows) when the request's bound ends in the callout,
+// TestCalloutRunDeadline shows) when the request's bound ends in the callout,
 // and answers as it would have.
 func TestFlowCalloutOutlivesRequestBound(t *testing.T) {
 	c := newFlowCalloutFixture(t)

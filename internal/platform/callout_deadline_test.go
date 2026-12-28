@@ -50,9 +50,9 @@ func wantDone(t *testing.T, ctx context.Context, done bool, when string) {
 	}
 }
 
-// TestCalloutDeadline: the run's own work keeps the request's 15 s; only
+// TestCalloutRunDeadline: the run's own work keeps the request's 15 s; only
 // time in callouts moves the deadline on, by at most 120 s in all.
-func TestCalloutDeadline(t *testing.T) {
+func TestCalloutRunDeadline(t *testing.T) {
 	t.Parallel()
 	t.Run("no callout", func(t *testing.T) {
 		t.Parallel()
