@@ -36,6 +36,7 @@ func TestUIListSameAsREST(t *testing.T) {
 	two := mustCreate(t, f, user.user, "Account", map[string]any{"Name": "Mine two"})
 	hidden := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Hidden by sharing"})
 	wide := lvDefine(t, f.readFixture, "UiWide", map[string]any{"columns": []string{"Name", "Compat_Text__c"}})
+	hiddenSort := lvDefine(t, f.readFixture, "UiHiddenSort", map[string]any{"columns": []string{"Compat_Text__c", "Name"}, "sortField": "Compat_Text__c", "sortDirection": "DESC"})
 	filtered := lvDefine(t, f.readFixture, "UiFiltered", map[string]any{"filters": []map[string]any{{"field": "Compat_Text__c", "operation": "equals", "value": "secret"}}})
 	mine := lvViewID(t, f.readFixture, "Account", "MyAccounts")
 	recent := lvViewID(t, f.readFixture, "Account", "RecentlyViewedAccounts")
@@ -86,6 +87,27 @@ func TestUIListSameAsREST(t *testing.T) {
 		m := uiListBody(t, "wide", code, body)
 		if text := stringJSON(m); strings.Contains(text, "Compat_Text__c") || len(uiListIDs(t, m)) != 2 {
 			t.Fatal(text)
+		}
+		// D100-14: a stored sort field the caller can't read falls back to
+		// the first sortable column it reads, ascending, as REST sorts; the
+		// echo is that sort and names no hidden field.
+		code, body = uiList(user, "GET", "Account/UiHiddenSort", "")
+		m = uiListBody(t, "hidden sort", code, body)
+		if ids := uiListIDs(t, m); m["sortBy"] != "Account.Name" || !reflect.DeepEqual(ids, restListIDs(t, user, "Account", hiddenSort, "limit=2000")) {
+			t.Fatal(m["sortBy"], ids)
+		}
+	})
+	t.Run("recent", func(t *testing.T) {
+		// D100-19: the Recent list has no sortBy, and its page URLs carry
+		// none, by id and by name.
+		for _, path := range []string{recent + "?pageSize=1", "Account/__Recent?pageSize=1"} {
+			code, body := uiList(user, "GET", path, "")
+			m := uiListBody(t, path, code, body)
+			next, _ := m["nextPageUrl"].(string)
+			current, _ := m["currentPageUrl"].(string)
+			if m["sortBy"] != nil || next == "" || strings.Contains(next+current, "sortBy") || !strings.Contains(next, "/Account/__Recent?") {
+				t.Fatal(path, m)
+			}
 		}
 	})
 	t.Run("filter on a hidden field", func(t *testing.T) {

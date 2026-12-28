@@ -3,10 +3,13 @@ package uiapi
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"salescompel/internal/fieldtype"
 	"salescompel/internal/listviews"
+	"salescompel/internal/metadata"
 	"salescompel/internal/records"
 )
 
@@ -174,6 +177,17 @@ func TestListInfo(t *testing.T) {
 
 	t.Run("operand labels", func(t *testing.T) {
 		t.Parallel()
+		// Account with a multi-select picklist field, which no standard
+		// object has.
+		tags := metadata.Complete(metadata.Field{Name: "Tags__c", Label: "Tags", Nillable: true, Options: metadata.Options{Kind: fieldtype.MultiselectPicklist}})
+		tagged := account
+		tagged.Fields = append(slices.Clone(account.Fields), tags)
+		dTagged := func(object string) (records.Object, bool) {
+			if strings.EqualFold(object, "Account") {
+				return tagged, true
+			}
+			return d(object)
+		}
 		for _, c := range []struct {
 			name, field, value string
 			want               []any
@@ -182,10 +196,12 @@ func TestListInfo(t *testing.T) {
 			{name: "picklist empty", field: "Industry", value: "", want: []any{""}},
 			{name: "text kept whole", field: "Name", value: "a,b", want: []any{"a,b"}},
 			{name: "text empty", field: "Name", value: "", want: []any{""}},
+			{name: "multi-select split and trimmed", field: "Tags__c", value: "A ,B,  C", want: []any{"A", "B", "C"}},
+			{name: "multi-select empty", field: "Tags__c", value: "", want: []any{""}},
 		} {
 			v := listTestView()
 			v.Filters = []listviews.Filter{{Field: c.field, Operation: "equals", Value: c.value}}
-			entry := ListInfo(account, v, d)["filteredByInfo"].([]any)[0].(map[string]any)
+			entry := ListInfo(tagged, v, dTagged)["filteredByInfo"].([]any)[0].(map[string]any)
 			if !reflect.DeepEqual(entry["operandLabels"], c.want) {
 				t.Fatalf("%s: operandLabels = %#v, want %#v", c.name, entry["operandLabels"], c.want)
 			}

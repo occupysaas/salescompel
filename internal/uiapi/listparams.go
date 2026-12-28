@@ -30,6 +30,9 @@ type ListParams struct {
 	Page             Page
 	SortBy           []SortKey
 	ColumnLabels     bool
+	// Body is set when the parameters came from a POST body, whose refusals
+	// are the one INVALID_INPUT body (D100-02); see QualifyList.
+	Body bool
 }
 
 // checkListName checks a name of fields, optionalFields or sortBy. It may be
@@ -137,6 +140,19 @@ func lastValue(values []string) string {
 	return values[len(values)-1]
 }
 
+// ListQuery parses the raw query of a list, related list or lookup read. A
+// query that doesn't parse (a bad escape, a ";") is refused with the fixed
+// ILLEGAL_QUERY_PARAMETER_VALUE: url.URL.Query drops such a pair, so a
+// where, searchTerm or sortBy in it would go unseen and the list be served
+// as if it hadn't been asked for (D100-46).
+func ListQuery(raw string) (url.Values, error) {
+	q, err := url.ParseQuery(raw)
+	if err != nil {
+		return nil, illegalValue()
+	}
+	return q, nil
+}
+
 // ParseListParams reads the query parameters of a list read: fields,
 // optionalFields, pageSize, pageToken and sortBy (at most maxSort keys).
 // A pageSize or pageToken whose last value is empty is refused (PageValue).
@@ -206,6 +222,7 @@ func DecodeListBody(r io.Reader, pg Paging, maxSort int) (ListParams, error) {
 	if !ok {
 		return ListParams{}, bodyInvalid()
 	}
+	lp.Body = true
 	return lp, nil
 }
 
@@ -320,6 +337,27 @@ func Qualify(object string, names []string) ([]string, error) {
 			return nil, err
 		}
 		out[i] = q
+	}
+	return out, nil
+}
+
+// QualifyList is lp with object in front of its fields, optionalFields and
+// sortBy names, as Qualify and QualifySort put it there. A name that is one
+// hop too many once qualified is refused as Qualify refuses it, or with the
+// one INVALID_INPUT body when lp came from a POST body (D100-02).
+func QualifyList(object string, lp ListParams) (ListParams, error) {
+	out := lp
+	var err error
+	if out.Fields, err = Qualify(object, lp.Fields); err == nil {
+		if out.Optional, err = Qualify(object, lp.Optional); err == nil {
+			out.SortBy, err = QualifySort(object, lp.SortBy)
+		}
+	}
+	if err != nil && lp.Body {
+		return ListParams{}, bodyInvalid()
+	}
+	if err != nil {
+		return ListParams{}, err
 	}
 	return out, nil
 }

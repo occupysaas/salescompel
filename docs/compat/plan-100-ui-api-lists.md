@@ -102,7 +102,7 @@ Keys: `count`, `currentPageToken`, `currentPageUrl`, `fields`,
 - `records`: Records (D100-13).
 - `searchTerm`, `where`: always `null` (G100-07, G100-08).
 - `sortBy`: one string, the sort that applied, with `-` in front when it
-  is descending.
+  is descending; `null` for the Recent list (D100-19).
 
 ### Related List Record Collection
 
@@ -292,11 +292,11 @@ doesn't show would be missed (`assumed`: none).
 | D100-11 | A name in `fields`, `optionalFields` or `sortBy` may be bare (`Name`: relative to the list's object, for a related list the child) or start with that object (`Contact.Name`). A bare name gets the object in front: `Account.Name` on Contact becomes `Contact.Account.Name`. | bare names in REF's related-list samples documented; the rule assumed | REF's request samples |
 | D100-12 | A `fields` entry that is unknown or hidden at any hop answers 400 `INVALID_FIELD`, with one message for both; an `optionalFields` entry that fails is left out. Neither adds a column. Paths are checked hop by hop, at most 5 hops (D99-08, D99-10 to D99-12). | the error and the silent drop documented; the rest assumed | REF; as Plan 99 |
 | D100-13 | Each record is Plan 99's Record (D99-17): the list's visible columns, `fields`, `optionalFields` and the stamp fields. `childRelationships` is `{}` (G100-17); `displayValue` follows D99-18 (G100-18). | the Record keys documented; the rest assumed | REF; Plan 99 |
-| D100-14 | A list answers a List Record Collection as under "Shapes"; `searchTerm` and `where` are `null`, `sortBy` is one string. | keys documented; values assumed | REF's samples |
+| D100-14 | A list answers a List Record Collection as under "Shapes"; `searchTerm` and `where` are `null`, `sortBy` is one string, `null` for the Recent list. | keys documented; values assumed | REF's samples |
 | D100-15 | A related list answers a Related List Record Collection as under "Shapes": `columnLabels` only on request, no `searchTerm`, `sortBy` an array. | keys documented; values assumed | REF's samples |
 | D100-16 | `pageToken` is a decimal offset, `0` by default. `nextPageToken` is set only when another row exists; `previousPageToken` is `null` on page one. `count` is the rows on this page. Page URLs are paths without host, starting `/services/data/v65.0/ui-api/`, `null` where their token is. | offset token and default documented for lists; the rest assumed | REF |
 | D100-17 | `pageSize`: lists 1–2,000, default 50; summaries 1–2,000, default 20; related lists 1–1,999, default 50; lookups 1–200, default 25. Offsets up to 2,000. Outside a range or not a plain decimal: 400 before any query (D100-47). | documented, except the lookup maximum, the related-list offset and the parsing (assumed) | REF; SOQL's offset limit |
-| D100-18 | `sortBy` on a list takes one field of the list's own object, `-` in front for descending, through REST's sort override. A hidden or unknown field answers REST's 400 `INVALID_FIELD`. Two or more names answer 400 (G100-09). | `-` documented; one name and the codes assumed | REF; up to five names are documented from v63.0 |
+| D100-18 | `sortBy` on a list takes one field of the list's own object, `-` in front for descending, through REST's sort override. A hidden or unknown field answers REST's 400 `INVALID_FIELD`, a readable field that cannot be sorted REST's 400 `FIELD_INTEGRITY_EXCEPTION`. Two or more names answer 400 (G100-09). | `-` documented; one name and the codes assumed | REF; up to five names are documented from v63.0 |
 | D100-19 | `sortBy` on the Recent list (`__Recent`, `mru-list-records`, `mru-list-ui`) answers 400: that list is always in recency order (G100-10). | assumed | **Differs from REF,** which lists `sortBy` on the MRU resources; ignoring it would show a client an order it didn't ask for |
 | D100-20 | List Info is built only from the view as REST prepares it for the caller: hidden columns are absent, a hidden stored sort shows the fallback sort, and a filter on a hidden field has already been refused (D100-09). Labels come from the caller's describe, never from the stored view. | assumed | One access path; the info must not name a field the caller can't read |
 | D100-21 | List Info carries REF's keys with the values under "Shapes"; every flag that would offer a list write or a list search is `false`. | keys documented; values assumed | REF's samples; G100-01 |
@@ -399,6 +399,12 @@ Filled in by Task 14; these were settled while building Tasks 4 to 6 (all
 - A `POST` list read refuses `where` and `searchTerm` in its query with 400
   `ILLEGAL_QUERY_PARAMETER_VALUE`, whatever its body (D100-46); every other
   query parameter of a `POST` is ignored (D100-48).
+- A query that does not parse (a bad escape, a `;`) answers 400
+  `ILLEGAL_QUERY_PARAMETER_VALUE`, for `GET` and `POST`: a dropped pair would
+  let `where`, `searchTerm` or `sortBy` go unseen (D100-46).
+- A relative name one hop too many once qualified answers the body's 400
+  `INVALID_INPUT` when it came in a `POST` body (D100-02), and is refused
+  before the use of the view is recorded.
 - `sortBy` on a readable field that cannot be sorted answers REST's 400
   `FIELD_INTEGRITY_EXCEPTION` (D100-18).
 - The collection's `sortBy` is the sort that applied, the stored one or its

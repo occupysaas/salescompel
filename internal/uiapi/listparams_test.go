@@ -147,8 +147,10 @@ func TestParseListParams(t *testing.T) {
 			if err != nil {
 				t.Fatalf("DecodeListBody: %v", err)
 			}
-			if !reflect.DeepEqual(got, c.want) {
-				t.Fatalf("DecodeListBody = %+v, want %+v", got, c.want)
+			want := c.want
+			want.Body = true // read from a body (QualifyList)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("DecodeListBody = %+v, want %+v", got, want)
 			}
 		})
 	}
@@ -197,8 +199,45 @@ func TestQualify(t *testing.T) {
 	if got, err := QualifySort("Contact", []SortKey{{Field: qualified, Desc: true}}); err != nil || !reflect.DeepEqual(got, []SortKey{{Field: qualified, Desc: true}}) {
 		t.Fatalf("QualifySort(%q) = %+v, %v; want it unchanged", qualified, got, err)
 	}
+	t.Run("QualifyList", func(t *testing.T) {
+		t.Parallel()
+		lp := ListParams{Fields: []string{"Name"}, Optional: []string{"Contact.Email"}, SortBy: []SortKey{{Field: "Name", Desc: true}}, Page: Page{Size: 3, Offset: 6}, ColumnLabels: true}
+		want := ListParams{Fields: []string{"Contact.Name"}, Optional: []string{"Contact.Email"}, SortBy: []SortKey{{Field: "Contact.Name", Desc: true}}, Page: Page{Size: 3, Offset: 6}, ColumnLabels: true}
+		got, err := QualifyList("Contact", lp)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("QualifyList = %+v, %v; want %+v", got, err, want)
+		}
+		// Qualifying again changes nothing.
+		if again, err := QualifyList("Contact", got); err != nil || !reflect.DeepEqual(again, want) {
+			t.Fatalf("QualifyList twice = %+v, %v", again, err)
+		}
+		// One hop too many: the query's refusal, or the body's (D100-02),
+		// in each of the three lists.
+		for _, bad := range []ListParams{{Fields: []string{relative}}, {Optional: []string{relative}}, {SortBy: []SortKey{{Field: relative}}}} {
+			_, err := QualifyList("Contact", bad)
+			wantAPIError(t, err, http.StatusBadRequest, codeIllegal, msgTooMany)
+			bad.Body = true
+			_, err = QualifyList("Contact", bad)
+			wantAPIError(t, err, http.StatusBadRequest, codeInput, msgBody)
+		}
+	})
 	if s := (SortKey{Field: "Name", Desc: true}).String(); s != "-Name" {
 		t.Fatalf("SortKey.String = %q", s)
+	}
+}
+
+// TestListQuery: a query url.URL.Query would cut short is refused, so a
+// where, searchTerm or sortBy in it never goes unseen (D100-46).
+func TestListQuery(t *testing.T) {
+	t.Parallel()
+	for _, raw := range []string{"where=a;b", "searchTerm=100%", "sortBy=%zz", "fields=Name;sortBy=Phone", "pageSize=2&where=%"} {
+		_, err := ListQuery(raw)
+		wantAPIError(t, err, http.StatusBadRequest, codeIllegal, msgIllegal)
+	}
+	q, err := ListQuery("fields=Name&fields=Phone&sortBy=-Name&pageSize=")
+	want := url.Values{"fields": {"Name", "Phone"}, "sortBy": {"-Name"}, "pageSize": {""}}
+	if err != nil || !reflect.DeepEqual(q, want) {
+		t.Fatalf("ListQuery = %v, %v; want %v", q, err, want)
 	}
 }
 
@@ -212,13 +251,20 @@ func FuzzParseListParams(f *testing.F) {
 		"sortBy=A,B,C,D,E,F&pageSize=2001",
 		"pageToken=-1&pageSize=1e3",
 		"fields=a..b,_x,%C3%A9",
+		"where=a;b&sortBy=Name",
+		"searchTerm=100%",
 	} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		q, err := url.ParseQuery(s)
+		// The raw query as the handler reads it: one that doesn't parse is
+		// refused before ParseListParams, never read in part.
+		q, err := ListQuery(s)
 		if err != nil {
-			t.Skip()
+			if _, perr := url.ParseQuery(s); perr == nil {
+				t.Fatalf("ListQuery refused %q, which parses", s)
+			}
+			return
 		}
 		lp, err := ParseListParams(q, ListPaging, MaxRelatedSort)
 		if err != nil {

@@ -42,13 +42,18 @@ func serveUIListRecords(s *Store, ctx context.Context, p Principal, w http.Respo
 		}
 		idOrName = id
 	}
+	// The raw query is parsed so that a pair url.URL.Query would drop (a bad
+	// escape, a ";") is refused, never read as absent (D100-46).
+	q, err := uiapi.ListQuery(r.URL.RawQuery)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
 	var lp uiapi.ListParams
-	var err error
 	if r.Method == http.MethodPost {
 		// where and searchTerm are refused in the query of a POST as well, so
 		// that a client never takes an unfiltered list for a filtered one
 		// (D100-46); every other query parameter of a POST is ignored.
-		q := r.URL.Query()
 		for _, refused := range []string{"where", "searchTerm"} {
 			if _, ok := q[refused]; ok {
 				writeError(w, uiIllegalValue())
@@ -57,7 +62,7 @@ func serveUIListRecords(s *Store, ctx context.Context, p Principal, w http.Respo
 		}
 		lp, err = uiapi.DecodeListBody(r.Body, pg, uiapi.MaxListSort)
 	} else {
-		lp, err = uiapi.ParseListParams(r.URL.Query(), pg, uiapi.MaxListSort)
+		lp, err = uiapi.ParseListParams(q, pg, uiapi.MaxListSort)
 	}
 	if err != nil {
 		writeError(w, err)
@@ -101,10 +106,15 @@ func uiListViewID(raw string) (string, error) {
 // built-in). It records the use of the view as REST results does (D58-06,
 // D100-10), never a record view, and answers the view's List Info and its
 // List Record Collection. lp has been checked against pg; pg also bounds the
-// next page token. A hidden or unknown object or view is uiapi.NotFound().
+// next page token. Its names are qualified before the use is recorded, so
+// that a name one hop too long is refused first (D100-02). A hidden or
+// unknown object or view is uiapi.NotFound().
 func (s *Store) uiListTx(ctx context.Context, p Principal, object, idOrName string, byName bool, lp uiapi.ListParams, pg uiapi.Paging) (info, collection map[string]any, err error) {
 	o, v, err := s.uiListView(ctx, p, object, idOrName, byName)
 	if err != nil {
+		return nil, nil, err
+	}
+	if lp, err = uiapi.QualifyList(o.Name, lp); err != nil {
 		return nil, nil, err
 	}
 	if err = listviews.RecordUse(ctx, s.tx, p, v); err != nil {
@@ -180,18 +190,12 @@ func uiListStoreError(err error) error {
 // passes a forged one so that the engine refuses the tree. Every engine
 // refusal is runListViewQuery's fixed body.
 func (s *Store) uiListPage(ctx context.Context, p Principal, o metadata.Object, v listviews.View, lp uiapi.ListParams, pg uiapi.Paging, d uiapi.Describer) (map[string]any, map[string]any, error) {
-	fields, err := uiapi.Qualify(o.Name, lp.Fields)
+	// QualifyList keeps a qualified name as it is, so lp may come qualified.
+	lp, err := uiapi.QualifyList(o.Name, lp)
 	if err != nil {
 		return nil, nil, err
 	}
-	optional, err := uiapi.Qualify(o.Name, lp.Optional)
-	if err != nil {
-		return nil, nil, err
-	}
-	sort, err := uiapi.QualifySort(o.Name, lp.SortBy)
-	if err != nil {
-		return nil, nil, err
-	}
+	fields, optional, sort := lp.Fields, lp.Optional, lp.SortBy
 	prepared, ast, info, err := uiPrepareList(p, o, v, sort, d)
 	if err != nil {
 		return nil, nil, err

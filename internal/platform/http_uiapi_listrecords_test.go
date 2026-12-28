@@ -224,6 +224,23 @@ func TestUIListRecords(t *testing.T) {
 				t.Fatal(c.query, ids, m)
 			}
 		}
+		// D100-16: more rows exist, but the next page would start past
+		// MaxOffset, so there is no next token, and no next URL.
+		short := uiapi.Paging{Default: 2, Max: 3, MaxOffset: 3}
+		q, _ := url.ParseQuery("pageToken=2")
+		lp, err := uiapi.ParseListParams(q, short, uiapi.MaxListSort)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var coll map[string]any
+		err = as(t, f, f.user, func(s *Store, p Principal) error {
+			var e error
+			_, coll, e = s.uiListTx(context.Background(), p, "", view, false, lp, short)
+			return e
+		})
+		if m := jsonMap(t, coll); err != nil || !reflect.DeepEqual(uiListIDs(t, m), all[2:4]) || m["nextPageToken"] != nil || m["nextPageUrl"] != nil {
+			t.Fatal(err, m)
+		}
 		for _, query := range []string{"pageSize=4", "pageToken=5"} {
 			q, _ := url.ParseQuery(query)
 			if _, err := uiapi.ParseListParams(q, pg, uiapi.MaxListSort); err == nil {
@@ -276,18 +293,27 @@ func TestUIListRefusedOptions(t *testing.T) {
 	wantFailure(t, "where", code, illegal, 400, "ILLEGAL_QUERY_PARAMETER_VALUE")
 	// D100-46, D100-47: refused before any query, so a client never takes an
 	// unfiltered or differently sorted list for the one it asked for.
-	for _, q := range []string{"where=", "searchTerm=Acme", "sortBy=Name,Phone", "sortBy=Name&sortBy=Phone", "pageSize=0", "pageSize=2001", "pageSize=abc", "pageSize=", "pageToken=2001", "pageToken=-1", "fields=Bad-Name"} {
+	// A pair url.URL.Query would drop (";", a bad escape) is refused, never
+	// read as absent; a relative name is one hop too many once qualified.
+	const tooLong = "A.B.C.D.E.F.G"
+	for _, q := range []string{"where=", "searchTerm=Acme", "sortBy=Name,Phone", "sortBy=Name&sortBy=Phone", "pageSize=0", "pageSize=2001", "pageSize=abc", "pageSize=", "pageToken=2001", "pageToken=-1", "fields=Bad-Name",
+		"where=a;b", "searchTerm=100%", "fields=Name&sortBy=%zz", "fields=" + tooLong, "optionalFields=" + tooLong, "sortBy=-" + tooLong} {
 		for _, path := range []string{view, "Account/SavedEveryone"} {
 			code, body := uiList(f, "GET", path+"?"+q, "")
 			wantFailure(t, path+"?"+q, code, body, 400, "ILLEGAL_QUERY_PARAMETER_VALUE")
 		}
 	}
-	for _, b := range []string{`{"where":"x"}`, `{"searchTerm":"Acme"}`, `{"sortBy":["Name","Phone"]}`, `{"pageSize":0}`, `{"pageSize":"2"}`, `{"pageToken":""}`, `{"limit":2}`} {
-		code, body := uiList(f, "POST", view, b)
-		wantFailure(t, b, code, body, 400, "INVALID_INPUT")
+	// D100-02: a bad body member, also a name one hop too many, is the
+	// body's INVALID_INPUT.
+	for _, b := range []string{`{"where":"x"}`, `{"searchTerm":"Acme"}`, `{"sortBy":["Name","Phone"]}`, `{"pageSize":0}`, `{"pageSize":"2"}`, `{"pageToken":""}`, `{"limit":2}`,
+		`{"fields":["` + tooLong + `"]}`, `{"optionalFields":["` + tooLong + `"]}`, `{"sortBy":["-` + tooLong + `"]}`} {
+		for _, path := range []string{view, "Account/SavedEveryone"} {
+			code, body := uiList(f, "POST", path, b)
+			wantFailure(t, path+" "+b, code, body, 400, "INVALID_INPUT")
+		}
 	}
 	// D100-46: also in the query of a POST, whatever the body.
-	for _, q := range []string{"where=x", "where=", "searchTerm=Acme"} {
+	for _, q := range []string{"where=x", "where=", "searchTerm=Acme", "where=a;b", "searchTerm=100%"} {
 		code, body := uiList(f, "POST", view+"?"+q, "{}")
 		wantFailure(t, "POST ?"+q, code, body, 400, "ILLEGAL_QUERY_PARAMETER_VALUE")
 	}
@@ -306,6 +332,14 @@ func TestUIListRefusedOptions(t *testing.T) {
 	for _, q := range []string{"sortBy=Owner.Name", "sortBy=Account.Owner.Name", "sortBy=NoSuch__c", "sortBy=Contact.Name"} {
 		code, body := uiList(f, "GET", view+"?"+q, "")
 		wantUIBody(t, q, code, body, 400, uiFieldRefused)
+	}
+	// A readable field that cannot be sorted: REST's own refusal.
+	for _, c := range []struct{ method, path, body string }{
+		{"GET", view + "?sortBy=BillingAddress", ""},
+		{"POST", "Account/SavedEveryone", `{"sortBy":["-BillingAddress"]}`},
+	} {
+		code, body := uiList(f, c.method, c.path, c.body)
+		wantFailure(t, c.method+" "+c.path, code, body, 400, "FIELD_INTEGRITY_EXCEPTION")
 	}
 }
 
