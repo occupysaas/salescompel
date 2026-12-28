@@ -16,13 +16,13 @@ Open briefs have a "Keeping tests fast" section. It applies
 
 ## Where things stand
 
-As of 2026-12-25:
+As of 2026-12-28:
 
 - **Merged:** Plans 25–87, 91 (Bulk API 1.0), 99 (UI API records), 101
-  (GraphQL reads) and 104 (Named Credentials). Each has a record in
-  [docs/compat](../compat/) with its decisions, gaps and tests.
-- **Claimed:** Plan 102 (Reports API).
-- **Need nothing open:** Plans 88, 93, 98, 100, 103, 105 and 106. They can start
+  (GraphQL reads), 104 (Named Credentials) and 105 (External Services). Each has
+  a record in [docs/compat](../compat/) with its decisions, gaps and tests.
+- **Claimed:** Plan 100 (UI API lists) and Plan 102 (Reports API).
+- **Need nothing open:** Plans 88, 93, 98, 103 and 106. They can start
   in parallel. The other plans up to 123 wait for one of these or for a claimed
   plan; the table below has what each needs.
 - **First release:** Plans 48–50 have merged. The clean-machine test of the
@@ -34,10 +34,13 @@ Plan 104 (Named and External Credentials, track I) has merged
 retrieve handle both credential types; secrets are sealed with the operator's
 keys and never retrieved; a callout runtime sends requests through a
 credential, to public addresses only unless the operator's allowlist opens
-others. The flow HTTP Callout action moved to Plan 105 (maintainer,
-2026-12-25): Plan 105 adds the flow HTTP Callout and External Service actions
-that send these callouts. Plan 105 and Plan 119 build on Plan 104.
+others. Plan 105 and Plan 119 build on it.
 [Decisions, gaps and tests](../compat/plan-104-named-credentials-callouts.md).
+
+Plan 105 (External Services, track I) has merged
+([#268](https://github.com/occupysaas/salescompel/pull/268)). It adds the flow
+HTTP Callout and External Service actions, which send Plan 104's callouts.
+[Decisions, gaps and tests](../compat/plan-105-external-services.md).
 
 Designs of the open plans:
 [integration](../superpowers/specs/2026-12-21-integration-paths-design.md)

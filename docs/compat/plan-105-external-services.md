@@ -1,8 +1,9 @@
 # Plan 105 — External Services: sources and decisions
 
-Status: 2026-12-27, Tasks 1 to 32 of
+Status: 2026-12-28, Tasks 1 to 32 of
 [Plan 105](../superpowers/plans/2026-12-26-plan-105-external-services.md)
-are built on the branch `plan-105-external-services`, not merged yet. The
+are built and merged
+([#268](https://github.com/occupysaas/salescompel/pull/268)). The
 record was written in Task 1, before any code, and finished in Task 32. The
 [spec](../superpowers/specs/2026-12-26-plan-105-external-services-design.md)
 holds the design and the plan holds the tasks. This record holds the sources,
