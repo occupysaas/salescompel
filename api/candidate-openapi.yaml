@@ -5234,6 +5234,164 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/mru-list-info/{objectApiName}:
+    get:
+      operationId: uiApiMruListInfoGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "The List Info of the object's Recent list, as list-ui/{objectApiName}/__Recent gives it (D100-24), with listViewApiName __Recent and type mru. It takes no parameter: every name is ignored (D100-48), but a query that does not parse (a bad escape, a ;) answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-46). It records nothing (D100-10). A hidden object, one that is not searchable and an unknown one answer the same 404 NOT_FOUND (D100-03, D100-04)."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiListInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/mru-list-records/{objectApiName}:
+    get:
+      operationId: uiApiMruListRecordsGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "As GET list-records/{objectApiName}/__Recent (D100-24): the caller's own recent records of the object that the caller may still read, newest first; a record sharing hides takes no place on a page (D100-25). The use of the Recent list is recorded (D100-10). sortBy answers 400, since the list is always in recency order (D100-19). A hidden object, one that is not searchable and an unknown one answer the same 404 NOT_FOUND (D100-03, D100-04)."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - $ref: "#/components/parameters/UiApiListFields"
+      - $ref: "#/components/parameters/UiApiListOptionalFields"
+      - $ref: "#/components/parameters/UiApiListPageSize"
+      - $ref: "#/components/parameters/UiApiListPageToken"
+      - $ref: "#/components/parameters/UiApiListSortBy"
+      - $ref: "#/components/parameters/UiApiListWhere"
+      - $ref: "#/components/parameters/UiApiListSearchTerm"
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiListRecordCollection"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/mru-list-ui/{objectApiName}:
+    get:
+      operationId: uiApiMruListUiGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "As GET list-ui/{objectApiName}/__Recent (D100-22, D100-24): the List Info of the object's Recent list and the page mru-list-records gives for the same query, read in one transaction that records the list's use (D100-10). sortBy answers 400 (D100-19). A hidden object, one that is not searchable and an unknown one answer the same 404 NOT_FOUND (D100-03, D100-04)."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - $ref: "#/components/parameters/UiApiListFields"
+      - $ref: "#/components/parameters/UiApiListOptionalFields"
+      - $ref: "#/components/parameters/UiApiListPageSize"
+      - $ref: "#/components/parameters/UiApiListPageToken"
+      - $ref: "#/components/parameters/UiApiListSortBy"
+      - $ref: "#/components/parameters/UiApiListWhere"
+      - $ref: "#/components/parameters/UiApiListSearchTerm"
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiListUi"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList

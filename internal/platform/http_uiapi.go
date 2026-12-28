@@ -90,6 +90,20 @@ func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWrite
 		if method(w, r, "GET") {
 			serveUIListUI(s, ctx, p, w, r, parts[2], parts[3], true)
 		}
+	// mru-list-*/{object}: the object's Recent list, as list-info,
+	// list-records and list-ui answer __Recent (D100-24).
+	case len(parts) == 3 && parts[1] == "mru-list-info" && parts[2] != "":
+		if method(w, r, "GET") {
+			serveUIMRUInfo(s, ctx, p, w, r, parts[2])
+		}
+	case len(parts) == 3 && parts[1] == "mru-list-records" && parts[2] != "":
+		if method(w, r, "GET") {
+			serveUIMRURecords(s, ctx, p, w, r, parts[2])
+		}
+	case len(parts) == 3 && parts[1] == "mru-list-ui" && parts[2] != "":
+		if method(w, r, "GET") {
+			serveUIMRUUI(s, ctx, p, w, r, parts[2])
+		}
 	default:
 		writeError(w, problem(404, "NOT_FOUND", "Resource not implemented by this candidate"))
 	}

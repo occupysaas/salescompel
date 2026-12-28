@@ -6,12 +6,19 @@ const listUi =
   "/services/data/v65.0/ui-api/list-ui/{listViewIdOrObjectApiName}";
 const listUiByName =
   "/services/data/v65.0/ui-api/list-ui/{objectApiName}/{listViewApiName}";
+const mruListInfo = "/services/data/v65.0/ui-api/mru-list-info/{objectApiName}";
+const mruListRecords =
+  "/services/data/v65.0/ui-api/mru-list-records/{objectApiName}";
+const mruListUi = "/services/data/v65.0/ui-api/mru-list-ui/{objectApiName}";
 const plan100Source = "docs/compat/plan-100-ui-api-lists.md";
 export const plan100Sources: Record<string, string> = {
   [listRecords]: plan100Source,
   [listRecordsByName]: plan100Source,
   [listUi]: plan100Source,
   [listUiByName]: plan100Source,
+  [mruListInfo]: plan100Source,
+  [mruListRecords]: plan100Source,
+  [mruListUi]: plan100Source,
 };
 export const plan100Expected = [
   [listRecords, "get", "uiApiListRecordsGet"],
@@ -20,4 +27,7 @@ export const plan100Expected = [
   [listRecordsByName, "post", "uiApiListRecordsByNamePost"],
   [listUi, "get", "uiApiListUiGet"],
   [listUiByName, "get", "uiApiListUiByNameGet"],
+  [mruListInfo, "get", "uiApiMruListInfoGet"],
+  [mruListRecords, "get", "uiApiMruListRecordsGet"],
+  [mruListUi, "get", "uiApiMruListUiGet"],
 ];
