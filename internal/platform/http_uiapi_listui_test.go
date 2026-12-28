@@ -67,17 +67,18 @@ func TestUIListUI(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var info map[string]any
+			var info, collection map[string]any
 			err = as(t, f, f.user, func(s *Store, p Principal) error {
 				var e error
-				info, _, e = s.uiListTx(context.Background(), p, "", view, false, lp, uiapi.ListPaging)
+				info, collection, e = s.uiListTx(context.Background(), p, "", view, false, lp, uiapi.ListPaging)
 				return e
 			})
 			infoJSON := jsonMap(t, info)
 			if err != nil || !reflect.DeepEqual(m["info"], infoJSON) || m["records"].(map[string]any)["listInfoETag"] != infoJSON["eTag"] {
 				t.Fatal(path, err, m["info"], infoJSON)
 			}
-			if tag, _ := m["eTag"].(string); tag == "" || tag == infoJSON["eTag"] {
+			// The eTag is the hash of info and records together (D100-22).
+			if tag, _ := m["eTag"].(string); tag == "" || tag == infoJSON["eTag"] || tag != uiapi.ListUI(info, collection)["eTag"] {
 				t.Fatal(path, "eTag", m["eTag"])
 			}
 		}
@@ -105,9 +106,17 @@ func TestUIListUI(t *testing.T) {
 		}{{f.readFixture, restViewIDs(t, f.readFixture, "Account")}, {other, restViewIDs(t, other, "Account")}} {
 			code, body := uiListUI(c.as, "Account")
 			m := uiListBody(t, "summaries", code, body)
-			if ids := uiSummaryIDs(t, m); !reflect.DeepEqual(ids, c.want) || m["objectApiName"] != "Account" || m["recentListsOnly"] != false || m["queryString"] != nil {
+			if ids := uiSummaryIDs(t, m); !reflect.DeepEqual(ids, c.want) || m["objectApiName"] != "Account" || m["recentListsOnly"] != false || m["queryString"] != nil || m["pageSize"] != float64(20) {
 				t.Fatal(ids, c.want, m)
 			}
+		}
+		// The list parameters are not read here, so none is refused (D100-23).
+		// searchTerm matches no label, so a searchTerm read as q would empty
+		// the list.
+		code, body := uiListUI(f.readFixture, "Account?where=x&searchTerm=zzz&sortBy=Name,Phone&fields=NoSuch__c")
+		m := uiListBody(t, "list parameters", code, body)
+		if ids := uiSummaryIDs(t, m); !reflect.DeepEqual(ids, restViewIDs(t, f.readFixture, "Account")) || m["queryString"] != nil || m["pageSize"] != float64(20) {
+			t.Fatal("list parameters", ids, m)
 		}
 		if ids := uiSummaryIDs(t, uiListBody(t, "other", 200, mustBody(t, other, "Account"))); !slices.Contains(ids, theirs) {
 			t.Fatal("own private view missing", ids)
@@ -117,8 +126,8 @@ func TestUIListUI(t *testing.T) {
 		}
 		// q keeps the labels that contain it, case ignored; the object name
 		// is canonical whatever case the path gives.
-		code, body := uiListUI(f.readFixture, "account?q=SAV")
-		m := uiListBody(t, "q", code, body)
+		code, body = uiListUI(f.readFixture, "account?q=SAV")
+		m = uiListBody(t, "q", code, body)
 		if ids := uiSummaryIDs(t, m); !reflect.DeepEqual(ids, []string{view}) || m["queryString"] != "SAV" || m["objectApiName"] != "Account" {
 			t.Fatal(ids, m)
 		}

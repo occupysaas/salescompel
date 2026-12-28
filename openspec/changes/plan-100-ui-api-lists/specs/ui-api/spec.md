@@ -64,7 +64,10 @@ object's list view summaries (D100-07, D100-22, D100-23).
 - **Summaries.** The summaries SHALL list only the views the caller may
   see; `q` SHALL keep views whose label contains it, case ignored;
   `recentListsOnly=true` SHALL give the views the caller opened, newest
-  first. `pageSize` SHALL be 1 to 2,000, default 20.
+  first. `pageSize` SHALL be 1 to 2,000, default 20. Only `pageSize`,
+  `pageToken`, `q` and `recentListsOnly` SHALL be read there: `where`,
+  `searchTerm` and every other name SHALL be ignored, since the answer lists
+  views, not records (D100-23).
 
 #### Scenario: hidden sort field
 
@@ -285,8 +288,10 @@ characters.
 
 `where`, `searchTerm`, more than one `sortBy` name on a list, `sortBy` on
 the Recent list, `restrictColumnsToLayout=false`, a non-empty lookup
-`orderBy` and `childRelationships` SHALL answer 400, so a client never takes
-an unfiltered or differently sorted list for the one it asked for
+`orderBy` and `childRelationships` SHALL answer 400 on every resource that
+takes them (the list view summaries take none of them and ignore them,
+D100-23), so a client never takes an unfiltered or differently sorted list
+for the one it asked for
 (D100-46).
 
 #### Scenario: where
