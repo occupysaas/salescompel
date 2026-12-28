@@ -32,10 +32,12 @@ const (
 )
 
 // Caller is the signed-in user of one request. Now is the request's clock.
+// Clock is the wall clock of a busy mark; nil means time.Now.
 type Caller struct {
 	Tenant, User string
 	Catalog      *metadata.Snapshot
 	Now          time.Time
+	Clock        func() time.Time
 }
 
 // Run is what a step answers with. Status is "running", "paused", "finished"
@@ -77,11 +79,14 @@ type row struct {
 	resumed, stepped, haveVersion, active             bool
 	created, updated                                  time.Time
 	content                                           []byte
+	busyToken                                         string
+	busyUntil                                         *time.Time
 }
 
 const selectRow = `SELECT i.id,i.definition_id,i.version_id,i.status,i.revision,i.state,i.pause_reason,coalesce(i.record_id,''),
  i.resumed,i.stepped,i.created_at,i.updated_at,d.api_name,coalesce(nullif(v.label,''),nullif(d.label,''),d.api_name),
- coalesce(v.version_number,0),v.id IS NOT NULL,d.active_version IS NOT NULL,coalesce(v.content,''::bytea)
+ coalesce(v.version_number,0),v.id IS NOT NULL,d.active_version IS NOT NULL,coalesce(v.content,''::bytea),
+ coalesce(i.busy_token,''),i.busy_until
  FROM sc_flow.interviews i JOIN sc_catalog.flow_definitions d ON (d.tenant_id,d.id)=(i.tenant_id,i.definition_id)
  LEFT JOIN sc_catalog.flow_versions v ON (v.tenant_id,v.id)=(i.tenant_id,i.version_id)
  WHERE i.tenant_id=$1 AND i.user_id=$2 AND `
@@ -90,7 +95,7 @@ func scanRow(r pgx.Row) (row, error) {
 	var x row
 	err := r.Scan(&x.id, &x.definition, &x.version, &x.status, &x.revision, &x.state, &x.reason, &x.recordID,
 		&x.resumed, &x.stepped, &x.created, &x.updated, &x.flowName, &x.flowLabel,
-		&x.versionNumber, &x.haveVersion, &x.active, &x.content)
+		&x.versionNumber, &x.haveVersion, &x.active, &x.content, &x.busyToken, &x.busyUntil)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row{}, ErrNotFound
 	}
@@ -108,16 +113,22 @@ func (x row) run() Run {
 	return r
 }
 
-// session is one locked run of the caller, ready to take a step.
+// session is one locked run of the caller, ready to take a step. token is
+// the busy mark of a step of a callout graph, "" when not marked; busy is set
+// when another request's step of the run holds an unexpired mark.
 type session struct {
-	ctx    context.Context
-	rtx    *records.Tx
-	tx     pgx.Tx
-	c      Caller
-	row    row
-	graph  *flow.Graph
-	origin run.Origin
-	state  run.State
+	ctx         context.Context
+	rtx         *records.Tx
+	tx          pgx.Tx
+	c           Caller
+	row         row
+	graph       *flow.Graph
+	origin      run.Origin
+	state       run.State
+	token       string
+	fingerprint [32]byte // of the graph the step's first segment compiled
+	callouts    int      // the callouts the step has begun (BeforeCallout)
+	busy        bool
 }
 
 func newSession(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, x row) *session {
@@ -145,6 +156,20 @@ func open(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, id string, 
 }
 
 func (s *session) load() error {
+	if err := s.compile(); err != nil {
+		return err
+	}
+	if err := json.Unmarshal([]byte(s.row.state), &s.state); err != nil {
+		return fmt.Errorf("saved screen flow run %s: %w", s.row.id, err)
+	}
+	if n := s.graph.Nodes[s.state.Screen]; n == nil || n.Screen == nil {
+		return ErrUnavailable
+	}
+	return nil
+}
+
+// compile compiles the run's own version with the caller's catalog.
+func (s *session) compile() error {
 	if !s.row.haveVersion || !s.row.active {
 		return ErrUnavailable
 	}
@@ -153,16 +178,12 @@ func (s *session) load() error {
 		return ErrUnavailable
 	}
 	s.graph = g
-	if err := json.Unmarshal([]byte(s.row.state), &s.state); err != nil {
-		return fmt.Errorf("saved screen flow run %s: %w", s.row.id, err)
-	}
-	if n := g.Nodes[s.state.Screen]; n == nil || n.Screen == nil {
-		return ErrUnavailable
-	}
 	return nil
 }
 
-// present describes the run as saved. A screen that can't be described fails the run.
+// present describes the run as saved. A screen that can't be described fails
+// the run, unless a step of it is calling out (busy): that run is never
+// failed or deleted from here, and the request is refused (ErrBusy).
 func (s *session) present() (Run, error) {
 	r := s.row.run()
 	var err error
@@ -176,6 +197,9 @@ func (s *session) present() (Run, error) {
 	}
 	var fe *run.FlowError
 	if errors.As(err, &fe) {
+		if s.busy {
+			return Run{}, ErrBusy
+		}
 		return s.fail(fe.Code, fe.Message)
 	}
 	return r, err
@@ -199,12 +223,19 @@ func (s *session) end(status string) (Run, error) {
 	return s.row.run(), nil
 }
 
+// delete deletes the row at the session's revision and busy mark. A row
+// another request has taken over is not deleted (ErrStepLost).
 func (s *session) delete() error {
-	_, err := s.tx.Exec(s.ctx, `DELETE FROM sc_flow.interviews WHERE tenant_id=$1 AND id=$2 AND user_id=$3`, s.c.Tenant, s.row.id, s.c.User)
+	tag, err := s.tx.Exec(s.ctx, `DELETE FROM sc_flow.interviews WHERE tenant_id=$1 AND id=$2 AND user_id=$3 AND revision=$4
+ AND busy_token IS NOT DISTINCT FROM nullif($5,'')`, s.c.Tenant, s.row.id, s.c.User, s.row.revision, s.token)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrStepLost
+	}
 	return err
 }
 
-// save stores the state and raises the revision.
+// save stores the state, raises the revision and clears the busy mark. A row
+// whose mark is not the session's is not saved (ErrStepLost).
 func (s *session) save(state run.State, status, reason string, resumed, stepped bool) error {
 	raw := []byte{}
 	if status == "running" || status == "paused" {
@@ -219,11 +250,16 @@ func (s *session) save(state run.State, status, reason string, resumed, stepped 
 	}
 	var revision int64
 	err := s.tx.QueryRow(s.ctx, `UPDATE sc_flow.interviews SET status=$4,state=$5,screen=$6,visited=$7,revision=revision+1,
- pause_reason=$8,resumed=$9,stepped=$10,updated_at=$11 WHERE tenant_id=$1 AND id=$2 AND user_id=$3 RETURNING revision`,
-		s.c.Tenant, s.row.id, s.c.User, status, string(raw), state.Screen, nonNil(seen), reason, resumed, stepped, s.c.Now).Scan(&revision)
+ pause_reason=$8,resumed=$9,stepped=$10,updated_at=$11,busy_token=NULL,busy_until=NULL
+ WHERE tenant_id=$1 AND id=$2 AND user_id=$3 AND busy_token IS NOT DISTINCT FROM nullif($12,'') RETURNING revision`,
+		s.c.Tenant, s.row.id, s.c.User, status, string(raw), state.Screen, nonNil(seen), reason, resumed, stepped, s.c.Now, s.token).Scan(&revision)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrStepLost
+	}
 	if err != nil {
 		return err
 	}
+	s.token = ""
 	s.row.status, s.row.state, s.row.revision, s.row.reason = status, string(raw), revision, reason
 	s.row.resumed, s.row.stepped, s.row.updated, s.state = resumed, stepped, s.c.Now, state
 	return nil
@@ -255,52 +291,98 @@ func startRecord(inputs map[string]json.RawMessage) string {
 	return id
 }
 
+// claim checks a start and claims its request id. A new claim returns its
+// locked session with the graph compiled from the active version. An id
+// claimed before returns the run as it stands (done), since the request that
+// claimed it has finished by now, or refuses the start while a step of it
+// is marked busy (ErrBusy). A running row without state is a start that
+// never saved and whose mark is gone: it is deleted and the id claimed
+// afresh. plain refuses a callout graph before anything changes.
+func claim(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, flowName, requestID string, inputs map[string]json.RawMessage, plain bool) (*session, *Run, error) {
+	if requestID == "" || !fieldtype.ValidText(requestID, maxRequestID) {
+		return nil, nil, contract.Invalid("INVALID_INPUT", "requestId must be valid text of 1 to 255 characters without NUL")
+	}
+	v, ok, err := flow.Active(ctx, tx, flowName)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !ok || v.ProcessType != "Flow" {
+		return nil, nil, ErrNotFound
+	}
+	g, report := flow.Compile(c.Catalog, v.Content)
+	if !report.Supported || g == nil {
+		return nil, nil, ErrUnavailable
+	}
+	if plain && g.Callouts {
+		return nil, nil, ErrCallouts
+	}
+	id, err := recordid.New("0IV")
+	if err != nil {
+		return nil, nil, err
+	}
+	insert := func() (*session, bool, error) {
+		tag, err := tx.Exec(ctx, `INSERT INTO sc_flow.interviews(tenant_id,id,definition_id,version_id,user_id,status,request_id,record_id,created_at,updated_at)
+ VALUES($1,$2,$3,$4,$5,'running',$6,nullif($7,''),$8,$8) ON CONFLICT (tenant_id,user_id,request_id) DO NOTHING`,
+			c.Tenant, id, v.DefinitionID, v.ID, c.User, requestID, startRecord(inputs), c.Now)
+		if err != nil {
+			return nil, false, err
+		}
+		x, err := scanRow(tx.QueryRow(ctx, selectRow+`i.request_id=$3 FOR UPDATE OF i`, c.Tenant, c.User, requestID))
+		if err != nil {
+			return nil, false, err
+		}
+		return newSession(ctx, rtx, tx, c, x), tag.RowsAffected() == 1, nil
+	}
+	s, claimed, err := insert()
+	if err != nil {
+		return nil, nil, err
+	}
+	if !claimed {
+		if err := busy(ctx, tx, c, &s.row); err != nil {
+			return nil, nil, err
+		}
+		switch {
+		case s.row.status == "running" && s.row.state == "":
+			if err := s.delete(); err != nil {
+				return nil, nil, err
+			}
+			if s, claimed, err = insert(); err != nil {
+				return nil, nil, err
+			}
+			if !claimed {
+				return nil, nil, ErrStepLost
+			}
+		case s.row.status == "finished" || s.row.status == "failed":
+			r := s.row.run()
+			return nil, &r, nil
+		default:
+			if err := s.load(); err != nil {
+				return nil, nil, err
+			}
+			r, err := s.present()
+			if err != nil {
+				return nil, nil, err
+			}
+			return nil, &r, nil
+		}
+	}
+	s.graph = g
+	return s, nil, nil
+}
+
 // Start sets the inputs, runs to the first screen and saves the run. The
 // request id makes a repeated or concurrent start return the same run: the
 // first one claims it before running any element, the others wait for it.
 // A start that ends without a screen keeps its row for a day, so the same
-// request id gets the same outcome without running the flow again.
+// request id gets the same outcome without running the flow again. A
+// callout graph is refused with ErrCallouts before anything changes: it
+// starts through StartCallouts.
 func Start(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, flowName, requestID string, inputs map[string]json.RawMessage) (Run, error) {
-	if requestID == "" || !fieldtype.ValidText(requestID, maxRequestID) {
-		return Run{}, contract.Invalid("INVALID_INPUT", "requestId must be valid text of 1 to 255 characters without NUL")
+	s, done, err := claim(ctx, rtx, tx, c, flowName, requestID, inputs, true)
+	if err != nil || done != nil {
+		return orZero(done), err
 	}
-	v, ok, err := flow.Active(ctx, tx, flowName)
-	if err != nil {
-		return Run{}, err
-	}
-	if !ok || v.ProcessType != "Flow" {
-		return Run{}, ErrNotFound
-	}
-	g, report := flow.Compile(c.Catalog, v.Content)
-	if !report.Supported || g == nil {
-		return Run{}, ErrUnavailable
-	}
-	id, err := recordid.New("0IV")
-	if err != nil {
-		return Run{}, err
-	}
-	tag, err := tx.Exec(ctx, `INSERT INTO sc_flow.interviews(tenant_id,id,definition_id,version_id,user_id,status,request_id,record_id,created_at,updated_at)
- VALUES($1,$2,$3,$4,$5,'running',$6,nullif($7,''),$8,$8) ON CONFLICT (tenant_id,user_id,request_id) DO NOTHING`,
-		c.Tenant, id, v.DefinitionID, v.ID, c.User, requestID, startRecord(inputs), c.Now)
-	if err != nil {
-		return Run{}, err
-	}
-	x, err := scanRow(tx.QueryRow(ctx, selectRow+`i.request_id=$3 FOR UPDATE OF i`, c.Tenant, c.User, requestID))
-	if err != nil {
-		return Run{}, err
-	}
-	s := newSession(ctx, rtx, tx, c, x)
-	if tag.RowsAffected() == 0 { // Another request claimed the id; it has finished by now.
-		if x.status == "finished" || x.status == "failed" {
-			return x.run(), nil
-		}
-		if err := s.load(); err != nil {
-			return Run{}, err
-		}
-		return s.present()
-	}
-	s.graph = g
-	res, err := run.StartScreenView(ctx, rtx, g, s.origin, inputs, c.Now)
+	res, err := run.StartScreenView(ctx, rtx, s.graph, s.origin, inputs, c.Now)
 	if err != nil {
 		return Run{}, err
 	}
@@ -328,10 +410,17 @@ func Start(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, flowName, 
 	return r, nil
 }
 
-// Get returns the run as the browser should show it. A run that can't be described fails.
+// Get returns the run as the browser should show it. A run that can't be
+// described fails. A run whose step is marked busy is still shown, as saved;
+// an expired mark is cleared.
 func Get(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, id string) (Run, error) {
 	s, err := open(ctx, rtx, tx, c, id, "running", "paused")
 	if err != nil {
+		return Run{}, err
+	}
+	if err := busy(ctx, tx, c, &s.row); errors.Is(err, ErrBusy) {
+		s.busy = true
+	} else if err != nil {
 		return Run{}, err
 	}
 	return s.present()
@@ -356,26 +445,41 @@ func Paused(ctx context.Context, tx pgx.Tx, c Caller) ([]Run, error) {
 	return out, nil
 }
 
-// Discard deletes a running or paused run of the caller.
+// Discard deletes a running or paused run of the caller. A run whose step is
+// marked busy is refused (ErrBusy) until the mark expires.
 func Discard(ctx context.Context, tx pgx.Tx, c Caller, id string) error {
-	tag, err := tx.Exec(ctx, `DELETE FROM sc_flow.interviews WHERE tenant_id=$1 AND user_id=$2 AND id=$3 AND status IN ('running','paused')`, c.Tenant, c.User, id)
-	if err == nil && tag.RowsAffected() == 0 {
+	var until *time.Time
+	err := tx.QueryRow(ctx, `SELECT busy_until FROM sc_flow.interviews WHERE tenant_id=$1 AND user_id=$2 AND id=$3 AND status IN ('running','paused')
+ FOR UPDATE`, c.Tenant, c.User, id).Scan(&until)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
+	if err != nil {
+		return err
+	}
+	if until != nil && until.After(c.Now) {
+		return ErrBusy
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM sc_flow.interviews WHERE tenant_id=$1 AND user_id=$2 AND id=$3`, c.Tenant, c.User, id)
 	return err
 }
 
 // Prune deletes what has been idle too long, by the given clock only: a run
 // that was not paused after a day, one that finished or failed without a
 // screen after a day, and a paused one after 90 days. A resumed run that
-// goes a day idle returns to paused, and its 90 days start then.
+// goes a day idle returns to paused, and its 90 days start then. A run whose
+// step is marked busy is kept until the mark expires, since a step of it may
+// be calling out right now; an expired mark is cleared.
 func Prune(ctx context.Context, tx pgx.Tx, tenant string, now time.Time) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM sc_flow.interviews WHERE tenant_id=$1 AND
+	if _, err := tx.Exec(ctx, `DELETE FROM sc_flow.interviews WHERE tenant_id=$1 AND (busy_until IS NULL OR busy_until<=$4) AND
  ((status='paused' AND updated_at<=$3) OR (status IN ('finished','failed') AND updated_at<=$2) OR (status='running' AND NOT resumed AND updated_at<=$2))`,
-		tenant, now.Add(-runningTTL), now.Add(-pausedTTL)); err != nil {
+		tenant, now.Add(-runningTTL), now.Add(-pausedTTL), now); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE sc_flow.interviews SET busy_token=NULL,busy_until=NULL WHERE tenant_id=$1 AND busy_until<=$2`, tenant, now); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `UPDATE sc_flow.interviews SET status='paused',resumed=false,revision=revision+1,updated_at=$3
- WHERE tenant_id=$1 AND status='running' AND resumed AND updated_at<=$2`, tenant, now.Add(-runningTTL), now)
+ WHERE tenant_id=$1 AND status='running' AND resumed AND updated_at<=$2 AND busy_until IS NULL`, tenant, now.Add(-runningTTL), now)
 	return err
 }

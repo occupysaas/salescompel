@@ -34,8 +34,9 @@ Plan 104 (Named and External Credentials, track I) has merged
 retrieve handle both credential types; secrets are sealed with the operator's
 keys and never retrieved; a callout runtime sends requests through a
 credential, to public addresses only unless the operator's allowlist opens
-others. Nothing sends a callout yet: the flow HTTP Callout action moved to
-Plan 105 (maintainer, 2026-12-25). Plan 105 and Plan 119 build on Plan 104.
+others. The flow HTTP Callout action moved to Plan 105 (maintainer,
+2026-12-25): Plan 105 adds the flow HTTP Callout and External Service actions
+that send these callouts. Plan 105 and Plan 119 build on Plan 104.
 [Decisions, gaps and tests](../compat/plan-104-named-credentials-callouts.md).
 
 Designs of the open plans:

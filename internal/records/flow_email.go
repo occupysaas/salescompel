@@ -68,6 +68,8 @@ func (a *Automation) QueueEmail(ctx context.Context, mode SaveMode, m FlowEmail,
 	if err != nil {
 		return err
 	}
+	// Inside the savepoint, so a refusal that rolls it back restores the flag.
+	a.unit.markWritten()
 	if err = tx.boundEmailer().QueueFlowEmail(ctx, sp, a.principal, writer, m, now); err != nil {
 		// A rollback that failed may leave the outbox row, so keep the charge.
 		if rb := sp.Rollback(context.WithoutCancel(ctx)); rb != nil {

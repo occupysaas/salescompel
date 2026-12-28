@@ -12,7 +12,7 @@ var dataTypes = map[string]value.Kind{"String": value.KString, "Number": value.K
 var globals = map[string]value.Kind{"CurrentDate": value.KDate, "CurrentDateTime": value.KDateTime, "InterviewStartTime": value.KDateTime, "InterviewGuid": value.KString, "FaultMessage": value.KString}
 
 func (c *compiler) resource(e *xmlOption, r *Resource) {
-	if r.Kind != TextTemplate {
+	if r.Kind != TextTemplate && !c.apexResource(e, r) {
 		if _, ok := dataTypes[e.field("dataType")]; !ok {
 			c.unsupported(e.at("dataType"), e.field("dataType"))
 		}
@@ -28,6 +28,7 @@ func (c *compiler) resource(e *xmlOption, r *Resource) {
 				if _, err := c.snap.Object(s); err != nil {
 					c.invalid(ch, s)
 				}
+				c.use(s)
 			}
 		case "scale":
 			if n, err := strconv.Atoi(s); err != nil || n < 0 || n > 18 {
@@ -88,6 +89,9 @@ func (c *compiler) parts(e *xmlOption) []Part {
 func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type {
 	base, field, qualified := strings.Cut(ref, ".")
 	if c.autoSubflows[base] && qualified && field != "" && !strings.Contains(field, ".") {
+		if op, ok := c.services[base]; ok {
+			return c.serviceOutputRef(at, ref, op, write)
+		}
 		if write || listed("variables constants formulas", c.element.XMLName.Local) {
 			c.unsupported(at, ref)
 		} else {
@@ -155,6 +159,9 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 	if !qualified || r.Kind == ScreenInput && c.g.Resources[ref] == r {
 		return &r.Type
 	}
+	if r.Type.Kind == value.KApex {
+		return c.apexReference(at, ref, r)
+	}
 	if strings.Contains(field, ".") {
 		if write || !c.g.IsProcess() {
 			c.unsupported(at, ref)
@@ -174,6 +181,7 @@ func (c *compiler) reference(at *xmlOption, ref string, write bool) *value.Type 
 		c.invalid(at, ref)
 		return nil
 	}
+	c.use(r.Type.Object, f.Name)
 	if write && base == "$Record" && (strings.EqualFold(f.Name, "Id") || !f.Updateable || f.Calculated || f.AutoNumber || f.Formula != nil || f.CalculatedFormula != nil) {
 		c.invalid(at, ref)
 		return nil

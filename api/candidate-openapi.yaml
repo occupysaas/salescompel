@@ -3048,7 +3048,10 @@ paths:
         '405':
           $ref: '#/components/responses/MethodError'
         '409':
-          $ref: '#/components/responses/Error'
+          description: FLOW_UNAVAILABLE uses the standard error list. STEP_IN_PROGRESS uses the standard error list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Errors'}
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -3091,7 +3094,7 @@ paths:
     get:
       operationId: candidateScreenFlowsGet
       x-source: candidate
-      description: Reloads the current screen or paused text. Another user’s run and a missing run both return 404 NOT_FOUND. An unavailable flow returns 409 FLOW_UNAVAILABLE.
+      description: Reloads the current screen or paused text. Another user’s run and a missing run both return 404 NOT_FOUND. An unavailable flow returns 409 FLOW_UNAVAILABLE. A run whose step is in progress and whose screen can't be described returns 409 STEP_IN_PROGRESS.
       parameters:
       - name: id
         in: path
@@ -3143,6 +3146,11 @@ paths:
           $ref: '#/components/responses/Error'
         '405':
           $ref: '#/components/responses/MethodError'
+        '409':
+          description: STEP_IN_PROGRESS uses the standard error list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Errors'}
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -3184,7 +3192,7 @@ paths:
         '405':
           $ref: '#/components/responses/MethodError'
         '409':
-          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list. STEP_IN_PROGRESS uses the standard error list.
           content:
             application/json:
               schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}
@@ -3226,7 +3234,7 @@ paths:
         '405':
           $ref: '#/components/responses/MethodError'
         '409':
-          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list. STEP_IN_PROGRESS uses the standard error list.
           content:
             application/json:
               schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}
@@ -3268,7 +3276,7 @@ paths:
         '405':
           $ref: '#/components/responses/MethodError'
         '409':
-          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list. STEP_IN_PROGRESS uses the standard error list.
           content:
             application/json:
               schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}
@@ -3310,7 +3318,7 @@ paths:
         '405':
           $ref: '#/components/responses/MethodError'
         '409':
-          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list.
+          description: STALE_REVISION carries the current run. FLOW_UNAVAILABLE uses the standard error list. STEP_IN_PROGRESS uses the standard error list.
           content:
             application/json:
               schema: {oneOf: [{$ref: '#/components/schemas/CandidateScreenStale'}, {$ref: '#/components/schemas/Errors'}]}
@@ -3666,7 +3674,7 @@ paths:
     delete:
       operationId: candidateNamedCredentialsDelete
       x-source: docs/compat/plan-104-named-credentials-callouts.md
-      description: "Deletes a Named Credential with its headers and password. Requires Modify All Data."
+      description: "Deletes a Named Credential with its headers and password. One that an External Service registration names returns 400 DELETE_FAILED naming the registration, as a destructive deploy does (Plan 105). Requires Modify All Data."
       parameters:
       - name: name
         in: path
@@ -3936,6 +3944,323 @@ paths:
           $ref: '#/components/responses/Error'
         '405':
           $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/externalServices:
+    get:
+      operationId: candidateExternalServicesList
+      x-source: docs/compat/plan-105-external-services.md
+      description: "Lists the External Service registrations ordered by name ignoring case, with the count of their operations and of the active ones. Requires Modify All Data."
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CandidateExternalService'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    post:
+      operationId: candidateExternalServicesCreate
+      x-source: docs/compat/plan-105-external-services.md
+      description: "Creates a registration from a schema (JSON or YAML text, provider type Custom) or an HTTP Callout form (provider type SchemaInferred), never both. The body becomes the registration file a deploy would hold; it is parsed, converted and modelled first, and a refusal returns 400 FIELD_INTEGRITY_EXCEPTION naming the field, code and JSON pointer, never a value. It is then deployed by the metadata worker, which checks the Named Credential and the counts (a refusal returns 400 INVALID_FIELD) and bumps both revisions; without a running worker the answer is 503 SERVER_UNAVAILABLE. A name in use in any case when the request is read returns 400 DUPLICATE_VALUE; a registration of that name created between that read and the deploy is not detected, and the deploy updates it. A declared length over 12 MB is refused before the body is read; a longer body is cut off at 12 MB and refused (413 REQUEST_ENTITY_TOO_LARGE). Requires Modify All Data."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateExternalServiceInput'
+      responses:
+        '201':
+          description: The created registration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateExternalServiceDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '413':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/externalServices/{name}:
+    get:
+      operationId: candidateExternalServicesGet
+      x-source: docs/compat/plan-105-external-services.md
+      description: "Returns one registration by name, in any case: its operations with their inputs and outputs, its Apex-defined types, and the conversion notes and warnings. No default or other value of the document is shown; its names (operationIds, paths, parameter and property names) are. Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateExternalServiceDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    patch:
+      operationId: candidateExternalServicesUpdate
+      x-source: docs/compat/plan-105-external-services.md
+      description: "Updates a registration: a field the body omits keeps the value stored when the request is read, and operations the body omits keep their active flags then; a change made between that read and the deploy is not detected. An HTTP Callout registration takes httpCallout only, any other schema only. It can't be renamed. The update rules (S13) are checked by the deploy against the stored row (400 INVALID_FIELD); without a running worker the answer is 503 SERVER_UNAVAILABLE. A declared length over 12 MB is refused before the body is read; a longer body is cut off at 12 MB and refused (413 REQUEST_ENTITY_TOO_LARGE). Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateExternalServiceInput'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateExternalServiceDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '413':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    delete:
+      operationId: candidateExternalServicesDelete
+      x-source: docs/compat/plan-105-external-services.md
+      description: "Deletes a registration with a destructive deploy. One that a stored flow version uses returns 400 INVALID_FIELD naming the flow (S14); without a running worker the answer is 503 SERVER_UNAVAILABLE. Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Successful response
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/externalServices/{name}/document:
+    get:
+      operationId: candidateExternalServicesDocument
+      x-source: docs/compat/plan-105-external-services.md
+      description: "Downloads the converted OpenAPI 3.2 document of a registration as an attachment named <name>.json (Content-Disposition attachment, X-Content-Type-Options nosniff). Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The converted document
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/externalServices/{name}/source:
+    get:
+      operationId: candidateExternalServicesSource
+      x-source: docs/compat/plan-105-external-services.md
+      description: "Downloads the schema of a registration as it was given, byte for byte, as an attachment named <name>.json or <name>.yaml by its format (Content-Disposition attachment, X-Content-Type-Options nosniff). Requires Modify All Data."
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The schema as given
+          content:
+            application/json:
+              schema:
+                type: object
+            application/yaml:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/externalServices/validate:
+    post:
+      operationId: candidateExternalServicesValidate
+      x-source: docs/compat/plan-105-external-services.md
+      description: "Checks a registration body as a create (or, with the name of a stored registration, an update) would, including the Named Credential, the update rules and the counts, and writes nothing. Each error and warning has its code and JSON pointer, never a value. mediaTypes lists the media types that need a service binding. A declared length over 12 MB is refused before the body is read; a longer body is cut off at 12 MB and refused (413 REQUEST_ENTITY_TOO_LARGE). Requires Modify All Data."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateExternalServiceInput'
+      responses:
+        '200':
+          description: The result of the checks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateExternalServiceValidation'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '413':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/externalServices/httpCallout/infer:
+    post:
+      operationId: candidateExternalServicesInfer
+      x-source: docs/compat/plan-105-external-services.md
+      description: "Infers the OpenAPI 3.2 document of an HTTP Callout form from its sample bodies (S14) and shows its operation and types. The document is returned as JSON text and holds no sample value. It reads and writes nothing. A declared length over 12 MB is refused before the body is read; a longer body is cut off at 12 MB and refused (413 REQUEST_ENTITY_TOO_LARGE). Requires Modify All Data."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: {type: string}
+                httpCallout:
+                  $ref: '#/components/schemas/CandidateHttpCalloutInput'
+              additionalProperties: false
+      responses:
+        '200':
+          description: The inferred document, or the errors
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateHttpCalloutInfer'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '413':
+          $ref: '#/components/responses/Error'
         '500':
           $ref: '#/components/responses/Error'
         '429':
@@ -16606,6 +16931,225 @@ components:
           type: array
           items: {type: string}
       required: [name, label, description, protocol, parameters, principals, revision, usedBy]
+      additionalProperties: false
+    CandidateExternalService:
+      type: object
+      properties:
+        name: {type: string}
+        label: {type: string}
+        description: {type: string}
+        namedCredential: {type: string}
+        status:
+          enum: [Complete, Incomplete]
+        providerType:
+          enum: [Custom, Standard, SchemaInferred]
+        systemVersion: {type: integer}
+        sourceVersion: {type: string}
+        sourceFormat:
+          enum: [json, yaml]
+        operations: {type: integer}
+        activeOperations: {type: integer}
+      required: [name, label, description, namedCredential, status, providerType, systemVersion, sourceVersion, sourceFormat,
+        operations, activeOperations]
+      additionalProperties: false
+    CandidateExternalServiceNote:
+      type: object
+      properties:
+        code: {type: string}
+        pointer: {type: string}
+        text: {type: string}
+      required: [code, pointer, text]
+      additionalProperties: false
+    CandidateExternalServiceOperation:
+      type: object
+      properties:
+        name: {type: string}
+        label:
+          type: string
+          description: The operationId as the document gives it, empty when it gives none or the registration is not loaded; for an HTTP Callout, its action label.
+        method: {type: string}
+        path: {type: string}
+        active: {type: boolean}
+        inputs:
+          type: array
+          items:
+            type: object
+            properties:
+              name: {type: string}
+              flowName: {type: string}
+              in: {type: string}
+              type: {type: string}
+              required: {type: boolean}
+            required: [name, flowName, in, type, required]
+            additionalProperties: false
+        outputs:
+          type: array
+          items:
+            type: object
+            properties:
+              name: {type: string}
+              type: {type: string}
+            required: [name, type]
+            additionalProperties: false
+      required: [name, label, method, path, active, inputs, outputs]
+      additionalProperties: false
+    CandidateExternalServiceType:
+      type: object
+      properties:
+        name: {type: string}
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              name: {type: string}
+              flowName: {type: string}
+              type: {type: string}
+              required: {type: boolean}
+            required: [name, flowName, type, required]
+            additionalProperties: false
+        mapType:
+          type: [string, "null"]
+      required: [name, fields, mapType]
+      additionalProperties: false
+    CandidateExternalServiceIssue:
+      type: object
+      properties:
+        code: {type: string}
+        pointer: {type: string}
+        message: {type: string}
+      required: [code, pointer, message]
+      additionalProperties: false
+    CandidateExternalServiceDetail:
+      type: object
+      properties:
+        name: {type: string}
+        label: {type: string}
+        description: {type: string}
+        namedCredential: {type: string}
+        status:
+          enum: [Complete, Incomplete]
+        providerType:
+          enum: [Custom, Standard, SchemaInferred]
+        systemVersion: {type: integer}
+        sourceVersion: {type: string}
+        sourceFormat:
+          enum: [json, yaml]
+        activeOperations: {type: integer}
+        serviceBinding:
+          type: [string, "null"]
+        revision: {type: integer}
+        operations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalServiceOperation'
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalServiceType'
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalServiceNote'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalServiceNote'
+      required: [name, label, description, namedCredential, status, providerType, systemVersion, sourceVersion, sourceFormat,
+        activeOperations, serviceBinding, revision, operations, types, notes, warnings]
+      additionalProperties: false
+    CandidateHttpCalloutInput:
+      type: object
+      properties:
+        label: {type: string}
+        method: {type: string}
+        path: {type: string}
+        query:
+          type: array
+          items:
+            type: object
+            properties:
+              name: {type: string}
+              type: {type: string}
+              required: {type: boolean}
+            additionalProperties: false
+        requestSample:
+          type: [string, "null"]
+        responseSample: {type: string}
+        overrides:
+          type: object
+          properties: {}
+          patternProperties:
+            "^(request|response)(/.*)?$": {type: string}
+          additionalProperties: false
+      additionalProperties: false
+    CandidateExternalServiceInput:
+      type: object
+      properties:
+        name: {type: string}
+        label: {type: string}
+        description: {type: string}
+        namedCredential: {type: string}
+        status: {type: string}
+        schema: {type: string}
+        serviceBinding: {type: string}
+        operations:
+          type: array
+          items:
+            type: object
+            properties:
+              name: {type: string}
+              active: {type: boolean}
+            additionalProperties: false
+        httpCallout:
+          $ref: '#/components/schemas/CandidateHttpCalloutInput'
+      additionalProperties: false
+    CandidateExternalServiceValidation:
+      type: object
+      properties:
+        valid: {type: boolean}
+        sourceVersion: {type: string}
+        sourceFormat: {type: string}
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalServiceIssue'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalServiceNote'
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalServiceNote'
+        mediaTypes:
+          type: array
+          items: {type: string}
+        operations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalServiceOperation'
+      required: [valid, sourceVersion, sourceFormat, errors, warnings, notes, mediaTypes, operations]
+      additionalProperties: false
+    CandidateHttpCalloutInfer:
+      type: object
+      properties:
+        valid: {type: boolean}
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalServiceIssue'
+        document:
+          type: [string, "null"]
+        operations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalServiceOperation'
+        types:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateExternalServiceType'
+      required: [valid, errors, document, operations, types]
       additionalProperties: false
     CandidateEmailDeliverability:
       type: object

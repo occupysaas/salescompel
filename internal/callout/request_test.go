@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"salescompel/internal/calloutpath"
 )
 
 // secretMarker stands for a secret; tests report only whether it was found.
@@ -268,8 +270,8 @@ func TestCalloutURL(t *testing.T) {
 		{"https://h.example.com/v1", "?to=a@evil.example", "https://h.example.com/v1?to=a@evil.example"},
 		{"https://h.example.com/v1", "/x?to=a%40evil.example&p=%2F%2Fevil%5C", "https://h.example.com/v1/x?to=a%40evil.example&p=%2F%2Fevil%5C"},
 	} {
-		if !checkRest(c.rest) {
-			t.Errorf("%s: checkRest refused it", c.rest)
+		if !calloutpath.CheckRest(c.rest) {
+			t.Errorf("%s: CheckRest refused it", c.rest)
 		}
 		got, ok := buildURL(c.base, c.rest)
 		if !ok || got != c.want {

@@ -96,6 +96,7 @@ func (c *compiler) customErrorField(ch *xmlOption, prefix string) (string, bool)
 		c.invalid(ch.at("fieldSelection"), field)
 		return "", false
 	}
+	c.use(c.g.Trigger.Object, f.Name)
 	if len(f.Options.Components) > 0 {
 		c.reason(ch.at("fieldSelection"), CodeUnsupportedOption, prefix+" can't show a message on the compound field "+f.Name+".")
 		return "", false

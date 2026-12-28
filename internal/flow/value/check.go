@@ -6,6 +6,9 @@ func (t Type) Accepts(u Type) bool { return t.accepts(u) }
 // CanAssign checks operand types without evaluating data-dependent operations
 // such as removing an item at a particular position.
 func (t Type) CanAssign(op string, u Type) bool {
+	if t.Kind == KApex || u.Kind == KApex {
+		return t.apexCanAssign(op, u)
+	}
 	if op == "Assign" {
 		return t.accepts(u) || !t.Collection && t.textual() && !u.Collection
 	}
@@ -33,6 +36,9 @@ func (t Type) CanAssign(op string, u Type) bool {
 	return false
 }
 func (t Type) CanCompare(op string, u Type) bool {
+	if t.Kind == KApex || u.Kind == KApex {
+		return t.apexCanCompare(op, u)
+	}
 	switch op {
 	case "EqualTo", "NotEqualTo":
 		return t.accepts(u)

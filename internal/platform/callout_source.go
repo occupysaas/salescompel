@@ -19,7 +19,8 @@ var errCalloutRead = errors.New("callout credential could not be read")
 // the credential rows, headers, parameters and the user's principal in one
 // read-only transaction of the records login, then the owner's secrets in
 // one transaction of the identity login (D104-07). Both end before Load
-// returns, so no transaction is open during the network call.
+// returns, so no transaction is open during the network call. The records
+// read runs on the Store's small callout pool, not its main pool.
 type calloutSource struct{ s *Store }
 
 var _ callout.Source = calloutSource{}
@@ -30,6 +31,13 @@ func (c calloutSource) Load(ctx context.Context, tenant, user, credential string
 	if s == nil || tenant == "" {
 		return nil, errors.New("tenant required")
 	}
+	// A small pool of its own, never the request's (spec "Running an action"
+	// 3): a callout is loaded while a segment's records connection is given
+	// back.
+	side, err := s.calloutSide(ctx)
+	if err != nil {
+		return nil, errCalloutRead
+	}
 	var ld *callout.Loaded
 	// Its own read-only, tenant-scoped transaction rather than s.within or a
 	// request's (s.tx): a callout runs after the request's work is committed,
@@ -37,7 +45,7 @@ func (c calloutSource) Load(ctx context.Context, tenant, user, credential string
 	// credential read doesn't use. Repeatable read makes the credential,
 	// header, parameter and principal reads one snapshot, so a Setup save
 	// between them can't mix two versions.
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+	err = pgx.BeginTxFunc(ctx, side.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "select set_config('salescompel.tenant_id',$1,true)", tenant); err != nil {
 			return err
 		}

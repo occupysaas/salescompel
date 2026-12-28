@@ -110,6 +110,9 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 	}
 	indexRollups(&out)
 	addFlowViews(&out)
+	if e = loadExternalServices(ctx, tx, &out, models); e != nil {
+		return out, e
+	}
 	return out, nil
 }
 

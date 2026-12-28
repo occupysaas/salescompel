@@ -353,7 +353,10 @@ export async function credentialJourney(
 }
 
 /** `salescompel import dry-run` of metadata with one small Account file. */
-async function dryRun(c: GateContext, metadata: Buffer): Promise<DryRunOutput> {
+export async function dryRun(
+  c: GateContext,
+  metadata: Buffer,
+): Promise<DryRunOutput> {
   const dir = await mkdtemp(join(c.scratch, "p104-dry-run-"));
   try {
     const zip = join(dir, "metadata.zip");

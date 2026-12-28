@@ -78,6 +78,7 @@ func (c *compiler) recordField(at *xmlOption, object, name string) (string, *val
 		c.invalid(at, object+"."+name)
 		return name, nil
 	}
+	c.use(object, f.Name)
 	typ := value.FieldType(f)
 	return f.Name, &typ
 }
@@ -143,6 +144,7 @@ func (c *compiler) recordSource(e *xmlOption, r *RecordOp) {
 			c.invalid(e.at("object"), r.Object)
 		} else {
 			r.Object = obj.Name
+			c.use(obj.Name)
 		}
 	}
 }

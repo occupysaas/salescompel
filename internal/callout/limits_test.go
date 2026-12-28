@@ -10,6 +10,15 @@ import (
 	"time"
 )
 
+func TestBudgetCount(t *testing.T) {
+	t.Parallel()
+	b, l := NewBudget(), DefaultLimits()
+	b.start(l, time.Second)
+	if _, ok := b.start(l, time.Second); !ok || b.Count() != 2 {
+		t.Fatalf("Count = %d after two starts, want 2", b.Count())
+	}
+}
+
 func TestBudgetReservesTimeout(t *testing.T) {
 	t.Parallel()
 	l := DefaultLimits()

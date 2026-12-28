@@ -3,12 +3,15 @@ package callout
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"sync"
 	"time"
+
+	"salescompel/internal/calloutpath"
 )
 
 // Runtime sends callouts through Named Credentials (spec "Callout runtime"
@@ -41,6 +44,12 @@ type Call struct {
 	// Budget is shared with the caller's other callouts; nil means a fresh
 	// one. A token request and a repeated request count toward it.
 	Budget *Budget
+	// Verbatim sends Header and Body as they are: a $Credential merge field
+	// in them is never expanded and never refused, whatever the credential's
+	// allowMergeFieldsInHeader and allowMergeFieldsInBody say (External
+	// Services). The header name and value checks, the path check and the
+	// credential's own header formulas still apply.
+	Verbatim bool
 }
 
 // calloutMethods are the methods a callout may use (assumed: the methods
@@ -68,7 +77,7 @@ func ParseCalloutURL(s string) (name, rest string, err error) {
 	if !validName(name) {
 		return "", "", &Error{Kind: KindConfig}
 	}
-	if !checkRest(rest) {
+	if !calloutpath.CheckRest(rest) {
 		return "", "", &Error{Credential: name, Kind: KindConfig}
 	}
 	return name, rest, nil
@@ -90,61 +99,11 @@ func validName(s string) bool {
 	return true
 }
 
-// checkRest reports whether the text after callout:<Name> may extend the
-// credential's URL (Review Focus 3). The host can't change: buildURL also
-// checks it. Within the path it refuses @, a leading //, . and ..
-// segments (also percent-encoded), an encoded /, \ or @, and an encoded
-// percent sign (%25), which a server that decodes twice could read as one
-// of these. Anywhere it refuses a backslash, a fragment, controls, spaces,
-// non-ASCII bytes and a percent sign that doesn't start a valid escape. It
-// does not know how the endpoint maps the path it accepts.
-func checkRest(rest string) bool {
-	if rest == "" {
-		return true
-	}
-	if rest[0] != '/' && rest[0] != '?' {
-		return false
-	}
-	path, _, _ := strings.Cut(rest, "?")
-	for i := 0; i < len(rest); i++ {
-		switch c := rest[i]; {
-		case c <= ' ' || c >= 0x7f || c == '#' || c == '\\':
-			return false
-		case c == '@' && i < len(path):
-			return false
-		case c == '%':
-			if i+2 >= len(rest) || !isHex(rest[i+1]) || !isHex(rest[i+2]) {
-				return false
-			}
-		}
-	}
-	// The query may hold an encoded /, \ or @ (an e-mail address as a
-	// parameter): buildURL parses the result again and keeps the host.
-	path = strings.ToLower(path)
-	for _, bad := range []string{"%2f", "%5c", "%40", "%25"} {
-		if strings.Contains(path, bad) {
-			return false
-		}
-	}
-	if strings.HasPrefix(path, "//") {
-		return false
-	}
-	for _, seg := range strings.Split(path, "/") {
-		if s := strings.ReplaceAll(seg, "%2e", "."); s == "." || s == ".." {
-			return false
-		}
-	}
-	return true
-}
-
-func isHex(c byte) bool {
-	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
-}
-
-// buildURL extends the credential's URL by rest, which checkRest accepted:
-// the path is joined without doubling the slash, the query appended after
-// the credential's own. The result must keep the credential's scheme, host
-// (in any case) and port, and hold no userinfo or fragment.
+// buildURL extends the credential's URL by rest, which
+// calloutpath.CheckRest accepted: the path is joined without doubling the
+// slash, the query appended after the credential's own. The result must
+// keep the credential's scheme, host (in any case) and port, and hold no
+// userinfo or fragment.
 func buildURL(base, rest string) (string, bool) {
 	u, err := url.Parse(base)
 	if err != nil || u.Opaque != "" || u.User != nil || u.Host == "" || u.Fragment != "" || strings.Contains(base, "#") {
@@ -196,7 +155,8 @@ func (r *Runtime) now() time.Time {
 }
 
 // Do sends one callout through the credential call.Credential. The answer of
-// the endpoint, whatever its status, is the Response; every error is an
+// the endpoint, whatever its status, is the Response, which the caller
+// releases (Response.Release) once it has read it; every error is an
 // *Error that names the credential, the method, the kind and a status, and
 // never a URL, query, header, body, token or secret.
 func (r *Runtime) Do(ctx context.Context, call Call) (*Response, error) {
@@ -212,7 +172,7 @@ func (r *Runtime) Do(ctx context.Context, call Call) (*Response, error) {
 		name = call.Credential
 	}
 	fail := func(kind string) error { return &Error{Credential: name, Method: method, Kind: kind} }
-	if r == nil || r.Client == nil || r.Source == nil || name == "" || method == "" || call.Tenant == "" || !checkRest(call.Path) {
+	if r == nil || r.Client == nil || r.Source == nil || name == "" || method == "" || call.Tenant == "" || !calloutpath.CheckRest(call.Path) {
 		return nil, fail(KindConfig)
 	}
 	lim := r.Client.Limits
@@ -230,9 +190,22 @@ func (r *Runtime) Do(ctx context.Context, call Call) (*Response, error) {
 		budget = NewBudget()
 	}
 
-	ld, err := r.Source.Load(ctx, call.Tenant, call.User, name)
+	// The credential read is bounded by the callout's deadline.
+	loadCtx, cancel := context.WithTimeout(ctx, timeout)
+	ld, err := r.Source.Load(loadCtx, call.Tenant, call.User, name)
+	ended := loadCtx.Err()
+	cancel()
 	if err != nil || ld == nil {
 		ld.Clear()
+		switch {
+		case err == nil:
+		case errors.Is(ended, context.DeadlineExceeded):
+			// The read did not finish in time: not a fault of the credential.
+			return nil, fail(KindTimeout)
+		case errors.Is(ended, context.Canceled):
+			// The caller went away, as Exchange reports it.
+			return nil, fail(KindTransport)
+		}
 		return nil, fail(KindConfig)
 	}
 	defer ld.Clear()
@@ -255,7 +228,9 @@ func (r *Runtime) Do(ctx context.Context, call Call) (*Response, error) {
 		return resp, err
 	}
 	// A 401 or an AdditionalRefreshStatusCode: one new token, one repeat
-	// (D104-34; the repeat is assumed). The second answer is returned as it is.
+	// (D104-34; the repeat is assumed). The second answer is returned as it is;
+	// the caller never sees the first, so its in-flight slot is freed here.
+	resp.Release()
 	r.dropToken(key, token)
 	token, err = r.token(ctx, ld, call.Tenant, name, method, key, stamp, deadline, budget, true)
 	ld.Clear()
@@ -301,11 +276,11 @@ func prepare(ld *Loaded, call Call, name, method string) (*prepared, error) {
 		return nil, fail(KindConfig)
 	}
 	values := credentialValues(ld)
-	header, ok := buildHeaders(ld, call.Header, values)
+	header, ok := buildHeaders(ld, call.Header, values, call.Verbatim)
 	if !ok {
 		return nil, fail(KindConfig)
 	}
-	body, ok := buildBody(ld, call.Body, values)
+	body, ok := buildBody(ld, call.Body, values, call.Verbatim)
 	if !ok {
 		return nil, fail(KindConfig)
 	}

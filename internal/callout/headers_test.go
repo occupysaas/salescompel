@@ -24,7 +24,7 @@ func headerCase(generate bool, token string, named []Header, auth ...Parameter) 
 }
 
 func headersOf(l *Loaded, caller http.Header) (http.Header, bool) {
-	return buildHeaders(l, caller, credentialValues(l))
+	return buildHeaders(l, caller, credentialValues(l), false)
 }
 
 func TestHeaderRefusals(t *testing.T) {

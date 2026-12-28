@@ -72,7 +72,7 @@ func (c *compiler) checkFormula(at *xmlOption, f *FormulaRef) {
 		return
 	}
 	env := c.formulaResources()
-	refused := c.declareRelatedRefs(f.Source)
+	refused := c.declareApexRefs(f.Source, c.declareRelatedRefs(f.Source))
 	opts := formula.Options{Context: formula.ContextFlow, TriggeredFlow: c.g.Trigger != nil, Params: env.types, Type: typ, Blanks: formula.BlankAsBlank}
 	if c.g.ProcessType == "Workflow" {
 		opts.DisplayParam = c.sourceRef

@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"salescompel/internal/fieldtype"
@@ -24,6 +25,8 @@ const (
 	KPicklist
 	KMultipicklist
 	KRecord
+	// KApex is an Apex-defined value (apex.go); Type.Object is its class name.
+	KApex
 )
 
 type Type struct {
@@ -44,6 +47,10 @@ func (t Type) accepts(u Type) bool {
 	}
 	if t.Kind == KRecord && u.Kind == KRecord {
 		return t.Object == u.Object
+	}
+	// Apex class names are unique ignoring case.
+	if t.Kind == KApex && u.Kind == KApex {
+		return strings.EqualFold(t.Object, u.Object)
 	}
 	return t.Kind == u.Kind || t.numeric() && u.numeric() || t.textual() && u.textual()
 }
@@ -143,6 +150,8 @@ func (v Value) Wire(t Type) any {
 		return fieldtype.FormatDateTime(x)
 	case record:
 		return copyJSON(x.fields)
+	case *apexValue:
+		return x.wire()
 	default:
 		return x
 	}
@@ -155,7 +164,7 @@ func (v Value) Text(t Type) string {
 		return n.FloatString(t.Scale)
 	}
 	wire := v.Wire(t)
-	if t.Collection || t.Kind == KRecord {
+	if t.Collection || t.Kind == KRecord || t.Kind == KApex {
 		raw, _ := json.Marshal(wire)
 		return string(raw)
 	}

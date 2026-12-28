@@ -35,7 +35,18 @@ func (r *runner) logic(g group) {
 					return
 				}
 				var walked value.ItemsWalked
-				v, err := walked.AssignOwned(a.Operator, left[j], operand)
+				target := left[j]
+				if _, apex := r.g.ApexRefs[a.Target]; apex && target.Type().Collection && a.Operator != "Assign" {
+					// A field of an Apex-defined value shares its storage with every
+					// copy of that value: change a copy of the collection, not it.
+					owned, err := walked.AssignOwned("Assign", value.Null(target.Type()), target)
+					if err != nil {
+						i.fail("UNKNOWN_EXCEPTION", err.Error())
+						continue
+					}
+					target = owned
+				}
+				v, err := walked.AssignOwned(a.Operator, target, operand)
 				if !r.walk(i, walked-reserved) {
 					return
 				}

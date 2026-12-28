@@ -18,6 +18,12 @@ func (v Value) Encode() ([]byte, error) {
 		data = x.RatString()
 	case record:
 		data = encodeRecordField(x.fields)
+	case *apexValue:
+		fields, err := x.encode()
+		if err != nil {
+			return nil, err
+		}
+		data = fields
 	case collection:
 		items := make([]json.RawMessage, len(x.items()))
 		for j, item := range x.items() {
@@ -43,7 +49,7 @@ func Decode(raw []byte) (Value, error) {
 	if err := json.Unmarshal(raw, &stored); err != nil {
 		return Value{}, err
 	}
-	if stored.Type == nil || stored.Type.Kind < KString || stored.Type.Kind > KRecord || stored.Data == nil {
+	if stored.Type == nil || stored.Type.Kind < KString || stored.Type.Kind > KApex || stored.Data == nil {
 		return Value{}, fmt.Errorf("invalid stored flow value")
 	}
 	t, data := *stored.Type, stored.Data
@@ -66,6 +72,8 @@ func Decode(raw []byte) (Value, error) {
 		return List(t, items), nil
 	}
 	switch {
+	case t.Kind == KApex:
+		return decodeApex(t, data)
 	case t.Kind == KRecord:
 		var fields map[string]any
 		dec := json.NewDecoder(bytes.NewReader(data))

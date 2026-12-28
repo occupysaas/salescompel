@@ -33,6 +33,10 @@ func screenFlowError(w http.ResponseWriter, err error) {
 		writeError(w, problem(404, "NOT_FOUND", "Screen flow or run not found"))
 	case errors.Is(err, interviews.ErrUnavailable):
 		writeError(w, problem(409, "FLOW_UNAVAILABLE", "This flow is unavailable."))
+	case errors.Is(err, interviews.ErrBusy):
+		writeError(w, problem(409, "STEP_IN_PROGRESS", "This step is in progress. Try again shortly."))
+	case errors.Is(err, interviews.ErrStepLost):
+		writeError(w, problem(409, "STEP_IN_PROGRESS", "The step ran again in another request. Reload the run."))
 	case errors.As(err, &api) && (api.Code == "INVALID_INPUT" || api.Code == "BAD_VALUE"):
 		writeError(w, invalid("INVALID_INPUT", api.Message))
 	default:
@@ -81,6 +85,27 @@ type screenStepBody struct {
 	Revision *int64                     `json:"revision"`
 	Answers  map[string]json.RawMessage `json:"answers"`
 	Reason   string                     `json:"reason"`
+}
+
+// screenCalloutStep runs a start or next of a callout graph outside any
+// request transaction: the screen driver owns the step's transactions, so
+// that a callout runs with none open. Its deadline is the request's, moved
+// on by the time its callouts take (calloutContext).
+func screenCalloutStep(s *Store, p Principal, w http.ResponseWriter, r *http.Request, op, key string, start startScreenBody, step screenStepBody, now time.Time) (any, error) {
+	ctx, stop := calloutContext(r.Context(), w)
+	defer stop()
+	c := interviews.Caller{Tenant: p.Tenant, User: p.User, Now: now}
+	var result interviews.Run
+	var err error
+	if op == "start" {
+		result, err = interviews.StartCallouts(ctx, s.screenDriver(p), c, key, start.RequestID, start.Inputs)
+	} else {
+		result, err = interviews.NextCallouts(ctx, s.screenDriver(p), c, key, *step.Revision, step.Answers)
+	}
+	if isLimit(err) {
+		return nil, invalid("INVALID_INPUT", "The saved run would be too large.")
+	}
+	return screenRunView(result), err
 }
 
 // A flow name can't start with a hyphen. The literal "-" addresses saved runs.
@@ -189,6 +214,9 @@ func serveScreenFlows(s *Store, p Principal, w http.ResponseWriter, r *http.Requ
 		body = screenRunView(result)
 		return err
 	})
+	if errors.Is(err, interviews.ErrCallouts) && (op == "start" || op == "next") {
+		body, err = screenCalloutStep(s, p, w, r, op, key, start, step, now)
+	}
 	if err != nil {
 		screenFlowError(w, err)
 		return

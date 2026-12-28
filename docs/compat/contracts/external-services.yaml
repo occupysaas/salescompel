@@ -7,6 +7,9 @@ sources:
   - oas
   - external-registration-metadata
 openapi: "3.2"
+# Plan 105 builds these behaviors from documentation alone; its sources,
+# marks, decisions and gaps are in docs/compat/plan-105-external-services.md.
+# No org has been observed, so every contract stays not_run.
 contracts:
   - id: external-servers-vs-named-credential
     milestone: M1/M8

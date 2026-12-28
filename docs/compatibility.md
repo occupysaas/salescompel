@@ -364,11 +364,20 @@ See the [record](compat/plan-43-reports-dashboards.md).
 - Named and External Credentials: no per-user principals (G104-01); the
   `AwsSv4`, `Jwt` and `JwtExchange` protocols, the OAuth browser flow and
   legacy OAuth are refused on deploy (G104-02); no certificates or private
-  endpoints (G104-04, G104-05); no outgoing proxy (G104-11). Nothing sends a
-  callout yet: the flow HTTP Callout action comes with Plan 105 (G104-15), and
-  Apex doesn't run (G104-10). Setup asks for Modify All Data instead of
-  Salesforce's own permissions (G104-14). The full list is in the
-  [record](compat/plan-104-named-credentials-callouts.md#gaps).
+  endpoints (G104-04, G104-05); no outgoing proxy (G104-11). Only flows send
+  callouts (Plan 105); Apex doesn't run (G104-10). Setup asks for Modify All
+  Data instead of Salesforce's own permissions (G104-14). The full list is in
+  the [record](compat/plan-104-named-credentials-callouts.md#gaps).
+- External Services: `allOf`, `oneOf`, `anyOf`, `discriminator`, callbacks,
+  binary bodies and the any-type schema are refused by name (G105-01); no Apex
+  use, no agent, bot or OmniStudio actions and no REST `actions` resources
+  (G105-02); `systemVersion` 1 to 8 behave as 9 (G105-03). A registration made
+  in Setup retrieves as OpenAPI 3.2, which Salesforce rejects (G105-05).
+  A callout runs only in a flow started over REST, a screen flow or a queued or
+  scheduled path; elsewhere, and after a write in the same transaction (there
+  is no Pause), the action faults (G105-06, G105-08). Queued callouts are at
+  least once (G105-10). Server URLs with variables are refused (G105-11). The
+  full list is in the [record](compat/plan-105-external-services.md#gaps).
 
 ### Migration
 
@@ -492,7 +501,11 @@ restrictions are the exception, and the first item below.
   [`credential-part-unsupported`](migration/dry-run-codes.md#credential-part-unsupported),
   and secrets to enter in Setup are
   [`credential-secrets-needed`](migration/dry-run-codes.md#credential-secrets-needed)
-  (Plan 104). Remote site settings are stored
+  (Plan 104). External Service registrations are converted
+  ([`external-service-converted`](migration/dry-run-codes.md#external-service-converted))
+  or blocked
+  ([`external-service-blocked`](migration/dry-run-codes.md#external-service-blocked),
+  Plan 105). Remote site settings are stored
   ([`config-stored`](migration/dry-run-codes.md#config-stored)).
 
 ## What works
@@ -667,13 +680,26 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   profile. Secrets are encrypted with the operator's key, are never retrieved
   or returned, and show in Setup only as Set or Not set. A principal's
   secrets are not metadata, so enter them in Setup after a deploy; only a
-  legacy password can come in a deploy. The server can send a callout through a
-  credential, but nothing calls it yet: the flow HTTP Callout action comes
-  with Plan 105 ([#201](https://github.com/occupysaas/salescompel/issues/201)). A callout
+  legacy password can come in a deploy. Flows send callouts through a
+  credential with External Service actions (below). A callout
   reaches only public addresses over `https`, unless the operator opens a
   host or range with `SALESCOMPEL_CALLOUT_ALLOW`
   ([Deployment](deployment.md#credential-keys-and-callouts),
   [record](compat/plan-104-named-credentials-callouts.md)).
+- **External Services:** `ExternalServiceRegistration` metadata deploys,
+  retrieves (the original schema byte for byte) and deletes, and Setup →
+  External Services lists, creates and edits registrations and HTTP Callouts,
+  with Modify All Data. OpenAPI 2.0 and 3.0 documents in JSON or YAML, and
+  native 3.2, are converted to one stored OpenAPI 3.2 document; a construct
+  that can't be converted blocks the registration by name, and the dry run
+  reports `external-service-converted` or `external-service-blocked`. Flows
+  call an operation as an External Service action, with Apex-defined
+  variables for its typed inputs and outputs; an HTTP Callout made in Setup
+  from sample JSON is one such registration. Callouts run with no database
+  transaction held, 120 s each within the interview's budget, and send
+  generated headers and bodies as they are, never with merge fields filled in
+  (all assumed or documented, none observed;
+  [record](compat/plan-105-external-services.md)).
 - **Metadata API:** deploy and retrieve of objects, fields, layouts and
   validation rules. Profiles, permission sets and record types deploy and
   retrieve too, but are only partly applied: see

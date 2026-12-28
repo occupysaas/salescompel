@@ -12,11 +12,15 @@ import (
 	"salescompel/internal/records"
 )
 
-// step opens the run for the revision the request saw. An old revision changes
-// nothing and answers with the current state; a failing run answers as failed.
+// step opens the run for the revision the request saw. A run whose step is
+// marked busy is refused first (ErrBusy). An old revision changes nothing
+// and answers with the current state; a failing run answers as failed.
 func step(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, id string, revision int64) (*session, *Run, error) {
 	s, err := open(ctx, rtx, tx, c, id, "running", "paused")
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := busy(ctx, tx, c, &s.row); err != nil {
 		return nil, nil, err
 	}
 	if s.row.revision != revision {
@@ -56,11 +60,15 @@ func (s *session) read(raw map[string]json.RawMessage, check bool) (map[string]r
 // record changes, the saved run and its revision commit together. A step that
 // finishes or fails deletes the run and still returns it without an error, so
 // the caller commits the deletion and the failure log; the failed step's own
-// record changes are gone.
+// record changes are gone. A step of a callout graph is refused with
+// ErrCallouts before anything changes: it runs through NextCallouts.
 func Next(ctx context.Context, rtx *records.Tx, tx pgx.Tx, c Caller, id string, revision int64, answers map[string]json.RawMessage) (Run, error) {
 	s, done, err := step(ctx, rtx, tx, c, id, revision)
 	if err != nil || done != nil {
 		return orZero(done), err
+	}
+	if s.graph.Callouts {
+		return Run{}, ErrCallouts
 	}
 	if err := s.running(); err != nil {
 		return Run{}, err

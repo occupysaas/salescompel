@@ -168,14 +168,17 @@ func (tx *unitTx) Begin(ctx context.Context) (pgx.Tx, error) {
 		unitTx:  &unitTx{Tx: sp, u: u, root: tx.rootTx(), sink: tx.sink, emailer: tx.emailer},
 		masters: maps.Clone(u.masters),
 		history: u.recordHistory.clone(),
+		written: u.written,
 	}, nil
 }
 
-// A rollback restores queued masters, record entries and process runs.
+// A rollback restores queued masters, record entries, process runs and the
+// written flag; a release keeps them as they are.
 type unitSavepoint struct {
 	*unitTx
 	masters map[masterKey]queuedMaster
 	history recordHistory
+	written bool
 }
 
 func (sp *unitSavepoint) Rollback(ctx context.Context) error {
@@ -184,7 +187,8 @@ func (sp *unitSavepoint) Rollback(ctx context.Context) error {
 	}
 	sp.u.masters = sp.masters
 	sp.u.recordHistory = sp.history
-	sp.u.forgetAssignees() // a user may be as before
+	sp.u.written = sp.written // a write before the savepoint stays marked
+	sp.u.forgetAssignees()    // a user may be as before
 	return nil
 }
 func (tx *unitTx) saveUnit() *saveContext { return tx.u }

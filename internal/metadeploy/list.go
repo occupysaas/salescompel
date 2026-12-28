@@ -77,6 +77,8 @@ func ListMetadata(ctx context.Context, q Querier, tenant string, qs []mdapi.List
 			// above until they are converted.
 			"NamedCredential":    "select name,id from sc_setup.named_credentials where tenant_id=$1",
 			"ExternalCredential": "select name,id from sc_setup.external_credentials where tenant_id=$1",
+			// Plan 105: the same for External Service registrations.
+			"ExternalServiceRegistration": "select name,id from sc_setup.external_service_registrations where tenant_id=$1",
 		}[kind]
 		if query != "" {
 			rows, err = q.Query(ctx, query, tenant)
