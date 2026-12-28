@@ -321,12 +321,23 @@ func TestUIListRefusedOptions(t *testing.T) {
 		wantFailure(t, "POST ?"+q, code, body, 400, "ILLEGAL_QUERY_PARAMETER_VALUE")
 	}
 	// The control: a POST query that parses is ignored but for where and
-	// searchTerm (D100-48), so the refusals above come from the parse.
-	for _, q := range []string{"bogus=a", "pageSize=abc"} {
-		code, body := uiList(f, "POST", view+"?"+q, "{}")
-		uiListBody(t, "POST ?"+q, code, body)
+	// searchTerm (D100-48), so the refusals above come from the parse. The
+	// page is the one a POST without a query gives: pageSize=1, pageToken=1
+	// and sortBy=-Name leave the default page size, every row and its order.
+	f.created("Account", `{"Name":"Second row"}`)
+	code, body := uiList(f, "POST", view, "{}")
+	plain := uiListBody(t, "POST", code, body)
+	if len(uiListIDs(t, plain)) < 2 {
+		t.Fatal("the control needs two rows", plain)
 	}
-	code, body := uiList(f, "POST", view, `{"fields":`)
+	for _, q := range []string{"bogus=a", "pageSize=abc", "pageSize=1", "pageToken=1", "sortBy=-Name"} {
+		code, body := uiList(f, "POST", view+"?"+q, "{}")
+		m := uiListBody(t, "POST ?"+q, code, body)
+		if m["pageSize"] != plain["pageSize"] || !reflect.DeepEqual(uiListIDs(t, m), uiListIDs(t, plain)) {
+			t.Fatal("POST ?"+q, m["pageSize"], plain["pageSize"], uiListIDs(t, m))
+		}
+	}
+	code, body = uiList(f, "POST", view, `{"fields":`)
 	wantFailure(t, "malformed JSON", code, body, 400, "JSON_PARSER_ERROR")
 	// D100-19: the Recent list is always in recency order.
 	for _, c := range []struct{ method, path, body string }{
