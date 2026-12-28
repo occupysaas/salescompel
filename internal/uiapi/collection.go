@@ -28,12 +28,7 @@ func ListCollection(ref ListRef, lp ListParams, p Page, recs []Record, more bool
 	base := listRecordsBase + url.PathEscape(ref.Object) + "/" + url.PathEscape(ref.APIName)
 	out := pageKeys(base, lp, p, recs, more)
 	out["listInfoETag"] = infoETag
-	out["listReference"] = map[string]any{
-		"id":              nullable(ref.ID),
-		"listViewApiName": ref.APIName,
-		"objectApiName":   ref.Object,
-		"type":            ref.Type,
-	}
+	out["listReference"] = listReferenceMap(ref)
 	out["searchTerm"] = nil
 	out["sortBy"] = nil
 	if len(lp.SortBy) > 0 {
