@@ -5,6 +5,7 @@ package recentviews
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
 	"salescompel/internal/search"
 )
 
@@ -54,4 +55,17 @@ func RecordTouch(ctx context.Context, db search.DB, tenant, user, objectID, id s
 	) DELETE FROM sc_ui.recent_views r USING locked
 		WHERE r.tenant_id=$1 AND r.user_id=$2 AND r.record_id=locked.record_id`, tenant, user, objectID)
 	return err
+}
+
+// IDs lists the user's recent record ids of one object, newest first, at most
+// limit of them. It reads only what the store keeps; whether the user may
+// still read each record is the caller's query to decide. Callers pass the
+// principal's own user: one user's recent ids are never another's to read.
+func IDs(ctx context.Context, db search.DB, tenant, user, objectID string, limit int) ([]string, error) {
+	rows, err := db.Query(ctx, `SELECT record_id FROM sc_ui.recent_views WHERE tenant_id=$1 AND user_id=$2 AND object_id=$3
+		ORDER BY viewed_at DESC,record_id LIMIT $4`, tenant, user, objectID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
