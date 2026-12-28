@@ -374,7 +374,7 @@ needed" of the plan is given.
 
 ## Changed while building
 
-Filled in by Task 14; these were settled while building Tasks 4 and 5 (all
+Filled in by Task 14; these were settled while building Tasks 4 to 6 (all
 `assumed`):
 
 - A related-list `GET` batch whose `pageSize` is smaller than its number of
@@ -396,6 +396,14 @@ Filled in by Task 14; these were settled while building Tasks 4 and 5 (all
 - A relative name of `fields`, `optionalFields` or `sortBy` is checked for
   the hop limit again once the object is in front (D100-11, D100-12): a
   relative name of seven segments is one hop too many.
+- A `POST` list read refuses `where` and `searchTerm` in its query with 400
+  `ILLEGAL_QUERY_PARAMETER_VALUE`, whatever its body (D100-46); every other
+  query parameter of a `POST` is ignored (D100-48).
+- `sortBy` on a readable field that cannot be sorted answers REST's 400
+  `FIELD_INTEGRITY_EXCEPTION` (D100-18).
+- The collection's `sortBy` is the sort that applied, the stored one or its
+  fallback when the request had none, with the object in front; `null` for
+  the Recent list. Its page URLs carry it.
 - List Info: `orderedByInfo` of the Recent list and `operandLabels` as under
   "Shapes"; for an object the caller's describe lacks there is no List Info
   (the caller answers the one 404 of D100-04).

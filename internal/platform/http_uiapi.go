@@ -13,7 +13,7 @@ import (
 	"salescompel/internal/uiapi"
 )
 
-// serveUIAPI routes the User Interface API (Plan 99) under ui-api/. Every
+// serveUIAPI routes the User Interface API (Plans 99, 100) under ui-api/. Every
 // path it does not serve answers as REST answers a path it does not serve.
 func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, parts []string) {
 	switch {
@@ -64,6 +64,15 @@ func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWrite
 	case len(parts) == 3 && parts[1] == "layout" && parts[2] != "":
 		if method(w, r, "GET") {
 			serveUILayout(s, ctx, p, w, r, parts[2])
+		}
+	// Plan 100: a list's records by list view id, or by object and API name.
+	case len(parts) == 3 && parts[1] == "list-records" && parts[2] != "":
+		if method(w, r, "GET", "POST") {
+			serveUIListRecords(s, ctx, p, w, r, "", parts[2], false)
+		}
+	case len(parts) == 4 && parts[1] == "list-records" && parts[2] != "" && parts[3] != "":
+		if method(w, r, "GET", "POST") {
+			serveUIListRecords(s, ctx, p, w, r, parts[2], parts[3], true)
 		}
 	default:
 		writeError(w, problem(404, "NOT_FOUND", "Resource not implemented by this candidate"))

@@ -4840,6 +4840,220 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/list-records/{listViewId}:
+    get:
+      operationId: uiApiListRecordsGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "One page of a list view's records as the caller reads them, through REST's list view path, so the rows are exactly the ids REST listviews/{id}/results gives the caller, with its column masks, sort fallback and filter refusal (D100-08, D100-09). Records the use of the view as REST results does, never a record view (D100-10). A list view the caller can't see (another user's private one), one of a hidden object and another organization's answer the same 404 NOT_FOUND as an unknown one; error messages never repeat the request (D100-02 to D100-05)."
+      parameters:
+      - name: listViewId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A 15-character (case-sensitive) or 18-character list view ID with the 00B prefix. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-05).
+      - $ref: "#/components/parameters/UiApiListFields"
+      - $ref: "#/components/parameters/UiApiListOptionalFields"
+      - $ref: "#/components/parameters/UiApiListPageSize"
+      - $ref: "#/components/parameters/UiApiListPageToken"
+      - $ref: "#/components/parameters/UiApiListSortBy"
+      - $ref: "#/components/parameters/UiApiListWhere"
+      - $ref: "#/components/parameters/UiApiListSearchTerm"
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiListRecordCollection"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    post:
+      operationId: uiApiListRecordsPost
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "As the GET form, with the parameters in a JSON body; where or searchTerm in the query answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46) and every other query parameter is ignored; the answer carries no ETag (D100-45). Malformed JSON answers 400 JSON_PARSER_ERROR, any other refused body 400 INVALID_INPUT, except sortBy on the Recent list, which answers 400 ILLEGAL_QUERY_PARAMETER_VALUE as the GET form does (D100-02, D100-19)."
+      parameters:
+      - name: listViewId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: A 15-character (case-sensitive) or 18-character list view ID with the 00B prefix. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-05).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UiApiListRecordsInput"
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiListRecordCollection"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/list-records/{objectApiName}/{listViewApiName}:
+    get:
+      operationId: uiApiListRecordsByNameGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "As list-records/{listViewId}, for the list view of the object with the given API name (D100-06). Another user's private view, an unknown name, a hidden object and an unknown one answer the same 404 NOT_FOUND (D100-03, D100-04)."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - name: listViewApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: "The list view's developer name, matched exactly, case included, among the views the caller may see; __Recent names the object's Recent list (D100-06)."
+      - $ref: "#/components/parameters/UiApiListFields"
+      - $ref: "#/components/parameters/UiApiListOptionalFields"
+      - $ref: "#/components/parameters/UiApiListPageSize"
+      - $ref: "#/components/parameters/UiApiListPageToken"
+      - $ref: "#/components/parameters/UiApiListSortBy"
+      - $ref: "#/components/parameters/UiApiListWhere"
+      - $ref: "#/components/parameters/UiApiListSearchTerm"
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiListRecordCollection"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    post:
+      operationId: uiApiListRecordsByNamePost
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "As the GET form, with the parameters in a JSON body; where or searchTerm in the query answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46) and every other query parameter is ignored; the answer carries no ETag (D100-45). Malformed JSON answers 400 JSON_PARSER_ERROR, any other refused body 400 INVALID_INPUT, except sortBy on the Recent list, which answers 400 ILLEGAL_QUERY_PARAMETER_VALUE as the GET form does (D100-02, D100-19)."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - name: listViewApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: "The list view's developer name, matched exactly, case included, among the views the caller may see; __Recent names the object's Recent list (D100-06)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UiApiListRecordsInput"
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiListRecordCollection"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -15608,6 +15822,74 @@ components:
       schema:
         type: string
         pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
+    UiApiListFields:
+      name: fields
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "Comma-separated field names, each bare (relative to the list's object) or starting with the object, up to five relationship hops; the answer echoes them with the object in front (D100-11). A name that is unknown or hidden at any hop answers 400 INVALID_FIELD with one message for both (D100-12). At most 1,000 names with optionalFields (D100-47)."
+      schema:
+        type: string
+        minLength: 1
+    UiApiListOptionalFields:
+      name: optionalFields
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: As fields, but a name that is unknown or hidden is left out of the records without an error (D100-12).
+      schema:
+        type: string
+        minLength: 1
+    UiApiListPageSize:
+      name: pageSize
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "Rows per page, a plain decimal from 1 to 2000; 50 when absent. Any other value, an empty one included, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-17)."
+      schema:
+        type: string
+        pattern: "^[0-9]+$"
+    UiApiListPageToken:
+      name: pageToken
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "The decimal offset of the page, at most 2000; 0 when absent. Any other value, an empty one included, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-16, D100-17)."
+      schema:
+        type: string
+        pattern: "^[0-9]+$"
+    UiApiListSortBy:
+      name: sortBy
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "One field of the list's own object, bare or starting with the object, with - in front for descending, applied through REST's list view sort override; a hidden, unknown or dotted field answers 400 INVALID_FIELD, a readable field that cannot be sorted 400 FIELD_INTEGRITY_EXCEPTION, and two or more names 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-18). Refused on the Recent list (D100-19)."
+      schema:
+        type: string
+        minLength: 1
+    UiApiListWhere:
+      name: where
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "Not served: present, also empty, it answers 400 ILLEGAL_QUERY_PARAMETER_VALUE, so an unfiltered list is never taken for a filtered one (D100-46, G100-07)."
+      schema:
+        type: string
+    UiApiListSearchTerm:
+      name: searchTerm
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "Not served: present, also empty, it answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46, G100-08)."
+      schema:
+        type: string
     SessionHeader:
       name: X-SalesCompel-Session
       in: header
@@ -20637,6 +20919,82 @@ components:
         displayValue: {type: [string, "null"]}
         value:
           description: The field's value, or the nested record of a relationship.
+    UiApiListRecordCollection:
+      description: "One page of a list view's records (D100-14, D100-16). fields and optionalFields echo the request's names with the object in front (D100-11); sortBy is the sort that applied, with - in front when descending, and null for the Recent list; searchTerm and where are always null (G100-07, G100-08). A token is a decimal offset; nextPageToken is set only when another row exists within the offset limit, previousPageToken is null on the first page, and each URL is null where its token is."
+      type: object
+      additionalProperties: false
+      required: [count, currentPageToken, currentPageUrl, fields, listInfoETag, listReference, nextPageToken, nextPageUrl, optionalFields, pageSize, previousPageToken, previousPageUrl, records, searchTerm, sortBy, where]
+      properties:
+        count: {type: integer, minimum: 0, maximum: 2000}
+        currentPageToken: {type: string, pattern: "^[0-9]+$"}
+        currentPageUrl: {type: string, minLength: 1}
+        fields:
+          type: array
+          items: {type: string, minLength: 1}
+        listInfoETag:
+          description: The eTag of the list's List Info (D100-45).
+          type: string
+        listReference:
+          type: object
+          additionalProperties: false
+          required: [id, listViewApiName, objectApiName, type]
+          properties:
+            id: {type: [string, "null"]}
+            listViewApiName: {type: string, minLength: 1}
+            objectApiName: {type: string, minLength: 1}
+            type: {type: string, enum: [listView, mru]}
+        nextPageToken: {type: [string, "null"], pattern: "^[0-9]+$"}
+        nextPageUrl: {type: [string, "null"]}
+        optionalFields:
+          type: array
+          items: {type: string, minLength: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 2000}
+        previousPageToken: {type: [string, "null"], pattern: "^[0-9]+$"}
+        previousPageUrl: {type: [string, "null"]}
+        records:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: "#/components/schemas/UiApiRecord"
+        searchTerm: {type: "null"}
+        sortBy: {type: [string, "null"]}
+        where: {type: "null"}
+    UiApiListRecordsInput:
+      description: "The body of a POST list-records read (D100-02, D100-17). Member names match exactly; any other member answers 400 INVALID_INPUT. A member whose value is null counts as absent."
+      type: object
+      additionalProperties: false
+      properties:
+        fields:
+          description: As the fields query parameter, one name per element.
+          type: [array, "null"]
+          items: {type: string, minLength: 1}
+        optionalFields:
+          description: As the optionalFields query parameter, one name per element.
+          type: [array, "null"]
+          items: {type: string, minLength: 1}
+        sortBy:
+          description: At most one name, as the sortBy query parameter (D100-18).
+          type: [array, "null"]
+          maxItems: 1
+          items: {type: string, minLength: 1}
+        pageSize:
+          description: A JSON integer from 1 to 2000; 50 when absent (D100-17).
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 2000
+        pageToken:
+          description: The decimal offset of the page as a string, at most 2000; an empty string answers 400 (D100-16, D100-17).
+          type: [string, "null"]
+          pattern: "^[0-9]+$"
+        includeColumnLabels:
+          description: Accepted and ignored on a list; it only applies to related lists (D100-35).
+          type: [boolean, "null"]
+        where:
+          description: Not served; only null is accepted (D100-46, G100-07).
+          type: "null"
+        searchTerm:
+          description: Not served; only null is accepted (D100-46, G100-08).
+          type: "null"
     UiApiRecordCreateInput:
       description: "The body of a UI API create (D99-23). Member names match exactly; any other member answers 400 INVALID_INPUT."
       type: object
