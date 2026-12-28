@@ -1,6 +1,7 @@
 package openapi
 
 import (
+	"context"
 	"fmt"
 	"runtime"
 	"strings"
@@ -249,5 +250,47 @@ func TestYAMLSlots(t *testing.T) {
 	}
 	if len(r.slots) != 0 {
 		t.Fatal("a refused decode kept its slot")
+	}
+}
+
+// TestYAMLHeldSlot checks a slot taken ahead (Slot): a decode in it neither
+// waits nor takes another slot while every slot is taken, and gives nothing
+// back; Release frees it once; a released slot no longer counts as held;
+// TakeSlot takes a free slot even with an ended context and, with none
+// free, ends with the context. The slots are the test's own one-slot channel.
+func TestYAMLHeldSlot(t *testing.T) {
+	t.Parallel()
+	slots := make(chan struct{}, 1)
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	held, err := takeSlot(ended, slots)
+	if err != nil {
+		t.Fatalf("takeSlot of a free slot with an ended context: %v", err)
+	}
+	if _, err := takeSlot(ended, slots); err == nil {
+		t.Fatal("takeSlot with every slot taken and an ended context: no error")
+	}
+	r := newYAMLReader(DefaultLimits())
+	r.slots, r.held = slots, held
+	r.waiting = func() { t.Error("a decode in a held slot waited for one") }
+	if _, err := r.decode([]byte(header30 + "paths: {}\n")); err != nil {
+		t.Fatalf("decode in the held slot: %v", err)
+	}
+	if len(slots) != 1 {
+		t.Fatal("a decode in the held slot gave it back")
+	}
+	held.Release()
+	held.Release()
+	if len(slots) != 0 {
+		t.Fatalf("%d slots taken after Release, want 0", len(slots))
+	}
+	if held.holds(slots) {
+		t.Fatal("a released slot still counts as held")
+	}
+	var none *Slot
+	none.Release()
+	other := make(chan struct{}, 1)
+	if s, _ := takeSlot(context.Background(), other); s.holds(slots) {
+		t.Fatal("a slot of other slots counts as held")
 	}
 }

@@ -49,9 +49,10 @@ func blockerFault(blockers []openapi.Blocker) *serviceFault {
 // convertService converts md's schema and models it, refusing a reader's
 // error, a blocker of conversion or of the model, and an operations entry
 // that names no operation of the model. md's Named Credential and the counts
-// are the caller's to check.
-func convertService(md *extsvc.Metadata) (*serviceSchema, *serviceFault) {
-	res, err := openapi.Convert(md.Schema, openapi.Options{ServiceBinding: md.Binding})
+// are the caller's to check. slot, when it holds one, is the caller's YAML
+// decode slot (openapi.Slot); nil waits for a free one.
+func convertService(md *extsvc.Metadata, slot *openapi.Slot) (*serviceSchema, *serviceFault) {
+	res, err := openapi.Convert(md.Schema, openapi.Options{ServiceBinding: md.Binding, Slot: slot})
 	if err != nil {
 		code := "the schema could not be read"
 		var oe *openapi.Error

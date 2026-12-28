@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/extsvc"
+	"salescompel/internal/openapi"
 )
 
 // Plan 105 Task 14: External Service registrations stored before Plan 105
@@ -304,12 +305,14 @@ func TestConvertExternalServicesRowError(t *testing.T) {
 // TestConvertExternalServicesPanic: a stored document that makes the
 // converter panic fails only its tenant's run, which writes nothing and is
 // logged without the panic's value; the worker's conversion still returns,
-// import load's fails, and a later run converts it.
+// import load's fails, every YAML decode slot is free again, and a later run
+// converts it.
 func TestConvertExternalServicesPanic(t *testing.T) {
 	f := setup(t)
 	f.withAPI()
 	f.storedComponent(externalServiceType, "Pets", registrationFile("Pets", "Api", petsSchema))
-	convertServiceFn = func(*extsvc.Metadata) (*serviceSchema, *serviceFault) { panic(serviceMarker) }
+	slots := freeSlots()
+	convertServiceFn = func(*extsvc.Metadata, *openapi.Slot) (*serviceSchema, *serviceFault) { panic(serviceMarker) }
 	t.Cleanup(func() { convertServiceFn = convertService })
 	state, catalog := f.serviceConvertState(true), f.catalogRevision()
 	var logs logLines
@@ -321,6 +324,9 @@ func TestConvertExternalServicesPanic(t *testing.T) {
 	}
 	if f.serviceConvertState(true) != state || f.catalogRevision() != catalog {
 		t.Fatal("a run that panicked changed rows or the catalog revision")
+	}
+	if n := freeSlots(); n != slots {
+		t.Fatalf("%d YAML decode slots free after the runs that panicked, want %d", n, slots)
 	}
 	lines := logs.take()
 	if len(lines) != 1 || !strings.Contains(lines[0], errServicePanic.Error()) || strings.Contains(lines[0], serviceMarker) {

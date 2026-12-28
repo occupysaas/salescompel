@@ -15,6 +15,7 @@ import (
 	"salescompel/internal/extsvc"
 	"salescompel/internal/mdapi"
 	"salescompel/internal/metadata"
+	"salescompel/internal/openapi"
 )
 
 // Rows stored before Plan 105 (spec "Data", D105-13, D105-16, Plan 105 Task
@@ -139,6 +140,8 @@ func servicesStored(ctx context.Context, pool *pgxpool.Pool, tenant string) (boo
 // serviceConversion is what one tenant's run found and did.
 type serviceConversion struct {
 	tenant string
+	// slot is the run's YAML decode slot, taken before the owner lock.
+	slot *openapi.Slot
 	// inTable holds the folded names of the rows in the table, those this
 	// run wrote included.
 	inTable map[string]bool
@@ -156,13 +159,23 @@ type serviceConversion struct {
 // credential lock (35104), the order a deploy and the credential conversion
 // take them in, so the Named Credential it finds stays while it writes. The
 // log line is written after the commit.
+//
+// Every records transaction of every tenant waits for the catalog lock
+// 739102 while this run holds it, so the run takes its YAML decode slot
+// before the lock and holds it to the end (openapi.Slot): no decode under
+// the lock waits for a slot that Setup requests or deploys hold.
 func convertServicesTenant(ctx context.Context, pool *pgxpool.Pool, tenant string, logf func(format string, args ...any)) error {
 	if logf == nil {
 		logf = log.Printf
 	}
+	slot, err := openapi.TakeSlot(ctx)
+	if err != nil {
+		return err
+	}
+	defer slot.Release()
 	var sv *serviceConversion
-	err := metadata.OwnerTx(ctx, pool, tenant, func(tx pgx.Tx) error {
-		sv = &serviceConversion{tenant: tenant, inTable: map[string]bool{}}
+	err = metadata.OwnerTx(ctx, pool, tenant, func(tx pgx.Tx) error {
+		sv = &serviceConversion{tenant: tenant, slot: slot, inTable: map[string]bool{}}
 		if err := credentials.Lock(ctx, tx, tenant); err != nil {
 			return err
 		}
@@ -252,7 +265,7 @@ func (sv *serviceConversion) component(ctx context.Context, tx pgx.Tx, s storedR
 		sv.leave(s, "field namedCredential: not found")
 		return nil
 	}
-	sc, fault := convertServiceFn(md)
+	sc, fault := convertServiceFn(md, sv.slot)
 	if fault != nil {
 		sv.leave(s, fault.codes...)
 		return nil

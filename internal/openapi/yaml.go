@@ -71,7 +71,14 @@ import (
 // parent and token (Node.Pointer), and a pointer is written out, cut to 1024
 // bytes (Error), only for the Error that ends the walk.
 func decodeYAML(src []byte, lim Limits) (*Node, error) {
-	return newYAMLReader(lim).decode(src)
+	return decodeYAMLIn(src, lim, nil)
+}
+
+// decodeYAMLIn is decodeYAML in the slot held, when it holds one (Slot).
+func decodeYAMLIn(src []byte, lim Limits, held *Slot) (*Node, error) {
+	r := newYAMLReader(lim)
+	r.held = held
+	return r.decode(src)
 }
 
 // maxYAMLDecodes is the most YAML documents this process decodes at once.
@@ -96,21 +103,24 @@ func newYAMLReader(lim Limits) *yamlReader {
 }
 
 // decode refuses src over the YAML size limit, then, in a slot of r.slots,
-// parses it and reads its only document. It waits for a free slot, and gives
-// it back when it ends, whatever the outcome.
+// parses it and reads its only document. In r.held, when it holds a slot of
+// r.slots, it takes none; otherwise it waits for a free slot, and gives it
+// back when it ends, whatever the outcome.
 func (r *yamlReader) decode(src []byte) (*Node, error) {
 	if utf8.RuneCount(src) > r.lim.YAMLChars {
 		return nil, &Error{Code: CodeSize}
 	}
-	select {
-	case r.slots <- struct{}{}:
-	default:
-		if r.waiting != nil {
-			r.waiting()
+	if !r.held.holds(r.slots) {
+		select {
+		case r.slots <- struct{}{}:
+		default:
+			if r.waiting != nil {
+				r.waiting()
+			}
+			r.slots <- struct{}{}
 		}
-		r.slots <- struct{}{}
+		defer func() { <-r.slots }()
 	}
-	defer func() { <-r.slots }()
 	root, err := parseYAML(src)
 	if err != nil {
 		return nil, err
@@ -150,9 +160,11 @@ func parseYAML(src []byte) (node *yaml.Node, err error) {
 // yamlReader turns a yaml.Node tree into a Node tree, counting what it
 // produces against the node and character budgets.
 type yamlReader struct {
-	// slots bounds the decodes at once (yamlSlots); waiting, when set, is
-	// called before a decode waits for a slot, for the tests.
+	// slots bounds the decodes at once (yamlSlots); held, when it holds one
+	// of them, is the caller's slot (Slot); waiting, when set, is called
+	// before a decode waits for a slot, for the tests.
 	slots   chan struct{}
+	held    *Slot
 	waiting func()
 
 	lim   Limits

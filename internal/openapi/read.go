@@ -36,6 +36,11 @@ var byteOrderMark = []byte{0xEF, 0xBB, 0xBF}
 // 3.2.<digits>; any other value is CodeVersion at its pointer. Then every
 // reference is checked (checkRefs).
 func Read(src []byte, lim Limits) (*Doc, error) {
+	return read(src, lim, nil)
+}
+
+// read is Read, decoding YAML in the slot held, when it holds one (Slot).
+func read(src []byte, lim Limits, held *Slot) (*Doc, error) {
 	if !utf8.Valid(src) {
 		return nil, &Error{Code: CodeEncoding}
 	}
@@ -52,7 +57,7 @@ func Read(src []byte, lim Limits) (*Doc, error) {
 	if format == "json" {
 		root, err = decodeJSON(body, lim)
 	} else {
-		root, err = decodeYAML(body, lim)
+		root, err = decodeYAMLIn(body, lim, held)
 	}
 	if err != nil {
 		return nil, err

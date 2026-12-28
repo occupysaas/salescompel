@@ -193,7 +193,7 @@ func externalService(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mda
 	if !known {
 		return failure(c, missing("namedCredential", "NamedCredential", md.NamedCredential).Error())
 	}
-	sc, fault := convertService(md)
+	sc, fault := convertService(md, nil)
 	if fault != nil {
 		return failure(c, fault.message)
 	}

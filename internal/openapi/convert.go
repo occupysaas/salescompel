@@ -12,6 +12,9 @@ type Options struct {
 	// parameters; a target other than application/json, text/plain or
 	// application/x-www-form-urlencoded maps nothing.
 	ServiceBinding map[string]string
+	// Slot, when set and not released, is the caller's YAML decode slot:
+	// the decode uses it and waits for no other (Slot).
+	Slot *Slot
 }
 
 // Result is a document that Convert read and converted.
@@ -47,7 +50,7 @@ func Convert(src []byte, opt Options) (*Result, error) {
 	if lim == (Limits{}) {
 		lim = DefaultLimits()
 	}
-	doc, err := Read(src, lim)
+	doc, err := read(src, lim, opt.Slot)
 	if err != nil {
 		return nil, err
 	}
