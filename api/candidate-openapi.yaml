@@ -5054,6 +5054,186 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/list-ui/{listViewIdOrObjectApiName}:
+    get:
+      operationId: uiApiListUiGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "One path for two reads, told apart by its segment (D100-07). A segment that starts with 00B, case counted, is a list view id: the answer is the view's List Info with the page of records list-records/{listViewId} gives for the same query, read as the caller in one transaction that records the view's use as list-records does (D100-10, D100-22); the query parameters are those of a list-records GET. Any other segment is an object API name: the answer is the list views of that object the caller may see, in the order of REST's list view collection, or with recentListsOnly the ones the caller used, newest first; nothing is recorded, only pageSize, pageToken, q and recentListsOnly are read, and every other parameter, fields, optionalFields, sortBy, where and searchTerm included, is ignored (D100-23, D100-48). A list view the caller can't see or of another organization, and an object that is hidden, unknown or not searchable, answer the same 404 NOT_FOUND as an unknown one; error messages never repeat the request (D100-02 to D100-05). A query that does not parse (a bad escape, a ;) answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-46)."
+      parameters:
+      - name: listViewIdOrObjectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: "With the 00B prefix, a 15-character (case-sensitive) or 18-character list view ID; any other form of such a segment answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-05). Without it, the object's API name, in any case."
+      - name: fields
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "For a list view id only, as fields of list-records/{listViewId} (D100-11, D100-12, D100-47). Ignored for an object API name (D100-48)."
+        schema:
+          type: string
+      - name: optionalFields
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "For a list view id only, as optionalFields of list-records/{listViewId} (D100-12). Ignored for an object API name (D100-48)."
+        schema:
+          type: string
+      - name: pageSize
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "Entries per page, a plain decimal from 1 to 2000; when absent 50 for a list view id and 20 for an object API name. Any other value, an empty one included, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-17)."
+        schema:
+          type: string
+          pattern: "^[0-9]+$"
+      - $ref: "#/components/parameters/UiApiListPageToken"
+      - name: sortBy
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "For a list view id only, as sortBy of list-records/{listViewId} (D100-18, D100-19). Ignored for an object API name (D100-48)."
+        schema:
+          type: string
+      - name: where
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "For a list view id: not served, present, also empty, it answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46, G100-07). Ignored for an object API name, whose answer it would not filter (D100-23, D100-48)."
+        schema:
+          type: string
+      - name: searchTerm
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "For a list view id: not served, present, also empty, it answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46, G100-08). Ignored for an object API name (D100-23, D100-48)."
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "For an object API name only: keeps the list views whose label contains this text, case ignored and every character taken literally; the last value counts and an empty one keeps every view (D100-23). Ignored for a list view id."
+        schema:
+          type: string
+      - name: recentListsOnly
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "For an object API name only: true answers only the list views the caller used, newest first; false when absent. Every value must be true or false, in any case, and the last one counts; any other value answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-23). Ignored for a list view id."
+        schema:
+          type: string
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/UiApiListUi"
+                  - $ref: "#/components/schemas/UiApiListViewSummaryCollection"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/list-ui/{objectApiName}/{listViewApiName}:
+    get:
+      operationId: uiApiListUiByNameGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "As list-ui/{listViewId}, for the list view of the object with the given API name (D100-06, D100-22). Another user's private view, an unknown name, a hidden object and an unknown one answer the same 404 NOT_FOUND (D100-03, D100-04)."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object's API name, in any case.
+      - name: listViewApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: "The list view's developer name, matched exactly, case included, among the views the caller may see; __Recent names the object's Recent list (D100-06)."
+      - $ref: "#/components/parameters/UiApiListFields"
+      - $ref: "#/components/parameters/UiApiListOptionalFields"
+      - $ref: "#/components/parameters/UiApiListPageSize"
+      - $ref: "#/components/parameters/UiApiListPageToken"
+      - $ref: "#/components/parameters/UiApiListSortBy"
+      - $ref: "#/components/parameters/UiApiListWhere"
+      - $ref: "#/components/parameters/UiApiListSearchTerm"
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiListUi"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -20995,6 +21175,191 @@ components:
         searchTerm:
           description: Not served; only null is accepted (D100-46, G100-08).
           type: "null"
+    UiApiListUi:
+      description: "The answer of list-ui for one list view (D100-22): its List Info and one page of its records, as list-records answers them for the same query. eTag is a hash of both."
+      type: object
+      additionalProperties: false
+      required: [eTag, info, records]
+      properties:
+        eTag: {type: string, minLength: 1}
+        info:
+          $ref: "#/components/schemas/UiApiListInfo"
+        records:
+          $ref: "#/components/schemas/UiApiListRecordCollection"
+    UiApiListInfo:
+      description: "How a list view is shown to the caller (D100-20, D100-21): its columns, filters and sort, each field with its canonical name and label from the caller's describe; a column, filter or sort field that describe lacks is left out. cloneable, createable, deletable, hasMassActions, searchable, updateable and visibilityEditable are always false. eTag is a hash of the other keys."
+      type: object
+      additionalProperties: false
+      required: [cloneable, createable, deletable, displayColumns, eTag, filterLogicString, filteredByInfo, hasMassActions, id, inlineEditDetails, label, listReference, listShares, listViewApiName, objectApiNames, orderedByInfo, scope, searchable, updateable, userPreferences, visibility, visibilityEditable]
+      properties:
+        cloneable: {type: boolean, const: false}
+        createable: {type: boolean, const: false}
+        deletable: {type: boolean, const: false}
+        displayColumns:
+          description: One entry per column, in the view's order.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [fieldApiName, inlineEditAttributes, label, lookupId, searchable, sortable]
+            properties:
+              fieldApiName: {type: string, minLength: 1}
+              inlineEditAttributes:
+                description: "Always empty: no inline edit is served (G100-19)."
+                type: object
+                additionalProperties: false
+                maxProperties: 0
+                properties: {}
+                patternProperties:
+                  "^[A-Za-z][A-Za-z0-9_.]*$":
+                    description: Not served.
+              label: {type: string}
+              lookupId: {type: "null"}
+              searchable: {type: boolean, const: false}
+              sortable: {type: boolean}
+        eTag: {type: string, minLength: 1}
+        filterLogicString: {type: "null"}
+        filteredByInfo:
+          description: "One entry per filter, in the view's order. On a picklist or multi-select picklist field, operandLabels is the stored value split at commas, each part trimmed; on any other field it is the stored value as one operand."
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [fieldApiName, label, operandLabels, operator]
+            properties:
+              fieldApiName: {type: string, minLength: 1}
+              label: {type: string}
+              operandLabels:
+                type: array
+                minItems: 1
+                items: {type: string}
+              operator:
+                type: string
+                enum: [Equals, NotEqual, LessThan, GreaterThan, LessOrEqual, GreaterOrEqual, Contains, NotContain, StartsWith, Includes, Excludes]
+        hasMassActions: {type: boolean, const: false}
+        id: {type: [string, "null"]}
+        inlineEditDetails:
+          type: object
+          additionalProperties: false
+          required: [message, state]
+          properties:
+            message: {type: "null"}
+            state: {type: string, const: Disabled}
+        label: {type: string}
+        listReference:
+          type: object
+          additionalProperties: false
+          required: [id, listViewApiName, objectApiName, type]
+          properties:
+            id: {type: [string, "null"]}
+            listViewApiName: {type: string, minLength: 1}
+            objectApiName: {type: string, minLength: 1}
+            type: {type: string, enum: [listView, mru]}
+        listShares:
+          type: array
+          maxItems: 0
+        listViewApiName:
+          description: The view's developer name; __Recent for the Recent list (D100-06).
+          type: string
+          minLength: 1
+        objectApiNames:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items: {type: string, minLength: 1}
+        orderedByInfo:
+          description: The view's one sort; empty when its field is not described to the caller, and always empty on the Recent list (D100-19).
+          type: array
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [fieldApiName, isAscending, label]
+            properties:
+              fieldApiName: {type: string, minLength: 1}
+              isAscending: {type: boolean}
+              label: {type: string}
+        scope:
+          description: Set only on a view limited to the caller's own records; null otherwise.
+          anyOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [apiName, entity, label, relatedEntity]
+              properties:
+                apiName: {type: string, const: mine}
+                entity: {type: "null"}
+                label: {type: "null"}
+                relatedEntity: {type: "null"}
+        searchable: {type: boolean, const: false}
+        updateable: {type: boolean, const: false}
+        userPreferences:
+          type: object
+          additionalProperties: false
+          required: [columnWidths, columnWrap]
+          properties:
+            columnWidths:
+              description: "Always empty: no list preferences are stored (G100-03)."
+              type: object
+              additionalProperties: false
+              maxProperties: 0
+              properties: {}
+              patternProperties:
+                "^[A-Za-z][A-Za-z0-9_.]*$":
+                  description: Not served.
+            columnWrap:
+              description: "Always empty: no list preferences are stored (G100-03)."
+              type: object
+              additionalProperties: false
+              maxProperties: 0
+              properties: {}
+              patternProperties:
+                "^[A-Za-z][A-Za-z0-9_.]*$":
+                  description: Not served.
+        visibility: {type: string, enum: [Public, Private]}
+        visibilityEditable: {type: boolean, const: false}
+    UiApiListViewSummaryCollection:
+      description: "One page of the list views of an object that the caller may see (D100-23). q, when given, keeps the views whose label contains it, case ignored; the page is taken from the kept views. A token is a decimal offset; nextPageToken is set only when another kept view follows within the offset limit, previousPageToken is null on the first page, and each URL is null where its token is. eTag is a hash of the other keys."
+      type: object
+      additionalProperties: false
+      required: [count, currentPageToken, currentPageUrl, eTag, lists, nextPageToken, nextPageUrl, objectApiName, pageSize, previousPageToken, previousPageUrl, queryString, recentListsOnly]
+      properties:
+        count: {type: integer, minimum: 0, maximum: 2000}
+        currentPageToken: {type: string, pattern: "^[0-9]+$"}
+        currentPageUrl: {type: string, minLength: 1}
+        eTag: {type: string, minLength: 1}
+        lists:
+          type: array
+          maxItems: 2000
+          items:
+            type: object
+            additionalProperties: false
+            required: [apiName, id, label, listUiUrl]
+            properties:
+              apiName:
+                description: The view's developer name; __Recent for the Recent list (D100-06).
+                type: string
+                minLength: 1
+              id: {type: string, minLength: 1}
+              label: {type: string}
+              listUiUrl:
+                description: The list-ui path of the view, by its id.
+                type: string
+                minLength: 1
+        nextPageToken: {type: [string, "null"], pattern: "^[0-9]+$"}
+        nextPageUrl: {type: [string, "null"]}
+        objectApiName:
+          description: The object's canonical API name.
+          type: string
+          minLength: 1
+        pageSize: {type: integer, minimum: 1, maximum: 2000}
+        previousPageToken: {type: [string, "null"], pattern: "^[0-9]+$"}
+        previousPageUrl: {type: [string, "null"]}
+        queryString:
+          description: q as given; null when absent or empty.
+          type: [string, "null"]
+          minLength: 1
+        recentListsOnly: {type: boolean}
     UiApiRecordCreateInput:
       description: "The body of a UI API create (D99-23). Member names match exactly; any other member answers 400 INVALID_INPUT."
       type: object

@@ -134,11 +134,14 @@ func ParseRecordParams(q url.Values) (RecordParams, error) {
 	return p, nil
 }
 
-// parseUpdateMRU reads updateMru: true or false in any case, the last value
+// parseUpdateMRU reads updateMru as parseFlag does.
+func parseUpdateMRU(q url.Values) (bool, error) { return parseFlag(q, "updateMru") }
+
+// parseFlag reads the flag name: true or false in any case, the last value
 // counting; false when absent; any other value is refused.
-func parseUpdateMRU(q url.Values) (bool, error) {
+func parseFlag(q url.Values, name string) (bool, error) {
 	on := false
-	for _, v := range q["updateMru"] {
+	for _, v := range q[name] {
 		switch strings.ToLower(v) {
 		case "true":
 			on = true

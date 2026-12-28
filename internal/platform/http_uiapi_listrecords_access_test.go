@@ -169,6 +169,9 @@ func TestUIListHiddenLooksMissing(t *testing.T) {
 				code, body := uiList(f.readFixture, c.method, path, c.body)
 				wantUIBody(t, c.method+" "+path, code, body, 404, uiNotFound)
 			}
+			// list-ui of the view answers the same (Task 7).
+			code, body := uiListUI(f.readFixture, path)
+			wantUIBody(t, "list-ui "+path, code, body, 404, uiNotFound)
 		}
 		// The owner reads its own private view, by id and by name.
 		for _, path := range []string{theirs, "Account/TheirPrivate"} {

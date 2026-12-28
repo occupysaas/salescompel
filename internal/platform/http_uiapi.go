@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"salescompel/internal/uiapi"
@@ -73,6 +74,21 @@ func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWrite
 	case len(parts) == 4 && parts[1] == "list-records" && parts[2] != "" && parts[3] != "":
 		if method(w, r, "GET", "POST") {
 			serveUIListRecords(s, ctx, p, w, r, parts[2], parts[3], true)
+		}
+	// list-ui/{x}: a list view id when x has the list view prefix, else the
+	// list view summaries of the object x (D100-07).
+	case len(parts) == 3 && parts[1] == "list-ui" && parts[2] != "":
+		if !method(w, r, "GET") {
+			return
+		}
+		if strings.HasPrefix(parts[2], uiListViewPrefix) {
+			serveUIListUI(s, ctx, p, w, r, "", parts[2], false)
+		} else {
+			serveUIListSummaries(s, ctx, p, w, r, parts[2])
+		}
+	case len(parts) == 4 && parts[1] == "list-ui" && parts[2] != "" && parts[3] != "":
+		if method(w, r, "GET") {
+			serveUIListUI(s, ctx, p, w, r, parts[2], parts[3], true)
 		}
 	default:
 		writeError(w, problem(404, "NOT_FOUND", "Resource not implemented by this candidate"))
