@@ -205,21 +205,23 @@ var listBodyMembers = map[string]bool{
 // each), pageSize (an integer), pageToken (a string) and includeColumnLabels
 // (a boolean), checked as ParseListParams checks the query. A member whose
 // value is null counts as absent; where and searchTerm are accepted only
-// absent or null. This differs on purpose from Plan 99's refusal of a null
-// allowSaveOnDuplicate: a null here asks for nothing. An empty pageToken is
-// refused, never taken as the first page. Malformed JSON answers
+// absent or null; a member given twice is refused. This differs on purpose
+// from Plan 99's refusal of a null allowSaveOnDuplicate: a null here asks for
+// nothing. An empty pageToken is refused, never taken as the first page. Malformed JSON answers
 // JSON_PARSER_ERROR; every other refusal is the one INVALID_INPUT body
 // (D100-02).
 func DecodeListBody(r io.Reader, pg Paging, maxSort int) (ListParams, error) {
 	if r == nil {
 		return ListParams{}, bodyNotObject()
 	}
-	members, err := readMembers(r)
+	members, repeated, err := readMemberSet(r)
 	if err != nil {
 		return ListParams{}, err
 	}
+	// A repeated member is refused: with the last one counting,
+	// {"where":"x","where":null} would read as no where at all (D100-46).
 	lp, ok := listBody(members, pg, maxSort)
-	if !ok {
+	if repeated || !ok {
 		return ListParams{}, bodyInvalid()
 	}
 	lp.Body = true

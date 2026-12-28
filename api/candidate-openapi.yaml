@@ -20960,7 +20960,7 @@ components:
         sortBy: {type: [string, "null"]}
         where: {type: "null"}
     UiApiListRecordsInput:
-      description: "The body of a POST list-records read (D100-02, D100-17). Member names match exactly; any other member answers 400 INVALID_INPUT. A member whose value is null counts as absent."
+      description: "The body of a POST list-records read (D100-02, D100-17). Member names match exactly; any other member, and a member given twice, answers 400 INVALID_INPUT. A member whose value is null counts as absent."
       type: object
       additionalProperties: false
       properties:

@@ -402,6 +402,9 @@ Filled in by Task 14; these were settled while building Tasks 4 to 6 (all
 - A query that does not parse (a bad escape, a `;`) answers 400
   `ILLEGAL_QUERY_PARAMETER_VALUE`, for `GET` and `POST`: a dropped pair would
   let `where`, `searchTerm` or `sortBy` go unseen (D100-46).
+- A body member given twice answers 400 `INVALID_INPUT`: with the last one
+  counting, `{"where":"x","where":null}` would read as no `where` (D100-46).
+  Plan 99's write bodies are unchanged.
 - A relative name one hop too many once qualified answers the body's 400
   `INVALID_INPUT` when it came in a `POST` body (D100-02), and is refused
   before the use of the view is recorded.
