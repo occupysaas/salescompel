@@ -57,7 +57,8 @@ for (const locale of ['en_US', 'iw']) test(`external services journey ${locale}`
   const fill = (key: string, values: Record<string, string>) =>
     Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, v), text[key]!);
   const tag = locale.replace(/_/g, '') + process.env.CANDIDATE_RUN_ID!.replace(/[^A-Za-z0-9]/g, '').slice(-12);
-  const named = `P105Web_Named_${tag}`, service = `P105Web_Notes_${tag}`, callout = `P105Web_Call_${tag}`, flow = `P105Web_Caller_${tag}`;
+  // An HTTP Callout's service name takes letters and digits only (S14).
+  const named = `P105Web_Named_${tag}`, service = `P105Web_Notes_${tag}`, callout = `P105WebCall${tag}`, flow = `P105Web_Caller_${tag}`;
   const label = `P105 Web Notes ${locale}`;
 
   await withReportCleanup(async () => {
