@@ -33,4 +33,4 @@ See the [implementation plan](../../../docs/superpowers/plans/2026-12-26-plan-10
 - [x] Add the Setup endpoints.
 - [x] Add the Setup page.
 - [x] Cover the features with the clients and the browser.
-- [ ] Write the documentation and run the final review.
+- [x] Write the documentation and run the final review.
