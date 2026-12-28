@@ -102,7 +102,7 @@ func TestParseListParams(t *testing.T) {
 		{name: "includeColumnLabels false", body: `{"includeColumnLabels":false}`, want: ListParams{Page: page}},
 		{name: "repeated member refused", body: `{"pageSize":5,"pageSize":7}`, code: codeInput},
 		{name: "repeated where with null last refused", body: `{"where":"x","where":null}`, code: codeInput},
-		{name: "repeated searchTerm refused", body: `{"searchTerm":null,"searchTerm":"x"}`, code: codeInput},
+		{name: "repeated searchTerm with null last refused", body: `{"searchTerm":"x","searchTerm":null}`, code: codeInput},
 		{name: "repeated fields refused", body: `{"fields":["Name"],"fields":null}`, code: codeInput},
 		{name: "where null accepted", body: `{"where":null}`, want: ListParams{Page: page}},
 		{name: "where string refused", body: `{"where":"x"}`, code: codeInput},

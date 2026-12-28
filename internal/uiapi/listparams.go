@@ -207,9 +207,9 @@ var listBodyMembers = map[string]bool{
 // value is null counts as absent; where and searchTerm are accepted only
 // absent or null; a member given twice is refused. This differs on purpose
 // from Plan 99's refusal of a null allowSaveOnDuplicate: a null here asks for
-// nothing. An empty pageToken is refused, never taken as the first page. Malformed JSON answers
-// JSON_PARSER_ERROR; every other refusal is the one INVALID_INPUT body
-// (D100-02).
+// nothing. An empty pageToken is refused, never taken as the first page.
+// Malformed JSON answers JSON_PARSER_ERROR; every other refusal is the one
+// INVALID_INPUT body (D100-02).
 func DecodeListBody(r io.Reader, pg Paging, maxSort int) (ListParams, error) {
 	if r == nil {
 		return ListParams{}, bodyNotObject()

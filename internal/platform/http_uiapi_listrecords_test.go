@@ -291,8 +291,10 @@ func TestUIListRefusedOptions(t *testing.T) {
 	recent := lvViewID(t, f, "Account", "RecentlyViewedAccounts")
 	code, illegal := uiList(f, "GET", view+"?where=x", "")
 	wantFailure(t, "where", code, illegal, 400, "ILLEGAL_QUERY_PARAMETER_VALUE")
-	// D100-46, D100-47: refused before any query, so a client never takes an
-	// unfiltered or differently sorted list for the one it asked for.
+	// D100-46, D100-47: refused before any rows are read, so a client never
+	// takes an unfiltered or differently sorted list for the one it asked
+	// for. The tooLong names are refused after the view lookup, once the
+	// view's object is known to qualify them.
 	// A pair url.URL.Query would drop (";", a bad escape) is refused, never
 	// read as absent; a relative name is one hop too many once qualified.
 	const tooLong = "A.B.C.D.E.F.G"
@@ -303,9 +305,9 @@ func TestUIListRefusedOptions(t *testing.T) {
 			wantFailure(t, path+"?"+q, code, body, 400, "ILLEGAL_QUERY_PARAMETER_VALUE")
 		}
 	}
-	// D100-02: a bad body member, also a name one hop too many, is the
-	// body's INVALID_INPUT.
-	for _, b := range []string{`{"where":"x"}`, `{"searchTerm":"Acme"}`, `{"sortBy":["Name","Phone"]}`, `{"pageSize":0}`, `{"pageSize":"2"}`, `{"pageToken":""}`, `{"limit":2}`,
+	// D100-02, D100-46: a bad or repeated body member, also a name one hop
+	// too many, is the body's INVALID_INPUT.
+	for _, b := range []string{`{"where":"x"}`, `{"searchTerm":"Acme"}`, `{"sortBy":["Name","Phone"]}`, `{"pageSize":0}`, `{"pageSize":"2"}`, `{"pageToken":""}`, `{"limit":2}`, `{"pageSize":5,"pageSize":7}`, `{"where":"x","where":null}`,
 		`{"fields":["` + tooLong + `"]}`, `{"optionalFields":["` + tooLong + `"]}`, `{"sortBy":["-` + tooLong + `"]}`} {
 		for _, path := range []string{view, "Account/SavedEveryone"} {
 			code, body := uiList(f, "POST", path, b)

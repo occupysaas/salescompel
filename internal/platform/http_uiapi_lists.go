@@ -27,8 +27,11 @@ func uiIllegalValue() error {
 
 // serveUIListRecords answers GET and POST ui-api/list-records/{listViewId}
 // and ui-api/list-records/{object}/{listViewApiName} (D100-04 to D100-19);
-// byName marks the second form. The id and the parameters are checked
-// before any query, then the list is read as the caller in one transaction.
+// byName marks the second form. The id, the URL query and a POST body are
+// checked before the store is asked. Then, as the caller in one transaction,
+// the view is found, a name one hop too many once qualified is refused, the
+// view's use is recorded, the field and sort checks follow and the rows are
+// read; a refusal rolls the transaction back, use included.
 // A GET answer carries an ETag and answers 304 to a matching If-None-Match;
 // a POST answer carries none (D100-45). The POST form reads its parameters
 // from the body only; where or searchTerm in its query is refused.

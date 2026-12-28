@@ -4844,7 +4844,7 @@ paths:
     get:
       operationId: uiApiListRecordsGet
       x-source: docs/compat/plan-100-ui-api-lists.md
-      description: "One page of a list view's records as the caller reads them, through REST's list view path, so the rows are exactly the ids REST listviews/{id}/results gives the caller, with its column masks, sort fallback and filter refusal (D100-08, D100-09). Records the use of the view as REST results does, never a record view (D100-10). A list view the caller can't see (another user's private one), one of a hidden object and another organization's answer the same 404 NOT_FOUND as an unknown one; error messages never repeat the request (D100-02 to D100-05)."
+      description: "One page of a list view's records as the caller reads them, through REST's list view path, so the rows are exactly the ids REST listviews/{id}/results gives the caller, with its column masks, sort fallback and filter refusal (D100-08, D100-09). Records the use of the view as REST results does, never a record view (D100-10). A list view the caller can't see (another user's private one), one of a hidden object and another organization's answer the same 404 NOT_FOUND as an unknown one; error messages never repeat the request (D100-02 to D100-05). A query that does not parse (a bad escape, a ;) answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-46)."
       parameters:
       - name: listViewId
         in: path
@@ -4898,7 +4898,7 @@ paths:
     post:
       operationId: uiApiListRecordsPost
       x-source: docs/compat/plan-100-ui-api-lists.md
-      description: "As the GET form, with the parameters in a JSON body; where or searchTerm in the query answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46) and every other query parameter is ignored; the answer carries no ETag (D100-45). Malformed JSON answers 400 JSON_PARSER_ERROR, any other refused body 400 INVALID_INPUT, except sortBy on the Recent list, which answers 400 ILLEGAL_QUERY_PARAMETER_VALUE as the GET form does (D100-02, D100-19)."
+      description: "As the GET form, with the parameters in a JSON body; where or searchTerm in the query, or a query that does not parse (a bad escape, a ;), answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46) and every other query parameter is ignored; the answer carries no ETag (D100-45). Malformed JSON answers 400 JSON_PARSER_ERROR, any other refused body 400 INVALID_INPUT, except sortBy on the Recent list, which answers 400 ILLEGAL_QUERY_PARAMETER_VALUE as the GET form does (D100-02, D100-19)."
       parameters:
       - name: listViewId
         in: path
@@ -5005,7 +5005,7 @@ paths:
     post:
       operationId: uiApiListRecordsByNamePost
       x-source: docs/compat/plan-100-ui-api-lists.md
-      description: "As the GET form, with the parameters in a JSON body; where or searchTerm in the query answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46) and every other query parameter is ignored; the answer carries no ETag (D100-45). Malformed JSON answers 400 JSON_PARSER_ERROR, any other refused body 400 INVALID_INPUT, except sortBy on the Recent list, which answers 400 ILLEGAL_QUERY_PARAMETER_VALUE as the GET form does (D100-02, D100-19)."
+      description: "As the GET form, with the parameters in a JSON body; where or searchTerm in the query, or a query that does not parse (a bad escape, a ;), answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46) and every other query parameter is ignored; the answer carries no ETag (D100-45). Malformed JSON answers 400 JSON_PARSER_ERROR, any other refused body 400 INVALID_INPUT, except sortBy on the Recent list, which answers 400 ILLEGAL_QUERY_PARAMETER_VALUE as the GET form does (D100-02, D100-19)."
       parameters:
       - name: objectApiName
         in: path

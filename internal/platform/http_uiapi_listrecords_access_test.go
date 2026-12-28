@@ -90,10 +90,11 @@ func TestUIListSameAsREST(t *testing.T) {
 		}
 		// D100-14: a stored sort field the caller can't read falls back to
 		// the first sortable column it reads, ascending, as REST sorts; the
-		// echo is that sort and names no hidden field.
+		// echo is that sort and names no hidden field. "Mine one" sorts
+		// before "Mine two" by Name.
 		code, body = uiList(user, "GET", "Account/UiHiddenSort", "")
 		m = uiListBody(t, "hidden sort", code, body)
-		if ids := uiListIDs(t, m); m["sortBy"] != "Account.Name" || !reflect.DeepEqual(ids, restListIDs(t, user, "Account", hiddenSort, "limit=2000")) {
+		if ids := uiListIDs(t, m); m["sortBy"] != "Account.Name" || !reflect.DeepEqual(ids, []string{one, two}) || !reflect.DeepEqual(ids, restListIDs(t, user, "Account", hiddenSort, "limit=2000")) {
 			t.Fatal(m["sortBy"], ids)
 		}
 	})
@@ -105,7 +106,7 @@ func TestUIListSameAsREST(t *testing.T) {
 			m := uiListBody(t, path, code, body)
 			next, _ := m["nextPageUrl"].(string)
 			current, _ := m["currentPageUrl"].(string)
-			if m["sortBy"] != nil || next == "" || strings.Contains(next+current, "sortBy") || !strings.Contains(next, "/Account/__Recent?") {
+			if m["sortBy"] != nil || next == "" || current == "" || strings.Contains(next+current, "sortBy") || !strings.Contains(next, "/Account/__Recent?") || !strings.Contains(current, "/Account/__Recent?") {
 				t.Fatal(path, m)
 			}
 		}
