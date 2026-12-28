@@ -136,7 +136,9 @@ func (c *compiler) declareApex(e *xmlOption, r *Resource) {
 }
 
 // apexResource reports whether r is an Apex-defined variable, after refusing
-// what such a variable can't be. Only variables take an apexClass.
+// what such a variable can't be. Only variables take an apexClass. A compile
+// without a catalog can't know the class and keeps its name: Activate refuses
+// what such a compile refuses before it loads the catalog.
 func (c *compiler) apexResource(e *xmlOption, r *Resource) bool {
 	if r.Type.Kind != value.KApex {
 		if ch := e.child("apexClass"); ch != nil && r.Kind == Variable {
@@ -146,7 +148,7 @@ func (c *compiler) apexResource(e *xmlOption, r *Resource) bool {
 	}
 	if name := e.field("apexClass"); name == "" {
 		c.unsupported(e, "missing apexClass")
-	} else if _, ok := c.apexClass(name); !ok {
+	} else if _, ok := c.apexClass(name); !ok && c.snap != nil {
 		c.unsupported(e.at("apexClass"), "Apex class "+name)
 	}
 	// REST describe and invoke have no shape for such a value (a gap).

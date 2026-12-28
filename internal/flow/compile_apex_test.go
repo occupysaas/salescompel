@@ -36,6 +36,11 @@ const apexVars = `<variables><name>acct</name><dataType>Apex</dataType><apexClas
 <variables><name>n</name><dataType>Number</dataType><scale>0</scale></variables>
 <variables><name>s</name><dataType>String</dataType></variables>`
 
+// apexFlow is a flow of body with apexVars.
+func apexFlow(body string) []byte {
+	return []byte("<Flow><processType>AutoLaunchedFlow</processType><start/>" + apexVars + body + "</Flow>")
+}
+
 func xRef(name string) string { return "<elementReference>" + name + "</elementReference>" }
 func xStr(s string) string    { return "<stringValue>" + s + "</stringValue>" }
 func xBool(b string) string   { return "<booleanValue>" + b + "</booleanValue>" }
@@ -60,7 +65,7 @@ func TestApexCompile(t *testing.T) {
 	registerForTest(t, "assignments", "decisions", "start", "variables", "constants", "formulas", "textTemplates", "loops")
 	snap := apexSnapshot()
 	compile := func(body string) (*Graph, Report) {
-		return Compile(snap, []byte("<Flow><processType>AutoLaunchedFlow</processType><start/>"+apexVars+body+"</Flow>"))
+		return Compile(snap, apexFlow(body))
 	}
 
 	t.Run("accepted", func(t *testing.T) {
@@ -87,6 +92,10 @@ func TestApexCompile(t *testing.T) {
 				t.Parallel()
 				if _, r := compile(tc.body); !r.Supported {
 					t.Fatal(r)
+				}
+				// The catalog only adds reasons: Activate relies on it.
+				if r := Check(apexFlow(tc.body)); !r.Supported {
+					t.Fatal("without a catalog:", r)
 				}
 			})
 		}

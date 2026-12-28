@@ -58,7 +58,13 @@ func TestExternalServiceCompile(t *testing.T) {
 	registerTypeForTest(t, "AutoLaunchedFlow", "")
 	registerForTest(t, "assignments", "decisions", "start", "variables", "constants", "formulas", "textTemplates", "actionCalls")
 	compile := func(body string) (*Graph, Report) {
-		return Compile(serviceSnapshot(), []byte("<Flow><processType>AutoLaunchedFlow</processType><start/>"+svcVars+body+"</Flow>"))
+		content := []byte("<Flow><processType>AutoLaunchedFlow</processType><start/>" + svcVars + body + "</Flow>")
+		g, r := Compile(serviceSnapshot(), content)
+		// The catalog only adds reasons: Activate relies on it.
+		if bare := Check(content); r.Supported && !bare.Supported {
+			t.Error("without a catalog:", bare)
+		}
+		return g, r
 	}
 
 	t.Run("bound outputs", func(t *testing.T) {
