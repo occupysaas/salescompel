@@ -143,31 +143,9 @@ func serveListViews(s *Store, ctx context.Context, p Principal, w http.ResponseW
 		if e != nil {
 			return e
 		}
-		// Recent is a bounded 200-ID set. Apply paging after SOQL security and the
-		// recency ordering; hidden records never consume a page slot.
-		if v.Builtin != "Recent" {
-			ast.Limit = &limit
-			ast.Offset = &offset
-		}
-		result, e := runListViewQuery(ctx, s, p, ast)
+		rows, _, e := listViewRows(ctx, s, p, v, ast, limit, offset, false)
 		if e != nil {
 			return e
-		}
-		rows := result.Records
-		if v.Builtin == "Recent" {
-			byID := map[string]map[string]any{}
-			for _, row := range rows {
-				id, _ := row["Id"].(string)
-				byID[id] = row
-			}
-			rows = []map[string]any{}
-			for _, id := range v.RecentIDs {
-				if row := byID[id]; row != nil {
-					rows = append(rows, row)
-				}
-			}
-			start := min(offset, len(rows))
-			rows = rows[start:min(start+limit, len(rows))]
 		}
 		wireRows := []any{}
 		for _, row := range rows {
