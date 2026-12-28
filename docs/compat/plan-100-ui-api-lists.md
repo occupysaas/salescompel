@@ -1,0 +1,378 @@
+# Plan 100 — UI API lists, related lists and lookups: sources and decisions
+
+Status: 2026-12-28, planned on branch `plan-100-ui-api-lists`
+([plan](../superpowers/plans/2026-12-27-plan-100-ui-api-lists.md)). This
+record holds the sources, the decisions D100-01 to D100-49 and the gaps
+G100-01 to G100-23; what changed while building and the tests follow when
+the plan is built.
+
+Brief: [plan-100](../paths/plan-100-ui-api-lists.md), issue
+[#196](https://github.com/occupysaas/salescompel/issues/196). Builds on
+Plan 99 (UI API records, [record](plan-99-ui-api-records.md)), Plan 42
+(list views and search, [record](plan-42-list-views-search.md)), Plan 58
+(recently viewed, [record](plan-58-recently-viewed.md)), Plan 36 (layouts
+and related lists, [record](plan-36-application-shell.md)) and Plans 33
+and 34 (permissions and sharing,
+[33](plan-33-users-profiles-permissions.md), [34](plan-34-sharing.md)).
+
+Policy: [CLEAN_ROOM.md](../../CLEAN_ROOM.md). The maintainer has authorized
+no Salesforce org for this plan, so nothing here is `observed`. No Salesforce
+implementation, CLI, plugin or library source was read. Everything below is
+written in our own words; no text, sample, icon or style of the reference
+product is copied.
+
+- `documented`: the page named states it.
+- `assumed`: a SalesCompel choice, or our own reading of a page that is
+  silent or unclear. The reason is given.
+
+## How the sources were read
+
+All on 2026-12-28. `developer.salesforce.com` refuses automated reads (HTTP
+403), so each page below was opened in headless Chrome and read there as
+plain text. The reference is published for v69.0; the server serves v65.0
+only, so the version in which each resource and parameter first appeared
+was taken from the reference as well.
+
+As in Plan 99, the reference's response samples are skeletons with
+placeholder values: they give key names and JSON types, not real values,
+nullability or when a key is present. Batch results and lookup results are
+shown only as `{}`. Where a page says nothing on a point, the decision below
+is `assumed`.
+
+## Sources
+
+| Ref | Source | What it settles, in our words | Read |
+|---|---|---|---|
+| REF | [User Interface API reference](https://developer.salesforce.com/docs/platform/user-interface/references/user-interface), v69.0 | Resources, parameters, response keys and the version of each. All served here appeared by v60.0; the newest parameters used are five related-list `sortBy` names (v63.0) and `includeColumnLabels` (v65.0). | 2026-12-28, headless browser |
+| ERR | [Status codes and error responses](https://developer.salesforce.com/docs/platform/user-interface/guide/ui-api-errors.html) | The error body is a JSON array of `errorCode` and `message` pairs. 400 for a request that can't be understood, mostly an id that doesn't fit the resource; 403 for a refusal by permission; 404 for a missing or deleted resource. | 2026-12-28, headless browser |
+| INTRO | [Get started](https://developer.salesforce.com/docs/platform/user-interface/guide/ui-api-get-started-intro.html) | The version is in every path. Responses carry an `ETag` header, a hash naming the representation; a matching `If-None-Match` answers 304. Clients should assume names are case-sensitive. Silent on field-level security and sharing. | 2026-12-28, headless browser |
+| REL | [Release notes](https://developer.salesforce.com/docs/platform/user-interface/guide/ui-api-get-started-release-notes.html) | See "Release notes" below. | 2026-12-28, headless browser |
+
+No third-party page is the basis of a decision.
+
+## Resources
+
+All under `/services/data/v65.0/ui-api/`. "Since" is the version REF gives.
+"dep." marks a resource REF lists as deprecated in favour of `list-info`
+and `list-records`; it is served because the brief names it. The keys of
+each body are under "Shapes".
+
+| Method and path | Since | Takes | Returns |
+|---|---|---|---|
+| `GET list-records/{listViewId}`, `GET list-records/{object}/{listViewApiName}` | v42.0 | `fields`, `optionalFields`, `pageSize`, `pageToken`, `sortBy` | List Record Collection |
+| `POST list-records/{object}/{listViewApiName}` | v61.0 | the same as a JSON body | List Record Collection |
+| `GET list-ui/{listViewId}`, `GET list-ui/{object}/{listViewApiName}` (dep.) | v42.0 | as `GET list-records` | `{eTag, info, records}`: List Info and List Record Collection |
+| `GET list-ui/{object}` (dep.) | v43.0 | `pageSize`, `pageToken`, `q`, `recentListsOnly` | List View Summary Collection |
+| `GET mru-list-info/{object}` (dep.) | v43.0 | nothing | List Info of the Recent list |
+| `GET mru-list-records/{object}` (dep.) | v43.0 | `fields`, `optionalFields`, `pageSize`, `pageToken` | List Record Collection |
+| `GET mru-list-ui/{object}` (dep.) | v43.0 | as `mru-list-records` | `{eTag, info, records}` |
+| `GET related-list-info/{parentObject}` | v50.0 | `recordTypeId` | Related List Info Summary Collection |
+| `GET related-list-info/{parentObject}/{relatedListId}` | v50.0; `fields`, `optionalFields`, `restrictColumnsToLayout` v57.0 | `recordTypeId`, `fields`, `optionalFields`, `restrictColumnsToLayout` | Related List Info |
+| `GET related-list-info/batch/{parentObject}/{relatedListNames}` | v50.0 | up to 20 names, comma-separated; `recordTypeId` | `{results: [{statusCode, result}]}` |
+| `GET related-list-records/{parentRecordId}/{relatedListId}` | v50.0 | `fields`, `optionalFields`, `pageSize`, `pageToken`, `sortBy` | Related List Record Collection |
+| `POST related-list-records/{parentRecordId}/{relatedListId}` | v55.0; `includeColumnLabels` v65.0 | the same as a JSON body, and `includeColumnLabels` | Related List Record Collection |
+| `GET related-list-records/batch/{parentRecordId}/{relatedListIds}` | v50.0 | up to 20 ids; `fields`, `optionalFields`, `pageSize` (a total), `sortBy` | `{results: [{statusCode, result}]}` |
+| `POST related-list-records/batch/{parentRecordId}` | v55.0 | `{relatedListParameters: [...]}`, up to 20 entries | `{results: [{statusCode, result}]}` |
+| `POST lookups/{object}/{field}` | v60.0 | `searchType`, `q`, `page`, `pageSize`, `targetApiName`; body `{sourceRecord}` | `{lookupResults, metadata}` |
+
+Every other path under `ui-api/` answers as before this plan: Plan 99's
+resources unchanged, the rest REST's 404.
+
+## Shapes
+
+The key names below are `documented`: they are the keys of REF's samples.
+Their values are `assumed` unless a line says otherwise; D100-14 to D100-31
+and D100-43 decide them.
+
+### List Record Collection
+
+Keys: `count`, `currentPageToken`, `currentPageUrl`, `fields`,
+`listInfoETag`, `listReference`, `nextPageToken`, `nextPageUrl`,
+`optionalFields`, `pageSize`, `previousPageToken`, `previousPageUrl`,
+`records`, `searchTerm`, `sortBy`, `where`.
+
+- `count`: the number of records on this page.
+- The three tokens and the three URLs: D100-16.
+- `fields`, `optionalFields`: the names of the request after D100-11, in
+  request order.
+- `listInfoETag`: the `eTag` of the list's List Info.
+- `listReference`: `{id, listViewApiName, objectApiName, type}`; `id` the
+  list view id, `type` `mru` for the Recent list and `listView` otherwise.
+- `pageSize`: the page size used.
+- `records`: Records (D100-13).
+- `searchTerm`, `where`: always `null` (G100-07, G100-08).
+- `sortBy`: one string, the sort that applied, with `-` in front when it
+  is descending.
+
+### Related List Record Collection
+
+Keys: `columnLabels`, `count`, `currentPageToken`, `currentPageUrl`,
+`fields`, `listInfoETag`, `listReference`, `nextPageToken`, `nextPageUrl`,
+`optionalFields`, `pageSize`, `previousPageToken`, `previousPageUrl`,
+`records`, `sortBy`, `where`. Unlike the list collection it has
+`columnLabels` and no `searchTerm`, and its `sortBy` is an array.
+
+- `columnLabels`: only with `includeColumnLabels=true` (D100-35): each
+  column's name mapped to its label from the caller's describe.
+- `listReference`: `{id, inContextOfRecordId, listViewApiName,
+  objectApiName, parentObjectApiName, recordTypeId, relatedListId, type}`:
+  `inContextOfRecordId` the parent record's id, `objectApiName` the child
+  object, `parentObjectApiName` the parent's object, `recordTypeId` the
+  parent record's record type or `null`, `relatedListId` as asked, `type`
+  `relatedList`; `id` and `listViewApiName` are `null`.
+- `listInfoETag`: the `eTag` of the related list's Related List Info.
+- `sortBy`: the keys that applied, each a name with `-` in front when it is
+  descending.
+- `where`: always `null` (G100-07).
+- The other keys as in the List Record Collection.
+
+### List Info
+
+Keys: `cloneable`, `createable`, `deletable`, `displayColumns`, `eTag`,
+`filterLogicString`, `filteredByInfo`, `hasMassActions`, `id`,
+`inlineEditDetails`, `label`, `listReference`, `listShares`,
+`listViewApiName`, `objectApiNames`, `orderedByInfo`, `scope`, `searchable`,
+`updateable`, `userPreferences`, `visibility`, `visibilityEditable`.
+
+- `cloneable`, `createable`, `deletable`, `hasMassActions`, `searchable`,
+  `updateable`, `visibilityEditable`: `false`, since no list view write and
+  no list search is served (G100-01, G100-08).
+- `displayColumns`: one entry per column of the prepared view (D100-20):
+  `{fieldApiName, inlineEditAttributes, label, lookupId, searchable,
+  sortable}`; `inlineEditAttributes` `{}` (G100-19), `lookupId` `null`,
+  `searchable` `false`, `sortable` from the caller's describe.
+- `eTag`: a hash of the other keys.
+- `filteredByInfo`: one entry per stored filter, `{fieldApiName, label,
+  operandLabels, operator}`; `operandLabels` the stored value split at
+  commas; `operator` from the table below.
+- `filterLogicString`: `null`; stored filters are always joined with AND.
+- `id`, `listReference`: the same object as the collection's
+  `listReference`.
+- `inlineEditDetails`: `{message: null, state: "Disabled"}` (G100-19).
+- `label`: the view's label; `listViewApiName`: its developer name, or
+  `__Recent` (D100-06).
+- `listShares`: `[]` (G100-22).
+- `objectApiNames`: the list's object, alone.
+- `orderedByInfo`: one entry, `{fieldApiName, isAscending, label}`, for the
+  sort that applies to the caller (D100-20).
+- `scope`: `null` for a view of every record; for a view of the caller's
+  own records `{apiName: "mine", entity: null, label: null,
+  relatedEntity: null}`.
+- `userPreferences`: `{columnWidths: {}, columnWrap: {}}` (G100-03).
+- `visibility`: `Private` for a private view, `Public` for a view shared
+  with everyone. That `Private`, `Public` and `Shared` are its values is
+  documented.
+
+Operators of `filteredByInfo`. REF shows only `Contains`; the other names
+are `assumed`, taken from the stored operation with its first letter in
+upper case.
+
+| Stored operation | `operator` |
+|---|---|
+| `equals` | `Equals` |
+| `notEqual` | `NotEqual` |
+| `lessThan` | `LessThan` |
+| `greaterThan` | `GreaterThan` |
+| `lessOrEqual` | `LessOrEqual` |
+| `greaterOrEqual` | `GreaterOrEqual` |
+| `contains` | `Contains` |
+| `notContain` | `NotContain` |
+| `startsWith` | `StartsWith` |
+| `includes` | `Includes` |
+| `excludes` | `Excludes` |
+
+### List View Summary Collection (`list-ui/{object}`)
+
+Keys: `count`, `currentPageToken`, `currentPageUrl`, `eTag`, `lists`,
+`nextPageToken`, `nextPageUrl`, `objectApiName`, `pageSize`,
+`previousPageToken`, `previousPageUrl`, `queryString`, `recentListsOnly`;
+each entry of `lists` is `{apiName, id, label, listUiUrl}`.
+
+- `lists`: D100-23. `listUiUrl` is
+  `/services/data/v65.0/ui-api/list-ui/{id}`.
+- `queryString`: `q` as given, or `null`; `recentListsOnly` as asked.
+- `eTag`: a hash of the other keys.
+
+### Related List Info Summary Collection (`related-list-info/{parentObject}`)
+
+Keys: `eTag`, `parentObjectApiName`, `parentRecordTypeId`, `relatedLists`;
+each entry of `relatedLists` is `{entityLabel, entityLabelPlural,
+fieldApiName, keyPrefix, label, objectApiName, parentFieldApiName,
+relatedListId, relatedListInfoUrl, themeInfo}`.
+
+- `relatedLists`: the layout's related lists the caller can see, in layout
+  order (D100-26, D100-27).
+- `relatedListId`: the child relationship name; `objectApiName`: the child
+  object; `fieldApiName`: the child's reference field; `parentFieldApiName`:
+  `Id`.
+- `entityLabel`, `entityLabelPlural`, `keyPrefix`: from the caller's
+  describe of the child object; `label`: its plural label, since a layout
+  stores no label of its own for a related list.
+- `relatedListInfoUrl`:
+  `/services/data/v65.0/ui-api/related-list-info/{parentObject}/{relatedListId}`.
+- `themeInfo`: `null`, as in Plan 99 (D99-31): no icons.
+- `parentRecordTypeId`: the record type used (D100-29).
+- `eTag`: a hash of the other keys.
+
+### Related List Info
+
+Keys: `cloneable`, `createable`, `deletable`, `displayColumns`, `eTag`,
+`fieldApiName`, `fields`, `filterLogicString`, `filterable`,
+`filteredByInfo`, `label`, `listReference`, `objectApiNames`,
+`optionalFields`, `orderedByInfo`, `restrictColumnsToLayout`, `updateable`,
+`userPreferences`, `visibility`, `visibilityEditable`; each column is
+`{dataType, fieldApiName, filterable, label, lookupId, picklistValues,
+quickFilterOperator, sortable}`.
+
+- `cloneable`, `createable`, `deletable`, `filterable`, `updateable`,
+  `visibilityEditable`: `false`.
+- `displayColumns`: the related list's columns the caller can read;
+  `dataType` by Plan 99's table (D99-34), `filterable` `false`, `lookupId`
+  `null`, `picklistValues` `[]`, `quickFilterOperator` `null`, `sortable`
+  from the caller's describe.
+- `fieldApiName`: the child's reference field; `objectApiNames`: the child
+  object, alone; `label`: as in the summary.
+- `fields`, `optionalFields`: the names of the request after D100-30.
+- `filteredByInfo` `[]`, `filterLogicString` `null`, `visibility` `null`,
+  `userPreferences` `{columnWidths: {}, columnWrap: {}}`.
+- `listReference`: as in the Related List Record Collection, with
+  `inContextOfRecordId` `null`.
+- `orderedByInfo`: the layout's sort, `Id` ascending when it has none.
+- `restrictColumnsToLayout`: `true` (D100-30).
+- `eTag`: a hash of the other keys.
+
+### Lookup results
+
+Keys: `lookupResults`, `metadata`. REF shows each `lookupResults` value as
+`{}` and `metadata` with placeholder names only, so both shapes are
+`assumed`:
+
+- `lookupResults`: keyed by each target object queried (D100-38); each
+  value has the keys of a List Record Collection. `records` hold `Id` and
+  the target's name field (D100-43); `count` the records on the page;
+  `currentPageToken` the page number as a string, `nextPageToken` the next
+  page's number when another record exists, `previousPageToken` the
+  previous one or `null` on page 1; `pageSize` as used; `searchTerm` `q`,
+  or `null` for `Recent`; `fields` and `optionalFields` `[]`; the URLs,
+  `listInfoETag`, `listReference`, `sortBy` and `where` `null`.
+- `metadata`: keyed by the lookup field's name: `{fieldApiName,
+  objectApiName, secondaryField, targetInfo}`; `objectApiName` the source
+  object, `secondaryField` `null`; `targetInfo` keyed by target:
+  `{advancedLookupInfo, errorMessages, fullSearchInfo, objectApiName,
+  suggestionsInfo}` with `errorMessages` `[]` and the three `Info` keys
+  `null` (G100-21).
+
+## Release notes
+
+Read 2026-12-28 (REL). The page shows only Spring '27 (v69.0). That release
+adds one property to the Platform Action response and one to the App
+response, and makes four more standard objects available to the UI API.
+None of this touches a resource served here, and nothing on the page
+changes the shapes or rules recorded below. Releases between v65.0 and
+v68.0 aren't listed on the page any more, so a change in them that REF
+doesn't show would be missed (`assumed`: none).
+
+## Decisions
+
+| ID | Decision | Mark | Source or reason |
+|---|---|---|---|
+| D100-01 | Served only under `/services/data/v65.0/ui-api/`. Every resource and parameter served appeared at v65.0 or earlier (Resources table). | the versions documented; one version assumed | REF; the server serves only v65.0 (D99-01) |
+| D100-02 | Error bodies are Plan 99's array of `{errorCode, message}`, with fixed messages that repeat no name or id from the request (D99-02, D99-04). A bad query parameter answers 400 `ILLEGAL_QUERY_PARAMETER_VALUE`, a bad body member 400 `INVALID_INPUT`, malformed JSON 400 `JSON_PARSER_ERROR` (D99-43). | the array, 400 and 404 documented; the codes assumed | ERR; as Plan 99 |
+| D100-03 | Hidden looks like missing: a hidden object, list view (another user's private one), list view name, parent record, related list, child object, reference field, lookup field or lookup target answers as an unknown one, on every resource and in every batch entry. | assumed | Pages silent; D99-05. **Differs from ERR**, which names 403 for a refusal by permission |
+| D100-04 | An unknown or hidden object in the path, list view, parent record, related list or lookup field answers 404 `NOT_FOUND` with Plan 99's one fixed body. A malformed list view, parent record or record type id answers 400 `ILLEGAL_QUERY_PARAMETER_VALUE` before any lookup (D99-07). | 404 for not found and 400 for a bad id documented; the rest assumed | ERR; D99-06, D99-07 |
+| D100-05 | A list view id carries the `00B` prefix. A malformed one answers 400, checked before the list view store is asked, which would answer 404. A well-formed id of another tenant, of another user's private view or of nothing answers the one 404. | the prefix documented; the rest assumed | REF's path pattern; D99-06 |
+| D100-06 | `listViewApiName` is a view's developer name, matched exactly, case included, among the views the caller may see. `__Recent` names the Recent built-in, answered with `listViewApiName` `__Recent`. `__SearchResult` and names that match nothing answer the one 404. | the two special names documented; the rest assumed | REF names both; INTRO: assume case sensitivity; G100-23 |
+| D100-07 | `list-ui/{x}`: when `x` starts with `00B` it is a list view id (D100-05), so `00B` with a malformed rest answers 400; otherwise `x` is an object name and the answer is its list view summaries (D100-23). | assumed | REF serves both forms under one path; an object name never starts with a digit |
+| D100-08 | List records run REST's list view path: the stored definition gives the query; the caller's column masks, sort fallback and the Recent list's paging after security apply as on REST `results`. The UI API only appends checked paths and `LIMIT`/`OFFSET` to that tree; no request text reaches query text. | assumed | `.userrules` 4: one access path; pages silent on sharing |
+| D100-09 | Same rows as REST: `list-records` returns exactly the ids that REST `listviews/{id}/results` returns to the caller for the same view and sort. A view filtered on a field the caller can't read answers REST's fixed 400 on every list resource. | assumed | One access path; a list must not show what REST hides |
+| D100-10 | Side effects: `list-records`, `list-ui` (both view forms), `mru-list-records` and `mru-list-ui` record the use of the list view as REST `results` does (D58-06). `mru-list-info`, the summaries, related lists and lookups record nothing. No resource here records a record view, and nothing else writes. | assumed | D58-06 counts a read of the list's rows as a use |
+| D100-11 | A name in `fields`, `optionalFields` or `sortBy` may be bare (`Name`: relative to the list's object, for a related list the child) or start with that object (`Contact.Name`). A bare name gets the object in front: `Account.Name` on Contact becomes `Contact.Account.Name`. | bare names in REF's related-list samples documented; the rule assumed | REF's request samples |
+| D100-12 | A `fields` entry that is unknown or hidden at any hop answers 400 `INVALID_FIELD`, with one message for both; an `optionalFields` entry that fails is left out. Neither adds a column. Paths are checked hop by hop, at most 5 hops (D99-08, D99-10 to D99-12). | the error and the silent drop documented; the rest assumed | REF; as Plan 99 |
+| D100-13 | Each record is Plan 99's Record (D99-17): the list's visible columns, `fields`, `optionalFields` and the stamp fields. `childRelationships` is `{}` (G100-17); `displayValue` follows D99-18 (G100-18). | the Record keys documented; the rest assumed | REF; Plan 99 |
+| D100-14 | A list answers a List Record Collection as under "Shapes"; `searchTerm` and `where` are `null`, `sortBy` is one string. | keys documented; values assumed | REF's samples |
+| D100-15 | A related list answers a Related List Record Collection as under "Shapes": `columnLabels` only on request, no `searchTerm`, `sortBy` an array. | keys documented; values assumed | REF's samples |
+| D100-16 | `pageToken` is a decimal offset, `0` by default. `nextPageToken` is set only when another row exists; `previousPageToken` is `null` on page one. `count` is the rows on this page. Page URLs are paths without host, starting `/services/data/v65.0/ui-api/`, `null` where their token is. | offset token and default documented for lists; the rest assumed | REF |
+| D100-17 | `pageSize`: lists 1–2,000, default 50; summaries 1–2,000, default 20; related lists 1–1,999, default 50; lookups 1–200, default 25. Offsets up to 2,000. Outside a range or not a plain decimal: 400 before any query (D100-47). | documented, except the lookup maximum, the related-list offset and the parsing (assumed) | REF; SOQL's offset limit |
+| D100-18 | `sortBy` on a list takes one field of the list's own object, `-` in front for descending, through REST's sort override. A hidden or unknown field answers REST's 400 `INVALID_FIELD`. Two or more names answer 400 (G100-09). | `-` documented; one name and the codes assumed | REF; up to five names are documented from v63.0 |
+| D100-19 | `sortBy` on the Recent list (`__Recent`, `mru-list-records`, `mru-list-ui`) answers 400: that list is always in recency order (G100-10). | assumed | **Differs from REF,** which lists `sortBy` on the MRU resources; ignoring it would show a client an order it didn't ask for |
+| D100-20 | List Info is built only from the view as REST prepares it for the caller: hidden columns are absent, a hidden stored sort shows the fallback sort, and a filter on a hidden field has already been refused (D100-09). Labels come from the caller's describe, never from the stored view. | assumed | One access path; the info must not name a field the caller can't read |
+| D100-21 | List Info carries REF's keys with the values under "Shapes"; every flag that would offer a list write or a list search is `false`. | keys documented; values assumed | REF's samples; G100-01 |
+| D100-22 | `list-ui/{listViewId}` and `list-ui/{object}/{listViewApiName}` answer `{eTag, info, records}`: the List Info and the List Record Collection the two resources give alone, and `eTag` a hash of both. | the keys documented; the rest assumed | REF |
+| D100-23 | `list-ui/{object}` lists the views the caller may see, built-ins first and then by API name, as REST's list view collection. `q` keeps the views whose label contains it, case ignored, `*` taken literally. `recentListsOnly=true` gives the views the caller opened, newest first (D58-06). | the parameters documented; their reading assumed | REF: `q` matches key words |
+| D100-24 | `mru-list-info`, `mru-list-records` and `mru-list-ui` answer as `list-info`, `list-records` and `list-ui` would for `__Recent` of the object. | assumed | REF names the MRU list a list view and `__Recent` one of its names |
+| D100-25 | The Recent list holds only the caller's own recent ids of the object, the 200 newest, read as the caller: a record sharing now hides is absent and takes no slot on a page. | the 200 assumed | Plan 58 keeps 200 per user and object |
+| D100-26 | Related lists come from the caller's layout, picked by profile as in Plan 99 (D99-15); `related-list-info/{parentObject}` lists only those. | the layout's lists documented; by profile assumed | REF names the object's default layout; SalesCompel assigns layouts by profile |
+| D100-27 | A related list is visible only where its child object, its reference field and at least one of its columns are visible to the caller, and the child object passes REST's retrieve check; otherwise it answers as an unknown one. | assumed | Plan 36's layout rule for the caller |
+| D100-28 | A `relatedListId` may also name any child relationship of the parent that is not on the layout and that the caller can see; its only column is the child's name field, and it is absent when that field is hidden. It isn't listed in the summary collection. | the child relationship name documented from v62.0; the column assumed | REF |
+| D100-29 | `recordTypeId` is accepted on related-list info: an unknown one answers 404, a malformed one 400. Without it the caller's default record type is used, else the master `012000000000000AAA`. The layout is still picked by profile. | the parameter and the default documented; the rest assumed | REF; D99-07, D99-35 |
+| D100-30 | Related-list info checks `fields` and `optionalFields` as D100-12 and echoes them; `displayColumns` stay the layout's visible columns. `restrictColumnsToLayout` is `true` by default; `false` answers 400 (G100-11). | the default documented; the reading assumed | REF says the two lists narrow the columns further without saying how |
+| D100-31 | Related List Info and its summary collection carry REF's keys with the values under "Shapes"; `themeInfo` is `null`. | keys documented; values assumed | REF's samples; D99-31 |
+| D100-32 | `related-list-records` reads the parent record first, as the caller, `Id` only, recording no view; a hidden or unknown parent answers the one 404. The rows are exactly the ids the app's own related-list query returns for the caller. | assumed | One access path; the app checks the parent first too |
+| D100-33 | A related list's records hold the layout's visible columns, then `fields` and `optionalFields` (D100-11, D100-12). | the two lists documented; the columns assumed | REF |
+| D100-34 | `sortBy` on a related list takes up to five names, `-` for descending. If any name is unknown or hidden, also behind a parent hop, the whole `sortBy` is dropped without an error and the layout's sort applies. More than five answer 400. Rows are then ordered by `Id`. | five names and the silent drop documented; the rest assumed | REF |
+| D100-35 | `includeColumnLabels` is read on `POST` only and adds `columnLabels` from the caller's describe. | documented | REF lists it only for the request body, from v65.0 |
+| D100-36 | Batches answer 200 with one `{statusCode, result}` per name or id, in request order (D99-33); a failed entry holds the error and fails alone. More than 20 names or ids answer 400. A hidden or unknown parent record fails the whole request with the one 404. | `results` documented; the rest assumed | REF shows entries as `{}`; one parent serves all entries |
+| D100-37 | A `POST` batch entry takes `relatedListId` and the single `POST` body's members; others answer 400 `INVALID_INPUT` (D99-43). In a `GET` batch, `pageSize` is the total of rows across all lists, shared out in request order. | the entry's members as REF's sample shows; the total documented; the split assumed | REF; the split is fixed in Task 10 |
+| D100-38 | A lookup field is a reference field of the path's object visible to the caller. Its targets are the real objects of its `ReferenceTo` the caller can describe and retrieve, each queried as the caller, never a synthetic `Name` object. `targetApiName` narrows them; a name that isn't a visible target answers 400. | `targetApiName` documented; the rest assumed | REF |
+| D100-39 | `searchType=Recent`, the default, gives the caller's recent ids of each target, newest first, read as the caller. `q` is ignored. | the default documented; ignoring `q` assumed | REF is silent on `q` for `Recent` |
+| D100-40 | `searchType=TypeAhead` needs `q` of at least 3 characters and gives the records whose first readable name field starts with `q`. `q` is a `LIKE` literal with `%` and `_` escaped; a `?` is taken literally. | the length and the implied trailing wildcard documented; the rest assumed | REF says a client can't use `?` |
+| D100-41 | `searchType=Search` needs `q` of at least 2 characters and runs REST's search as the caller, with a wildcard put back on the last escaped term. A target search doesn't index is queried as `TypeAhead` is. Every search error answers a fixed body. | the length and the implied trailing wildcard documented; the rest assumed | REF; Plan 42's search |
+| D100-42 | The body is `{sourceRecord}`; `sourceRecord.fields` must hold `Id`: `null` or a well-formed id, never looked up, so a hidden or another tenant's id answers byte for byte as `null`. Other fields are unused (no lookup filters). `apiName` and `allowSaveOnDuplicate` are ignored; other members answer 400. | `Id`, `null` and the two unused members documented; the rest assumed | REF |
+| D100-43 | Lookup results hold only records the caller can read, with `Id` and the target's first readable name field. A target whose name field is hidden answers an empty collection. Both bodies are shaped as under "Shapes". | assumed | REF shows the results as `{}` |
+| D100-44 | `page` is 1-based, default 1; `(page-1) × pageSize` is at most 2,000. `q` is at most 255 characters. | the default documented; the rest assumed | REF |
+| D100-45 | Every `GET` sends an `ETag` header, a hash of the body, and answers 304 to a matching `If-None-Match` (D99-22). `listInfoETag` is the info's `eTag`. `POST` answers send no `ETag`. | `ETag` and 304 documented; the rest assumed | INTRO |
+| D100-46 | Refused options answer 400, so a client never takes an unfiltered or differently sorted list for the one it asked for: `where`, `searchTerm`, D100-18 and D100-19, `restrictColumnsToLayout=false`, a non-empty lookup `orderBy` and `childRelationships` (D99-16). | assumed | G100-07 to G100-12 |
+| D100-47 | Fixed limits, constants checked before any query: page sizes and offsets of D100-17; 5 related-list `sortBy` names; 1,000 entries across `fields` and `optionalFields`, summed over a batch; 20 lists per batch; a `POST` batch's `pageSize` values summing to at most 1,999; lookup `q` up to 255 characters. | the offset and 1,999 documented; the rest assumed | REF; D99-08 |
+| D100-48 | A served path answers 405 `METHOD_NOT_ALLOWED` to another method and writes nothing. A query parameter of another name is ignored (D99-42). | assumed | As Plan 99's router |
+| D100-49 | A Composite subrequest to a `ui-api` path keeps answering 404 (D99-41). | assumed | G100-20 |
+
+## Gaps
+
+What a client sees for each part of these resources that this plan doesn't
+serve. Where the plan names an open decision, its number in "Decisions
+needed" of the plan is given.
+
+| ID | Gap |
+|---|---|
+| G100-01 | No `list-info`: every method of `list-info/{listViewId}`, `list-info/{object}`, `list-info/{object}/{listViewApiName}` and `list-info/batch` answers 404, so list view writes through the UI API don't exist either (Decisions needed 1). |
+| G100-02 | No `list-object-info/{object}`: 404. |
+| G100-03 | No list or related-list preferences: `list-preferences/...` and `related-list-preferences/...` answer 404; `userPreferences` is always empty maps (Decisions needed 7). |
+| G100-04 | No related-list info writes: `PATCH related-list-info/{parentObject}/{relatedListId}` answers 405 and writes nothing (D100-48, Decisions needed 7). |
+| G100-05 | No `related-list-count`: both forms answer 404 (Decisions needed 5). |
+| G100-06 | No lookups by `GET`: 405 (D100-48). REF names such a form in passing but documents only the `POST`. |
+| G100-07 | No `where` on list or related-list records: 400; `where` in a body answers 400 `INVALID_INPUT` (D100-46, Decisions needed 3). |
+| G100-08 | No `searchTerm` on list records: 400 (D100-46, Decisions needed 4). |
+| G100-09 | No sort by more than one field on a list: 400 (D100-18). |
+| G100-10 | No `sortBy` on the Recent list: 400 (D100-19). |
+| G100-11 | No `restrictColumnsToLayout=false`: 400 (D100-30). |
+| G100-12 | No lookup `orderBy`: a non-empty one answers 400 (D100-46). |
+| G100-13 | No lookup filters: `filteredLookupInfo` stays `null` (Plan 99) and controlling fields in `sourceRecord` are unused (D100-42). |
+| G100-14 | No favorites: `favorites/...` answers 404 (Decisions needed 6). |
+| G100-15 | No actions: `actions/list-view/...`, `actions/mru-list/...`, `actions/related-list/...`, `actions/lookup/...` and the other `actions/*` paths answer 404 (Decisions needed 6). |
+| G100-16 | No list view charts: `actions/list-view-chart/...` answers 404 with the other actions. |
+| G100-17 | No child records on records: G99-07 stays open. Each Record's `childRelationships` is `{}`, the parameter answers 400 and the child-relationship resource 404 (Decisions needed 2). |
+| G100-18 | No formatted `displayValue`, as G99-08: only picklists carry labels. |
+| G100-19 | No inline editing: every `inlineEditAttributes` is `{}` and `inlineEditDetails.state` is `Disabled`. |
+| G100-20 | No `ui-api` in Composite, as G99-14: 404 (D100-49). |
+| G100-21 | No lookup layouts: `advancedLookupInfo`, `fullSearchInfo` and `suggestionsInfo` are `null` and `secondaryField` is `null` (D100-43). |
+| G100-22 | No list views shared with groups or roles: `visibility` is never `Shared` and `listShares` is `[]`. |
+| G100-23 | No `__SearchResult` list: 404 as an unknown name (D100-06). |
+
+## Not checked
+
+- Nothing was compared with a Salesforce org: none is authorized.
+- Every point the pages are silent on is `assumed` above; that a page is
+  silent means only that the reading found nothing.
+- The members of a `POST` related-list batch entry are taken from REF's
+  request sample; the entry's schema itself wasn't shown expanded.
+- REF describes the related-list `pageToken` only as the value of the
+  previous page's `nextPageToken`; that it is an offset here is our choice
+  (D100-16).
+
+## Changed while building
+
+Filled in by Task 14.
+
+## Tests
+
+Filled in by Task 14.
