@@ -315,9 +315,16 @@ func TestUIListRefusedOptions(t *testing.T) {
 		}
 	}
 	// D100-46: also in the query of a POST, whatever the body.
-	for _, q := range []string{"where=x", "where=", "searchTerm=Acme", "where=a;b", "searchTerm=100%"} {
+	// A neutral key that does not parse is refused the same way.
+	for _, q := range []string{"where=x", "where=", "searchTerm=Acme", "where=a;b", "searchTerm=100%", "pageSize=%zz", "bogus=a;b"} {
 		code, body := uiList(f, "POST", view+"?"+q, "{}")
 		wantFailure(t, "POST ?"+q, code, body, 400, "ILLEGAL_QUERY_PARAMETER_VALUE")
+	}
+	// The control: a POST query that parses is ignored but for where and
+	// searchTerm (D100-48), so the refusals above come from the parse.
+	for _, q := range []string{"bogus=a", "pageSize=abc"} {
+		code, body := uiList(f, "POST", view+"?"+q, "{}")
+		uiListBody(t, "POST ?"+q, code, body)
 	}
 	code, body := uiList(f, "POST", view, `{"fields":`)
 	wantFailure(t, "malformed JSON", code, body, 400, "JSON_PARSER_ERROR")

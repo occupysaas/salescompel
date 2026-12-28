@@ -90,11 +90,35 @@ func TestUIListSameAsREST(t *testing.T) {
 		}
 		// D100-14: a stored sort field the caller can't read falls back to
 		// the first sortable column it reads, ascending, as REST sorts; the
-		// echo is that sort and names no hidden field. "Mine one" sorts
-		// before "Mine two" by Name.
+		// echo is that sort and names no hidden field. "Mine 0", created
+		// last, sorts first by Name, so Name order is not creation order.
+		// Ids are random, so where they sort as the names do, the record is
+		// renamed to sort last: Name order is then never Id order, the order
+		// of a sort on the hidden field, null on all three.
+		first := mustCreate(t, f, user.user, "Account", map[string]any{"Name": "Mine 0"})
+		want := []string{first, one, two}
+		code, res := f.query("SELECT Id FROM Account WHERE Id IN ('" + first + "','" + one + "','" + two + "') ORDER BY Id")
+		if code != 200 {
+			t.Fatal(code, res)
+		}
+		byID := []string{}
+		for _, raw := range res.(map[string]any)["records"].([]any) {
+			byID = append(byID, raw.(map[string]any)["Id"].(string))
+		}
+		if sorted := slices.Sorted(slices.Values(byID)); !reflect.DeepEqual(sorted, slices.Sorted(slices.Values(want))) {
+			t.Fatal("not the three ids", byID, want)
+		}
+		if reflect.DeepEqual(byID, want) {
+			if err := as(t, f, user.user, func(s *Store, p Principal) error {
+				return s.recordTx(p).Update(context.Background(), "Account", first, map[string]any{"Name": "Mine z"})
+			}); err != nil {
+				t.Fatal(err)
+			}
+			want = []string{one, two, first}
+		}
 		code, body = uiList(user, "GET", "Account/UiHiddenSort", "")
 		m = uiListBody(t, "hidden sort", code, body)
-		if ids := uiListIDs(t, m); m["sortBy"] != "Account.Name" || !reflect.DeepEqual(ids, []string{one, two}) || !reflect.DeepEqual(ids, restListIDs(t, user, "Account", hiddenSort, "limit=2000")) {
+		if ids := uiListIDs(t, m); m["sortBy"] != "Account.Name" || reflect.DeepEqual(ids, byID) || !reflect.DeepEqual(ids, want) || !reflect.DeepEqual(ids, restListIDs(t, user, "Account", hiddenSort, "limit=2000")) {
 			t.Fatal(m["sortBy"], ids)
 		}
 	})
