@@ -43,11 +43,14 @@ func (r *runner) service(g group) {
 	}
 	eval := r.evaluate(g.members)
 	for _, p := range sc.Inputs {
-		name := p.Name
+		name, typ := p.Name, (*value.Type)(nil)
 		if sc.Op != nil {
 			for k := range sc.Op.Inputs {
 				if strings.EqualFold(sc.Op.Inputs[k].FlowName, p.Name) {
 					name = sc.Op.Inputs[k].FlowName
+					if t, ok := flow.ServiceType(sc.Op.Inputs[k].Type); ok {
+						typ = &t
+					}
 					break
 				}
 			}
@@ -56,9 +59,19 @@ func (r *runner) service(g group) {
 			if r.err != nil || r.limited {
 				return
 			}
-			if w := v.Wire(v.Type()); w != nil {
-				inputs[j][name] = w
+			if v.IsNull() {
+				continue // not sent
 			}
+			if typ != nil {
+				// To the declared type, as an assignment converts it. The
+				// compiler checked that the type accepts the value's.
+				var err error
+				if v, err = value.Assign("Assign", value.Null(*typ), v); err != nil {
+					r.err = err
+					return
+				}
+			}
+			inputs[j][name] = v.Wire(v.Type())
 		}
 	}
 	for j, i := range g.members {
@@ -195,7 +208,12 @@ func (r *runner) serviceOutputs(g group, sc *flow.ServiceCall, i *interview, out
 		if !ok {
 			continue
 		}
-		v, err := value.FromWire(typ, r.g.ApexClasses(), out[k])
+		r.ensureBudget()
+		v, err := value.FromWireWithin(typ, r.g.ApexClasses(), out[k], maxInterviewBytes-max(r.bytes, i.size))
+		if errors.Is(err, value.ErrWireLimit) {
+			r.limit(i)
+			return false
+		}
 		if err != nil {
 			var wire *value.WireError
 			if errors.As(err, &wire) {

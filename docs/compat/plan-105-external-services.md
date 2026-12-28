@@ -416,6 +416,28 @@ all assumed (our own bounds and rules):
   callout runs, at most the callout limits' total time (120 s) in all.
 - Edit HTTP Callout keeps a deployed callout's action label (G105-16).
 
+From the maintainer's review of the pull request (2026-12-28), each fixed with
+a test that failed before, except the lookup by key, a matter of time only:
+
+- Properties of one object whose flow names are equal ignoring case (`id` and
+  `ID`) block the registration (`property-name`), as do inputs of one operation
+  (`input-name`: a path and a query `id`, or a query `body` beside a request
+  body). Before, a flow failed after it had called out, or sent one value in
+  both places. The case of G105-19 is unchanged (`TestModelNameClashes`).
+- An input is converted to the operation's declared type, as an assignment
+  converts it: a Number for a String body is sent as text, and one for an
+  integer is rounded. A null input is not sent (`TestExternalServiceInputTypes`).
+- A response is charged for the memory its value takes before it is built, and
+  ends the interview with `LIMIT_EXCEEDED` past the interview's limit: an empty
+  object takes room for every field of its class (`TestFromWireWithinLimit`,
+  `TestExternalServiceResponseLimit`).
+- An object's `default`, a form's `encoding` and a response's fields are looked
+  up by key, not scanned for every property (`TestModelManyProperties`).
+- A flow with a variable of a registration's type can be activated. Activation
+  first compiles without the catalog, and that compile refused the class as
+  unknown, so a deploy with such an active flow failed (found by the `api`
+  acceptance group; `TestApexCompile`, `TestExternalServiceFlowBundle`).
+
 ## Tests
 
 These tests use synthetic documents, a local listener and synthetic marker
@@ -431,7 +453,7 @@ the code.
 | 1 | Parser exhaustion | `TestYAMLSlots`, `TestYAMLHeldSlot`, `TestConvertDocumentSize`, `TestYAMLAliasBomb`, `TestYAMLDepthLimit`, `TestYAMLDuplicateKey`, `TestYAMLTags`, `TestYAMLCharBudget`, `TestYAMLRadixDigits`, `TestJSONDepthLimit`, `TestJSONDuplicateKey`, `TestJSONNodeBudget`, `TestSizeLimit`, `TestRefCycles` (`internal/openapi`); `TestSetupBodyCap` (`internal/platform`) |
 | 2 | Moving the call to another host | `TestPathParameterEncoding`, `TestServerURLPathOnly`, `TestRequestOnTheWire` (`internal/extsvc`); `TestCheckRest`, `TestIsHex` (`internal/calloutpath`) |
 | 3 | Header injection | `TestHeaderParameterRefusals` (`internal/extsvc`); `TestVerbatimStillChecksHeaders` (`internal/callout`); `TestReservedHeaderParameters` (`internal/openapi`) |
-| 4 | Memory from a response | `TestResponseDecodeLimits` (`internal/extsvc`); `TestInFlightLimit`, `TestInFlightReleasedInside` (`internal/callout`) |
+| 4 | Memory from a response | `TestResponseDecodeLimits` (`internal/extsvc`); `TestFromWireWithinLimit` (`internal/flow/value`), `TestExternalServiceResponseLimit` (`internal/flow/run`); `TestInFlightLimit`, `TestInFlightReleasedInside` (`internal/callout`) |
 | 5 | Database held during a callout | `TestNoTransactionDuringCallout` (`internal/records`); `TestSetupConvertsOutsideTransaction` (`internal/platform`) |
 | 6 | Stale graph | `TestCatalogChangedDuringCallout`, `TestQueuedCalloutCatalogChanged`, `TestScreenFlowCalloutCatalogChanged` (`internal/platform`); `TestCatalogChangedStopsTheRun` (`internal/flow/run`); `TestFingerprintFieldType` (`internal/flow`) |
 | 7 | Running twice | `TestLeaseLapsedDuringCallout`, `TestQueuedCalloutChunkErrorNoRepeat` (for the plan's `TestChunkErrorAfterCalloutNoRepeat`), `TestQueuedCalloutDriverErrorNoRepeat`, `TestQueuedCalloutRunsOnce`, `TestScreenFlowStepBusy` (`internal/platform`); `TestScreenStepBusy`, `TestScreenGetBusy`, `TestScreenStartBusy`, `TestScreenStepBusyExpired`, `TestScreenStepBusyPrune` (`internal/flow/interviews`); `TestCalloutNotResent` (`internal/callout`) |

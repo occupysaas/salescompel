@@ -70,6 +70,9 @@ func (b *builder) parameters(item, opNode *node, opName string) []Param {
 		if !ok {
 			continue
 		}
+		if !b.takeInput(flow, e.def) {
+			continue
+		}
 		style, explode := paramStyle(e.def, e.in)
 		out = append(out, Param{
 			Name: e.name, FlowName: flow, In: e.in, Type: dt,
@@ -78,6 +81,19 @@ func (b *builder) parameters(item, opNode *node, opName string) []Param {
 		})
 	}
 	return out
+}
+
+// takeInput records the flow name of an input of the operation being built
+// and reports whether it is free; a name another input has, ignoring case,
+// blocks n (input-name).
+func (b *builder) takeInput(flow string, n *node) bool {
+	lower := strings.ToLower(flow)
+	if b.inputs[lower] {
+		b.block(openapi.CodeInputName, n)
+		return false
+	}
+	b.inputs[lower] = true
+	return true
 }
 
 // paramStyle returns the style and explode of a parameter, or of a form
@@ -127,7 +143,7 @@ func (b *builder) requestBody(o *Operation, opNode *node) {
 		return
 	}
 	dt, ok := b.dataType(schema, b.typeName(o.Name, "IN", "body"), 0)
-	if !ok {
+	if !ok || !b.takeInput("body", rb) {
 		return
 	}
 	o.Inputs = append(o.Inputs, Param{
@@ -144,6 +160,7 @@ func (b *builder) formInputs(o *Operation, schema, encoding *node) {
 		return
 	}
 	required := stringSet(get(obj, "required"))
+	encodings := entries(encoding)
 	for i, key := range props.Keys {
 		flow := encodeName(key)
 		ps := props.Values[i]
@@ -151,7 +168,10 @@ func (b *builder) formInputs(o *Operation, schema, encoding *node) {
 		if !ok {
 			continue
 		}
-		style, explode := paramStyle(get(encoding, key), "form")
+		if !b.takeInput(flow, ps) {
+			continue
+		}
+		style, explode := paramStyle(encodings[key], "form")
 		o.Inputs = append(o.Inputs, Param{
 			Name: key, FlowName: flow, In: "form", Type: dt,
 			Required: required[key], Default: b.defaultOf(ps, dt, nil),

@@ -109,6 +109,14 @@ const (
 	// ignoring case, the name of another schema's type, at the second schema:
 	// Apex class names ignore case.
 	CodeTypeName Code = "type-name"
+	// CodePropertyName refuses a property whose flow name equals, ignoring
+	// case, an earlier property's of the same object schema, at the second
+	// property: a flow can't tell the fields apart.
+	CodePropertyName Code = "property-name"
+	// CodeInputName refuses a parameter, a request body or a form property
+	// whose flow name equals, ignoring case, an earlier input's of the same
+	// operation, at the later one: a flow would give both one value.
+	CodeInputName Code = "input-name"
 )
 
 // maxErrorPointer is the most bytes of a pointer an Error keeps.

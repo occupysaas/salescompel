@@ -118,6 +118,9 @@ type builder struct {
 	// schemas blocked for a name another schema owns.
 	owners  map[string]*node
 	clashed map[*node]bool
+	// inputs holds the flow names, in lower case, of the inputs of the
+	// operation being built.
+	inputs map[string]bool
 	// budget bounds the schemas dataType visits, so a damaged document whose
 	// references fan out can't cost more than a multiple of its size.
 	budget    int
@@ -132,8 +135,9 @@ var errComplex = errors.New("extsvc: the document's schemas refer to each other 
 // Build returns the model of doc, the canonical 3.2 JSON of openapi.Convert,
 // registered as reg, and the places it blocks: operation names equal
 // ignoring case (operation-name), type names over 255 characters
-// (type-name-length) and type names of two schemas equal ignoring case
-// (type-name). A document that is not a JSON object is an error.
+// (type-name-length), type names of two schemas equal ignoring case
+// (type-name), and properties of one object (property-name) or inputs of one
+// operation (input-name) whose flow names are equal ignoring case. A document that is not a JSON object is an error.
 func Build(reg Registration, doc []byte) (*Model, []openapi.Blocker, error) {
 	root, nodes, err := decode(doc)
 	if err != nil {
@@ -282,6 +286,7 @@ func (b *builder) operation(item, opNode *node, name, method, path string) Opera
 	if id, ok := str(opNode, "operationId"); ok {
 		o.Label = id
 	}
+	b.inputs = make(map[string]bool)
 	o.Inputs = b.parameters(item, opNode, name)
 	b.requestBody(&o, opNode)
 	b.responses(&o, opNode)

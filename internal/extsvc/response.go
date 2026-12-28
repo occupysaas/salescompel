@@ -97,7 +97,8 @@ func readBody(m *Model, op *Operation, dt DataType, header http.Header, body []b
 		}
 		return string(body), nil
 	}
-	d := &responseDecoder{m: m, op: op, body: body, dec: json.NewDecoder(bytes.NewReader(body))}
+	d := &responseDecoder{m: m, op: op, body: body, dec: json.NewDecoder(bytes.NewReader(body)),
+		fields: map[*Type]map[string]*Field{}}
 	d.dec.UseNumber()
 	v, err := d.value(dt, nil, 1)
 	if err != nil {
@@ -121,6 +122,8 @@ type responseDecoder struct {
 	op   *Operation
 	body []byte
 	dec  *json.Decoder
+	// fields indexes the fields of each type read so far by wire name.
+	fields map[*Type]map[string]*Field
 }
 
 // wirePath is the place of a value: nil for the body, else its parent and a
@@ -228,6 +231,7 @@ func (d *responseDecoder) object(dt DataType, path *wirePath, depth int) (any, e
 	if ty == nil {
 		return nil, d.mismatch(path)
 	}
+	fields := d.fieldsOf(ty)
 	out := make(map[string]any)
 	at := &wirePath{parent: path}
 	for d.dec.More() {
@@ -236,7 +240,7 @@ func (d *responseDecoder) object(dt DataType, path *wirePath, depth int) (any, e
 			return nil, err
 		}
 		key, _ := tok.(string)
-		if f := fieldByWire(ty, key); f != nil {
+		if f := fields[key]; f != nil {
 			at.key = f.Name
 			v, err := d.value(f.Type, at, depth+1)
 			if err != nil {
@@ -287,14 +291,17 @@ func (d *responseDecoder) skip(depth int) error {
 	return err
 }
 
-// fieldByWire returns the field of ty with the wire name name, or nil.
-func fieldByWire(ty *Type, name string) *Field {
-	for i := range ty.Fields {
-		if ty.Fields[i].Name == name {
-			return &ty.Fields[i]
-		}
+// fieldsOf returns the fields of ty by wire name, indexed once per response.
+func (d *responseDecoder) fieldsOf(ty *Type) map[string]*Field {
+	if fields, ok := d.fields[ty]; ok {
+		return fields
 	}
-	return nil
+	fields := make(map[string]*Field, len(ty.Fields))
+	for i := range ty.Fields {
+		fields[ty.Fields[i].Name] = &ty.Fields[i]
+	}
+	d.fields[ty] = fields
+	return fields
 }
 
 // joinWire appends the property name to a wire path.

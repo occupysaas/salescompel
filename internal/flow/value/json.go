@@ -6,9 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
+	"math/big"
 	"slices"
 	"strconv"
 	"time"
+	"unsafe"
 
 	"salescompel/internal/fieldtype"
 	"salescompel/internal/metadata"
@@ -176,10 +179,48 @@ var errWireText = errors.New("invalid JSON")
 // byte for byte from JSON text, encoded again from decoded data. null fits
 // every type. A mismatch is a *WireError.
 func FromWire(t Type, classes Classes, raw any) (Value, error) {
-	return fromWire(t, classes, raw, "")
+	return FromWireWithin(t, classes, raw, math.MaxInt)
 }
 
-func fromWire(t Type, classes Classes, raw any, path string) (Value, error) {
+// ErrWireLimit is the error of FromWireWithin for a value over its limit.
+var ErrWireLimit = errors.New("the value received is too large")
+
+// FromWireWithin is FromWire for a value that takes at most limit bytes of
+// memory to hold, else ErrWireLimit. Each part is charged before it is
+// allocated: an object of the wire takes room for every field its class
+// declares, however few it names, so a small response can ask for a value
+// hundreds of times its size.
+func FromWireWithin(t Type, classes Classes, raw any, limit int) (Value, error) {
+	r := wireReader{classes: classes, left: limit}
+	return r.value(t, raw, "")
+}
+
+// The memory a value received takes, beside the text it shares with the
+// response: a Value, a field of an Apex-defined value with the value it
+// holds, the Apex-defined value itself, and a small number.
+const (
+	wireValueBytes  = int(unsafe.Sizeof(Value{}))
+	wireFieldBytes  = int(unsafe.Sizeof(apexEntry{}))
+	wireApexBytes   = int(unsafe.Sizeof(apexValue{}))
+	wireNumberBytes = int(unsafe.Sizeof(big.Rat{})) + 2*8
+)
+
+// wireReader reads one value received, charging left for what it allocates.
+type wireReader struct {
+	classes Classes
+	left    int
+}
+
+// charge takes n*size bytes of what is left.
+func (r *wireReader) charge(n, size int) error {
+	if n > r.left/size {
+		return ErrWireLimit
+	}
+	r.left -= n * size
+	return nil
+}
+
+func (r *wireReader) value(t Type, raw any, path string) (Value, error) {
 	raw, err := openWire(raw)
 	if err != nil {
 		return Null(t), &WireError{Path: path}
@@ -192,9 +233,13 @@ func fromWire(t Type, classes Classes, raw any, path string) (Value, error) {
 		if !ok {
 			return Null(t), &WireError{path, wireKind(raw)}
 		}
+		// List keeps a copy of the values, and both are held for a moment.
+		if err := r.charge(len(items), 2*wireValueBytes); err != nil {
+			return Null(t), err
+		}
 		values := make([]Value, len(items))
 		for i, item := range items {
-			v, err := fromWire(t.element(), classes, item, fmt.Sprintf("%s[%d]", path, i))
+			v, err := r.value(t.element(), item, fmt.Sprintf("%s[%d]", path, i))
 			if err != nil {
 				return Null(t), err
 			}
@@ -207,10 +252,15 @@ func fromWire(t Type, classes Classes, raw any, path string) (Value, error) {
 		if !ok {
 			return Null(t), &WireError{path, wireKind(raw)}
 		}
-		return apexFromWire(t, classes, members, path)
+		return r.apex(t, members, path)
 	}
 	if f, ok := raw.(float64); ok {
 		raw = json.Number(strconv.FormatFloat(f, 'g', -1, 64))
+	}
+	if _, ok := raw.(json.Number); ok {
+		if err := r.charge(1, wireNumberBytes); err != nil {
+			return Null(t), err
+		}
 	}
 	v, problem := input(t, path, raw)
 	if problem != nil {
@@ -220,13 +270,19 @@ func fromWire(t Type, classes Classes, raw any, path string) (Value, error) {
 	return v, nil
 }
 
-func apexFromWire(t Type, classes Classes, members []wireMember, path string) (Value, error) {
+func (r *wireReader) apex(t Type, members []wireMember, path string) (Value, error) {
 	var class *ApexClass
-	if classes != nil {
-		class, _ = classes(t.Object)
+	if r.classes != nil {
+		class, _ = r.classes(t.Object)
 	}
 	if class == nil {
 		return Null(t), fmt.Errorf("the Apex-defined type %q is unknown", t.Object)
+	}
+	if err := r.charge(1, wireApexBytes); err != nil {
+		return Null(t), err
+	}
+	if err := r.charge(len(class.Fields), wireFieldBytes); err != nil {
+		return Null(t), err
 	}
 	a, err := newApex(class)
 	if err != nil {
@@ -251,7 +307,7 @@ func apexFromWire(t Type, classes Classes, members []wireMember, path string) (V
 			continue
 		}
 		f := &a.fields[i]
-		v, err := fromWire(f.value.typ, classes, m.raw, joinPath(path, f.wire))
+		v, err := r.value(f.value.typ, m.raw, joinPath(path, f.wire))
 		if err != nil {
 			return Null(t), err
 		}

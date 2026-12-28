@@ -202,8 +202,9 @@ func (b *builder) objectType(s *node, name string, depth int) string {
 		b.block(openapi.CodeTypeNameLength, s)
 	}
 	required := stringSet(get(s, "required"))
-	outer := get(s, "default")
 	if props := get(s, "properties"); isMap(props) {
+		outer := entries(get(s, "default"))
+		names := make(map[string]bool, len(props.Keys))
 		for i, key := range props.Keys {
 			flow := encodeName(key)
 			ps := props.Values[i]
@@ -211,9 +212,15 @@ func (b *builder) objectType(s *node, name string, depth int) string {
 			if !ok {
 				continue
 			}
+			if lower := strings.ToLower(flow); names[lower] {
+				b.block(openapi.CodePropertyName, ps)
+				continue
+			} else {
+				names[lower] = true
+			}
 			ty.Fields = append(ty.Fields, Field{
 				Name: key, FlowName: flow, Type: dt, Required: required[key],
-				Default: b.defaultOf(ps, dt, get(outer, key)),
+				Default: b.defaultOf(ps, dt, outer[key]),
 			})
 			if dt.nested() {
 				ty.NestedArray = true
@@ -235,6 +242,22 @@ func (b *builder) objectType(s *node, name string, depth int) string {
 		b.warn("additional-properties", ap)
 	}
 	return name
+}
+
+// entries returns the values of the map n by key, the first of each: a
+// lookup for each property of a schema would scan n each time. Nil for
+// anything but a map.
+func entries(n *node) map[string]*node {
+	if !isMap(n) {
+		return nil
+	}
+	out := make(map[string]*node, len(n.Keys))
+	for i, key := range n.Keys {
+		if _, ok := out[key]; !ok {
+			out[key] = n.Values[i]
+		}
+	}
+	return out
 }
 
 // stringSet returns the strings of the array n as a set.
