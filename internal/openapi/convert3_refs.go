@@ -2,7 +2,6 @@ package openapi
 
 import (
 	"net/url"
-	"strconv"
 	"strings"
 )
 
@@ -33,9 +32,10 @@ var refSections = map[refKind]string{
 // refWalked reports whether the local reference ref names a place walked as
 // kind: a path item is a direct child of /paths; a schema is a named schema
 // of /components/schemas or a schema below one, reached through properties,
-// items, additionalProperties, not, allOf, anyOf and oneOf; any other kind
-// is a whole component of its own section. A schema inside a path is refused
-// as well, as a 2.0 document's is.
+// items and additionalProperties (not, allOf, anyOf and oneOf are refused
+// with their keyword, and the schemas inside them aren't walked); any other
+// kind is a whole component of its own section. A schema inside a path is
+// refused as well, as a 2.0 document's is.
 func refWalked(ref string, kind refKind) bool {
 	tokens, ok := refTokens(ref)
 	if !ok {
@@ -53,22 +53,17 @@ func refWalked(ref string, kind refKind) bool {
 	return len(tokens) == 3 && tokens[0] == "components" && tokens[1] == refSections[kind]
 }
 
-// schemaBelow reports whether the tokens lead from a schema to a schema.
+// schemaBelow reports whether the tokens lead from a schema to a schema the
+// block pass walks: through properties, items and additionalProperties
+// only. A schema inside not, allOf, anyOf or oneOf is not walked (the
+// keyword is refused), so a reference to it would carry unchecked content.
 func schemaBelow(tokens []string) bool {
 	for len(tokens) > 0 {
 		switch tokens[0] {
-		case "items", "additionalProperties", "not":
+		case "items", "additionalProperties":
 			tokens = tokens[1:]
 		case "properties":
 			if len(tokens) < 2 {
-				return false
-			}
-			tokens = tokens[2:]
-		case "allOf", "anyOf", "oneOf":
-			if len(tokens) < 2 {
-				return false
-			}
-			if _, err := strconv.Atoi(tokens[1]); err != nil {
 				return false
 			}
 			tokens = tokens[2:]

@@ -120,6 +120,12 @@ func TestConvert2RefTarget(t *testing.T) {
 		{"a definition's example", below("#/definitions/Y/example", "{type: object, example: {type: string}}"), at},
 		{"a definition's extension", below("#/definitions/Y/x-s", "{type: string, x-s: {type: file}}"), at},
 		{"a definition's properties map", below("#/definitions/Y/properties", "{type: object, properties: {a: {type: string}}}"), at},
+		// A schema inside not, allOf, anyOf or oneOf is refused with its
+		// keyword and never walked by the block pass.
+		{"a schema inside not", below("#/definitions/Y/properties/a/not", "{type: object, properties: {a: {not: {type: string}}}}"), at},
+		{"a schema inside allOf", below("#/definitions/Y/properties/a/allOf/0", "{type: object, properties: {a: {allOf: [{type: string}]}}}"), at},
+		{"a schema inside anyOf", below("#/definitions/Y/anyOf/0", "{anyOf: [{type: string}]}"), at},
+		{"a schema inside oneOf", below("#/definitions/Y/oneOf/0", "{oneOf: [{type: string}]}"), at},
 	})
 	// A schema below a definition is kept.
 	convertOK(t, below("#/definitions/Y/properties/a/items", "{type: object, properties: {a: {type: array, items: {type: string}}}}"))

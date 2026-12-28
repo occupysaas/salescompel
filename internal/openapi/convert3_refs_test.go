@@ -46,12 +46,33 @@ func TestConvert3RefTargets(t *testing.T) {
 				{"path item to an extension", c.doc(refPlaces + "paths:\n  /a: {$ref: '#/x-pi'}\n"), rt("/paths/~1a/$ref")},
 				{"path item to an operation", c.doc(refPlaces + "paths:\n  /a: {$ref: '#/paths/~1b/get'}\n  /b: {get: {" + okResponses + "}}\n"), rt("/paths/~1a/$ref")},
 			})
-			// Every walked target is kept: a schema, a part of one through each
-			// schema keyword, and a whole component of the reference's kind.
+			// A schema inside not, allOf, anyOf or oneOf is refused with its
+			// keyword and never walked, so a reference to it is refused too,
+			// beside that keyword's own blocker.
+			for _, in := range []string{"not", "allOf/0", "anyOf/0", "oneOf/0"} {
+				t.Run("refused "+in, func(t *testing.T) {
+					t.Parallel()
+					keyword, _, list := strings.Cut(in, "/")
+					inner := `{type: string}`
+					if list {
+						inner = `[{type: string}]`
+					}
+					src := s(`{type: object, properties: {a: {` + keyword + `: ` + inner + `}, b: {$ref: '#/components/schemas/X/properties/a/` + in + `'}}}`)
+					r := c.run(t, src, DefaultLimits())
+					for _, b := range r.blockers {
+						if b.Code == CodeRefTarget && b.Pointer == x+"/properties/b/$ref" {
+							return
+						}
+					}
+					t.Errorf("no ref-target blocker at %s/properties/b/$ref: %+v", x, r.blockers)
+				})
+			}
+			// Every walked target is kept: a schema, a part of one through
+			// properties, items or additionalProperties, and a whole component
+			// of the reference's kind.
 			for name, src := range map[string]string{
-				"schema":     s(`{$ref: '#/components/schemas/Y'}`),
-				"items":      s(`{$ref: '#/components/schemas/Z/properties/q/items'}`),
-				"allOf item": s(`{type: object, properties: {a: {allOf: [{type: string}]}, b: {$ref: '#/components/schemas/X/properties/a/allOf/0'}}}`),
+				"schema": s(`{$ref: '#/components/schemas/Y'}`),
+				"items":  s(`{$ref: '#/components/schemas/Z/properties/q/items'}`),
 				"components": op("post", `{parameters: [{$ref: '#/components/parameters/P'}], requestBody: {$ref: '#/components/requestBodies/B'}, `+
 					`responses: {"200": {$ref: '#/components/responses/R'}, "201": {description: ok, headers: {X-A: {$ref: '#/components/headers/H'}}}}}`),
 				"path item": c.doc("paths:\n  /a: {$ref: '#/paths/~1b'}\n  /b: {get: {" + okResponses + "}}\n"),
