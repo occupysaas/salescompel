@@ -154,7 +154,14 @@ func TestUIRelatedRecordsHiddenLooksMissing(t *testing.T) {
 		same(t, [][3]string{{"GET", own + "/NoSuch", ""}, {"POST", own + "/NoSuch", "{}"}}, forms(unknown, "Contacts")[:2])
 	})
 	t.Run("hidden reference field", func(t *testing.T) {
-		uiHideField(t, f.readFixture, "Opportunity.AccountId")
+		if code, body := uiRelRecords(other, "GET", own+"/Opportunities", ""); code != 200 {
+			t.Fatal("Opportunities before AccountId is hidden", code, body)
+		}
+		if got := batchOf(t, "Opportunities,NoSuch,Contacts"); !slices.Equal(got, []int{200, 404, 200}) {
+			t.Fatal("batch before AccountId is hidden", got)
+		}
+		// Shown again at the end, so the last subtest reads Opportunities.
+		defer uiHideFieldUndo(t, f.readFixture, "Opportunity.AccountId")()
 		same(t, forms(own, "Opportunities")[:2], forms(own, "NoSuch")[:2])
 		if got := batchOf(t, "Opportunities,NoSuch,Contacts"); !slices.Equal(got, []int{404, 404, 200}) {
 			t.Fatal("batch", got)
@@ -199,9 +206,90 @@ func TestUIRelatedRecordsHiddenLooksMissing(t *testing.T) {
 		}
 	})
 	t.Run("parent object not readable", func(t *testing.T) {
+		// Opportunities answers 200 until the parent object is revoked, so the
+		// 404s below come from the parent.
+		if code, body := uiRelRecords(other, "GET", own+"/Opportunities", ""); code != 200 {
+			t.Fatal("Opportunities before Account is revoked", code, body)
+		}
 		f.revoke("Standard User", "Account")
 		same(t, forms(own, "Opportunities"), forms(unknown, "Opportunities"))
 	})
+}
+
+// uiHideFieldUndo hides field for the tenant as uiHideField does and returns
+// a func that gives every permission row of it back its stored read and edit
+// flags.
+func uiHideFieldUndo(t *testing.T, f readFixture, field string) func() {
+	t.Helper()
+	ctx := context.Background()
+	type flags struct {
+		id         string
+		read, edit bool
+	}
+	rows, e := f.s.pool.Query(ctx, `SELECT id, permissions_read, permissions_edit FROM sc_setup.field_permissions WHERE tenant_id=$1 AND field=$2`, f.tenant, field)
+	if e != nil {
+		t.Fatal(e)
+	}
+	var stored []flags
+	for rows.Next() {
+		var row flags
+		if e := rows.Scan(&row.id, &row.read, &row.edit); e != nil {
+			t.Fatal(e)
+		}
+		stored = append(stored, row)
+	}
+	if rows.Close(); rows.Err() != nil {
+		t.Fatal(rows.Err())
+	}
+	uiHideField(t, f, field)
+	return func() {
+		t.Helper()
+		for _, row := range stored {
+			if _, e := f.s.pool.Exec(ctx, `UPDATE sc_setup.field_permissions SET permissions_read=$3, permissions_edit=$4 WHERE tenant_id=$1 AND id=$2`, f.tenant, row.id, row.read, row.edit); e != nil {
+				t.Fatal(e)
+			}
+		}
+		if _, e := f.s.pool.Exec(ctx, `UPDATE sc_setup.revisions SET revision=revision+1 WHERE tenant_id=$1`, f.tenant); e != nil {
+			t.Fatal(e)
+		}
+	}
+}
+
+// TestUIRelatedDescriberRetrieve: a related list whose child object REST's
+// retrieve check refuses is not found (D100-27). No seeded child object is
+// refused, so the caller's catalog is copied with Contact marked so.
+func TestUIRelatedDescriberRetrieve(t *testing.T) {
+	f := newWriteFixture(t)
+	uiRelContacts(t, f, f.user, f.account, "Alpha")
+	e := as(t, f, f.user, func(s *Store, p Principal) error {
+		ctx := context.Background()
+		read := func(p Principal) (map[string]any, error) {
+			d := uiRelatedDescriber(p)
+			parent, e := s.uiRelatedParentTx(ctx, p, d, f.account)
+			if e != nil {
+				return nil, e
+			}
+			return s.uiRelatedPage(ctx, p, d, parent, "Contacts", uiapi.ListParams{Page: uiapi.Page{Size: 2}}, uiapi.RelatedPaging)
+		}
+		if coll, e := read(p); e != nil || coll == nil {
+			t.Fatal("control read", e)
+		}
+		no, marked := false, *p.Catalog
+		marked.Objects = slices.Clone(marked.Objects)
+		for i := range marked.Objects {
+			if marked.Objects[i].Name == "Contact" {
+				marked.Objects[i].Retrieveable = &no
+			}
+		}
+		p.Catalog = &marked
+		if coll, e := read(p); coll != nil || !uiIsNotFound(e) {
+			t.Fatal("child not retrievable", coll, e)
+		}
+		return nil
+	})
+	if e != nil {
+		t.Fatal(e)
+	}
 }
 
 // TestUIListUseRelated: related-list-records records nothing: no list view

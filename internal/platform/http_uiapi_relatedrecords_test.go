@@ -168,7 +168,7 @@ func TestUIRelatedRecords(t *testing.T) {
 			var coll map[string]any
 			err := as(t, f, f.user, func(s *Store, p Principal) error {
 				ctx := context.Background()
-				d := uiRetrievable(p, uiDescriber(p))
+				d := uiRelatedDescriber(p)
 				parent, e := s.uiRelatedParentTx(ctx, p, d, f.account)
 				if e != nil {
 					return e
@@ -242,6 +242,20 @@ func TestUIRelatedRecords(t *testing.T) {
 		code, body := uiRelRecords(a, "GET", uiRelUnknown(f.account)+"/Contacts", "")
 		wantUIBody(t, "unknown parent", code, body, 404, uiNotFound)
 	})
+	// D100-15: listReference.recordTypeId is the parent record's own record
+	// type, also one other than the caller's default.
+	t.Run("parent record type", func(t *testing.T) {
+		rt := rtFixture(t, a, "Account", true, true, false)
+		typed := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Typed parent", "RecordTypeId": rt})
+		code, raw := uiRecord(a, typed, "fields=Account.Name")
+		if got := uiRelatedBody(t, "typed record", code, raw)["recordTypeId"]; got != rt {
+			t.Fatal("records/{id}", got, rt)
+		}
+		code, body := uiRelRecords(a, "GET", typed+"/Contacts", "")
+		if ref := uiMap(uiListBody(t, "typed parent", code, body)["listReference"]); ref["recordTypeId"] != rt {
+			t.Fatal(ref, rt)
+		}
+	})
 	// A relative name of seven segments passes the grammar but is one hop
 	// too many once Contact is in front (D100-11): it is refused after the
 	// parent read and fails a batch whole (GET 400, POST INVALID_INPUT).
@@ -253,7 +267,12 @@ func TestUIRelatedRecords(t *testing.T) {
 			code, body = uiRelRecords(a, "GET", "batch/"+f.account+"/Contacts,Contacts?"+q, "")
 			wantUIBody(t, "GET batch "+q, code, body, 400, uiRelTooMany)
 		}
-		code, body := uiRelRecords(a, "POST", base, `{"fields":["`+deep+`"]}`)
+		// The limit is met once a list is found: unknown lists answer 404 entries.
+		code, body := uiRelRecords(a, "GET", "batch/"+f.account+"/NoSuch,NoSuch?fields="+deep, "")
+		if statuses, _ := uiRelatedStatuses(t, uiRelatedBody(t, "unknown lists", code, body)); !slices.Equal(statuses, []int{404, 404}) {
+			t.Fatal(statuses)
+		}
+		code, body = uiRelRecords(a, "POST", base, `{"fields":["`+deep+`"]}`)
 		wantFailure(t, "POST", code, body, 400, "INVALID_INPUT")
 		code, body = uiRelRecords(a, "POST", "batch/"+f.account, `{"relatedListParameters":[{"relatedListId":"Contacts","fields":["`+deep+`"]}]}`)
 		wantFailure(t, "POST batch", code, body, 400, "INVALID_INPUT")
@@ -319,7 +338,8 @@ func TestUIRelatedRecordsBatch(t *testing.T) {
 		if uiMap(uiMap(results[0])["result"])["pageSize"] != float64(2) || uiMap(uiMap(results[1])["result"])["pageSize"] != float64(1) {
 			t.Fatal(results)
 		}
-		// pageToken is not read on a batch: every list starts at its first row.
+		// pageToken is checked but not used on a batch: every list starts at
+		// its first row.
 		code, body = uiRelRecords(a, "GET", "batch/"+f.account+"/Contacts?pageToken=2&pageSize=1", "")
 		_, results = uiRelatedStatuses(t, uiRelatedBody(t, "pageToken", code, body))
 		if m := uiMap(uiMap(results[0])["result"]); m["currentPageToken"] != "0" || !reflect.DeepEqual(uiListIDs(t, m), contacts[:1]) {
@@ -331,6 +351,12 @@ func TestUIRelatedRecordsBatch(t *testing.T) {
 		code, body = uiRelRecords(a, "GET", "batch/"+f.account+"/Contacts,NoSuch,Contacts?pageSize=3", "")
 		statuses, results = uiRelatedStatuses(t, uiRelatedBody(t, "one unknown", code, body))
 		if !slices.Equal(statuses, []int{200, 404, 200}) || !reflect.DeepEqual(uiMap(results[1])["result"], uiNotFound) || !reflect.DeepEqual(results[0], results[2]) {
+			t.Fatal(statuses, results)
+		}
+		// A field refusal fails its entry alone: Opportunity has no Email.
+		code, body = uiRelRecords(a, "GET", "batch/"+f.account+"/Contacts,Opportunities?fields=Email", "")
+		statuses, results = uiRelatedStatuses(t, uiRelatedBody(t, "field refusal", code, body))
+		if !slices.Equal(statuses, []int{200, 400}) || !reflect.DeepEqual(uiMap(results[1])["result"], uiFieldRefused) {
 			t.Fatal(statuses, results)
 		}
 		// Refused before anything is read: the unknown parent would answer 404.
@@ -374,6 +400,12 @@ func TestUIRelatedRecordsBatch(t *testing.T) {
 		}
 		code, out := uiRelRecords(a, "POST", "batch/"+unknown, batch(entry("")))
 		wantUIBody(t, "unknown parent", code, out, 404, uiNotFound)
+		// A refused name in fields fails its entry alone; in optionalFields it is left out.
+		code, out = uiRelRecords(a, "POST", "batch/"+f.account, batch(entry(`,"fields":["NoSuch__c"]`), entry(`,"optionalFields":["NoSuch__c"]`)))
+		statuses, results = uiRelatedStatuses(t, uiRelatedBody(t, "field refusal", code, out))
+		if !slices.Equal(statuses, []int{400, 200}) || !reflect.DeepEqual(uiMap(results[0])["result"], uiFieldRefused) {
+			t.Fatal(statuses, results)
+		}
 		names := `["` + strings.Join(slices.Repeat([]string{"Name"}, 501), `","`) + `"]`
 		// D100-47: the totals, checked before anything is read.
 		for what, b := range map[string]string{
@@ -398,14 +430,11 @@ func TestUIRelatedRecordsBatch(t *testing.T) {
 func TestUIListRefusedOptionsRelated(t *testing.T) {
 	f := newReadFixture(t)
 	one := f.account + "/Contacts"
-	for _, q := range []string{"where=x", "where=", "searchTerm=x", "sortBy=A,B,C,D,E,F", "pageSize=2000", "pageSize=0", "pageToken=2001", "%zz"} {
+	// A malformed pageToken is refused on a batch too, which does not use it.
+	for _, q := range []string{"where=x", "where=", "searchTerm=x", "sortBy=A,B,C,D,E,F", "pageSize=2000", "pageSize=0", "pageToken=2001", "pageToken=abc", "pageToken=-1", "%zz"} {
 		code, body := uiRelRecords(f, "GET", one+"?"+q, "")
 		wantFailure(t, "GET ?"+q, code, body, 400, "ILLEGAL_QUERY_PARAMETER_VALUE")
 		code, body = uiRelRecords(f, "GET", "batch/"+one+"?"+q, "")
-		if q == "pageToken=2001" { // pageToken is not read on a batch (D100-48)
-			uiRelatedBody(t, "GET batch ?"+q, code, body)
-			continue
-		}
 		wantFailure(t, "GET batch ?"+q, code, body, 400, "ILLEGAL_QUERY_PARAMETER_VALUE")
 	}
 	// The related lists' page size: up to 1,999 (D100-17).

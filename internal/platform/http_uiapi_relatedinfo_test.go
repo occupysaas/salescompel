@@ -138,6 +138,14 @@ func TestUIRelatedListInfo(t *testing.T) {
 		if m["parentObjectApiName"] != "Account" || m["parentRecordTypeId"] != metadata.MasterRecordTypeID {
 			t.Fatal(m["parentObjectApiName"], m["parentRecordTypeId"])
 		}
+		// D100-48: the summary lists no columns, so it ignores
+		// restrictColumnsToLayout, also a value that is not a flag.
+		_, plain := uiRelatedRaw(a, "Account")
+		for _, q := range []string{"restrictColumnsToLayout=false", "restrictColumnsToLayout=yes"} {
+			if code, got := uiRelatedRaw(a, "Account?"+q); code != 200 || got != plain {
+				t.Fatalf("%s: %d %s, want %s", q, code, got, plain)
+			}
+		}
 		// The seeded Account layout stores its own label for ChildAccounts
 		// (layout.DefaultBody); the entry must be there and carry it.
 		labels := map[string]any{}

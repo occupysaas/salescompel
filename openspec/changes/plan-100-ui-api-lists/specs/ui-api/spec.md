@@ -174,6 +174,14 @@ caller can read (D100-32 to D100-37).
 - **THEN** the first entry holds its records and the second the 404
   entry.
 
+#### Scenario: one hop too many in a batch
+
+- **WHEN** a related-list-records batch asks for a name that is one hop
+  over the limit once the child object is in front
+- **THEN** the whole request answers 400 once an entry's list is found;
+  a batch whose lists are all unknown or hidden answers 200 with their
+  404 entries (D100-36).
+
 ### Requirement: Serve lookup suggestions
 
 `POST lookups/{object}/{field}` SHALL answer suggestions for the targets of
@@ -251,7 +259,8 @@ caller (D100-09, D100-32).
 - `list-records` SHALL return exactly the ids REST
   `listviews/{id}/results` returns to the caller for the same view and sort.
 - `related-list-records` SHALL return exactly the ids of the app's own
-  related-list query for the caller.
+  related-list query for the caller, except under a layout sort on `Id`
+  descending, which the app leaves out and this resource serves (D100-32).
 - A view filtered on a field the caller can't read SHALL answer REST's
   400 on every list resource.
 

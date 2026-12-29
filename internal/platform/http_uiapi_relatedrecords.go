@@ -62,7 +62,7 @@ func serveUIRelatedRecords(s *Store, ctx context.Context, p Principal, w http.Re
 	}
 	var body map[string]any
 	err = s.within(ctx, p, func(txStore *Store, p Principal) error {
-		d := uiRetrievable(p, uiDescriber(p))
+		d := uiRelatedDescriber(p)
 		parent, e := txStore.uiRelatedParentTx(ctx, p, d, ids[0])
 		if e != nil {
 			return e
@@ -86,7 +86,8 @@ func serveUIRelatedRecords(s *Store, ctx context.Context, p Principal, w http.Re
 // (D100-36, D100-37): one entry per related list, in order. fields,
 // optionalFields and sortBy apply to every list; pageSize is the total of
 // rows across the lists, shared out in request order (uiapi.SplitRows), and
-// pageToken is not read: every list starts at its first row. The shared
+// pageToken is checked like every parameter but not used: every list starts
+// at its first row (D100-48). The shared
 // fields and optionalFields count once per list toward the batch total. Everything is
 // checked before anything is read; the parent fails the whole request.
 func serveUIRelatedRecordsBatch(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, rawParent, rawIDs string) {
@@ -106,7 +107,6 @@ func serveUIRelatedRecordsBatch(s *Store, ctx context.Context, p Principal, w ht
 		writeError(w, err)
 		return
 	}
-	delete(q, "pageToken")
 	lp, err := uiapi.ParseListParams(q, pg, uiapi.MaxRelatedSort)
 	if err != nil {
 		writeError(w, err)
@@ -175,6 +175,13 @@ func serveUIRelatedRecordsBatchPost(s *Store, ctx context.Context, p Principal, 
 	_, _ = io.WriteString(w, "\n")
 }
 
+// uiRelatedDescriber is p's describe for the related-list-records routes:
+// REST's retrieve check applies to the parent object, the child object and
+// every object a field path reaches (D100-27).
+func uiRelatedDescriber(p Principal) uiapi.Describer {
+	return uiRetrievable(p, uiDescriber(p))
+}
+
 // uiRefuseQueryFilters refuses where and searchTerm in the query of a POST,
 // whatever its body (D100-46), as serveUIListRecords does.
 func uiRefuseQueryFilters(q map[string][]string) error {
@@ -195,7 +202,7 @@ func uiRefuseQueryFilters(q map[string][]string) error {
 func uiRelatedBatch(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, parentID string, names []string, params []uiapi.ListParams, pg uiapi.Paging) ([][]byte, bool) {
 	pieces := make([][]byte, len(names))
 	err := s.within(ctx, p, func(txStore *Store, p Principal) error {
-		d := uiRetrievable(p, uiDescriber(p))
+		d := uiRelatedDescriber(p)
 		parent, e := txStore.uiRelatedParentTx(ctx, p, d, parentID)
 		if e != nil {
 			return e
@@ -298,7 +305,7 @@ func (s *Store) uiRelatedParentTx(ctx context.Context, p Principal, d uiapi.Desc
 // the query engine, every engine error mapped to a fixed body (uiQueryError).
 // lp has been checked against pg; pg also bounds the next page token.
 // listInfoETag is the eTag of the list's Related List Info without
-// parameters. d is p's describe with the retrieve check (uiRetrievable);
+// parameters. d is p's describe with the retrieve check (uiRelatedDescriber);
 // TestUIListEngineErrorsMappedRelated passes a forged one.
 func (s *Store) uiRelatedPage(ctx context.Context, p Principal, d uiapi.Describer, parent uiRelatedParent, listID string, lp uiapi.ListParams, pg uiapi.Paging) (map[string]any, error) {
 	o := parent.o
