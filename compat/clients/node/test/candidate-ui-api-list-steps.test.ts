@@ -25,6 +25,7 @@ const name = uiApiListAccountName(runId);
 const related = `/related-list-records/${account}/Contacts`;
 const q = encodeURIComponent(name);
 const lookup = `/lookups/Contact/AccountId?searchType=TypeAhead&q=${q}`;
+const noMatch = `${lookup}${encodeURIComponent(" none")}`;
 /** The one failure note of a failed check: the check, never a name or id. */
 const note = (check: string) => `UI API list check ${check}: failed\n`;
 
@@ -69,6 +70,9 @@ function answers(): Record<string, (body?: Row) => unknown> {
     }),
     [`POST ${lookup}`]: () => ({
       lookupResults: { Account: { count: 1, records: rows(account) } },
+    }),
+    [`POST ${noMatch}`]: () => ({
+      lookupResults: { Account: { count: 0, records: [] } },
     }),
   };
 }
@@ -173,6 +177,7 @@ test("ui-api lists journey: reads every list, then passes and cleans up", async 
     `GET ${related}?pageSize=1`,
     `GET ${related}?pageToken=1&pageSize=1`,
     `POST ${lookup}`,
+    `POST ${noMatch}`,
   ]);
   assert.deepEqual(f.bodies, [
     { apiName: "Account", fields: { Name: name } },
@@ -184,6 +189,7 @@ test("ui-api lists journey: reads every list, then passes and cleans up", async 
       apiName: "Contact",
       fields: { LastName: `${name} contact 2`, AccountId: account },
     },
+    lookupBody,
     lookupBody,
   ]);
   assert.deepEqual(f.passed, ["ui-api/lists"]);
@@ -237,6 +243,27 @@ test("ui-api lists journey: a failed check deletes the records and empties the b
   assert.deepEqual(r.notes, [note("lookups")]);
   for (const secret of [name, runId, account, ...contacts])
     assert.ok(!r.notes.join("").includes(secret), "note holds no name or id");
+});
+
+test("ui-api lists journey: a lookup that ignores q fails", async () => {
+  const served = answers();
+  served[`POST ${noMatch}`] = served[`POST ${lookup}`]!;
+  const f = fake(served);
+  const r = await run(f);
+  assert.ok(r.error);
+  assert.deepEqual(f.passed, []);
+  assert.deepEqual(r.notes, [note("lookups")]);
+  cleanedUp(f);
+});
+
+test("ui-api lists journey: a lookup without the target's collection fails", async () => {
+  const served = answers();
+  served[`POST ${noMatch}`] = () => ({ lookupResults: {} });
+  const f = fake(served);
+  const r = await run(f);
+  assert.ok(r.error);
+  assert.deepEqual(r.notes, [note("lookups")]);
+  cleanedUp(f);
 });
 
 test("ui-api lists journey: a second page that is not the last fails", async () => {

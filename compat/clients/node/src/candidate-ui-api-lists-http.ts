@@ -255,14 +255,15 @@ async function relatedRecordChecks(
   assert.equal(first.json?.listReference?.inContextOfRecordId, account);
   const token: unknown = first.json?.nextPageToken;
   assert.ok(typeof token === "string");
-  const second = await h.get(200, `${path}?pageSize=1&pageToken=${token}`);
+  const next = `pageSize=1&pageToken=${encodeURIComponent(token)}`;
+  const second = await h.get(200, `${path}?${next}`);
   assert.equal(second.json?.nextPageToken, null);
   const both = [...ids(first.json), ...ids(second.json)];
   assert.deepEqual(both.sort(), [...contacts].sort());
   const body = { pageSize: 2, includeColumnLabels: true };
   const posted = await h.post(200, path, body);
   assert.equal(posted.json?.count, 2);
-  assert.ok(posted.json?.columnLabels);
+  assert.ok(Object.keys(posted.json?.columnLabels ?? {}).length > 0);
   const batchPath = `/related-list-records/batch/${account}`;
   const batch = await h.tagged(`${batchPath}/Contacts,NoSuchList`);
   assert.deepEqual(statuses(batch), [200, 404]);
@@ -274,6 +275,7 @@ async function relatedRecordChecks(
   const many = { relatedListParameters: entries };
   const posts = await h.post(200, batchPath, many);
   assert.deepEqual(statuses(posts), [200, 404]);
+  assert.equal(posts.json?.results?.[0]?.result?.count, 1);
   await h.get(404, `/related-list-records/${unknownAccount}/Contacts`);
   // A related list takes at most 1,999 rows a page (D100-17).
   await h.get(400, `${path}?pageSize=2000`);
@@ -287,6 +289,12 @@ async function lookupChecks(h: Client, account: string, prefix: string) {
   const q = encodeURIComponent(prefix);
   const found = await h.post(200, typeAhead + q, lookupBody);
   assert.ok(ids(found.json?.lookupResults?.Account).includes(account));
+  // A prefix no Account name starts with finds none, so a candidate that
+  // ignores q (and answers the Recent list) fails here.
+  const none = await h.post(200, `${typeAhead}${q}-none`, lookupBody);
+  const empty = none.json?.lookupResults?.Account;
+  assert.ok(Array.isArray(empty?.records));
+  assert.deepEqual(ids(empty), []);
   const recent = await h.post(200, lookup, lookupBody);
   assert.ok(ids(recent.json?.lookupResults?.Account).includes(account));
   await h.post(404, "/lookups/Contact/NoSuchField__c", lookupBody);

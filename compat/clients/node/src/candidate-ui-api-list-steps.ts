@@ -138,6 +138,15 @@ export async function uiApiListFlows(c: GateContext, o: UiApiListOptions) {
       ids(found.lookupResults?.Account).includes(account),
       "lookup finds the account",
     );
+    // A prefix no Account name starts with finds none, so a candidate that
+    // ignores q (and answers the Recent list) fails here.
+    const none = await post(
+      `${lookup}${encodeURIComponent(" none")}`,
+      lookupBody,
+    );
+    const empty = none.lookupResults?.Account;
+    assert.ok(Array.isArray(empty?.records), "an empty account collection");
+    assert.deepEqual(ids(empty), [], "a lookup that matches nothing");
   } catch (error) {
     process.stderr.write(`UI API list check ${check}: failed\n`);
     throw error;
