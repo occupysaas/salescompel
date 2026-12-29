@@ -55,7 +55,7 @@ func TestScheduledPathRest(t *testing.T) {
 	id := f.created("Opportunity", f.oppBody("Later task"))
 	wantQueuedPaths(t, f, 1)
 	wantRelatedTasks(t, f, id)
-	s, err := OpenSchedulerWorker(t.Context(), os.Getenv("TEST_RECORDS_URL"), 1)
+	s, err := OpenSchedulerWorker(t.Context(), os.Getenv("TEST_RECORDS_URL"), os.Getenv("TEST_IDENTITY_URL"), 1)
 	if err != nil {
 		t.Fatal(err)
 	}

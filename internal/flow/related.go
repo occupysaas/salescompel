@@ -47,6 +47,7 @@ func (c *compiler) relatedPath(object, path string) (RelatedField, string) {
 			return rel, CodeUnsupportedOption
 		}
 		rel.Hops = append(rel.Hops, hop)
+		c.use(object, hop.Name)
 		object = hop.ReferenceTo[0]
 	}
 	f, err := c.snap.Field(object, steps[last])
@@ -56,6 +57,7 @@ func (c *compiler) relatedPath(object, path string) (RelatedField, string) {
 	if f.Compound() {
 		return rel, CodeUnsupportedOption
 	}
+	c.use(object, f.Name)
 	rel.Field = f
 	return rel, ""
 }

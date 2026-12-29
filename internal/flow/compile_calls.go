@@ -11,7 +11,7 @@ import (
 func (c *compiler) declareCallOutputs(doc *xmlOption) {
 	for _, e := range doc.Children {
 		name := e.field("name")
-		if (e.XMLName.Local != "subflows" && !c.processLaunch(e)) || c.g.Nodes[name] == nil || e.field("storeOutputAutomatically") != "true" {
+		if (e.XMLName.Local != "subflows" && !c.processLaunch(e) && !c.declareService(e)) || c.g.Nodes[name] == nil || e.field("storeOutputAutomatically") != "true" {
 			continue
 		}
 		if c.autoSubflows == nil {
@@ -24,7 +24,9 @@ func (c *compiler) declareCallOutputs(doc *xmlOption) {
 
 // Offer candidate merge references to the formula compiler. Its parser
 // determines whether each candidate is a reference, quoted text or a comment.
-var formulaCallRef = regexp.MustCompile(`\{!\s*([A-Za-z_][A-Za-z_0-9]*)\.([A-Za-z_][A-Za-z_0-9]*)\s*\}`)
+// An output name may start with a digit, as an External Service's 200 or
+// 2XX does (D105-06).
+var formulaCallRef = regexp.MustCompile(`\{!\s*([A-Za-z_][A-Za-z_0-9]*)\.([A-Za-z0-9_]+)\s*\}`)
 
 func (c *compiler) declareFormulaCallRefs(src string) {
 	if len(c.autoSubflows) == 0 {
@@ -33,6 +35,10 @@ func (c *compiler) declareFormulaCallRefs(src string) {
 	for _, m := range formulaCallRef.FindAllStringSubmatch(src, -1) {
 		for name := range c.autoSubflows {
 			if strings.EqualFold(name, m[1]) {
+				if op := c.services[name]; op != nil {
+					c.declareServiceRef(name, m[2], op)
+					break
+				}
 				c.formulaResources().types[strings.ToLower(name+"."+m[2])] = formula.TUnsupported
 				break
 			}
@@ -63,6 +69,10 @@ func (c *compiler) call(e *xmlOption, n *Node) {
 		}
 	} else if n.Kind == "actionCalls" {
 		n.Action = &ActionOp{Type: e.field("actionType"), Name: e.field("actionName"), Auto: auto}
+		if n.Action.Type == serviceAction {
+			c.serviceCall(e, n)
+			return
+		}
 		if n.Action.Type != "emailSimple" || n.Action.Name != "emailSimple" {
 			unsupported := n.Action.Type
 			if unsupported == "emailSimple" {

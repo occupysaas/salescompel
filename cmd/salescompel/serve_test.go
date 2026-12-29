@@ -1,12 +1,99 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"encoding/base64"
 	"io"
+	"net/url"
+	"os"
+	"salescompel/internal/callout"
+	"salescompel/internal/credkeys"
 	"salescompel/internal/mail"
+	"salescompel/internal/migration"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// recordedWorker records what serve gives a flow worker.
+type recordedWorker struct {
+	keys   *credkeys.Ring
+	client *callout.Client
+	mailer mail.Sender
+}
+
+func (w *recordedWorker) SetCredentialKeys(k *credkeys.Ring) { w.keys = k }
+func (w *recordedWorker) SetCalloutClient(c *callout.Client) { w.client = c }
+func (w *recordedWorker) SetMailer(m mail.Sender)            { w.mailer = m }
+
+// equipFlowWorker gives the worker the key ring and the very client it is
+// passed; serve passes the one client it gives the request store, so both
+// share one in-flight limit (D105-11, D105-12).
+func TestServeSchedulerWorkerSharesClient(t *testing.T) {
+	keys, err := credkeys.Parse("k1:"+base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{9}, 32)), "TEST_KEYS")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := callout.NewClient(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w recordedWorker
+	equipFlowWorker(&w, keys, client, mail.Disabled{})
+	if w.keys != keys || w.client != client || w.mailer == nil {
+		t.Fatalf("worker got keys %v, client %v, a mailer %v; want the process's", w.keys == keys, w.client == client, w.mailer != nil)
+	}
+}
+
+// The scheduler worker opens on DATABASE_URL and AUTH_DATABASE_URL and
+// refuses to start without the second or with one login for both.
+func TestServeSchedulerWorkerLogins(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Fatal("TEST_DATABASE_URL required")
+	}
+	pool, err := pgxpool.New(context.Background(), dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err = migration.Up(context.Background(), pool); err != nil {
+		t.Fatal(err)
+	}
+	records, identity := os.Getenv("TEST_RECORDS_URL"), os.Getenv("TEST_IDENTITY_URL")
+	if records == "" || identity == "" {
+		u, err := url.Parse(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u.User = url.User("sc_records_login")
+		records = u.String()
+		u.User = url.User("sc_identity_login")
+		identity = u.String()
+	}
+	client, err := callout.NewClient(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DATABASE_URL", records)
+	t.Setenv("AUTH_DATABASE_URL", identity)
+	ws, err := openSchedulerWorker(t.Context(), 1, nil, client, mail.Disabled{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws.Close()
+	t.Setenv("AUTH_DATABASE_URL", "")
+	if ws, err = openSchedulerWorker(t.Context(), 1, nil, client, mail.Disabled{}); ws != nil || err == nil || !strings.Contains(err.Error(), "AUTH_DATABASE_URL") {
+		t.Fatalf("no identity URL: %v %v", ws != nil, err)
+	}
+	t.Setenv("AUTH_DATABASE_URL", records)
+	if ws, err = openSchedulerWorker(t.Context(), 1, nil, client, mail.Disabled{}); ws != nil || err == nil {
+		t.Fatalf("one login for both: %v %v", ws != nil, err)
+	}
+}
 
 func TestServeAuthThrottleFlags(t *testing.T) {
 	f, err := parseServeFlags(nil)

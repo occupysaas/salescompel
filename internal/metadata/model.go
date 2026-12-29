@@ -3,6 +3,7 @@ package metadata
 import (
 	"github.com/jackc/pgx/v5"
 	"salescompel/internal/contract"
+	"salescompel/internal/extsvc"
 	"salescompel/internal/fieldtype"
 	"strings"
 )
@@ -162,6 +163,10 @@ type Snapshot struct {
 	Currencies    []Currency
 	Objects       []Object
 	Stored        []StoredField
+	// ExternalServices holds the tenant's External Service registrations
+	// whose models build, keyed by extsvc.FoldName of the name; nil when
+	// there are none (D105-03).
+	ExternalServices map[string]ExternalService
 	// rollups indexes RollupsOver by lower-cased detail name; LoadSnapshot
 	// builds it and sets rollupsIndexed. A snapshot built by hand scans; a
 	// loaded snapshot changed afterwards keeps the index of the catalog as loaded.
@@ -177,6 +182,13 @@ func (s Snapshot) Object(name string) (Object, error) {
 		}
 	}
 	return Object{}, contract.Invalid("INVALID_TYPE", "Unsupported object")
+}
+
+// ExternalService finds the registration named name, matched as the
+// registration table's unique index matches names (extsvc.FoldName).
+func (s Snapshot) ExternalService(name string) (ExternalService, bool) {
+	svc, ok := s.ExternalServices[extsvc.FoldName(name)]
+	return svc, ok
 }
 
 // ObjectByPrefix finds the object whose record IDs start with prefix.

@@ -52,6 +52,11 @@ func generate(ctx context.Context, tx pgx.Tx, tenant string, p mdapi.FilePropert
 	if credentialType(p.Type) {
 		return credentialContent(ctx, tx, tenant, p)
 	}
+	if p.Type == externalServiceType {
+		if content, ok, err := serviceContent(ctx, tx, tenant, p); ok || err != nil {
+			return content, err
+		}
+	}
 	var raw []byte
 	kinds := []string{p.Type}
 	if p.Type == "MatchingRule" || p.Type == "MatchingRules" {

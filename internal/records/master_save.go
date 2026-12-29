@@ -107,6 +107,7 @@ func calculateAndQueue(ctx context.Context, db database, p Principal, masters ma
 			}
 		}
 		u.masters[key] = entry
+		u.markWritten()
 	}
 	return nil
 }
@@ -237,6 +238,7 @@ func (u *saveContext) writesMaster(m masterUpdate) {
 		u.masters = make(map[masterKey]queuedMaster)
 	}
 	u.masters[key] = queuedMaster{before: m.row}
+	u.markWritten()
 }
 
 // queuedMasters lists the queued masters that have not failed: details before

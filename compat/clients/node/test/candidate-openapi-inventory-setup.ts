@@ -1,10 +1,15 @@
 // The setup plans' operations, by plan: Plan 73 workflow rules, Plan 76 Lead
 // assignment rules, Plan 75 approval processes, Plan 82 territories, Plan 80
-// email deliverability, Plan 104 Named and External Credentials.
+// email deliverability, Plan 104 Named and External Credentials, Plan 105
+// External Services.
 import {
   plan104Expected,
   plan104Sources,
 } from "./candidate-openapi-inventory-plan104.ts";
+import {
+  plan105Expected,
+  plan105Sources,
+} from "./candidate-openapi-inventory-plan105.ts";
 import {
   plan73Expected,
   plan73Sources,
@@ -33,6 +38,7 @@ export const setupExpected = [
   ...plan75Expected,
   ...plan80Expected,
   ...plan104Expected,
+  ...plan105Expected,
 ];
 export const setupSources: Record<string, string> = {
   ...plan73Sources,
@@ -41,4 +47,5 @@ export const setupSources: Record<string, string> = {
   ...plan75Sources,
   ...plan80Sources,
   ...plan104Sources,
+  ...plan105Sources,
 };

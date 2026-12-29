@@ -58,6 +58,8 @@ var Codes = map[string]string{
 	"integration-not-run":            "Integration settings are stored but nothing uses them.",
 	"credential-part-unsupported":    "The credential uses a part SalesCompel doesn't support, so the deploy refuses it.",
 	"credential-secrets-needed":      "The credential is deployed without its secrets: enter them in Setup before it is used.",
+	"external-service-converted":     "The External Service registration converts to OpenAPI 3.2 and deploys; its active operations become flow actions.",
+	"external-service-blocked":       "The External Service registration uses an OpenAPI construct SalesCompel can't convert without changing its behavior, so the deploy refuses it.",
 	"settings-stored":                "Organization settings are stored but have no effect.",
 	"type-not-reviewed":              "This metadata type is stored but has not been reviewed.",
 

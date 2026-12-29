@@ -68,6 +68,9 @@ type saveContext struct {
 	// deleting holds the records whose before-delete automation is running.
 	deleting map[string]bool
 	now      time.Time // see instant
+	// written is set by every write of the unit (see written.go). Only a
+	// rollback to a savepoint taken before the write clears it again.
+	written bool
 }
 
 // BeginUnit starts an independent save unit, including when ctx already carries one.
@@ -161,6 +164,7 @@ func (u *saveContext) instant(ctx context.Context) time.Time {
 	return u.now
 }
 
+// resetChunk never clears written: the chunk's writes are not committed yet.
 func (u *saveContext) resetChunk() {
 	u.now = time.Time{}
 	u.forgetAssignees() // the next subrequest may change a user

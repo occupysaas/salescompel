@@ -18,7 +18,7 @@ func (t *Tx) FormulaQuerier() formula.Querier { return t.db }
 // Automation binds record operations to this transaction and returns a context sharing their governor limits.
 func (t *Tx) Automation(ctx context.Context) (context.Context, *Automation) {
 	ctx = UnitContext(ctx, t.db)
-	return ctx, &Automation{db: t.db, principal: t.principal, unit: unit(ctx)}
+	return ctx, &Automation{db: t.db, principal: t.principal, unit: unit(ctx), segments: segmentsOf(ctx, t.db)}
 }
 
 // FlowTx returns the bound transaction for reading flow definitions only.

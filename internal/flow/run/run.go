@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"salescompel/internal/callout"
 	"salescompel/internal/flow"
 	"salescompel/internal/flow/value"
 	"salescompel/internal/formula"
@@ -46,11 +47,13 @@ type runner struct {
 	scheduled       []map[string]any
 	scheduledLimits bool
 	*budget
-	depth   int
-	path    string
-	live    []*interview
-	limited bool
-	err     error
+	// callouts is the interview's callout budget, which its subflows share.
+	callouts *callout.Budget
+	depth    int
+	path     string
+	live     []*interview
+	limited  bool
+	err      error
 }
 type group struct {
 	node    *flow.Node
@@ -75,7 +78,7 @@ func Run(ctx context.Context, tx *records.Tx, g *flow.Graph, o Origin, inputs []
 	return execute(ctx, tx, q, g, o, inputs, now)
 }
 func execute(ctx context.Context, tx *records.Tx, q formula.Querier, g *flow.Graph, o Origin, inputs []map[string]json.RawMessage, now time.Time) ([]Result, error) {
-	r := runner{origin: o, ctx: ctx, q: q, g: g, now: now}
+	r := runner{origin: o, ctx: ctx, q: q, g: g, now: now, callouts: callout.NewBudget()}
 	out := make([]Result, len(inputs))
 	guids := make([]string, len(inputs))
 	r.attempt(inputs, guids, nil, out)

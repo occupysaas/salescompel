@@ -8,7 +8,7 @@ import (
 )
 
 // errNoIdentityPool is returned by identityWithin on a store that holds no
-// identity login, such as a scheduler worker's.
+// identity login, such as a bulk or mail worker's.
 var errNoIdentityPool = errors.New("identity database connection required")
 
 // identityWithin runs fn in a transaction of the identity login scoped to

@@ -42,6 +42,7 @@ func (c *compiler) declareSchedule(doc *xmlOption) {
 			c.invalid(start.at("object"), s.Object)
 		} else {
 			s.Object = obj.Name
+			c.use(obj.Name)
 		}
 	}
 	c.names["$Record"] = string(Variable)
@@ -149,6 +150,7 @@ func (c *compiler) timedPath(ch *xmlOption, tr *Trigger, p *ScheduledPath) {
 			valid = err == nil && (f.Type == "date" || f.Type == "datetime")
 			if valid {
 				p.Source = f.Name
+				c.use(tr.Object, f.Name)
 			}
 		}
 		if !valid {

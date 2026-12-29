@@ -4,7 +4,7 @@ Status: 2026-12-25, Tasks 1 to 16 of
 [Plan 104](../superpowers/plans/2026-12-24-plan-104-named-credentials-callouts.md)
 are built and merged
 ([#267](https://github.com/occupysaas/salescompel/pull/267)). The flow HTTP
-Callout action is not built: it moved to Plan 105 (D104-40, G104-15). The
+Callout action moved to Plan 105 (D104-40), which builds it (G104-15). The
 [spec](../superpowers/specs/2026-12-24-plan-104-named-credentials-callouts-design.md)
 holds the design and the plan holds the tasks. This record holds the sources,
 the marks, the decisions D104-01 to D104-50 and the gaps G104-01 to G104-24.
@@ -158,13 +158,13 @@ restate the spec.
 | G104-06 | No External Auth Identity Providers, `AuthProvider`, `AuthProviderUrlQueryParameter`, PKCE or custom token parameters (releases 254, 258, 262). |
 | G104-07 | No Connect REST `named-credentials` resources and no Apex or ConnectApi methods that create, change or delete credentials (release 260). |
 | G104-08 | Header formulas know only BLOB and BASE64ENCODE: no BASE64DECODE, HASH, HEX, HMAC, SIGN or SIGN_WITH_CERTIFICATE, and no other formula function. |
-| G104-09 | No OpenAPI-based External Service registrations (Plan 105). |
+| G104-09 | No OpenAPI-based External Service registrations here: Plan 105 adds them. |
 | G104-10 | No Apex callouts, and Remote Site Settings allow or refuse nothing (Plan 119). |
 | G104-11 | No outgoing proxy. |
 | G104-12 | No Setup editor for Remote Site Settings. |
 | G104-13 | Salesforce's error text for a missing principal isn't documented (S13); ours names the External Credential. |
 | G104-14 | The system permissions Customize Application, Manage Named Credentials and View Setup and Configuration don't exist here; ModifyAllData is asked instead (D104-27). |
-| G104-15 | The flow HTTP Callout action and the callout unit (which callouts share one budget) come with Plan 105 (D104-40). |
+| G104-15 | Closed by [Plan 105](plan-105-external-services.md): the flow HTTP Callout action, External Service actions, and one callout budget per interview, shared by its subflows and, on REST, by every interview of one request (D104-40). |
 | G104-16 | Legacy merge fields other than `Username` and `Password` (`OAuthToken`, `AuthorizationMethod`, `AuthorizationHeaderValue`, `OAuthConsumerKey`) are not supported. |
 | G104-17 | `AllowedManagedPackageNamespaces` and `ManagedByNamespace` are stored without effect, and a namespace prefix in `externalCredentialPrincipal` (S4) is not understood: there are no managed packages. |
 | G104-18 | Nothing observed: no authorized org. |
@@ -262,4 +262,7 @@ Other coverage:
 | simple-salesforce | acceptance step `credentials/python-hidden`, through `probe.py --credentials-hidden`: no SOQL, describe or global describe entry for either type, and no marker |
 | Browser | `web/test/named-credentials.spec.ts`, `named credentials journey en_US` and `named credentials journey iw`: an External Credential with a principal, its password set, shown as Set with an empty input |
 
-The flow HTTP Callout action has no tests: it is not built (G104-15).
+The flow HTTP Callout action is tested with Plan 105, which built it
+(G104-15). An HTTP Callout is an External Service registration and runs as
+its action; see the
+[Plan 105 record's tests](plan-105-external-services.md#tests).

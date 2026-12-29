@@ -135,6 +135,10 @@ func run(ctx context.Context) error {
 			"sc_setup.named_credentials":                    "sc_setup.named_credentials",
 			"sc_setup.named_credential_headers":             "sc_setup.named_credential_headers",
 			"sc_setup.credential_secrets":                   "sc_setup.credential_secrets",
+
+			// Plan 105: External Service registrations and their operations.
+			"sc_setup.external_service_registrations": "sc_setup.external_service_registrations",
+			"sc_setup.external_service_operations":    "sc_setup.external_service_operations",
 		}
 		for _, name := range []string{"Account", "Contact"} {
 			var schema, table string

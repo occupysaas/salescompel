@@ -14,6 +14,7 @@ import { assignmentRuleOperations } from "./candidate-openapi-assignment-rules.t
 import { territoryOperations } from "./candidate-openapi-territories.ts";
 import { approvalOperations } from "./candidate-openapi-approvals.ts";
 import { credentialOperations } from "./candidate-openapi-credentials.ts";
+import { externalServiceOperations } from "./candidate-openapi-external-services.ts";
 import { workflowRuleOperations } from "./candidate-openapi-workflow-rules.ts";
 import { uiApiServedOperations } from "./candidate-openapi-ui-api.ts";
 import { graphqlOperations } from "./candidate-openapi-graphql.ts";
@@ -66,6 +67,7 @@ export const candidateOperations: readonly (readonly [
   ...territoryOperations,
   ...approvalOperations,
   ...credentialOperations,
+  ...externalServiceOperations,
   ...workflowRuleOperations,
   ...uiApiServedOperations,
   ...graphqlOperations.map(

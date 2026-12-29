@@ -40,6 +40,7 @@ export function fallbackLayers(to: RouteLike, parentObject?: string): Layers {
   if (to.path.startsWith('/setup/assignment-rules/')) return { page: '/setup/assignment-rules' };
   if (to.path.startsWith('/setup/named-credentials/')) return { page: '/setup/named-credentials' };
   if (to.path.startsWith('/setup/external-credentials/')) return { page: '/setup/named-credentials?tab=external' };
+  if (to.path.startsWith('/setup/external-services/') || to.path.startsWith('/setup/http-callouts/')) return { page: '/setup/external-services' };
   if (to.path.startsWith('/setup/')) return { page: `/setup/objects/${enc(objectOf(to))}/${to.path.includes('/formula-fields') ? 'formula-fields' : 'validation-rules'}` };
   const object = objectOf(to);
   const list = `/o/${enc(object)}`;

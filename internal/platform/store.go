@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"salescompel/internal/callout"
 	"salescompel/internal/credkeys"
 	"salescompel/internal/files"
 	"salescompel/internal/layout"
@@ -47,6 +48,9 @@ type Store struct {
 	// keys are the operator's credential keys (D104-05), nil when none are
 	// set. The metadata worker and import load seal a legacy password with them.
 	keys *credkeys.Ring
+	// callouts is the process's callout runtime (SetCalloutClient), nil when
+	// the store makes no callouts.
+	callouts *callout.Runtime
 	// runEngine runs the metadata worker's engine; nil runs e.Run. A test
 	// sets it to see that the worker converts stored credentials first.
 	runEngine func(context.Context, *metadeploy.Engine) error

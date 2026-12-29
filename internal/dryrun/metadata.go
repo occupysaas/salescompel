@@ -81,6 +81,9 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 	var order []string
 	for _, c := range all {
 		cp := c.Component
+		if v.externalService(c) {
+			continue
+		}
 		if c.Outcome == metadeploy.OutcomeFailed {
 			v.failed(c)
 			// An active rule that Check refused still goes to the engine, so

@@ -188,6 +188,9 @@ var rules = slices.Concat(
 	// Plan 104 (D104-11): classify reads a credential's facts first; this
 	// row is only reached without them.
 	many(Unsupported, Blocker, "credential-part-unsupported", "NamedCredential", "ExternalCredential"),
+	// Plan 105 (D105-05): externalService (external_services.go) converts the
+	// schema first; this row is only reached for a file it can't read.
+	many(Unsupported, Blocker, "external-service-blocked", "ExternalServiceRegistration"),
 	many(StoredNotEnforced, Warning, "settings-stored", settingsTypes...),
 )
 

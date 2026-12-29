@@ -198,7 +198,9 @@ the [Bulk API operator guide](compat/plan-32-bulk-api.md#operator-guide).
 Scheduled flow paths, schedule-triggered flows, the time-dependent actions of
 workflow rules and the scheduled actions of processes run in scheduler workers inside `salescompel serve`:
 `--scheduler-workers=N` sets how many (default 1, `0` turns them off). They use
-their own database pool. Without a worker, the work waits in the database and
+their own records pool (`DATABASE_URL`) and identity pool (`AUTH_DATABASE_URL`),
+so a flow's callout can open its credential's secrets with the credential keys
+`serve` reads. Without a worker, the work waits in the database and
 runs once a `serve` process with a worker starts.
 
 ### Mail workers
@@ -475,9 +477,9 @@ you control its DNS. A bad entry stops `serve`, and the error names the
 entry's position, not its text. Open only the hosts your credentials must
 reach.
 
-Nothing sends callouts yet: the flow HTTP Callout action comes with Plan 105
-([#201](https://github.com/occupysaas/salescompel/issues/201)). `serve`
-already checks the variable at start.
+Flows send callouts through External Service actions and the flow HTTP
+Callout action (Plan 105, [record](compat/plan-105-external-services.md)).
+`serve` checks the variable at start.
 
 ## Administration and maintenance
 

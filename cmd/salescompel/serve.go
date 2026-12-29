@@ -130,7 +130,7 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	fs.StringVar(&f.cert, "tls-cert", "", "TLS certificate")
 	fs.StringVar(&f.key, "tls-key", "", "TLS private key")
 	fs.IntVar(&f.bulkWorkers, "bulk-workers", 2, bulkWorkersHelp)
-	fs.IntVar(&f.schedulerWorkers, "scheduler-workers", 1, "Scheduled flow workers run inside serve; 0 disables them. They use their own records database pool (DATABASE_URL) with at least one connection per worker")
+	fs.IntVar(&f.schedulerWorkers, "scheduler-workers", 1, "Scheduled flow workers run inside serve; 0 disables them. They use their own records database pool (DATABASE_URL) and identity database pool (AUTH_DATABASE_URL), each with at least one connection per worker")
 	fs.IntVar(&f.mailWorkers, "mail-workers", 1, "Workers that send the email flows queue run inside serve; 0 disables them, and they don't start when email is off. They use their own records database pool (DATABASE_URL) with at least one connection per worker. A message is sent at once, with up to four retries after 1, 5, 15 and 40 minutes")
 	fs.IntVar(&f.authRate, "auth-rate", 300, "sign-in and token requests per minute for one client address; 0 turns the throttle off")
 	fs.IntVar(&f.authBurst, "auth-burst", 100, "sign-in and token requests one client address may send at once")
@@ -163,6 +163,33 @@ func parseServeFlags(args []string) (serveFlags, error) {
 		return f, errors.New("bulk-workers must not be negative")
 	}
 	return f, nil
+}
+
+// flowWorker is what serve gives a worker store that runs flows.
+type flowWorker interface {
+	SetCredentialKeys(*credkeys.Ring)
+	SetCalloutClient(*callout.Client)
+	SetMailer(mail.Sender)
+}
+
+// equipFlowWorker gives ws the process's credential keys, its one callout
+// client and its mailer, so that the worker's callouts read secrets as the
+// requests' do and share their in-flight limit (D105-11, D105-12).
+func equipFlowWorker(ws flowWorker, keys *credkeys.Ring, client *callout.Client, mailer mail.Sender) {
+	ws.SetCredentialKeys(keys)
+	ws.SetCalloutClient(client)
+	ws.SetMailer(mailer)
+}
+
+// openSchedulerWorker opens the scheduler workers' store on the records and
+// identity logins and equips it as equipFlowWorker does.
+func openSchedulerWorker(ctx context.Context, n int, keys *credkeys.Ring, client *callout.Client, mailer mail.Sender) (*platform.Store, error) {
+	ws, err := platform.OpenSchedulerWorker(ctx, os.Getenv("DATABASE_URL"), os.Getenv("AUTH_DATABASE_URL"), n)
+	if err != nil {
+		return nil, err
+	}
+	equipFlowWorker(ws, keys, client, mailer)
+	return ws, nil
 }
 
 // serve runs HTTP requests, Bulk API workers and scheduled flows on separate pools.
@@ -206,10 +233,14 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 	if err != nil {
 		return err
 	}
-	if _, err = callout.ParseAllow(os.Getenv(callout.EnvAllow)); err != nil {
+	// One client for the whole process, so its in-flight limit counts the
+	// requests' callouts and the scheduler workers' together (D105-12).
+	client, err := callout.NewClient(os.LookupEnv)
+	if err != nil {
 		return err
 	}
 	s.SetCredentialKeys(keys)
+	s.SetCalloutClient(client)
 	done, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err = s.BackfillSearch(done, out); err != nil {
@@ -249,11 +280,10 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 		}()
 	}
 	if f.schedulerWorkers > 0 {
-		ws, err := platform.OpenSchedulerWorker(done, os.Getenv("DATABASE_URL"), f.schedulerWorkers)
+		ws, err := openSchedulerWorker(done, f.schedulerWorkers, keys, client, mailer)
 		if err != nil {
 			return err
 		}
-		ws.SetMailer(mailer)
 		workerCount++
 		go func() {
 			err := ws.RunSchedulerWorkers(workers, f.schedulerWorkers)

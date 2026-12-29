@@ -59,6 +59,14 @@ export function appRoutes(components: Record<string, Component>): RouteRecordRaw
       { path: 'setup/named-credentials/:name/edit', component: components.namedCredentialEditor ?? {}, props: true, meta: fullForm },
       { path: 'setup/external-credentials/new', component: components.externalCredentialEditor ?? {}, meta: fullForm },
       { path: 'setup/external-credentials/:name/edit', component: components.externalCredentialEditor ?? {}, props: true, meta: fullForm },
+      { path: 'setup/external-services', component: components.externalServices ?? {} },
+      // A hyphen is never in a registration name, so a registration named
+      // new (any case) keeps its detail page below.
+      { path: 'setup/external-services/new-service', component: components.externalServiceEditor ?? {}, meta: fullForm },
+      { path: 'setup/external-services/:name', component: components.externalServiceDetail ?? {}, props: true, meta: { modal: 'full', kind: 'detail' } },
+      { path: 'setup/external-services/:name/edit', component: components.externalServiceEditor ?? {}, props: true, meta: fullForm },
+      { path: 'setup/http-callouts/new', component: components.httpCalloutEditor ?? {}, meta: fullForm },
+      { path: 'setup/http-callouts/:name/edit', component: components.httpCalloutEditor ?? {}, props: true, meta: fullForm },
       { path: 'forecasts', component: components.forecasts ?? {} },
       { path: 'recycle-bin', component: components.recycleBin ?? {} },
       { path: 'unavailable', component: components.unavailable ?? {} },

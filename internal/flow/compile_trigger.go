@@ -56,6 +56,7 @@ func (c *compiler) declareTrigger(doc *xmlOption) {
 			c.invalid(object, tr.Object)
 		} else {
 			tr.Object = obj.Name
+			c.use(obj.Name)
 		}
 	}
 	for _, name := range []string{"$Record", "$Record__Prior"} {

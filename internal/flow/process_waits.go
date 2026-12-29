@@ -170,6 +170,7 @@ func (c *compiler) waitEvent(e *xmlOption, wait string) ScheduledPath {
 			valid = err == nil && (f.Type == "date" || f.Type == "datetime")
 			if valid {
 				p.Source = f.Name
+				c.use(c.g.Trigger.Object, f.Name)
 			}
 		}
 		if !valid {

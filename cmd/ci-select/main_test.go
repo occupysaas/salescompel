@@ -25,6 +25,10 @@ func testFull(t *testing.T, arg, reason string) {
 	if s.GoShards < 1 || !strings.Contains(strings.Join(s.Groups, " "), "go-1") {
 		t.Fatalf("no Go shards: %+v", s)
 	}
+	// A job's outputs are limited to 1 MiB; a large change's reasons exceed it.
+	if len(s.Reasons) != 0 || strings.Contains(out.String(), "Reasons") {
+		t.Fatalf("the reasons belong in the summary only: %s", out.Bytes())
+	}
 	data, err := os.ReadFile(summary)
 	if err != nil || !strings.Contains(string(data), reason) {
 		t.Fatalf("%s %v", data, err)

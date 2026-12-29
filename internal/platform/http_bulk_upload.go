@@ -24,11 +24,14 @@ func bulkUploadRoute(r *http.Request, path string) bool {
 const bulkBodyLimit = bulk.MaxUploadBytes + 1<<20
 
 // requestBodyLimit is the largest body path may carry: 1 MiB by default, the
-// REST deploy limit, or the Bulk upload limit for a 2.0 upload or a 1.0 batch.
+// REST deploy limit, the Bulk upload limit for a 2.0 upload or a 1.0 batch,
+// or the External Services Setup limit (12 MB).
 func requestBodyLimit(r *http.Request, path string) int64 {
 	switch {
 	case strings.HasPrefix(path, deployRequestPath):
 		return restBodyLimit()
+	case path == externalServicesPath || strings.HasPrefix(path, externalServicesPath+"/"):
+		return externalServiceBodyLimit
 	case bulkUploadRoute(r, path) || bulk1UploadRoute(r, path):
 		return bulkBodyLimit
 	}

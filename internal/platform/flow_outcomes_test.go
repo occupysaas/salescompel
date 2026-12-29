@@ -121,7 +121,7 @@ func scheduledFailure(t *testing.T, path bool, unavailable bool) {
 			t.Fatal(err)
 		}
 	}
-	s, err := OpenSchedulerWorker(t.Context(), os.Getenv("TEST_RECORDS_URL"), 1)
+	s, err := OpenSchedulerWorker(t.Context(), os.Getenv("TEST_RECORDS_URL"), os.Getenv("TEST_IDENTITY_URL"), 1)
 	if err != nil {
 		t.Fatal(err)
 	}

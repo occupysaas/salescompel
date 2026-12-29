@@ -22,6 +22,8 @@ func (r *runner) element(g group, original map[string]any) {
 		r.record(g, original)
 	case g.node.Subflow != nil:
 		r.subflow(g)
+	case g.node.Action != nil && g.node.Action.Service != nil:
+		r.service(g)
 	default:
 		r.action(g)
 	}
@@ -91,7 +93,8 @@ func (r *runner) subflow(g group) {
 		}
 		return
 	}
-	child := runner{origin: r.origin, ctx: r.ctx, q: r.q, g: d.graph, auto: r.auto, now: r.now, budget: r.budget, depth: r.depth + 1, path: r.path + n.Name + " > "}
+	// A subflow is part of the interview: it shares its callout budget.
+	child := runner{origin: r.origin, ctx: r.ctx, q: r.q, g: d.graph, auto: r.auto, now: r.now, budget: r.budget, callouts: r.calloutBudget(), depth: r.depth + 1, path: r.path + n.Name + " > "}
 	child.scheduledLimits = r.scheduledLimits
 	child.mode = runMode(d.graph, r.mode)
 	if r.triggerKey != "" {
@@ -166,6 +169,8 @@ func (r *runner) assignOutput(i *interview, target string, v value.Value) {
 	typ := value.FieldType(r.g.Fields[target])
 	if res := r.g.Resources[target]; res != nil {
 		typ = res.Type
+	} else if apex, ok := r.g.ApexRefs[target]; ok {
+		typ = apex
 	}
 	if !typ.CanAssign("Assign", v.Type()) {
 		i.fail("UNKNOWN_EXCEPTION", "Incompatible output type for "+target)

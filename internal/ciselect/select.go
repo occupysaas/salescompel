@@ -16,7 +16,7 @@ type Selection struct {
 	GoPackages, Groups     []string
 	CoreRegex              map[string]string
 	SkipGo, SkipPlaywright string
-	Reasons                []Reason
+	Reasons                []Reason `json:",omitempty"`
 }
 type Reason struct{ Path, Selected string }
 type Inputs struct {

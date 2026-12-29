@@ -15,6 +15,8 @@ type Automation struct {
 	db        database
 	principal Principal
 	unit      *saveContext
+	// segments is the driver whose handle db is (callout.go); nil elsewhere.
+	segments *Segments
 }
 
 type automationCallerKey struct{}

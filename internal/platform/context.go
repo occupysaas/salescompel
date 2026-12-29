@@ -10,10 +10,13 @@ import (
 // away) inside the time-bound one, for routes that run past the bound.
 type clientKey struct{}
 
+// requestBound is how long a request may take.
+const requestBound = 15 * time.Second
+
 // boundRequest bounds every request's context; a variable so tests can end
 // the bound on cue instead of waiting 15 s.
 var boundRequest = func(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(ctx, 15*time.Second)
+	return context.WithTimeout(ctx, requestBound)
 }
 
 func timeBound(r *http.Request) (context.Context, context.CancelFunc) {
