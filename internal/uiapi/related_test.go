@@ -333,6 +333,24 @@ func TestParseRelatedInfoParams(t *testing.T) {
 	}
 }
 
+func TestParseRelatedBatchParams(t *testing.T) {
+	t.Parallel()
+	for _, raw := range []string{"restrictColumnsToLayout=false", "restrictColumnsToLayout=FALSE", "restrictColumnsToLayout=true&restrictColumnsToLayout=false",
+		"restrictColumnsToLayout=yes", "restrictColumnsToLayout=", "recordTypeId=a&recordTypeId=b"} {
+		q, _ := url.ParseQuery(raw)
+		_, _, err := ParseRelatedBatchParams(q)
+		wantAPIError(t, err, 400, codeIllegal, msgIllegal)
+	}
+	for _, raw := range []string{"", "restrictColumnsToLayout=true", "restrictColumnsToLayout=TRUE&fields=Na-me&pageSize=abc", "recordTypeId=", "recordTypeId=012x"} {
+		q, _ := url.ParseQuery(raw)
+		id, has, err := ParseRelatedBatchParams(q)
+		wantID, wantHas := q.Get("recordTypeId"), q.Has("recordTypeId")
+		if err != nil || id != wantID || has != wantHas {
+			t.Fatalf("%q = %q %v %v", raw, id, has, err)
+		}
+	}
+}
+
 func TestParseRelatedListNames(t *testing.T) {
 	t.Parallel()
 	for _, raw := range []string{"", "a,,b", ",a", "a,"} {

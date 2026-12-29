@@ -94,7 +94,8 @@ func serveUIRelatedInfo(s *Store, ctx context.Context, p Principal, w http.Respo
 // ui-api/related-list-info/batch/{parent}/{names} (D100-36): 200 with one
 // entry per name, in order, each the answer GET related-list-info/{parent}/
 // {name} gives without parameters; a hidden and an unknown list give the
-// one not-found entry. The names and recordTypeId are checked before
+// one not-found entry. The names, restrictColumnsToLayout (false is
+// refused, as on one list: G100-11) and recordTypeId are checked before
 // anything is read; the parent object, the record type and the layout fail
 // the whole request.
 func serveUIRelatedInfoBatch(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, parent, raw string) {
@@ -108,7 +109,7 @@ func serveUIRelatedInfoBatch(s *Store, ctx context.Context, p Principal, w http.
 		writeError(w, err)
 		return
 	}
-	rawRT, hasRT, err := uiapi.ParseRelatedRecordType(q)
+	rawRT, hasRT, err := uiapi.ParseRelatedBatchParams(q)
 	if err != nil {
 		writeError(w, err)
 		return

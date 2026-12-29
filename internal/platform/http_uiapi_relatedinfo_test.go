@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"reflect"
@@ -245,7 +246,10 @@ func TestUIRelatedListInfo(t *testing.T) {
 				t.Fatal(path, code, body)
 			}
 		}
-		for _, path := range []string{"batch/Account/Contacts,,Opportunities", "batch/Account/,Contacts", "batch/Account/Contacts?recordTypeId=", "batch/Account/Contacts?%zz"} {
+		code, body = uiRelated(a, "batch/Account/Contacts?restrictColumnsToLayout=true")
+		uiRelatedBody(t, "restrictColumnsToLayout=true", code, body)
+		for _, path := range []string{"batch/Account/Contacts,,Opportunities", "batch/Account/,Contacts", "batch/Account/Contacts?recordTypeId=", "batch/Account/Contacts?%zz",
+			"batch/Account/Contacts?restrictColumnsToLayout=false", "batch/Account/Contacts?restrictColumnsToLayout=yes"} {
 			code, body = uiRelated(a, path)
 			if path == "batch/Account/Contacts?recordTypeId=" {
 				wantUIBody(t, path, code, body, 400, malformed)
@@ -288,10 +292,35 @@ func TestUIRelatedHiddenLooksMissing(t *testing.T) {
 		code, body := uiRelated(other, "Account")
 		return uiRelatedIDs(t, uiRelatedBody(t, "summary", code, body))
 	}
+	// batchOf is the statuses of a batch; every 404 entry must be, byte for
+	// byte, the entry an unknown list gets.
 	batchOf := func(t *testing.T, names string) []int {
 		t.Helper()
-		code, body := uiRelated(other, "batch/Account/"+names)
-		statuses, _ := uiRelatedStatuses(t, uiRelatedBody(t, names, code, body))
+		entries := func(names string) []json.RawMessage {
+			t.Helper()
+			code, raw := uiRelatedRaw(other, "batch/Account/"+names)
+			var m struct {
+				Results []json.RawMessage `json:"results"`
+			}
+			if e := json.Unmarshal([]byte(raw), &m); code != 200 || e != nil {
+				t.Fatalf("%s: %d %s %v", names, code, raw, e)
+			}
+			return m.Results
+		}
+		unknown := entries("NoSuch")[0]
+		var statuses []int
+		for _, entry := range entries(names) {
+			var head struct {
+				StatusCode int `json:"statusCode"`
+			}
+			if e := json.Unmarshal(entry, &head); e != nil {
+				t.Fatal(e)
+			}
+			if head.StatusCode == 404 && !bytes.Equal(entry, unknown) {
+				t.Fatalf("%s: entry %s, want %s", names, entry, unknown)
+			}
+			statuses = append(statuses, head.StatusCode)
+		}
 		return statuses
 	}
 	t.Run("hidden column", func(t *testing.T) {

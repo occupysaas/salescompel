@@ -5514,7 +5514,7 @@ paths:
     get:
       operationId: uiApiRelatedListInfoBatchGet
       x-source: docs/compat/plan-100-ui-api-lists.md
-      description: "The Related List Info of up to 20 related lists of one parent object (D100-36): 200 with one entry per name in request order, a repeated name included, each as GET related-list-info/{parentObjectApiName}/{relatedListId} answers with the same recordTypeId and no other parameter. A hidden list's entry equals an unknown one's (D100-03). More than 20 names, an empty name, a recordTypeId given twice and a query that does not parse answer 400 before anything is read; a hidden or unknown parent object fails the whole request with 404 NOT_FOUND, then a malformed or empty recordTypeId with 400 ILLEGAL_QUERY_PARAMETER_VALUE and an unknown record type with 404 NOT_FOUND. A trailing slash after the parent object, with no names, is the unserved path batch/{parentObjectApiName}."
+      description: "The Related List Info of up to 20 related lists of one parent object (D100-36): 200 with one entry per name in request order, a repeated name included, each as GET related-list-info/{parentObjectApiName}/{relatedListId} answers with the same recordTypeId and no other parameter. A hidden list's entry equals an unknown one's (D100-03). More than 20 names, an empty name, restrictColumnsToLayout=false or not a flag, a recordTypeId given twice and a query that does not parse answer 400 before anything is read; a hidden or unknown parent object fails the whole request with 404 NOT_FOUND, then a malformed or empty recordTypeId with 400 ILLEGAL_QUERY_PARAMETER_VALUE and an unknown record type with 404 NOT_FOUND. A trailing slash after the parent object, with no names, is the unserved path batch/{parentObjectApiName}."
       parameters:
       - name: parentObjectApiName
         in: path
@@ -5534,6 +5534,15 @@ paths:
           type: string
           minLength: 1
         description: Comma-separated child relationship names, at most 20. More, or an empty name, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-36).
+      - name: restrictColumnsToLayout
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
+        description: "true, the default: the columns are always the layout's visible ones, as on one list. false answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-30, D100-36, G100-11)."
       - $ref: "#/components/parameters/UiApiRelatedRecordTypeId"
       - $ref: "#/components/parameters/IfNoneMatch"
       responses:

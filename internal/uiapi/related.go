@@ -130,17 +130,37 @@ func ParseRelatedInfoParams(q url.Values) (RelatedInfoParams, error) {
 	if len(p.Fields)+len(p.Optional) > MaxFieldEntries {
 		return RelatedInfoParams{}, tooMany()
 	}
-	restrict, err := parseFlag(q, "restrictColumnsToLayout")
-	if err != nil {
+	if err = checkRestrict(q); err != nil {
 		return RelatedInfoParams{}, err
-	}
-	if _, given := q["restrictColumnsToLayout"]; given && !restrict {
-		return RelatedInfoParams{}, illegalValue()
 	}
 	if p.RecordTypeID, p.HasRecordType, err = ParseRelatedRecordType(q); err != nil {
 		return RelatedInfoParams{}, err
 	}
 	return p, nil
+}
+
+// ParseRelatedBatchParams reads the query of a related-list-info batch:
+// restrictColumnsToLayout as ParseRelatedInfoParams checks it, so false is
+// refused here too (G100-11), then recordTypeId (ParseRelatedRecordType).
+// Every other parameter is ignored (D100-36).
+func ParseRelatedBatchParams(q url.Values) (id string, has bool, err error) {
+	if err := checkRestrict(q); err != nil {
+		return "", false, err
+	}
+	return ParseRelatedRecordType(q)
+}
+
+// checkRestrict refuses a restrictColumnsToLayout that does not parse as a
+// flag or is false: the columns are always the layout's (G100-11).
+func checkRestrict(q url.Values) error {
+	restrict, err := parseFlag(q, "restrictColumnsToLayout")
+	if err != nil {
+		return err
+	}
+	if _, given := q["restrictColumnsToLayout"]; given && !restrict {
+		return illegalValue()
+	}
+	return nil
 }
 
 // ParseRelatedListNames splits the related list names of a batch, as
