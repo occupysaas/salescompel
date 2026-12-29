@@ -570,6 +570,16 @@ not rewritten; a line that touches a decision names it.
   steps send the lookup body `{"sourceRecord":{"fields":{"Id":null}}}`
   (D100-42), and both ask a `TypeAhead` whose prefix matches nothing, which
   answers an empty Account collection.
+- A Recent list at its cap of 200 ids failed on REST `results` and on the
+  UI API alike (found by the first CI run of `ui-api/lists`, after the bulk
+  steps filled the admin's Account Recent list): its ids as `Id IN (...)`
+  text pass SOQL's 4,000 characters of WHERE clause, and the binder's refusal
+  answered 400 `FIELD_INTEGRITY_EXCEPTION`. Older than this plan; fixed here
+  because D100-25 holds the 200. The query text is parsed with the newest id
+  alone, and `listviews.ExpandRecent` then puts all of them into its `Id IN`
+  list before binding, so the binder still checks each id and SOQL's 1,000
+  values. They are the store's own ids, never request text. REST's `query`
+  text is unchanged (D100-08, D100-25).
 
 ## Tests
 
@@ -614,7 +624,7 @@ Other coverage:
 | Lookups (`internal/uiapi`) | `TestLookupQueryTree`, `TestParseLookup`, `TestSearchTerms`, `TestFieldTargets`, `TestLookupCollection` |
 | The shared list view page and the stores | `TestListViewRowsProbe`, `TestPageHasMore`, `TestListViewRowsBounds`, `TestListViewByName` |
 | List records and list-ui | `TestUIListRecords`, `TestUIListRefusedOptions`, `TestUIListUse`, `TestUIListSameAsREST`, `TestUIListHiddenLooksMissing`, `TestUIListTenantIsolation`, `TestUIListEngineErrorsMapped`, `TestUIListUI`, `TestUIListInfoHiddenFilterAndSort` |
-| Recent lists | `TestUIMRULists`, `TestUIMRUOwnAndVisible`, `TestUIListTenantIsolationMRU`, `TestUIMRUHiddenColumnAndFilter` |
+| Recent lists | `TestUIMRULists`, `TestUIMRUOwnAndVisible`, `TestUIListTenantIsolationMRU`, `TestUIMRUHiddenColumnAndFilter`; at the cap of 200 ids: `TestListViewRecentAtItsCap`, `TestListViewRecentIDsStillBound`; `TestRecentTemplateKeepsTheNewestID`, `TestExpandRecentPutsEveryIDInTheTree`, `TestExpandRecentBesideOtherConditions`, `TestExpandRecentFailsClosed` (`internal/listviews`) |
 | Related-list info | `TestUIRelatedListInfo`, `TestUIRelatedHiddenLooksMissing`, `TestUIRelatedNotRetrievable`, `TestUIRelatedTenantIsolation`, `TestUIRetrievableDescriber` |
 | Related-list records | `TestUIRelatedRecords`, `TestUIRelatedRecordsBatch`, `TestUIListRefusedOptionsRelated`, `TestUIRelatedSharing`, `TestUIRelatedRecordsHiddenLooksMissing`, `TestUIRelatedDescriber`, `TestUIListUseRelated`, `TestUIListTenantIsolationRelated` |
 | Lookups | `TestUILookup`, `TestUILookupHiddenLooksMissing`, `TestUILookupSharing`, `TestUIListTenantIsolationLookups`, `TestUIListUseLookups`, `TestUIListEngineErrorsMappedLookups` |

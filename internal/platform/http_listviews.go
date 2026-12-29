@@ -237,6 +237,12 @@ func prepareListView(p Principal, o metadata.Object, v listviews.View, override 
 	if e != nil {
 		return v, "", nil, e
 	}
+	// A Recent list's ids go into the tree after parsing (ExpandRecent): as
+	// text, its 200 ids would pass SOQL's WHERE clause length.
+	parsed, e := listviews.Compile(o, listviews.RecentTemplate(v), p.User, nil)
+	if e != nil {
+		return v, "", nil, e
+	}
 	// Hidden system projections do not count toward the 15 saved columns.
 	extras := []string{}
 	for _, name := range []string{"CreatedDate", "LastModifiedDate", "SystemModstamp"} {
@@ -254,10 +260,16 @@ func prepareListView(p Principal, o metadata.Object, v listviews.View, override 
 	}
 	if len(extras) > 0 {
 		query = strings.Replace(query, " FROM ", ", "+strings.Join(extras, ", ")+" FROM ", 1)
+		parsed = strings.Replace(parsed, " FROM ", ", "+strings.Join(extras, ", ")+" FROM ", 1)
 	}
-	ast, e := soqleng.Parse(query)
+	ast, e := soqleng.Parse(parsed)
 	if e != nil {
 		return v, "", nil, invalid("FIELD_INTEGRITY_EXCEPTION", "Invalid list view query")
+	}
+	if v.Builtin == "Recent" && len(v.RecentIDs) > 1 {
+		if e = listviews.ExpandRecent(ast, v.RecentIDs); e != nil {
+			return v, "", nil, invalid("FIELD_INTEGRITY_EXCEPTION", "Invalid list view query")
+		}
 	}
 	if _, e = soqleng.Bind(ast, *p.Catalog, p, nil); e != nil {
 		return v, "", nil, invalid("FIELD_INTEGRITY_EXCEPTION", "Invalid list view query")
