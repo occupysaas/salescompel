@@ -12,6 +12,7 @@ import type { FixtureEvent } from "./candidate-acceptance-fixtures.ts";
 import { trackFixtureAttempt } from "./candidate-acceptance-fixtures.ts";
 import { operationIds, request } from "./candidate-oauth-worker-runtime.ts";
 import { uiApiListOperations } from "./candidate-openapi-ui-api-lists.ts";
+import { lookupBody } from "./candidate-ui-api-list-steps.ts";
 
 export const uiApiListTrafficSteps = ["ui-api/lists-traffic"];
 const base = "/services/data/v65.0/ui-api";
@@ -152,8 +153,9 @@ export async function uiApiListTrafficFlows(
     process.stderr.write(`UI API list traffic check ${check}: failed\n`);
     throw error;
   } finally {
-    // Delete what is left, the Contacts first, then empty the bin, so nothing
-    // outlives the step.
+    // Delete what is left, the Contacts first, then empty the bin, so none of
+    // the step's records outlives it (the list view use and recent-view rows
+    // of the run's user stay).
     const left = contacts.map((id) => ({ object: "Contact", id }));
     if (account) left.push({ object: "Account", id: account });
     for (const { object, id } of left) {
@@ -278,15 +280,16 @@ async function relatedRecordChecks(
 }
 
 // lookups on Contact.AccountId: TypeAhead on the name prefix and Recent both
-// offer the Account.
+// offer the Account. Each body names no source record (D100-42).
 async function lookupChecks(h: Client, account: string, prefix: string) {
   const lookup = "/lookups/Contact/AccountId";
   const typeAhead = `${lookup}?searchType=TypeAhead&q=`;
-  const found = await h.post(200, typeAhead + encodeURIComponent(prefix));
+  const q = encodeURIComponent(prefix);
+  const found = await h.post(200, typeAhead + q, lookupBody);
   assert.ok(ids(found.json?.lookupResults?.Account).includes(account));
-  const recent = await h.post(200, lookup);
+  const recent = await h.post(200, lookup, lookupBody);
   assert.ok(ids(recent.json?.lookupResults?.Account).includes(account));
-  await h.post(404, "/lookups/Contact/NoSuchField__c");
+  await h.post(404, "/lookups/Contact/NoSuchField__c", lookupBody);
   // TypeAhead needs a q of at least 3 characters (D100-40).
-  await h.post(400, typeAhead + "ab");
+  await h.post(400, typeAhead + "ab", lookupBody);
 }

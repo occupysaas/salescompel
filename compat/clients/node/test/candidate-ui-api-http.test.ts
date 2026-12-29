@@ -21,7 +21,7 @@ test("ui-api traffic: every UI API operation must be seen", () => {
   assert.deepEqual(unseenUiApiOperations(seen), [all[0]]);
 });
 
-test("ui-api traffic: the step runs last in the data gate", () => {
+test("ui-api traffic: the step runs second to last in the data gate", () => {
   assert.deepEqual(uiApiTrafficSteps, ["ui-api/traffic"]);
   assert.deepEqual(laterOauthSteps.slice(-2), [
     "ui-api/traffic",

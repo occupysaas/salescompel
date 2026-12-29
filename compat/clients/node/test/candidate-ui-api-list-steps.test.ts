@@ -1,8 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Connection } from "jsforce";
 import type { GateContext } from "../src/candidate-acceptance-preflight.ts";
 import {
+  lookupBody,
   uiApiListAccountName,
   uiApiListFlows,
   uiApiListSteps,
@@ -13,7 +17,8 @@ import { requiredCoverage } from "../src/candidate-acceptance-contract.ts";
 
 type Row = Record<string, any>;
 const base = "/services/data/v65.0/ui-api";
-const runId = "2026-12-29T10:00:00-0a1b2c3d4e5f";
+/** A run id as the gate makes it: 24 hex digits. */
+const runId = "0a1b2c3d4e5f0a1b2c3d4e5f";
 const account = "001000000000002AAA";
 const contacts = ["003000000000002AAA", "003000000000003AAA"];
 const name = uiApiListAccountName(runId);
@@ -68,7 +73,10 @@ function answers(): Record<string, (body?: Row) => unknown> {
   };
 }
 
-function fake(served: Record<string, (body?: Row) => unknown>) {
+function fake(
+  served: Record<string, (body?: Row) => unknown>,
+  fixtureJournal = "",
+) {
   const calls: string[] = [];
   const bodies: Row[] = [];
   const destroyed: string[] = [];
@@ -105,7 +113,7 @@ function fake(served: Record<string, (body?: Row) => unknown>) {
     passed: (step: string, group?: boolean | string) =>
       passed.push(`${group}/${step}`),
   };
-  const c = { runId, fixtureJournal: "" } as unknown as GateContext;
+  const c = { runId, fixtureJournal } as unknown as GateContext;
   return { c, o, calls, bodies, destroyed, emptied, passed };
 }
 
@@ -176,11 +184,43 @@ test("ui-api lists journey: reads every list, then passes and cleans up", async 
       apiName: "Contact",
       fields: { LastName: `${name} contact 2`, AccountId: account },
     },
-    {},
+    lookupBody,
   ]);
   assert.deepEqual(f.passed, ["ui-api/lists"]);
   assert.deepEqual(r.notes, []);
   cleanedUp(f);
+});
+
+test("ui-api lists journey: journals each record before and after it is made", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "p100-lists-fixtures-"));
+  const fixtureJournal = join(dir, "journal");
+  try {
+    await writeFile(fixtureJournal, "", { mode: 0o600 });
+    const r = await run(fake(answers(), fixtureJournal));
+    assert.equal(r.error, undefined);
+    const lines = (await readFile(fixtureJournal, "utf8")).trim().split("\n");
+    const events = lines.map((line) => JSON.parse(line));
+    const op = "p100-jsforce";
+    const c1 = `${name} contact 1`;
+    const c2 = `${name} contact 2`;
+    assert.deepEqual(
+      events.map((e) => [e.kind, e.operationId, e.object, e.names, e.id]),
+      [
+        ["intent", op, "Account", [name], undefined],
+        ["known", op, "Account", [name], account],
+        ["intent", `${op}-contact-1`, "Contact", [c1], undefined],
+        ["known", `${op}-contact-1`, "Contact", [c1], contacts[0]],
+        ["intent", `${op}-contact-2`, "Contact", [c2], undefined],
+        ["known", `${op}-contact-2`, "Contact", [c2], contacts[1]],
+      ],
+    );
+    for (const e of events) {
+      assert.equal(e.runId, runId);
+      assert.equal(e.principal, "admin");
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("ui-api lists journey: a failed check deletes the records and empties the bin", async () => {

@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createServer } from "node:http";
 import {
   uiApiListTrafficFlows,
@@ -13,6 +16,8 @@ import { laterOauthSteps } from "../src/candidate-acceptance-oauth-steps.ts";
 const all = uiApiListOperations.map(([, , operation]) => operation as string);
 const account = "001000000000002AAA";
 const contacts = ["003000000000002AAA", "003000000000003AAA"];
+/** A run id as the gate makes it: 24 hex digits. */
+const runId = "0a1b2c3d4e5f0a1b2c3d4e5f";
 /** The one failure note of a failed check: the check, never a name or id. */
 const note = (check: string) => `UI API list traffic check ${check}: failed\n`;
 
@@ -38,8 +43,11 @@ test("ui-api list traffic: the step runs last in the data gate", () => {
 // runFailing runs the list traffic flow against a local server whose creates
 // answer the status given for their object, and whose every other answer is
 // 500. It returns the admin calls the clean-up made, the failure notes and
-// the passed count.
-async function runFailing(created: Record<string, number>) {
+// the passed count. With fixtureJournal set, the records are journaled there.
+async function runFailing(
+  created: Record<string, number>,
+  fixtureJournal?: string,
+) {
   const pending: Record<string, string[]> = {
     Account: [account],
     Contact: [...contacts],
@@ -80,7 +88,7 @@ async function runFailing(created: Record<string, number>) {
     process.stderr.write = ((chunk: string) =>
       notes.push(String(chunk))) as any;
     await assert.rejects(
-      uiApiListTrafficFlows({ url, runId: "run" } as any, {
+      uiApiListTrafficFlows({ url, runId, fixtureJournal } as any, {
         admin: admin as any,
         passed: () => {
           passed++;
@@ -125,4 +133,40 @@ test("ui-api list traffic: a failed Account create leaves nothing to clean up", 
   assert.deepEqual(run.calls, []);
   assert.deepEqual(run.notes, [note("create")]);
   assert.equal(run.passed, 0);
+});
+
+test("ui-api list traffic: journals each record before and after it is made", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "p100-traffic-fixtures-"));
+  const fixtureJournal = join(dir, "journal");
+  try {
+    await writeFile(fixtureJournal, "", { mode: 0o600 });
+    const run = await runFailing(
+      { Account: 201, Contact: 201 },
+      fixtureJournal,
+    );
+    assert.deepEqual(run.notes, [note("recent")]);
+    const lines = (await readFile(fixtureJournal, "utf8")).trim().split("\n");
+    const events = lines.map((line) => JSON.parse(line));
+    const op = "p100-traffic";
+    const name = `p100-${runId}-traffic`;
+    const c1 = `${name}-contact-1`;
+    const c2 = `${name}-contact-2`;
+    assert.deepEqual(
+      events.map((e) => [e.kind, e.operationId, e.object, e.names, e.id]),
+      [
+        ["intent", op, "Account", [name], undefined],
+        ["known", op, "Account", [name], account],
+        ["intent", `${op}-contact-1`, "Contact", [c1], undefined],
+        ["known", `${op}-contact-1`, "Contact", [c1], contacts[0]],
+        ["intent", `${op}-contact-2`, "Contact", [c2], undefined],
+        ["known", `${op}-contact-2`, "Contact", [c2], contacts[1]],
+      ],
+    );
+    for (const e of events) {
+      assert.equal(e.runId, runId);
+      assert.equal(e.principal, "admin");
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

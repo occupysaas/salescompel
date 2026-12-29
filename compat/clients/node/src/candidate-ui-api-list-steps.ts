@@ -3,7 +3,9 @@
 // and two Contacts on it are created, the Account is read into the Recent
 // list, then the Recent list, the object's list views, the Account's related
 // lists, its Contacts page by page and a TypeAhead lookup are read. Each check
-// is a key REF documents; the full shapes are the traffic step's
+// reads one key: most are documented in REF, while the lookupResults shape
+// (D100-43) and the __Recent entry among the list view summaries (D100-23)
+// are assumed. The full shapes are the traffic step's
 // (candidate-ui-api-lists-http.ts). Decisions:
 // docs/compat/plan-100-ui-api-lists.md. A failure note holds the check, never
 // a name or an id.
@@ -22,6 +24,9 @@ export interface UiApiListOptions {
   passed: Passed;
   admin: Connection;
 }
+
+/** The lookup body without a source record: its Id is null (D100-42). */
+export const lookupBody = { sourceRecord: { fields: { Id: null } } };
 
 /** The name of the run's account: unique to the run. */
 export const uiApiListAccountName = (runId: string) => `P100 ${runId} JSforce`;
@@ -127,7 +132,8 @@ export async function uiApiListFlows(c: GateContext, o: UiApiListOptions) {
     check = "lookups";
     const q = encodeURIComponent(name);
     const lookup = `/lookups/Contact/AccountId?searchType=TypeAhead&q=${q}`;
-    const found = await post(lookup, {});
+    // The body names no source record (D100-42).
+    const found = await post(lookup, lookupBody);
     assert.ok(
       ids(found.lookupResults?.Account).includes(account),
       "lookup finds the account",
