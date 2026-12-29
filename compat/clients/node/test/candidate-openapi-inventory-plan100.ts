@@ -22,6 +22,8 @@ const relatedRecordsBatch =
   "/services/data/v65.0/ui-api/related-list-records/batch/{parentRecordId}/{relatedListIds}";
 const relatedBatchPost =
   "/services/data/v65.0/ui-api/related-list-records/batch/{parentRecordId}";
+const lookups =
+  "/services/data/v65.0/ui-api/lookups/{objectApiName}/{fieldApiName}";
 const plan100Source = "docs/compat/plan-100-ui-api-lists.md";
 export const plan100Sources: Record<string, string> = {
   [listRecords]: plan100Source,
@@ -37,6 +39,7 @@ export const plan100Sources: Record<string, string> = {
   [relatedRecords]: plan100Source,
   [relatedRecordsBatch]: plan100Source,
   [relatedBatchPost]: plan100Source,
+  [lookups]: plan100Source,
 };
 export const plan100Expected = [
   [listRecords, "get", "uiApiListRecordsGet"],
@@ -55,4 +58,5 @@ export const plan100Expected = [
   [relatedRecords, "post", "uiApiRelatedListRecordsPost"],
   [relatedRecordsBatch, "get", "uiApiRelatedListRecordsBatchGet"],
   [relatedBatchPost, "post", "uiApiRelatedListRecordsBatchPost"],
+  [lookups, "post", "uiApiLookupsPost"],
 ];

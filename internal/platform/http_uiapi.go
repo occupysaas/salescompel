@@ -136,6 +136,11 @@ func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWrite
 		if method(w, r, "POST") {
 			serveUIRelatedRecordsBatchPost(s, ctx, p, w, r, parts[3])
 		}
+	// lookups/{object}/{field}: POST only; a GET form is not served (G100-06).
+	case len(parts) == 4 && parts[1] == "lookups" && parts[2] != "" && parts[3] != "":
+		if method(w, r, "POST") {
+			serveUILookups(s, ctx, p, w, r, parts[2], parts[3])
+		}
 	default:
 		writeError(w, problem(404, "NOT_FOUND", "Resource not implemented by this candidate"))
 	}

@@ -22,6 +22,8 @@ const relatedRecordsBatch =
   "/services/data/v65.0/ui-api/related-list-records/batch/{parentRecordId}/{relatedListIds}";
 const relatedBatchPost =
   "/services/data/v65.0/ui-api/related-list-records/batch/{parentRecordId}";
+const lookups =
+  "/services/data/v65.0/ui-api/lookups/{objectApiName}/{fieldApiName}";
 export const uiApiListSource = "docs/compat/plan-100-ui-api-lists.md";
 export const uiApiListOperations = [
   [listRecords, "get", "uiApiListRecordsGet", ["200"]],
@@ -40,6 +42,7 @@ export const uiApiListOperations = [
   [relatedRecords, "post", "uiApiRelatedListRecordsPost", ["200"]],
   [relatedRecordsBatch, "get", "uiApiRelatedListRecordsBatchGet", ["200"]],
   [relatedBatchPost, "post", "uiApiRelatedListRecordsBatchPost", ["200"]],
+  [lookups, "post", "uiApiLookupsPost", ["200"]],
 ] as const;
 
 export function isUiApiListOperation(path: string, id: string) {

@@ -5817,6 +5817,113 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/lookups/{objectApiName}/{fieldApiName}:
+    post:
+      operationId: uiApiLookupsPost
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "The records each target of a lookup field offers the caller (D100-38 to D100-44): one collection per target, keyed by the target's name, holding records the caller can read with Id and the target's first readable name field; a target without a readable name field answers an empty collection (D100-43). The targets are the field's real referenced objects the caller can describe and retrieve, never the generic Name object. searchType Recent (the default) gives the caller's recently viewed records of each target, newest first, and ignores q once it passes the checks of every type; TypeAhead the records whose name starts with q, in name order, q matched literally (its % and _ included); Search runs the search as the caller with an implied wildcard on the last term, or the TypeAhead query for a target search does not index; every search error answers a fixed body (D100-39 to D100-41). A hidden or unknown object, and a field that is hidden, unknown or not a reference, all answer the same 404 NOT_FOUND (D100-03). Every parameter and the body are checked before anything is read: an unknown searchType, a q too short for its type or longer than 255 characters, a non-empty orderBy (G100-12), a malformed page or pageSize, (page - 1) x pageSize over 2000, and a query that does not parse answer 400 (D100-44, D100-46); a targetApiName that is not a visible target answers 400 ILLEGAL_QUERY_PARAMETER_VALUE, a hidden one as an unknown one (D100-38). Other query parameters are ignored (D100-48). Malformed JSON answers 400 JSON_PARSER_ERROR, any other refused body 400 INVALID_INPUT (D100-42). Nothing is written or recorded (D100-10); the answer carries no ETag (D100-45). There is no GET form: it answers 405 (G100-06)."
+      parameters:
+      - name: objectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The object of the lookup field, matched without regard to case.
+      - name: fieldApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The lookup field, a reference field of the object visible to the caller, matched without regard to case (D100-38).
+      - name: searchType
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "Recent (when absent), TypeAhead or Search, matched exactly. Any other value, an empty one included, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-39 to D100-41)."
+        schema:
+          type: string
+          enum: [Recent, TypeAhead, Search]
+      - name: q
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "The search text: at least 3 characters for TypeAhead and 2 for Search; for every type at most 255 characters, valid UTF-8 and without a NUL byte, else 400 ILLEGAL_QUERY_PARAMETER_VALUE; otherwise ignored by Recent (D100-39 to D100-41, D100-44)."
+        schema:
+          type: string
+          maxLength: 255
+      - name: page
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "The 1-based page number, a plain decimal, 1 when absent; (page - 1) x pageSize is at most 2000. Any other value, an empty one included, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-44)."
+        schema:
+          type: string
+          pattern: "^[0-9]+$"
+      - name: pageSize
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "Records per target, a plain decimal from 1 to 200; 25 when absent. Any other value, an empty one included, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-17)."
+        schema:
+          type: string
+          pattern: "^[0-9]+$"
+      - name: targetApiName
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "One target to read, matched without regard to case among the field's visible targets; any other name, a hidden target or an empty value answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-38)."
+        schema:
+          type: string
+          minLength: 1
+      - name: orderBy
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "Not served: a non-empty value answers 400 ILLEGAL_QUERY_PARAMETER_VALUE, so a client never takes the served order for the one it asked for (D100-46, G100-12)."
+        schema:
+          type: string
+          maxLength: 0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UiApiLookupInput"
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiLookupResults"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -22310,6 +22417,107 @@ components:
                 oneOf:
                   - $ref: "#/components/schemas/UiApiRelatedListRecordCollection"
                   - $ref: "#/components/schemas/Errors"
+    UiApiLookupInput:
+      description: "The body of a lookup (D100-42). sourceRecord is its only member; absent or null, there is no source record. Any other member, and a member given twice, also inside sourceRecord and its fields, answers 400 INVALID_INPUT."
+      type: object
+      additionalProperties: false
+      properties:
+        sourceRecord:
+          description: "The record being edited. fields must hold Id, null or a well-formed id, which is never looked up, so a hidden or another organization's id answers as null does; the other fields are unused, as no lookup filter is served (G100-13). apiName and allowSaveOnDuplicate are accepted and ignored."
+          type: [object, "null"]
+          additionalProperties: false
+          required: [fields]
+          properties:
+            apiName:
+              description: Accepted and ignored, whatever its value.
+            allowSaveOnDuplicate:
+              description: Accepted and ignored, whatever its value.
+            fields:
+              type: object
+              additionalProperties: false
+              required: [Id]
+              properties:
+                Id:
+                  type: [string, "null"]
+                  minLength: 15
+                  maxLength: 18
+              patternProperties:
+                '^[\s\S]*$':
+                  description: Any other key is accepted and unused (G100-13), whatever its value.
+    UiApiLookupCollection:
+      description: "One target's page of a lookup (Shapes, Lookup results): the keys of a List Record Collection. Tokens are page numbers: currentPageToken the page's, nextPageToken the next page's when another record exists within the offset limit, previousPageToken the previous page's or null on page 1. searchTerm is q, or null for Recent. fields and optionalFields are empty; the URLs, listInfoETag, listReference, sortBy and where are null. Records hold Id and the target's first readable name field (D100-43)."
+      type: object
+      additionalProperties: false
+      required: [count, currentPageToken, currentPageUrl, fields, listInfoETag, listReference, nextPageToken, nextPageUrl, optionalFields, pageSize, previousPageToken, previousPageUrl, records, searchTerm, sortBy, where]
+      properties:
+        count: {type: integer, minimum: 0, maximum: 200}
+        currentPageToken: {type: string, pattern: "^[0-9]+$"}
+        currentPageUrl: {type: "null"}
+        fields:
+          type: array
+          maxItems: 0
+        listInfoETag: {type: "null"}
+        listReference: {type: "null"}
+        nextPageToken: {type: [string, "null"], pattern: "^[0-9]+$"}
+        nextPageUrl: {type: "null"}
+        optionalFields:
+          type: array
+          maxItems: 0
+        pageSize: {type: integer, minimum: 1, maximum: 200}
+        previousPageToken: {type: [string, "null"], pattern: "^[0-9]+$"}
+        previousPageUrl: {type: "null"}
+        records:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/UiApiRecord"
+        searchTerm: {type: [string, "null"]}
+        sortBy: {type: "null"}
+        where: {type: "null"}
+    UiApiLookupResults:
+      description: "The answer of a lookup (D100-38, D100-43): lookupResults keyed by each target read, and metadata keyed by the lookup field's name. No lookup layout, filter or secondary field is served (G100-13, G100-21)."
+      type: object
+      additionalProperties: false
+      required: [lookupResults, metadata]
+      properties:
+        lookupResults:
+          type: object
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              $ref: "#/components/schemas/UiApiLookupCollection"
+        metadata:
+          type: object
+          maxProperties: 1
+          additionalProperties: false
+          properties: {}
+          patternProperties:
+            "^[A-Za-z][A-Za-z0-9_]*$":
+              type: object
+              additionalProperties: false
+              required: [fieldApiName, objectApiName, secondaryField, targetInfo]
+              properties:
+                fieldApiName: {type: string, minLength: 1}
+                objectApiName: {type: string, minLength: 1}
+                secondaryField: {type: "null"}
+                targetInfo:
+                  type: object
+                  additionalProperties: false
+                  properties: {}
+                  patternProperties:
+                    "^[A-Za-z][A-Za-z0-9_]*$":
+                      type: object
+                      additionalProperties: false
+                      required: [advancedLookupInfo, errorMessages, fullSearchInfo, objectApiName, suggestionsInfo]
+                      properties:
+                        advancedLookupInfo: {type: "null"}
+                        errorMessages:
+                          type: array
+                          maxItems: 0
+                        fullSearchInfo: {type: "null"}
+                        objectApiName: {type: string, minLength: 1}
+                        suggestionsInfo: {type: "null"}
     UiApiRecordCreateInput:
       description: "The body of a UI API create (D99-23). Member names match exactly; any other member answers 400 INVALID_INPUT."
       type: object
