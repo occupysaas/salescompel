@@ -121,6 +121,21 @@ func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWrite
 		if method(w, r, "GET") {
 			serveUIRelatedInfoBatch(s, ctx, p, w, r, parts[3], parts[4])
 		}
+	// related-list-records: one related list of a parent record, a GET batch
+	// of lists named in the path, or a POST batch whose body names them
+	// (D100-32 to D100-37). batch/{parent}/ is batch/{parent}, as above.
+	case len(parts) == 4 && parts[1] == "related-list-records" && parts[2] != "" && parts[2] != "batch" && parts[3] != "":
+		if method(w, r, "GET", "POST") {
+			serveUIRelatedRecords(s, ctx, p, w, r, parts[2], parts[3])
+		}
+	case len(parts) == 5 && parts[1] == "related-list-records" && parts[2] == "batch" && parts[3] != "":
+		if method(w, r, "GET") {
+			serveUIRelatedRecordsBatch(s, ctx, p, w, r, parts[3], parts[4])
+		}
+	case len(parts) == 4 && parts[1] == "related-list-records" && parts[2] == "batch" && parts[3] != "":
+		if method(w, r, "POST") {
+			serveUIRelatedRecordsBatchPost(s, ctx, p, w, r, parts[3])
+		}
 	default:
 		writeError(w, problem(404, "NOT_FOUND", "Resource not implemented by this candidate"))
 	}

@@ -413,7 +413,9 @@ func RelatedQuery(rl RelatedList, parentID string, paths []Path, sort []SortKey,
 		if !ok {
 			continue
 		}
-		q.OrderBy = append(q.OrderBy, soql.OrderItem{Value: &soql.FieldRef{Path: hops}, Desc: k.Desc})
+		// NULLS LAST on every key, as the app's related-list query orders
+		// (web/src/records/layout.ts), so each page holds the app's rows.
+		q.OrderBy = append(q.OrderBy, soql.OrderItem{Value: &soql.FieldRef{Path: hops}, Desc: k.Desc, Nulls: soql.NullLast})
 		lastID = len(hops) == 1 && strings.EqualFold(hops[0], "Id")
 	}
 	if !lastID {

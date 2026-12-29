@@ -375,7 +375,7 @@ needed" of the plan is given.
 
 ## Changed while building
 
-Filled in by Task 14; these were settled while building Tasks 4 to 9 (all
+Filled in by Task 14; these were settled while building Tasks 4 to 10 (all
 `assumed`):
 
 - A related-list `GET` batch whose `pageSize` is smaller than its number of
@@ -430,6 +430,29 @@ Filled in by Task 14; these were settled while building Tasks 4 to 9 (all
 - List Info: `orderedByInfo` of the Recent list and `operandLabels` as under
   "Shapes"; for an object the caller's describe lacks there is no List Info
   (the caller answers the one 404 of D100-04).
+- Related-list records (Task 10): a `GET` batch does not read `pageToken`:
+  every list starts at its first row, since one offset would not fit lists
+  of different lengths (D100-37, D100-48).
+  Its `fields` and `optionalFields` apply to every list, so toward the
+  batch total of 1,000 entries they count once per list (D100-47).
+- A related list orders every sort key with nulls last, as the app's own
+  related-list query does, so each page holds the app's rows (D100-32,
+  D100-34). A sort that names `Id` itself, from the layout or `sortBy`, is
+  ordered by that key. The app leaves `Id` out of a layout sort and orders
+  by `Id` ascending: on `Id` ascending the two agree; a layout sort on `Id`
+  descending is served descending here, so its pages hold other rows than
+  the app's.
+- A `POST` batch body has `relatedListParameters` as its only member, a
+  non-empty array of objects; each entry needs `relatedListId`, a non-empty
+  string (`null` is refused), and may hold only the members of a single
+  `POST` body. Every refusal is the one `INVALID_INPUT` body; malformed JSON,
+  or a body that is not an object, answers `JSON_PARSER_ERROR` as on a
+  single `POST` (D100-02, D100-37).
+- `listReference.recordTypeId` is the parent record's record type as
+  `records/{id}` answers it: the master id for a record without one on an
+  object with record types, `null` on an object without them (D100-15).
+- `listInfoETag` is the `eTag` that `related-list-info/{parentObject}/{relatedListId}`
+  answers without parameters, for the caller's default record type (D100-45).
 
 ## Tests
 

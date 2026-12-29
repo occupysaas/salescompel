@@ -5577,6 +5577,237 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/related-list-records/{parentRecordId}/{relatedListId}:
+    get:
+      operationId: uiApiRelatedListRecordsGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "One page of a related list's records under the parent record, as the caller reads them (D100-15, D100-32 to D100-34). The parent record is read first, as the caller, Id only, recording no view; then the list, as related-list-info/{parentObjectApiName}/{relatedListId} finds it on the caller's layout; then the rows, exactly the ids the app's own related-list query gives the caller. Each record holds the list's visible columns, then fields and optionalFields. A hidden or unknown parent record, a parent of another organization, a hidden parent object, related list, child object or reference field all answer the same 404 NOT_FOUND (D100-03, D100-04); a malformed parent id answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read. A query that does not parse answers 400 (D100-46); other parameters are ignored (D100-48). Nothing is recorded (D100-10)."
+      parameters:
+      - name: parentRecordId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The parent record's 15-character (case-sensitive) or 18-character ID; its key prefix names the parent object. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-04).
+      - name: relatedListId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The child relationship name of the related list, matched exactly, case included; a child relationship that is not on the caller's layout is served with its child's name field as its only column (D100-28).
+      - $ref: "#/components/parameters/UiApiListFields"
+      - $ref: "#/components/parameters/UiApiListOptionalFields"
+      - $ref: "#/components/parameters/UiApiRelatedPageSize"
+      - $ref: "#/components/parameters/UiApiListPageToken"
+      - $ref: "#/components/parameters/UiApiRelatedSortBy"
+      - $ref: "#/components/parameters/UiApiListWhere"
+      - $ref: "#/components/parameters/UiApiListSearchTerm"
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRelatedListRecordCollection"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+    post:
+      operationId: uiApiRelatedListRecordsPost
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "As the GET form, with the parameters in a JSON body, which may also ask for columnLabels (D100-35); where or searchTerm in the query, or a query that does not parse, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46) and every other query parameter is ignored; the answer carries no ETag (D100-45). Malformed JSON answers 400 JSON_PARSER_ERROR, any other refused body 400 INVALID_INPUT (D100-02)."
+      parameters:
+      - name: parentRecordId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The parent record's 15-character (case-sensitive) or 18-character ID; its key prefix names the parent object. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-04).
+      - name: relatedListId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The child relationship name of the related list, matched exactly, case included; a child relationship that is not on the caller's layout is served with its child's name field as its only column (D100-28).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UiApiRelatedListRecordsInput"
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRelatedListRecordCollection"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/related-list-records/batch/{parentRecordId}/{relatedListIds}:
+    get:
+      operationId: uiApiRelatedListRecordsBatchGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "The records of up to 20 related lists of one parent record (D100-36, D100-37): 200 with one entry per id in request order, a repeated id included, each as the GET form answers it with that list's share of the rows. fields, optionalFields and sortBy apply to every list; pageSize is the total of rows across the lists, 50 when absent, shared out in request order, each list getting the total divided by their number and the first lists one more for the remainder; pageToken is not read, so every list starts at its first row. A hidden list's entry equals an unknown one's (D100-03); a field refusal fails its entry alone. More than 20 ids, an empty id, fewer rows than lists, more than 1,000 fields and optionalFields entries counted once per list, a refused parameter and a query that does not parse answer 400 before anything is read; a name of fields, optionalFields or sortBy one hop over the limit once the child object is in front is refused after the parent record is read and fails the whole request with that 400; a malformed parent id answers 400, a hidden or unknown parent record fails the whole request with 404 NOT_FOUND."
+      parameters:
+      - name: parentRecordId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The parent record's 15-character (case-sensitive) or 18-character ID; its key prefix names the parent object. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-04).
+      - name: relatedListIds
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated child relationship names, at most 20, each matched exactly. More, or an empty one, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-36).
+      - $ref: "#/components/parameters/UiApiListFields"
+      - $ref: "#/components/parameters/UiApiListOptionalFields"
+      - name: pageSize
+        in: query
+        required: false
+        style: form
+        explode: true
+        description: "The total of rows across the batch's lists, a plain decimal from 1 to 1999; 50 when absent. Fewer rows than lists, or any other value, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-17, D100-37)."
+        schema:
+          type: string
+          pattern: "^[0-9]+$"
+      - $ref: "#/components/parameters/UiApiRelatedSortBy"
+      - $ref: "#/components/parameters/UiApiListWhere"
+      - $ref: "#/components/parameters/UiApiListSearchTerm"
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRelatedListRecordsBatch"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/related-list-records/batch/{parentRecordId}:
+    post:
+      operationId: uiApiRelatedListRecordsBatchPost
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "The records of up to 20 related lists of one parent record, each with its own parameters (D100-36, D100-37): 200 with one entry per element of relatedListParameters, in order, each as the POST form answers it. A hidden list's entry equals an unknown one's (D100-03); a field refusal fails its entry alone. The body is checked before anything is read, and so are its totals (a name one hop over the limit once the child object is in front is refused after the parent record is read and fails the whole request with 400 INVALID_INPUT): more than 20 entries, pageSize values summing to more than 1999, or more than 1,000 fields and optionalFields entries across the entries answer 400 INVALID_INPUT, as any other bad member of the body (D100-47, D100-02). where or searchTerm in the query, or a query that does not parse, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46); malformed JSON 400 JSON_PARSER_ERROR, any other refused body 400 INVALID_INPUT (D100-02). A malformed parent id answers 400, a hidden or unknown parent record fails the whole request with 404 NOT_FOUND. The answer carries no ETag (D100-45)."
+      parameters:
+      - name: parentRecordId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The parent record's 15-character (case-sensitive) or 18-character ID; its key prefix names the parent object. Any other form answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-04).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UiApiRelatedListRecordsBatchInput"
+      responses:
+        "200":
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRelatedListRecordsBatch"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -16422,6 +16653,26 @@ components:
       description: "A record type id of the parent object, 15 or 18 characters, or the master id 012000000000000AAA; the caller's default record type of the object when absent, the master when there is none (D100-29). Given twice it answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read. Otherwise it is checked after the parent object: a malformed or empty one answers 400 ILLEGAL_QUERY_PARAMETER_VALUE, an unknown one, one of another object or of another tenant 404 NOT_FOUND. The layout is still picked by profile."
       schema:
         type: string
+    UiApiRelatedPageSize:
+      name: pageSize
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "Rows per page of a related list, a plain decimal from 1 to 1999; 50 when absent. Any other value, an empty one included, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-17)."
+      schema:
+        type: string
+        pattern: "^[0-9]+$"
+    UiApiRelatedSortBy:
+      name: sortBy
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "Up to five comma-separated names of the child object, bare or starting with it, each with - in front for descending; rows are then ordered by Id. If any name is unknown, hidden (also behind a relationship hop) or not sortable, the whole sortBy is dropped without an error and the layout's sort applies. A name one hop over the limit once the child object is in front answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (INVALID_INPUT in a body), after the parent record is read. More than five names answer 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-34)."
+      schema:
+        type: string
+        minLength: 1
     SessionHeader:
       name: X-SalesCompel-Session
       in: header
@@ -21884,6 +22135,171 @@ components:
               result:
                 oneOf:
                   - $ref: "#/components/schemas/UiApiRelatedListInfo"
+                  - $ref: "#/components/schemas/Errors"
+    UiApiRelatedListRecordCollection:
+      description: "One page of a related list's records under its parent record (D100-15, D100-16). fields and optionalFields echo the request's names with the child object in front (D100-11); sortBy holds the keys that applied, each with - in front when descending: the request's, or the layout's when the request had none or one of its names was dropped (D100-34). where is always null (G100-07). A token is a decimal offset; nextPageToken is set only when another row exists within the offset limit, previousPageToken is null on the first page, and each URL is null where its token is. listInfoETag is the eTag of the list's Related List Info without parameters (D100-45)."
+      type: object
+      additionalProperties: false
+      required: [columnLabels, count, currentPageToken, currentPageUrl, fields, listInfoETag, listReference, nextPageToken, nextPageUrl, optionalFields, pageSize, previousPageToken, previousPageUrl, records, sortBy, where]
+      properties:
+        columnLabels:
+          description: "Only when a POST body asks for it with includeColumnLabels (D100-35): each displayed column's name mapped to its label from the caller's describe; null otherwise."
+          anyOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              properties: {}
+              patternProperties:
+                "^[A-Za-z][A-Za-z0-9_.]*$":
+                  type: string
+        count: {type: integer, minimum: 0, maximum: 1999}
+        currentPageToken: {type: string, pattern: "^[0-9]+$"}
+        currentPageUrl: {type: string, minLength: 1}
+        fields:
+          type: array
+          items: {type: string, minLength: 1}
+        listInfoETag: {type: string, minLength: 1}
+        listReference:
+          type: object
+          additionalProperties: false
+          required: [id, inContextOfRecordId, listViewApiName, objectApiName, parentObjectApiName, recordTypeId, relatedListId, type]
+          properties:
+            id: {type: "null"}
+            inContextOfRecordId:
+              description: The parent record's 18-character ID.
+              type: string
+              minLength: 18
+              maxLength: 18
+            listViewApiName: {type: "null"}
+            objectApiName:
+              description: The child object.
+              type: string
+              minLength: 1
+            parentObjectApiName: {type: string, minLength: 1}
+            recordTypeId:
+              description: The parent record's record type; null for an object without record types.
+              type: [string, "null"]
+            relatedListId:
+              description: The related list as the request named it.
+              type: string
+              minLength: 1
+            type: {type: string, const: relatedList}
+        nextPageToken: {type: [string, "null"], pattern: "^[0-9]+$"}
+        nextPageUrl: {type: [string, "null"]}
+        optionalFields:
+          type: array
+          items: {type: string, minLength: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 1999}
+        previousPageToken: {type: [string, "null"], pattern: "^[0-9]+$"}
+        previousPageUrl: {type: [string, "null"]}
+        records:
+          type: array
+          maxItems: 1999
+          items:
+            $ref: "#/components/schemas/UiApiRecord"
+        sortBy:
+          type: array
+          maxItems: 5
+          items: {type: string, minLength: 1}
+        where: {type: "null"}
+    UiApiRelatedListRecordsInput:
+      description: "The body of a POST related-list-records read (D100-02, D100-17, D100-35). Member names match exactly; any other member, and a member given twice, answers 400 INVALID_INPUT. A member whose value is null counts as absent."
+      type: object
+      additionalProperties: false
+      properties:
+        fields:
+          description: As the fields query parameter, one name per element.
+          type: [array, "null"]
+          items: {type: string, minLength: 1}
+        optionalFields:
+          description: As the optionalFields query parameter, one name per element.
+          type: [array, "null"]
+          items: {type: string, minLength: 1}
+        sortBy:
+          description: At most five names, as the sortBy query parameter (D100-34).
+          type: [array, "null"]
+          maxItems: 5
+          items: {type: string, minLength: 1}
+        pageSize:
+          description: A JSON integer from 1 to 1999; 50 when absent (D100-17).
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 1999
+        pageToken:
+          description: The decimal offset of the page as a string, at most 2000; an empty string answers 400 (D100-16, D100-17).
+          type: [string, "null"]
+          pattern: "^[0-9]+$"
+        includeColumnLabels:
+          description: true adds columnLabels to the answer (D100-35).
+          type: [boolean, "null"]
+        where:
+          description: Not served; only null is accepted (D100-46, G100-07).
+          type: "null"
+        searchTerm:
+          description: Not served; only null is accepted (D100-46).
+          type: "null"
+    UiApiRelatedListRecordsBatchInput:
+      description: "The body of a POST related-list-records batch (D100-37). relatedListParameters is its only member; any other member, and a member given twice, answers 400 INVALID_INPUT."
+      type: object
+      additionalProperties: false
+      required: [relatedListParameters]
+      properties:
+        relatedListParameters:
+          description: "One entry per related list, in the order of the answer. The entries' pageSize values sum to at most 1999 and their fields and optionalFields to at most 1,000 entries (D100-47)."
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [relatedListId]
+            properties:
+              relatedListId:
+                description: The child relationship name of the related list, matched exactly.
+                type: string
+                minLength: 1
+              fields:
+                type: [array, "null"]
+                items: {type: string, minLength: 1}
+              optionalFields:
+                type: [array, "null"]
+                items: {type: string, minLength: 1}
+              sortBy:
+                type: [array, "null"]
+                maxItems: 5
+                items: {type: string, minLength: 1}
+              pageSize:
+                type: [integer, "null"]
+                minimum: 1
+                maximum: 1999
+              pageToken:
+                type: [string, "null"]
+                pattern: "^[0-9]+$"
+              includeColumnLabels:
+                type: [boolean, "null"]
+              where:
+                type: "null"
+              searchTerm:
+                type: "null"
+    UiApiRelatedListRecordsBatch:
+      description: "The answer of a related-list-records batch: one entry per requested list, in order (D100-36). A hidden or unknown list's entry is the 404 NOT_FOUND body, a field refusal's the 400 INVALID_FIELD body."
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [statusCode, result]
+            properties:
+              statusCode: {type: integer, enum: [200, 400, 404]}
+              result:
+                oneOf:
+                  - $ref: "#/components/schemas/UiApiRelatedListRecordCollection"
                   - $ref: "#/components/schemas/Errors"
     UiApiRecordCreateInput:
       description: "The body of a UI API create (D99-23). Member names match exactly; any other member answers 400 INVALID_INPUT."
