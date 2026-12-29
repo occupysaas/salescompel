@@ -66,9 +66,9 @@ each body are under "Shapes".
 | `GET mru-list-info/{object}` (dep.) | v43.0 | nothing | List Info of the Recent list |
 | `GET mru-list-records/{object}` (dep.) | v43.0 | `fields`, `optionalFields`, `pageSize`, `pageToken` | List Record Collection |
 | `GET mru-list-ui/{object}` (dep.) | v43.0 | as `mru-list-records` | `{eTag, info, records}` |
-| `GET related-list-info/{parentObject}` | v50.0 | `recordTypeId` | Related List Info Summary Collection |
+| `GET related-list-info/{parentObject}` | v50.0 | `recordTypeId` (`restrictColumnsToLayout` is ignored, D100-30) | Related List Info Summary Collection |
 | `GET related-list-info/{parentObject}/{relatedListId}` | v50.0; `fields`, `optionalFields`, `restrictColumnsToLayout` v57.0 | `recordTypeId`, `fields`, `optionalFields`, `restrictColumnsToLayout` | Related List Info |
-| `GET related-list-info/batch/{parentObject}/{relatedListNames}` | v50.0 | up to 20 names, comma-separated; `recordTypeId`; `restrictColumnsToLayout` (`false` answers 400, D100-30) | `{results: [{statusCode, result}]}` |
+| `GET related-list-info/batch/{parentObject}/{relatedListNames}` | v50.0 | up to 20 names, comma-separated; `recordTypeId`; `restrictColumnsToLayout` (not in REF for the batch; `false` answers 400, D100-30) | `{results: [{statusCode, result}]}` |
 | `GET related-list-records/{parentRecordId}/{relatedListId}` | v50.0 | `fields`, `optionalFields`, `pageSize`, `pageToken`, `sortBy` | Related List Record Collection |
 | `POST related-list-records/{parentRecordId}/{relatedListId}` | v55.0; `includeColumnLabels` v65.0 | the same as a JSON body, and `includeColumnLabels` | Related List Record Collection |
 | `GET related-list-records/batch/{parentRecordId}/{relatedListIds}` | v50.0 | up to 20 ids; `fields`, `optionalFields`, `pageSize` (a total), `sortBy` | `{results: [{statusCode, result}]}` |
@@ -309,7 +309,7 @@ doesn't show would be missed (`assumed`: none).
 | D100-27 | A related list is visible only where its child object, its reference field and at least one of its columns are visible to the caller, and the child object passes REST's retrieve check; otherwise it answers as an unknown one. | assumed | Plan 36's layout rule for the caller |
 | D100-28 | A `relatedListId` may also name any child relationship of the parent that the caller's resolved layout (assigned, default or generated) does not place and that the caller can see (a placed list the caller's layout leaves out answers as an unknown one, D100-27); its only column is the child's name field, and it is absent when that field is hidden. It isn't listed in the summary collection. | the child relationship name documented from v62.0; the column assumed | REF |
 | D100-29 | `recordTypeId` is accepted on related-list info: an unknown one answers 404, a malformed one 400. Without it the caller's default record type is used, else the master `012000000000000AAA`. The layout is still picked by profile. | the parameter and the default documented; the rest assumed | REF; D99-07, D99-35 |
-| D100-30 | Related-list info checks `fields` and `optionalFields` as D100-12 and echoes them; `displayColumns` stay the layout's visible columns. `restrictColumnsToLayout` is `true` by default; `false`, or a value that is not a flag, answers 400 (G100-11), also on the batch (D100-36). | the default documented; the reading assumed | REF says the two lists narrow the columns further without saying how |
+| D100-30 | Related-list info checks `fields` and `optionalFields` as D100-12 and echoes them; `displayColumns` stay the layout's visible columns. `restrictColumnsToLayout` is `true` by default; `false`, or a value that is not a flag, answers 400 (G100-11), also on the batch (D100-36). The summary `related-list-info/{parentObject}` lists no columns and ignores it, as every name but `recordTypeId` (D100-48). | the default documented for one related list; the reading assumed; on the batch assumed, our exception to D100-48 | REF says the two lists narrow the columns further without saying how; REF lists `restrictColumnsToLayout` for one related list only |
 | D100-31 | Related List Info and its summary collection carry REF's keys with the values under "Shapes"; `themeInfo` is `null`. | keys documented; values assumed | REF's samples; D99-31 |
 | D100-32 | `related-list-records` reads the parent record first, as the caller, `Id` only, recording no view; a hidden or unknown parent answers the one 404. The rows are exactly the ids the app's own related-list query returns for the caller. | assumed | One access path; the app checks the parent first too |
 | D100-33 | A related list's records hold the layout's visible columns, then `fields` and `optionalFields` (D100-11, D100-12). | the two lists documented; the columns assumed | REF |
@@ -422,8 +422,11 @@ Filled in by Task 14; these were settled while building Tasks 4 to 9 (all
   `recordTypeId=` (given empty) answers 400 (D100-29). The info batch reads
   `restrictColumnsToLayout` and `recordTypeId` only: `false` answers 400 as
   on one list, so a client never takes the layout's columns for unrestricted
-  ones; every other parameter is ignored (D100-48). The parent object, the
-  record type and the layout fail the whole batch (D100-36).
+  ones; every other parameter is ignored (D100-48). REF lists the flag for
+  one related list only, so its reading on the batch is assumed (D100-30).
+  The parent object, the record type and the layout fail the whole batch
+  (D100-36). The summary reads `recordTypeId` only: it ignores
+  `restrictColumnsToLayout`, as it lists no columns (D100-48).
 - List Info: `orderedByInfo` of the Recent list and `operandLabels` as under
   "Shapes"; for an object the caller's describe lacks there is no List Info
   (the caller answers the one 404 of D100-04).

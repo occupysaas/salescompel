@@ -128,7 +128,9 @@ from the caller's layout (D100-26 to D100-31).
   column (D100-28).
 - **Record types.** An unknown `recordTypeId` SHALL answer 404 and a
   malformed one 400 (D100-29).
-- **Columns.** `restrictColumnsToLayout=false` SHALL answer 400 (D100-30).
+- **Columns.** `restrictColumnsToLayout=false` SHALL answer 400 on one
+  related list and on the batch (D100-30). The summary collection lists no
+  columns and SHALL ignore it (D100-48).
 - **Batch.** A batch SHALL answer one `{statusCode, result}` per name in
   request order, and SHALL refuse more than 20 names with 400 (D100-36).
 

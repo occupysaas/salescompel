@@ -142,7 +142,7 @@ func ParseRelatedInfoParams(q url.Values) (RelatedInfoParams, error) {
 // ParseRelatedBatchParams reads the query of a related-list-info batch:
 // restrictColumnsToLayout as ParseRelatedInfoParams checks it, so false is
 // refused here too (G100-11), then recordTypeId (ParseRelatedRecordType).
-// Every other parameter is ignored (D100-36).
+// Every other parameter is ignored (D100-48).
 func ParseRelatedBatchParams(q url.Values) (id string, has bool, err error) {
 	if err := checkRestrict(q); err != nil {
 		return "", false, err
