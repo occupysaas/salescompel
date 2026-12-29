@@ -10,6 +10,12 @@ const mruListInfo = "/services/data/v65.0/ui-api/mru-list-info/{objectApiName}";
 const mruListRecords =
   "/services/data/v65.0/ui-api/mru-list-records/{objectApiName}";
 const mruListUi = "/services/data/v65.0/ui-api/mru-list-ui/{objectApiName}";
+const relatedInfoSummary =
+  "/services/data/v65.0/ui-api/related-list-info/{parentObjectApiName}";
+const relatedInfo =
+  "/services/data/v65.0/ui-api/related-list-info/{parentObjectApiName}/{relatedListId}";
+const relatedInfoBatch =
+  "/services/data/v65.0/ui-api/related-list-info/batch/{parentObjectApiName}/{relatedListNames}";
 const plan100Source = "docs/compat/plan-100-ui-api-lists.md";
 export const plan100Sources: Record<string, string> = {
   [listRecords]: plan100Source,
@@ -19,6 +25,9 @@ export const plan100Sources: Record<string, string> = {
   [mruListInfo]: plan100Source,
   [mruListRecords]: plan100Source,
   [mruListUi]: plan100Source,
+  [relatedInfoSummary]: plan100Source,
+  [relatedInfo]: plan100Source,
+  [relatedInfoBatch]: plan100Source,
 };
 export const plan100Expected = [
   [listRecords, "get", "uiApiListRecordsGet"],
@@ -30,4 +39,7 @@ export const plan100Expected = [
   [mruListInfo, "get", "uiApiMruListInfoGet"],
   [mruListRecords, "get", "uiApiMruListRecordsGet"],
   [mruListUi, "get", "uiApiMruListUiGet"],
+  [relatedInfoSummary, "get", "uiApiRelatedListInfoSummaryGet"],
+  [relatedInfo, "get", "uiApiRelatedListInfoGet"],
+  [relatedInfoBatch, "get", "uiApiRelatedListInfoBatchGet"],
 ];

@@ -10,6 +10,12 @@ const mruListInfo = "/services/data/v65.0/ui-api/mru-list-info/{objectApiName}";
 const mruListRecords =
   "/services/data/v65.0/ui-api/mru-list-records/{objectApiName}";
 const mruListUi = "/services/data/v65.0/ui-api/mru-list-ui/{objectApiName}";
+const relatedInfoSummary =
+  "/services/data/v65.0/ui-api/related-list-info/{parentObjectApiName}";
+const relatedInfo =
+  "/services/data/v65.0/ui-api/related-list-info/{parentObjectApiName}/{relatedListId}";
+const relatedInfoBatch =
+  "/services/data/v65.0/ui-api/related-list-info/batch/{parentObjectApiName}/{relatedListNames}";
 export const uiApiListSource = "docs/compat/plan-100-ui-api-lists.md";
 export const uiApiListOperations = [
   [listRecords, "get", "uiApiListRecordsGet", ["200"]],
@@ -21,6 +27,9 @@ export const uiApiListOperations = [
   [mruListInfo, "get", "uiApiMruListInfoGet", ["200"]],
   [mruListRecords, "get", "uiApiMruListRecordsGet", ["200"]],
   [mruListUi, "get", "uiApiMruListUiGet", ["200"]],
+  [relatedInfoSummary, "get", "uiApiRelatedListInfoSummaryGet", ["200"]],
+  [relatedInfo, "get", "uiApiRelatedListInfoGet", ["200"]],
+  [relatedInfoBatch, "get", "uiApiRelatedListInfoBatchGet", ["200"]],
 ] as const;
 
 export function isUiApiListOperation(path: string, id: string) {

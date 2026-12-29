@@ -104,6 +104,23 @@ func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWrite
 		if method(w, r, "GET") {
 			serveUIMRUUI(s, ctx, p, w, r, parts[2])
 		}
+	// related-list-info: the related lists of a parent object's layout, one
+	// of them, or a batch of them (D100-26 to D100-31, D100-36). The router
+	// drops a trailing slash, so batch/{parent}/ is the unserved
+	// batch/{parent}; an empty name inside the list reaches the parser, which
+	// refuses it.
+	case len(parts) == 3 && parts[1] == "related-list-info" && parts[2] != "":
+		if method(w, r, "GET") {
+			serveUIRelatedSummary(s, ctx, p, w, r, parts[2])
+		}
+	case len(parts) == 4 && parts[1] == "related-list-info" && parts[2] != "" && parts[2] != "batch" && parts[3] != "":
+		if method(w, r, "GET") {
+			serveUIRelatedInfo(s, ctx, p, w, r, parts[2], parts[3])
+		}
+	case len(parts) == 5 && parts[1] == "related-list-info" && parts[2] == "batch" && parts[3] != "":
+		if method(w, r, "GET") {
+			serveUIRelatedInfoBatch(s, ctx, p, w, r, parts[3], parts[4])
+		}
 	default:
 		writeError(w, problem(404, "NOT_FOUND", "Resource not implemented by this candidate"))
 	}

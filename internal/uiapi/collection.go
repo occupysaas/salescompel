@@ -52,9 +52,19 @@ func RelatedCollection(ref RelatedRef, lp ListParams, p Page, pg Paging, recs []
 		out["columnLabels"] = labels
 	}
 	out["listInfoETag"] = infoETag
-	out["listReference"] = map[string]any{
+	out["listReference"] = relatedReferenceMap(ref)
+	out["sortBy"] = sortStrings(lp.SortBy)
+	return out
+}
+
+// relatedReferenceMap is the listReference of a related list, shared by the
+// Related List Record Collection and Related List Info (D100-15, D100-31).
+// inContextOfRecordId is the parent record, null where there is none (the
+// info of a related list names no record).
+func relatedReferenceMap(ref RelatedRef) map[string]any {
+	return map[string]any{
 		"id":                  nil,
-		"inContextOfRecordId": ref.ParentRecordID,
+		"inContextOfRecordId": nullable(ref.ParentRecordID),
 		"listViewApiName":     nil,
 		"objectApiName":       ref.Child,
 		"parentObjectApiName": ref.ParentObject,
@@ -62,8 +72,6 @@ func RelatedCollection(ref RelatedRef, lp ListParams, p Page, pg Paging, recs []
 		"relatedListId":       ref.RelatedListID,
 		"type":                "relatedList",
 	}
-	out["sortBy"] = sortStrings(lp.SortBy)
-	return out
 }
 
 // pageKeys are the keys both collections share: the names asked for, the

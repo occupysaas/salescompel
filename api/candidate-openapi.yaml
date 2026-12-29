@@ -5392,6 +5392,182 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/related-list-info/{parentObjectApiName}:
+    get:
+      operationId: uiApiRelatedListInfoSummaryGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "The related lists of the caller's layout of the parent object (picked by profile) that the caller can see, in layout order (D100-26, D100-27, D100-31). A list whose child object, reference field or every column is hidden, or whose child object REST does not retrieve, is left out; a child relationship that is not on the layout is not listed (D100-28). Nothing is recorded. A query that does not parse answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-46); every parameter but recordTypeId is ignored (D100-48). A hidden and an unknown parent object answer the same 404 NOT_FOUND (D100-03)."
+      parameters:
+      - name: parentObjectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The parent object's API name, in any case.
+      - $ref: "#/components/parameters/UiApiRelatedRecordTypeId"
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRelatedListSummaryCollection"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/related-list-info/{parentObjectApiName}/{relatedListId}:
+    get:
+      operationId: uiApiRelatedListInfoGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "How one related list of the parent object is shown to the caller (D100-27 to D100-31): a list of the caller's layout, or a child relationship of the parent that the caller's resolved layout (assigned, default or generated) does not place and the caller can see, whose only column is the child's first readable name field (D100-28); a placed list the caller's layout leaves out answers as an unknown one (D100-27). The parameters are checked before anything is read; then the parent object, then the record type, then the list, then fields and optionalFields against the child object. A hidden list, child object, reference field or parent object answers exactly as an unknown one, 404 NOT_FOUND (D100-03). restrictColumnsToLayout=false answers 400 (D100-30, G100-11); a query that does not parse answers 400 (D100-46); other parameters are ignored (D100-48). Nothing is recorded; no write is served, so PATCH answers 405 (G100-04)."
+      parameters:
+      - name: parentObjectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The parent object's API name, in any case.
+      - name: relatedListId
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The child relationship name of the related list, matched exactly, case included.
+      - $ref: "#/components/parameters/UiApiListFields"
+      - $ref: "#/components/parameters/UiApiListOptionalFields"
+      - name: restrictColumnsToLayout
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+          pattern: "^([Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$"
+        description: "true, the default: the columns are always the layout's visible ones. false answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-30, G100-11)."
+      - $ref: "#/components/parameters/UiApiRelatedRecordTypeId"
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRelatedListInfo"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
+  /services/data/v65.0/ui-api/related-list-info/batch/{parentObjectApiName}/{relatedListNames}:
+    get:
+      operationId: uiApiRelatedListInfoBatchGet
+      x-source: docs/compat/plan-100-ui-api-lists.md
+      description: "The Related List Info of up to 20 related lists of one parent object (D100-36): 200 with one entry per name in request order, a repeated name included, each as GET related-list-info/{parentObjectApiName}/{relatedListId} answers with the same recordTypeId and no other parameter. A hidden list's entry equals an unknown one's (D100-03). More than 20 names, an empty name, a recordTypeId given twice and a query that does not parse answer 400 before anything is read; a hidden or unknown parent object fails the whole request with 404 NOT_FOUND, then a malformed or empty recordTypeId with 400 ILLEGAL_QUERY_PARAMETER_VALUE and an unknown record type with 404 NOT_FOUND. A trailing slash after the parent object, with no names, is the unserved path batch/{parentObjectApiName}."
+      parameters:
+      - name: parentObjectApiName
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: The parent object's API name, in any case.
+      - name: relatedListNames
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+          minLength: 1
+        description: Comma-separated child relationship names, at most 20. More, or an empty name, answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read (D100-36).
+      - $ref: "#/components/parameters/UiApiRelatedRecordTypeId"
+      - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "304":
+          $ref: "#/components/responses/NotModified"
+        "200":
+          headers:
+            ETag:
+              schema:
+                type: string
+                minLength: 1
+                x-source: candidate
+              description: "Quoted hash of the response body (D100-45)."
+          description: Current candidate response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UiApiRelatedListInfoBatch"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/MethodError"
+        "500":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/CountUnavailable"
   /services/data/v65.0/candidate/workflowRules:
     get:
       operationId: candidateWorkflowRulesList
@@ -16228,6 +16404,15 @@ components:
       description: "Not served: present, also empty, it answers 400 ILLEGAL_QUERY_PARAMETER_VALUE (D100-46, G100-08)."
       schema:
         type: string
+    UiApiRelatedRecordTypeId:
+      name: recordTypeId
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: "A record type id of the parent object, 15 or 18 characters, or the master id 012000000000000AAA; the caller's default record type of the object when absent, the master when there is none (D100-29). Given twice it answers 400 ILLEGAL_QUERY_PARAMETER_VALUE before anything is read. Otherwise it is checked after the parent object: a malformed or empty one answers 400 ILLEGAL_QUERY_PARAMETER_VALUE, an unknown one, one of another object or of another tenant 404 NOT_FOUND. The layout is still picked by profile."
+      schema:
+        type: string
     SessionHeader:
       name: X-SalesCompel-Session
       in: header
@@ -21518,6 +21703,179 @@ components:
           type: [string, "null"]
           minLength: 1
         recentListsOnly: {type: boolean}
+    UiApiRelatedListSummaryCollection:
+      description: "The related lists of the caller's layout of a parent object that the caller can see, in layout order (D100-26, D100-27, D100-31). entityLabel, entityLabelPlural and keyPrefix come from the caller's describe of the child object; label is the layout's own label of the list where it stores one, else the child's plural label. eTag is a hash of the other keys."
+      type: object
+      additionalProperties: false
+      required: [eTag, parentObjectApiName, parentRecordTypeId, relatedLists]
+      properties:
+        eTag: {type: string, minLength: 1}
+        parentObjectApiName:
+          description: The parent object's canonical API name.
+          type: string
+          minLength: 1
+        parentRecordTypeId:
+          description: The record type used (D100-29).
+          type: string
+          minLength: 18
+          maxLength: 18
+        relatedLists:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [entityLabel, entityLabelPlural, fieldApiName, keyPrefix, label, objectApiName, parentFieldApiName, relatedListId, relatedListInfoUrl, themeInfo]
+            properties:
+              entityLabel: {type: string}
+              entityLabelPlural: {type: string}
+              fieldApiName:
+                description: The child object's reference field to the parent.
+                type: string
+                minLength: 1
+              keyPrefix: {type: [string, "null"]}
+              label:
+                description: The layout's label of the list, else the child object's plural label.
+                type: string
+              objectApiName:
+                description: The child object.
+                type: string
+                minLength: 1
+              parentFieldApiName: {type: string, const: Id}
+              relatedListId:
+                description: The child relationship name.
+                type: string
+                minLength: 1
+              relatedListInfoUrl:
+                description: The related-list-info path of the list.
+                type: string
+                minLength: 1
+              themeInfo:
+                description: Always null; no icons are served (D100-31).
+                type: "null"
+    UiApiRelatedListInfo:
+      description: "How one related list is shown to the caller (D100-30, D100-31): its columns and sort, each field with its canonical name and label from the caller's describe; a column or sort field that describe lacks is left out, and with no sort field left the order is Id ascending. cloneable, createable, deletable, filterable, updateable and visibilityEditable are always false. eTag is a hash of the other keys."
+      type: object
+      additionalProperties: false
+      required: [cloneable, createable, deletable, displayColumns, eTag, fieldApiName, fields, filterLogicString, filterable, filteredByInfo, label, listReference, objectApiNames, optionalFields, orderedByInfo, restrictColumnsToLayout, updateable, userPreferences, visibility, visibilityEditable]
+      properties:
+        cloneable: {type: boolean, const: false}
+        createable: {type: boolean, const: false}
+        deletable: {type: boolean, const: false}
+        displayColumns:
+          description: One entry per column the caller can read, in the layout's order; a column may follow one lookup of the child (Campaign.StartDate).
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [dataType, fieldApiName, filterable, label, lookupId, picklistValues, quickFilterOperator, sortable]
+            properties:
+              dataType:
+                description: As in object info (D99-34); null for a type that table does not name.
+                type: [string, "null"]
+              fieldApiName: {type: string, minLength: 1}
+              filterable: {type: boolean, const: false}
+              label: {type: string}
+              lookupId: {type: "null"}
+              picklistValues:
+                type: array
+                maxItems: 0
+              quickFilterOperator: {type: "null"}
+              sortable: {type: boolean}
+        eTag: {type: string, minLength: 1}
+        fieldApiName:
+          description: The child object's reference field to the parent.
+          type: string
+          minLength: 1
+        fields:
+          description: The request's fields, with the child object in front (D100-11, D100-30).
+          type: array
+          items: {type: string, minLength: 1}
+        filterLogicString: {type: "null"}
+        filterable: {type: boolean, const: false}
+        filteredByInfo:
+          type: array
+          maxItems: 0
+        label: {type: string}
+        listReference:
+          type: object
+          additionalProperties: false
+          required: [id, inContextOfRecordId, listViewApiName, objectApiName, parentObjectApiName, recordTypeId, relatedListId, type]
+          properties:
+            id: {type: "null"}
+            inContextOfRecordId: {type: "null"}
+            listViewApiName: {type: "null"}
+            objectApiName: {type: string, minLength: 1}
+            parentObjectApiName: {type: string, minLength: 1}
+            recordTypeId: {type: [string, "null"]}
+            relatedListId: {type: string, minLength: 1}
+            type: {type: string, const: relatedList}
+        objectApiNames:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items: {type: string, minLength: 1}
+        optionalFields:
+          description: The request's optionalFields, with the child object in front.
+          type: array
+          items: {type: string, minLength: 1}
+        orderedByInfo:
+          description: The layout's sort as the caller sees it, else Id ascending.
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [fieldApiName, isAscending, label]
+            properties:
+              fieldApiName: {type: string, minLength: 1}
+              isAscending: {type: boolean}
+              label: {type: string}
+        restrictColumnsToLayout: {type: boolean, const: true}
+        updateable: {type: boolean, const: false}
+        userPreferences:
+          type: object
+          additionalProperties: false
+          required: [columnWidths, columnWrap]
+          properties:
+            columnWidths:
+              description: "Always empty: no list preferences are stored (G100-03)."
+              type: object
+              additionalProperties: false
+              maxProperties: 0
+              properties: {}
+              patternProperties:
+                "^[A-Za-z][A-Za-z0-9_.]*$":
+                  description: Not served.
+            columnWrap:
+              description: "Always empty: no list preferences are stored (G100-03)."
+              type: object
+              additionalProperties: false
+              maxProperties: 0
+              properties: {}
+              patternProperties:
+                "^[A-Za-z][A-Za-z0-9_.]*$":
+                  description: Not served.
+        visibility: {type: "null"}
+        visibilityEditable: {type: boolean, const: false}
+    UiApiRelatedListInfoBatch:
+      description: "The answer of a related-list-info batch: one entry per requested name, in order (D100-36)."
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [statusCode, result]
+            properties:
+              statusCode: {type: integer, enum: [200, 404]}
+              result:
+                oneOf:
+                  - $ref: "#/components/schemas/UiApiRelatedListInfo"
+                  - $ref: "#/components/schemas/Errors"
     UiApiRecordCreateInput:
       description: "The body of a UI API create (D99-23). Member names match exactly; any other member answers 400 INVALID_INPUT."
       type: object
