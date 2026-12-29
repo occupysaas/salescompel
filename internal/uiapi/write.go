@@ -144,35 +144,46 @@ func ParseWrite(r *http.Request, create bool) (WriteRequest, error) {
 // values by exact name; a repeated name keeps the last value. Anything but a
 // single well-formed object is JSON_PARSER_ERROR.
 func readMembers(body io.Reader) (map[string]json.RawMessage, error) {
+	members, _, err := readMemberSet(body)
+	return members, err
+}
+
+// readMemberSet is readMembers that also reports whether a name was given
+// more than once, for a body that refuses a repeated member.
+func readMemberSet(body io.Reader) (map[string]json.RawMessage, bool, error) {
+	repeated := false
 	dec := json.NewDecoder(body)
 	dec.UseNumber()
 	if start, err := dec.Token(); err != nil || start != json.Delim('{') {
-		return nil, bodyNotObject()
+		return nil, false, bodyNotObject()
 	}
 	members := map[string]json.RawMessage{}
 	for dec.More() {
 		token, err := dec.Token()
 		if err != nil {
-			return nil, bodyNotObject()
+			return nil, false, bodyNotObject()
 		}
 		name, ok := token.(string)
 		if !ok {
-			return nil, bodyNotObject()
+			return nil, false, bodyNotObject()
 		}
 		var raw json.RawMessage
 		if err := dec.Decode(&raw); err != nil {
-			return nil, bodyNotObject()
+			return nil, false, bodyNotObject()
+		}
+		if _, seen := members[name]; seen {
+			repeated = true
 		}
 		members[name] = raw
 	}
 	if end, err := dec.Token(); err != nil || end != json.Delim('}') {
-		return nil, bodyNotObject()
+		return nil, false, bodyNotObject()
 	}
 	var trailing json.RawMessage
 	if dec.Decode(&trailing) != io.EOF {
-		return nil, bodyNotObject()
+		return nil, false, bodyNotObject()
 	}
-	return members, nil
+	return members, repeated, nil
 }
 
 // FieldNames are the names, as object.Field, of the members of a write's

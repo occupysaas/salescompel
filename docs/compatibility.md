@@ -88,13 +88,19 @@ report names every blocker for your data and metadata.
 - Composite Batch refuses binary parts, and subrequests other than the core
   record and query calls answer 404 (G51-03, G51-04,
   [record](compat/plan-51-composite-graph-batch.md)).
-- User Interface API: no list views, related lists or lookups (they are
-  [Plan 100](paths/plan-100-ui-api-lists.md)). No batch writes, record
-  defaults, idempotent or conditional writes, compact layouts, `Clone` mode
-  or `Medium` and `Small` form factors: each answers 400 or 404, never an
-  empty answer. A record's `childRelationships` is always empty, every
-  picklist is answered as independent, and `displayValue` is set only
-  for picklists (G99-01 to G99-14, [record](compat/plan-99-ui-api-records.md)).
+- User Interface API: no batch writes, record defaults, idempotent or
+  conditional writes, compact layouts, `Clone` mode or `Medium` and
+  `Small` form factors: each answers 400 or 404, never an empty answer. A
+  record's `childRelationships` is always empty, every picklist is answered
+  as independent, and `displayValue` is set only for picklists (G99-01 to
+  G99-14, [record](compat/plan-99-ui-api-records.md)).
+- User Interface API lists: no `list-info` (list view info and writes) and
+  no `related-list-count` (G100-01, G100-05). `where` and `searchTerm` on
+  list records, a sort by more than one field on a list, a sort of the
+  Recent list and a lookup `orderBy` answer 400, never an unfiltered or
+  differently sorted list. No list or related-list preferences, favorites
+  or `actions/*` resources: they answer 404. The full list is in the
+  [record](compat/plan-100-ui-api-lists.md#gaps).
 - Files can't be created with a multipart request; send JSON with a
   base64 body (G45-17, [record](compat/plan-45-data-load.md)).
 - Lead assignment rules: once a Lead rule is active, every REST create
@@ -553,7 +559,10 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   `Full` layouts in `View`, `Edit` and `Create` mode, records one at a time
   or in batches, `record-ui`, and creating, updating and deleting records
   under `/services/data/v65.0/ui-api/`, with the access rules and the write
-  path of REST ([record](compat/plan-99-ui-api-records.md)).
+  path of REST ([record](compat/plan-99-ui-api-records.md)). List records,
+  list views and the Recent lists, related lists and lookup suggestions,
+  with only the rows the caller can read, by REST's access rules
+  ([record](compat/plan-100-ui-api-lists.md)).
 - **GraphQL reads:** `/services/data/v65.0/graphql` answers the read-side
   `uiapi` query: records with filters, ordering, paging, parent and child
   relationships, counts and numeric aggregates, object info and

@@ -105,7 +105,9 @@ test("ui-api steps are required data coverage before the traffic step", () => {
   assert.equal(laterOauthSteps[at - 1], "accounts/person-accounts");
   assert.deepEqual(laterOauthSteps.slice(at), [
     ...uiApiSteps,
+    "ui-api/lists",
     "ui-api/traffic",
+    "ui-api/lists-traffic",
   ]);
   for (const step of uiApiSteps)
     assert.ok(requiredCoverage.data.includes(step), step);

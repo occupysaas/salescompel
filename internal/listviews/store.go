@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"salescompel/internal/contract"
 	"salescompel/internal/metadata"
+	"salescompel/internal/recentviews"
 	"salescompel/internal/recordid"
 	"salescompel/internal/records"
 	"salescompel/internal/search"
@@ -77,13 +78,36 @@ func Get(ctx context.Context, db search.DB, p records.Principal, name, id string
 		return View{}, missing()
 	}
 	v, e := scan(db.QueryRow(ctx, `SELECT `+selection+` FROM sc_ui.list_views WHERE tenant_id=$1 AND object_id=$2 AND id=$3 AND (visibility='Everyone' OR owner_user_id=$4)`, p.Tenant, o.ID, id, p.User), o)
-	if e == nil && v.Builtin == "Recent" {
-		rows, err := db.Query(ctx, `SELECT record_id FROM sc_ui.recent_views WHERE tenant_id=$1 AND user_id=$2 AND object_id=$3 ORDER BY viewed_at DESC,record_id LIMIT 200`, p.Tenant, p.User, o.ID)
-		if err != nil {
-			return v, err
-		}
-		v.RecentIDs, e = pgx.CollectRows(rows, pgx.RowTo[string])
+	return withRecent(ctx, db, p, o, v, e)
+}
+
+// RecentName is the API name of the Recent built-in in the UI API.
+const RecentName = "__Recent"
+
+// GetByName finds a list view by its developer name, matched exactly with
+// case, among the views the caller may see, as Get does by id. RecentName
+// names the object's Recent built-in. An unknown name, or the name of another
+// user's private view, is missing().
+func GetByName(ctx context.Context, db search.DB, p records.Principal, name, apiName string) (View, error) {
+	o, e := object(p, name)
+	if e != nil {
+		return View{}, e
 	}
+	match, arg := `developer_name=$3`, apiName
+	if apiName == RecentName {
+		match, arg = `builtin=$3`, "Recent"
+	}
+	v, e := scan(db.QueryRow(ctx, `SELECT `+selection+` FROM sc_ui.list_views WHERE tenant_id=$1 AND object_id=$2 AND `+match+` AND (visibility='Everyone' OR owner_user_id=$4) ORDER BY id LIMIT 1`, p.Tenant, o.ID, arg, p.User), o)
+	return withRecent(ctx, db, p, o, v, e)
+}
+
+// withRecent loads the caller's recent ids of the object into the Recent
+// built-in, newest first, at most the 200 the store keeps.
+func withRecent(ctx context.Context, db search.DB, p records.Principal, o metadata.Object, v View, e error) (View, error) {
+	if e != nil || v.Builtin != "Recent" {
+		return v, e
+	}
+	v.RecentIDs, e = recentviews.IDs(ctx, db, p.Tenant, p.User, o.ID, 200)
 	return v, e
 }
 

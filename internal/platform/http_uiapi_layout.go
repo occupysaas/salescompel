@@ -56,29 +56,9 @@ func (s *Store) layoutTx(ctx context.Context, p Principal, d uiapi.Describer, ob
 	if !ok {
 		return nil, uiapi.NotFound()
 	}
-	id := metadata.MasterRecordTypeID
-	if recordTypeID == "" {
-		rts, err := records.RecordTypeInfos(ctx, s.tx, p, o.Name)
-		if err != nil {
-			return nil, failed
-		}
-		for _, rt := range rts {
-			if rt.Default && !rt.Master {
-				id = rt.RecordTypeID
-				break
-			}
-		}
-	} else {
-		var err error
-		id, err = s.recordTypeOf(ctx, p, o.Name, recordTypeID)
-		switch {
-		case errors.Is(err, errRecordTypeMalformed):
-			return nil, uiapi.MalformedID()
-		case errors.Is(err, errRecordTypeNotFound):
-			return nil, uiapi.NotFound()
-		case err != nil:
-			return nil, failed
-		}
+	id, err := s.uiRecordTypeID(ctx, p, o.Name, recordTypeID)
+	if err != nil {
+		return nil, err
 	}
 	l, err := layout.Resolve(ctx, s.tx, *p.Catalog, p.Tenant, p.ProfileID, o.Name)
 	if err != nil {
@@ -93,4 +73,36 @@ func (s *Store) layoutTx(ctx context.Context, p Principal, d uiapi.Describer, ob
 		return nil, failed
 	}
 	return uiapi.RecordLayout(dl.Layouts[0], mode, id, o, catalog), nil
+}
+
+// uiRecordTypeID is the record type of object that a UI API read uses, on
+// the transaction s is bound to (D99-35, D100-29): for an empty raw, p's
+// default record type of the object, the master when there is none;
+// otherwise raw checked as a record type of object in p's tenant. A raw
+// that is not a well-formed record type id answers uiapi.MalformedID, one
+// the object has no record type for uiapi.NotFound.
+func (s *Store) uiRecordTypeID(ctx context.Context, p Principal, object, raw string) (string, error) {
+	failed := problem(500, "INTERNAL_ERROR", "Request failed")
+	if raw == "" {
+		rts, err := records.RecordTypeInfos(ctx, s.tx, p, object)
+		if err != nil {
+			return "", failed
+		}
+		for _, rt := range rts {
+			if rt.Default && !rt.Master {
+				return rt.RecordTypeID, nil
+			}
+		}
+		return metadata.MasterRecordTypeID, nil
+	}
+	id, err := s.recordTypeOf(ctx, p, object, raw)
+	switch {
+	case errors.Is(err, errRecordTypeMalformed):
+		return "", uiapi.MalformedID()
+	case errors.Is(err, errRecordTypeNotFound):
+		return "", uiapi.NotFound()
+	case err != nil:
+		return "", failed
+	}
+	return id, nil
 }

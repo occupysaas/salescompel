@@ -8,12 +8,13 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"salescompel/internal/uiapi"
 )
 
-// serveUIAPI routes the User Interface API (Plan 99) under ui-api/. Every
+// serveUIAPI routes the User Interface API (Plans 99, 100) under ui-api/. Every
 // path it does not serve answers as REST answers a path it does not serve.
 func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, parts []string) {
 	switch {
@@ -64,6 +65,81 @@ func serveUIAPI(s *Store, ctx context.Context, p Principal, w http.ResponseWrite
 	case len(parts) == 3 && parts[1] == "layout" && parts[2] != "":
 		if method(w, r, "GET") {
 			serveUILayout(s, ctx, p, w, r, parts[2])
+		}
+	// Plan 100: a list's records by list view id, or by object and API name.
+	case len(parts) == 3 && parts[1] == "list-records" && parts[2] != "":
+		if method(w, r, "GET", "POST") {
+			serveUIListRecords(s, ctx, p, w, r, "", parts[2], false)
+		}
+	case len(parts) == 4 && parts[1] == "list-records" && parts[2] != "" && parts[3] != "":
+		if method(w, r, "GET", "POST") {
+			serveUIListRecords(s, ctx, p, w, r, parts[2], parts[3], true)
+		}
+	// list-ui/{x}: a list view id when x has the list view prefix, else the
+	// list view summaries of the object x (D100-07).
+	case len(parts) == 3 && parts[1] == "list-ui" && parts[2] != "":
+		if !method(w, r, "GET") {
+			return
+		}
+		if strings.HasPrefix(parts[2], uiListViewPrefix) {
+			serveUIListUI(s, ctx, p, w, r, "", parts[2], false)
+		} else {
+			serveUIListSummaries(s, ctx, p, w, r, parts[2])
+		}
+	case len(parts) == 4 && parts[1] == "list-ui" && parts[2] != "" && parts[3] != "":
+		if method(w, r, "GET") {
+			serveUIListUI(s, ctx, p, w, r, parts[2], parts[3], true)
+		}
+	// mru-list-*/{object}: the object's Recent list, as list-info,
+	// list-records and list-ui answer __Recent (D100-24).
+	case len(parts) == 3 && parts[1] == "mru-list-info" && parts[2] != "":
+		if method(w, r, "GET") {
+			serveUIMRUInfo(s, ctx, p, w, r, parts[2])
+		}
+	case len(parts) == 3 && parts[1] == "mru-list-records" && parts[2] != "":
+		if method(w, r, "GET") {
+			serveUIMRURecords(s, ctx, p, w, r, parts[2])
+		}
+	case len(parts) == 3 && parts[1] == "mru-list-ui" && parts[2] != "":
+		if method(w, r, "GET") {
+			serveUIMRUUI(s, ctx, p, w, r, parts[2])
+		}
+	// related-list-info: the related lists of a parent object's layout, one
+	// of them, or a batch of them (D100-26 to D100-31, D100-36). The router
+	// drops a trailing slash, so batch/{parent}/ is the unserved
+	// batch/{parent}; an empty name inside the list reaches the parser, which
+	// refuses it.
+	case len(parts) == 3 && parts[1] == "related-list-info" && parts[2] != "":
+		if method(w, r, "GET") {
+			serveUIRelatedSummary(s, ctx, p, w, r, parts[2])
+		}
+	case len(parts) == 4 && parts[1] == "related-list-info" && parts[2] != "" && parts[2] != "batch" && parts[3] != "":
+		if method(w, r, "GET") {
+			serveUIRelatedInfo(s, ctx, p, w, r, parts[2], parts[3])
+		}
+	case len(parts) == 5 && parts[1] == "related-list-info" && parts[2] == "batch" && parts[3] != "":
+		if method(w, r, "GET") {
+			serveUIRelatedInfoBatch(s, ctx, p, w, r, parts[3], parts[4])
+		}
+	// related-list-records: one related list of a parent record, a GET batch
+	// of lists named in the path, or a POST batch whose body names them
+	// (D100-32 to D100-37). batch/{parent}/ is batch/{parent}, as above.
+	case len(parts) == 4 && parts[1] == "related-list-records" && parts[2] != "" && parts[2] != "batch" && parts[3] != "":
+		if method(w, r, "GET", "POST") {
+			serveUIRelatedRecords(s, ctx, p, w, r, parts[2], parts[3])
+		}
+	case len(parts) == 5 && parts[1] == "related-list-records" && parts[2] == "batch" && parts[3] != "":
+		if method(w, r, "GET") {
+			serveUIRelatedRecordsBatch(s, ctx, p, w, r, parts[3], parts[4])
+		}
+	case len(parts) == 4 && parts[1] == "related-list-records" && parts[2] == "batch" && parts[3] != "":
+		if method(w, r, "POST") {
+			serveUIRelatedRecordsBatchPost(s, ctx, p, w, r, parts[3])
+		}
+	// lookups/{object}/{field}: POST only; a GET form is not served (G100-06).
+	case len(parts) == 4 && parts[1] == "lookups" && parts[2] != "" && parts[3] != "":
+		if method(w, r, "POST") {
+			serveUILookups(s, ctx, p, w, r, parts[2], parts[3])
 		}
 	default:
 		writeError(w, problem(404, "NOT_FOUND", "Resource not implemented by this candidate"))

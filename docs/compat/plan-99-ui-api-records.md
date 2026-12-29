@@ -182,7 +182,7 @@ What a client sees for each part of the UI API this plan doesn't serve.
 | G99-04 | No batch writes: `POST records/batch` isn't served and answers 404, as every unserved `ui-api` path. Nothing is written. |
 | G99-05 | No idempotent writes: a request with `Idempotency-Key` answers 400 and writes nothing, so a retry is never taken as safe (D99-30). |
 | G99-06 | No record defaults: `record-defaults/...` answers 404. A client that builds a create form from it gets no defaults. |
-| G99-07 | No child records, left for Plan 100: a Record's `childRelationships` is always `{}`; `childRelationships` and `pageSize` answer 400 (D99-16); the child-relationship resource answers 404. |
+| G99-07 | No child records. Plan 100 left them open (its "Decisions needed" 2, G100-17); they are a follow-up item. Until then a Record's `childRelationships` is always `{}`; `childRelationships` and `pageSize` answer 400 (D99-16); the child-relationship resource answers 404. |
 | G99-08 | No formatted `displayValue`: numbers, currencies, dates, lookups and the rest carry `null`; only picklists carry their labels (D99-18). |
 | G99-09 | No picklist values per record type: every record type gets the field's active values (D99-36). |
 | G99-10 | No dependent picklists: every field is answered as independent, so a client offers every value whatever the controlling field holds (D99-37). |
@@ -220,7 +220,8 @@ Each change is in the decision it names; the design is not rewritten.
 - A `record-ui` request that fails as a whole is rolled back, so `updateMru`
   keeps no view for it (D99-40, Task 11).
 - Dependent picklists became a gap (G99-10), and child relationships were
-  left for Plan 100 (G99-07).
+  left for Plan 100 (G99-07). Plan 100 did not build them either: they stay
+  a gap for a follow-up item, answering 400 and 404 as before.
 - A record read with `modes=Create` left out of its layout fields nothing
   that the `Create` layout leaves out; it now leaves out the same fields
   (D99-15, Task 14).

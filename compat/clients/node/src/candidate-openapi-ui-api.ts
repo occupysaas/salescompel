@@ -1,4 +1,6 @@
 // Plan 99: the User Interface API (records, object info, layouts).
+import { uiApiListOperations } from "./candidate-openapi-ui-api-lists.ts";
+
 const records = "/services/data/v65.0/ui-api/records";
 const record = "/services/data/v65.0/ui-api/records/{recordId}";
 const recordBatch = "/services/data/v65.0/ui-api/records/batch/{recordIds}";
@@ -27,6 +29,12 @@ export const uiApiOperations = [
   [recordUi, "get", "uiApiRecordUiGet", ["200"]],
   [layout, "get", "uiApiLayoutGet", ["200"]],
 ] as const;
+
+// Every served UI API operation: Plan 99's and Plan 100's.
+export const uiApiServedOperations = [
+  ...uiApiOperations,
+  ...uiApiListOperations,
+];
 
 export function isUiApiOperation(path: string, id: string) {
   return uiApiOperations.some(

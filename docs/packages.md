@@ -53,7 +53,7 @@ query goes from `platform` through `records` to `soql`.
 | `internal/credentials` | Named and External Credentials: their metadata, tables, secrets, principal access, conversion and key rotation |
 | `internal/policy/policytest` | Builds permissions for tests that have no database |
 | `internal/layout` | Page layouts: where fields, sections and related lists appear |
-| `internal/uiapi` | The User Interface API without a database: parameters, field-path checks, the record query tree, and the record, object info, picklist, layout and record-ui shapes |
+| `internal/uiapi` | The User Interface API without a database: parameters, field-path checks, the record query tree, and the record, object info, picklist, layout and record-ui shapes; list, related-list and lookup parameters, paging and limits, their query trees, and the list, List Info, related-list and lookup shapes |
 
 ## Records and queries
 
@@ -65,7 +65,7 @@ query goes from `platform` through `records` to `soql`.
 | `internal/graphql` | A small read-only GraphQL engine without a database: parser, typed schema, executor and introspection |
 | `internal/search` | Fills and queries the full-text search index |
 | `internal/searchindex` | The lowest layer of the search index, separate so that `metadata` can use it too |
-| `internal/recentviews` | Each user's recently viewed records |
+| `internal/recentviews` | Each user's recently viewed records, and a list of one user's recent ids, newest first |
 | `internal/files` | Stores attachment and file contents in PostgreSQL, once per distinct content |
 | `internal/bulk` | Bulk API 2.0 jobs: uploads, processing, results and usage limits |
 | `internal/bulk/bulkstore` | Stores bulk uploads and query result pages |
@@ -74,7 +74,7 @@ query goes from `platform` through `records` to `soql`.
 
 | Package | Contents |
 |---|---|
-| `internal/listviews` | Saved list views and their filters |
+| `internal/listviews` | Saved list views and their filters, found by id or by API name |
 | `internal/listviewseed` | Creates the built-in list views, separate so that `metadata` can use it |
 | `internal/reports` | Saved report definitions and running them |
 | `internal/dashboards` | Saved dashboards, run as the person viewing them |

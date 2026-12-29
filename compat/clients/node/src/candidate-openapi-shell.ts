@@ -28,6 +28,10 @@ import { candidateAssignmentRuleSource } from "./candidate-openapi-assignment-ru
 import { candidateTerritorySource } from "./candidate-openapi-territories.ts";
 import { candidateWorkflowRuleSource } from "./candidate-openapi-workflow-rules.ts";
 import { isUiApiOperation, uiApiSource } from "./candidate-openapi-ui-api.ts";
+import {
+  isUiApiListOperation,
+  uiApiListSource,
+} from "./candidate-openapi-ui-api-lists.ts";
 import { candidateGraphQLSource } from "./candidate-openapi-graphql.ts";
 // Candidate browser sessions have cookie/header authentication and are outside
 // the Salesforce compatibility traffic model. Only these declared paths may
@@ -202,6 +206,8 @@ export function operationPolicy(
     if (source !== deliverabilitySource) throw 0;
   } else if (isUiApiOperation(path, id)) {
     if (source !== uiApiSource) throw 0;
+  } else if (isUiApiListOperation(path, id)) {
+    if (source !== uiApiListSource) throw 0;
   } else if (candidateApprovalOperation(path, id)) {
     if (source !== approvalSource) throw 0;
   } else if (candidateCredentialOperation(path, id)) {

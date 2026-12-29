@@ -12,6 +12,11 @@
   records under `/services/data/v65.0/ui-api/`, and create, update and
   delete records there, with the same access rules as REST. See the
   [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-99-ui-api-records.md).
+- **User Interface API lists.** Read the records of list views, the list
+  views of an object, the Recent lists, a record's related lists and lookup
+  suggestions under `/services/data/v65.0/ui-api/`, with the same access
+  rules as REST. See the
+  [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-100-ui-api-lists.md).
 - **Bulk API 1.0.** Older clients can load and query records in batches under
   `/services/async/65.0/`, as CSV, XML or JSON. See the
   [gaps](https://github.com/occupysaas/salescompel/blob/main/docs/compat/plan-91-bulk-api-1.md).
