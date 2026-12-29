@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"salescompel/internal/listviews"
@@ -175,6 +176,12 @@ func TestUIMRULists(t *testing.T) {
 		}
 	})
 	t.Run("hidden object", func(t *testing.T) {
+		// other reads Contact first, so the 404 below comes from the revoke.
+		for _, resource := range []string{"mru-list-info", "mru-list-records", "mru-list-ui"} {
+			if code, body := uiMRU(other, resource+"/Contact"); code != 200 {
+				t.Fatal(resource, "before revoke", code, body)
+			}
+		}
 		f.revoke("Standard User", "Contact")
 		for _, resource := range []string{"mru-list-info", "mru-list-records", "mru-list-ui"} {
 			code, unknown := uiMRU(other, resource+"/NoSuch__c")
@@ -249,9 +256,10 @@ func TestUIListTenantIsolationMRU(t *testing.T) {
 		t.Fatal(code, body)
 	}
 	// A forged row: f's user, f's Account object, g's record.
-	if _, e := f.s.pool.Exec(context.Background(), `INSERT INTO sc_ui.recent_views(tenant_id,user_id,object_id,record_id,viewed_at)
-		SELECT $1,$2,id,$3,clock_timestamp() FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name='Account'`, f.tenant, f.user, g.account); e != nil {
-		t.Fatal(e)
+	tag, e := f.s.pool.Exec(context.Background(), `INSERT INTO sc_ui.recent_views(tenant_id,user_id,object_id,record_id,viewed_at)
+		SELECT $1,$2,id,$3,clock_timestamp() FROM sc_catalog.objects WHERE tenant_id=$1 AND api_name='Account'`, f.tenant, f.user, g.account)
+	if e != nil || tag.RowsAffected() != 1 {
+		t.Fatal("forged row", tag.RowsAffected(), e)
 	}
 	if got, _ := uiMRUIDs(t, f, "Account", ""); !reflect.DeepEqual(got, []string{f.account}) {
 		t.Fatal("f", got)
@@ -278,8 +286,85 @@ func TestUIListTenantIsolationMRU(t *testing.T) {
 		if e != nil {
 			t.Fatal(c.p.Tenant, e)
 		}
-		if got := uiListIDs(t, jsonMap(t, coll)); !reflect.DeepEqual(got, []string{c.want}) || slices.Contains(got, g.account) && c.want != g.account {
+		if got := uiListIDs(t, jsonMap(t, coll)); !reflect.DeepEqual(got, []string{c.want}) {
 			t.Fatal(c.p.Tenant, got)
 		}
+	}
+}
+
+// TestUIMRUHiddenColumnAndFilter (Security 2, D100-20): the Recent list names
+// no field the caller can't read. A hidden column has no entry, and a filter
+// on a hidden field answers REST's 400, on mru-list-info, mru-list-records
+// and mru-list-ui alike.
+func TestUIMRUHiddenColumnAndFilter(t *testing.T) {
+	f := newWriteFixture(t)
+	user := f.newUser("ui-mru-hidden", "Standard User")
+	recent := lvViewID(t, f.readFixture, "Account", "RecentlyViewedAccounts")
+	resources := []string{"mru-list-info", "mru-list-records", "mru-list-ui"}
+	columns := func(t *testing.T, as readFixture) []string {
+		t.Helper()
+		code, body := uiMRU(as, "mru-list-info/Account")
+		names := []string{}
+		for _, raw := range uiListBody(t, "info", code, body)["displayColumns"].([]any) {
+			names = append(names, raw.(map[string]any)["fieldApiName"].(string))
+		}
+		return names
+	}
+	lvRequest(t, f.readFixture, "PATCH", "candidate/sobjects/Account/listviews/"+recent, map[string]any{"columns": []string{"Name", "Compat_Text__c"}}, 204)
+	if got := columns(t, f.readFixture); !reflect.DeepEqual(got, []string{"Name", "Compat_Text__c"}) {
+		t.Fatal("admin columns", got)
+	}
+	if got := columns(t, user); !reflect.DeepEqual(got, []string{"Name"}) {
+		t.Fatal("user columns", got)
+	}
+	// Both read one Account whose hidden field holds a value, so the user's
+	// rows are not empty and the admin's rows show the field.
+	setOWD(t, f, "Account", "Read")
+	held := mustCreate(t, f, f.user, "Account", map[string]any{"Name": "Holds hidden text", "Compat_Text__c": "mru-hidden-value"})
+	for _, as := range []readFixture{f.readFixture, user} {
+		if code, body := uiRecord(as, held, "fields=Account.Name&updateMru=true"); code != 200 {
+			t.Fatal(code, body)
+		}
+	}
+	for _, resource := range resources {
+		for _, c := range []struct {
+			as   readFixture
+			name string
+			show bool
+		}{{f.readFixture, "admin", true}, {user, "user", false}} {
+			code, body := uiMRU(c.as, resource+"/Account")
+			m := uiListBody(t, resource, code, body)
+			text := stringJSON(m)
+			if resource != "mru-list-info" {
+				if records, ok := m["records"].(map[string]any); ok {
+					m = records
+				}
+				if got := uiListIDs(t, m); !slices.Contains(got, held) {
+					t.Fatal(resource, c.name, "rows", got)
+				}
+				// A readable column still comes through for both.
+				if !strings.Contains(text, "Holds hidden text") {
+					t.Fatal(resource, c.name, "readable column", text)
+				}
+				if strings.Contains(text, "mru-hidden-value") != c.show {
+					t.Fatal(resource, c.name, "value", text)
+				}
+			}
+			if strings.Contains(text, "Compat_Text__c") != c.show {
+				t.Fatal(resource, c.name, "field", text)
+			}
+		}
+	}
+	lvRequest(t, f.readFixture, "PATCH", "candidate/sobjects/Account/listviews/"+recent, map[string]any{"filters": []map[string]any{{"field": "Compat_Text__c", "operation": "equals", "value": "secret"}}}, 204)
+	restCode, restBody := user.do("GET", "sobjects/Account/listviews/"+recent+"/results", "", false)
+	wantUIBody(t, "REST", restCode, restBody, 400, uiFieldRefused)
+	for _, resource := range resources {
+		code, body := uiMRU(user, resource+"/Account")
+		wantUIBody(t, resource, code, body, restCode, restBody.([]any))
+	}
+	// The admin reads the field: the filter shows.
+	code, body := uiMRU(f.readFixture, "mru-list-info/Account")
+	if info := uiListBody(t, "admin", code, body); !strings.Contains(stringJSON(info["filteredByInfo"]), "Compat_Text__c") {
+		t.Fatal(info)
 	}
 }

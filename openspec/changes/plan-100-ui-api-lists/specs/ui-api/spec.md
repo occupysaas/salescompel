@@ -95,7 +95,10 @@ the Recent list of the object (D100-24, D100-25).
 - **Own and visible.** The Recent list SHALL hold only the caller's own
   recent records, newest first, read as the caller; a record that sharing
   hides SHALL be absent and SHALL take no place on a page.
-- **Sort.** `sortBy` on the Recent list SHALL answer 400 (D100-19).
+- **Sort.** `sortBy` on `mru-list-records`, `mru-list-ui` and `__Recent`
+  SHALL answer 400 (D100-19); `mru-list-info` takes no parameter and
+  ignores every name, and a query that does not parse SHALL answer 400
+  (D100-24, D100-46).
 - **Name.** The info SHALL give `listViewApiName` `__Recent`.
 
 #### Scenario: newest first
@@ -289,10 +292,9 @@ characters.
 `where`, `searchTerm`, more than one `sortBy` name on a list, `sortBy` on
 the Recent list, `restrictColumnsToLayout=false`, a non-empty lookup
 `orderBy` and `childRelationships` SHALL answer 400 on every resource that
-takes them (the list view summaries take none of them and ignore them,
-D100-23), so a client never takes an unfiltered or differently sorted list
-for the one it asked for
-(D100-46).
+takes them (the list view summaries and `mru-list-info` take none of them
+and ignore them, D100-23, D100-24), so a client never takes an unfiltered
+or differently sorted list for the one it asked for (D100-46).
 
 #### Scenario: where
 
