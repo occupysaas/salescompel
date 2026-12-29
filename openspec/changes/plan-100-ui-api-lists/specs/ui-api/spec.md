@@ -261,10 +261,12 @@ caller (D100-09, D100-32).
 - `list-records` SHALL return exactly the ids REST
   `listviews/{id}/results` returns to the caller for the same view and sort.
 - `related-list-records` SHALL return the ids of the app's own
-  related-list query for the caller, in its order and so page by page,
-  except under a layout sort on `Id` descending, which the app leaves out:
-  the same ids then come in descending order, so a page can hold other
-  rows than the app's page (D100-32).
+  related-list query for the caller. Without a usable `sortBy` they SHALL
+  come in its order and so page by page, except under a layout sort on
+  `Id` descending, which the app leaves out: the same ids then come in
+  descending order, so a page can hold other rows than the app's page. A
+  usable `sortBy` orders the same ids by the client's keys (D100-32,
+  D100-34).
 - A view filtered on a field the caller can't read SHALL answer REST's
   400 on every list resource.
 

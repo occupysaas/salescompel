@@ -306,7 +306,7 @@ func (s *Store) uiRelatedParentTx(ctx context.Context, p Principal, d uiapi.Desc
 // lp has been checked against pg; pg also bounds the next page token.
 // listInfoETag is the eTag of the list's Related List Info without
 // parameters. d is p's describe with the retrieve check (uiRelatedDescriber);
-// TestUIRelatedDescriber/"engine errors mapped" passes a forged one.
+// TestUIRelatedDescriber/engine_errors_mapped passes a forged one.
 func (s *Store) uiRelatedPage(ctx context.Context, p Principal, d uiapi.Describer, parent uiRelatedParent, listID string, lp uiapi.ListParams, pg uiapi.Paging) (map[string]any, error) {
 	o := parent.o
 	rl, ok := uiapi.FindRelated(o.Name, parent.dl, parent.placed, p.Catalog.ChildRelationships(o.Name), listID, d)
