@@ -424,6 +424,7 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "ui-api/object-info",
     "ui-api/write",
     "ui-api/traffic",
+    "ui-api/lists-traffic",
     "limits/daily-allowance-jsforce",
     "limits/auth-throttle",
     "limits/user-throttle",

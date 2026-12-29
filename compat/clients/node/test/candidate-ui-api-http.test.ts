@@ -23,7 +23,10 @@ test("ui-api traffic: every UI API operation must be seen", () => {
 
 test("ui-api traffic: the step runs last in the data gate", () => {
   assert.deepEqual(uiApiTrafficSteps, ["ui-api/traffic"]);
-  assert.equal(laterOauthSteps.at(-1), "ui-api/traffic");
+  assert.deepEqual(laterOauthSteps.slice(-2), [
+    "ui-api/traffic",
+    "ui-api/lists-traffic",
+  ]);
 });
 
 // runFailing runs the traffic flow against a local server whose create
