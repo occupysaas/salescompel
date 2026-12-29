@@ -375,7 +375,7 @@ needed" of the plan is given.
 
 ## Changed while building
 
-Filled in by Task 14; these were settled while building Tasks 4 to 6 (all
+Filled in by Task 14; these were settled while building Tasks 4 to 9 (all
 `assumed`):
 
 - A related-list `GET` batch whose `pageSize` is smaller than its number of
@@ -414,6 +414,16 @@ Filled in by Task 14; these were settled while building Tasks 4 to 6 (all
 - The collection's `sortBy` is the sort that applied, the stored one or its
   fallback when the request had none, with the object in front; `null` for
   the Recent list. Its page URLs carry it.
+- Related-list info (Task 9): `relatedListId` is matched exactly, case
+  included (as D100-06). A column's `fieldApiName` is the layout's path
+  relative to the child object, in canonical case (`Title`,
+  `Campaign.StartDate`). The summary's and the info's `label` is the label
+  the layout stores for the list, else the child's plural label.
+  `recordTypeId=` (given empty) answers 400 (D100-29). The info batch reads
+  `restrictColumnsToLayout` and `recordTypeId` only: `false` answers 400 as
+  on one list, so a client never takes the layout's columns for unrestricted
+  ones; every other parameter is ignored (D100-48). The parent object, the
+  record type and the layout fail the whole batch (D100-36).
 - List Info: `orderedByInfo` of the Recent list and `operandLabels` as under
   "Shapes"; for an object the caller's describe lacks there is no List Info
   (the caller answers the one 404 of D100-04).
