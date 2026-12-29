@@ -73,9 +73,9 @@ separate design.
   package pages. The web app is unchanged.
 
 Out of scope:
-- `list-info` and `list-object-info`, list view writes, list and
-  related-list preferences, `related-list-count` (open decisions of the
-  plan).
+- `list-object-info`, the `list-info` writes and other list view writes,
+  list and related-list preferences (open decisions of the plan). The
+  `list-info` reads and `related-list-count` were added on 2026-12-28.
 - `where` and `searchTerm` filters, sorting a list by more than one field,
   lookup filters and lookup `orderBy`.
 - Child records on records (G99-07), favorites and actions.
