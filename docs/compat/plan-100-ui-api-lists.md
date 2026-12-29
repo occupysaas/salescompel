@@ -3,7 +3,7 @@
 Status: 2026-12-29, built and merged
 ([#269](https://github.com/occupysaas/salescompel/pull/269),
 [plan](../superpowers/plans/2026-12-27-plan-100-ui-api-lists.md)). This
-record holds the sources, the decisions D100-01 to D100-49, the gaps
+record holds the sources, the decisions D100-01 to D100-50, the gaps
 G100-01 to G100-23, what changed while building and the tests.
 
 Brief: [plan-100](../paths/plan-100-ui-api-lists.md), issue
@@ -332,6 +332,7 @@ doesn't show would be missed (`assumed`: none).
 | D100-47 | Fixed limits, constants checked before any query: page sizes and offsets of D100-17; 5 related-list `sortBy` names; 1,000 entries across `fields` and `optionalFields`, summed over a batch; 20 lists per batch; a `POST` batch's `pageSize` values summing to at most 1,999; lookup `q` up to 255 characters. | the offset and 1,999 documented; the rest assumed | REF; D99-08 |
 | D100-48 | A served path answers 405 `METHOD_NOT_ALLOWED` to another method and writes nothing. A query parameter of another name is ignored (D99-42). | assumed | As Plan 99's router |
 | D100-49 | A Composite subrequest to a `ui-api` path keeps answering 404 (D99-41). | assumed | G100-20 |
+| D100-50 | A Recent list's ids go into the parsed query's `Id IN` list (`listviews.ExpandRecent`), not into its text, so all 200 (D100-25) pass on REST `results` and the UI API; the binder still checks each id and the 1,000 values. REST describe's `query` text keeps every id, so a client that runs it fails from about 191 (D100-08). | the 4,000-character WHERE limit documented; a Recent list of 200 that answers assumed | Plan 29 (WHERE limit); D100-25 |
 
 ## Gaps
 
@@ -571,11 +572,12 @@ not rewritten; a line that touches a decision names it.
   steps send the lookup body `{"sourceRecord":{"fields":{"Id":null}}}`
   (D100-42), and both ask a `TypeAhead` whose prefix matches nothing, which
   answers an empty Account collection.
-- A Recent list at its cap of 200 ids failed on REST `results` and on the
-  UI API alike (found by the first CI run of `ui-api/lists`, after the bulk
-  steps filled the admin's Account Recent list): its ids as `Id IN (...)`
-  text pass SOQL's 4,000 characters of WHERE clause, and the binder's refusal
-  answered 400 `FIELD_INTEGRITY_EXCEPTION`. Older than this plan; fixed here
+- A Recent list of about 191 ids or more (its cap is 200) failed on REST
+  `results` and on the UI API alike (found by the first CI run of
+  `ui-api/lists`, after the bulk steps filled the admin's Account Recent
+  list): its ids as `Id IN (...)` text pass SOQL's 4,000 characters of WHERE
+  clause (documented, Plan 29), and the binder's refusal answered 400
+  `FIELD_INTEGRITY_EXCEPTION`. Older than this plan; fixed here (D100-50)
   because D100-25 holds the 200. The query text is parsed with the newest id
   alone, and `listviews.ExpandRecent` then puts all of them into its `Id IN`
   list before binding, so the binder still checks each id and SOQL's 1,000

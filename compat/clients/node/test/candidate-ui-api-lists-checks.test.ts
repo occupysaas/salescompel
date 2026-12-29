@@ -131,6 +131,7 @@ test("ui-api list checks: related records need column labels keyed by field", as
   for (const labels of [{}, "Name", ["Name"], null]) {
     await assert.rejects(
       serve(related(labels), (h) => relatedRecordChecks(h, account, contacts)),
+      assert.AssertionError,
     );
   }
 });
@@ -171,5 +172,6 @@ test("ui-api list checks: lookups pass and send the documented body", async () =
 test("ui-api list checks: lookups fail when the candidate ignores q", async () => {
   await assert.rejects(
     serve(lookups(false), (h) => lookupChecks(h, account, prefix)),
+    assert.AssertionError,
   );
 });
