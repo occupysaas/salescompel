@@ -13,9 +13,8 @@ See the
 - [ ] Serve list records by id and by name, by `GET` and `POST`.
 - [ ] Serve list-ui and the list view summaries of an object.
 - [ ] Serve the recently used lists.
-- [ ] Serve the List Info reads: by id, by name, the summaries and a batch.
 - [ ] Serve related list info: the layout's lists, one list and a batch.
-- [ ] Serve related list records and counts, one list and a batch.
+- [ ] Serve related list records, one list and a batch.
 - [ ] Serve lookup suggestions of type `Recent`, `TypeAhead` and `Search`.
 - [ ] Validate real answers against the OpenAPI document.
 - [ ] Cover the resources with JSforce.
