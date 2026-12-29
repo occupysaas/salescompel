@@ -124,11 +124,21 @@ func TestUILookup(t *testing.T) {
 		}
 	})
 	t.Run("search", func(t *testing.T) {
-		// UNVERIFIED: that the search index sees records created through REST
-		// within the test, as TestFormulaFieldSearchAndBulk relies on.
+		// The search index sees records created through REST within the
+		// test, as TestFormulaFieldSearchAndBulk relies on.
 		got := uiLookupIDs(t, a, "Contact/AccountId?searchType=Search&q=Ac", "Account")
 		if !slices.Contains(got, acme) || !slices.Contains(got, acme2) || slices.Contains(got, bolt) {
 			t.Fatal("implied wildcard", got)
+		}
+		// A word of one character is dropped, not refused (D100-41): "Acme b"
+		// searches as "Acme"; a q of such words only finds nothing.
+		got = uiLookupIDs(t, a, "Contact/AccountId?searchType=Search&q=Acme+b", "Account")
+		if !slices.Contains(got, acme) || !slices.Contains(got, acme2) || slices.Contains(got, bolt) {
+			t.Fatal("short word", got)
+		}
+		coll0 := uiLookupResults(t, uiLookup(t, a, "Contact/AccountId?searchType=Search&q=a+b"), "Account")
+		if got := uiListIDs(t, coll0); len(got) != 0 || coll0["searchTerm"] != "a b" || coll0["nextPageToken"] != nil {
+			t.Fatal("no word", coll0)
 		}
 		if got := uiLookupIDs(t, a, "Contact/AccountId?searchType=Search&q=Bolt", "Account"); !reflect.DeepEqual(got, []string{bolt}) {
 			t.Fatal("name word", got)
@@ -164,6 +174,16 @@ func TestUILookup(t *testing.T) {
 		q := url.QueryEscape(string(runes[:min(3, len(runes))]))
 		if got := uiLookupIDs(t, a, "Account/OwnerId?searchType=Search&q="+q, "User"); !slices.Contains(got, a.user) {
 			t.Fatal(name, got)
+		}
+		// There q is the name prefix as given, so a q of one-character words
+		// is no refusal either.
+		short := string(runes[:1]) + " " + string(runes[1:2])
+		coll := uiLookupResults(t, uiLookup(t, a, "Account/OwnerId?searchType=Search&q="+url.QueryEscape(short)), "User")
+		if coll["searchTerm"] != short {
+			t.Fatal(short, coll)
+		}
+		if slices.Contains(uiListIDs(t, coll), a.user) != strings.HasPrefix(strings.ToLower(name), strings.ToLower(short)) {
+			t.Fatal("name prefix as given", name, coll)
 		}
 	})
 	t.Run("targets", func(t *testing.T) {

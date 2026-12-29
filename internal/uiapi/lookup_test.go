@@ -112,6 +112,8 @@ func TestParseLookup(t *testing.T) {
 		{"searchType=TypeAhead&q=Acm", "{}", want{}, func(r LookupRequest) bool { return r.Type == LookupTypeAhead && r.Q == "Acm" }},
 		{"searchType=Search&q=A", "{}", illegal, nil},
 		{"searchType=Search&q=Ac", "{}", want{}, func(r LookupRequest) bool { return r.Type == LookupSearch && r.Terms.TSQuery() == `'ac':*` }},
+		{"searchType=Search&q=Acme+b", "{}", want{}, func(r LookupRequest) bool { return r.Terms.TSQuery() == `'acme':*` }},
+		{"searchType=Search&q=a+b", "{}", want{}, func(r LookupRequest) bool { return r.Q == "a b" && r.Terms.TSQuery() == "" }},
 		{"searchType=Recent&q=zzz", "{}", want{}, func(r LookupRequest) bool { return r.Type == LookupRecent && r.Q == "zzz" }},
 		{"q=" + url.QueryEscape(long), "{}", want{}, func(r LookupRequest) bool { return r.Q == long }},
 		{"q=" + url.QueryEscape(long+"é"), "{}", tooLong, nil},
@@ -178,6 +180,13 @@ func TestSearchTerms(t *testing.T) {
 		// *, ? and the keyword AND are data: no wildcard, no operator.
 		{"ab* cd? AND", `(('ab*' & 'cd?') & 'and':*)`},
 		{`ab'c (de) "fg"`, `(('ab''c' & '(de)') & '"fg"':*)`},
+		// A word of one character, * aside, is dropped: the search parser
+		// refuses it, and "Acme C" is typed on the way to "Acme Corp".
+		{"Acme C", `'acme':*`},
+		{"a Acme", `'acme':*`},
+		{"Smith - Jones", `('smith' & 'jones':*)`},
+		{"x* ab ( )", `'ab':*`},
+		{"AND b", `'and':*`},
 	} {
 		terms, err := SearchTerms(c.q)
 		if err != nil {
@@ -187,10 +196,12 @@ func TestSearchTerms(t *testing.T) {
 			t.Fatalf("%q: %s, want %s", c.q, got, c.want)
 		}
 	}
-	// A word of one character is too short for the search parser.
-	for _, q := range []string{"Acme b", "  "} {
-		_, err := SearchTerms(q)
-		wantAPIError(t, err, 400, codeIllegal, msgIllegal)
+	// No word of two characters: no terms, the zero value, not a refusal.
+	for _, q := range []string{"  ", "a b", "a* *", "- ("} {
+		terms, err := SearchTerms(q)
+		if err != nil || terms.TSQuery() != "" {
+			t.Fatalf("%q: %q %v", q, terms.TSQuery(), err)
+		}
 	}
 }
 

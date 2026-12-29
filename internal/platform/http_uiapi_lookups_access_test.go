@@ -89,9 +89,11 @@ func TestUILookupSharing(t *testing.T) {
 	}
 	setOWD(t, f, "Account", "None")
 	t.Run("hidden by sharing", func(t *testing.T) {
-		// UNVERIFIED for Search: that the search index sees records created
-		// through REST within the test; the admin's read below is its control.
-		for _, q := range []string{"", "?pageSize=1", "?searchType=TypeAhead&q=Quill", "?searchType=Search&q=Quill"} {
+		// The admin's read below shows that the search index sees records
+		// created through REST within the test. With pageSize=1 a hidden row
+		// takes no page slot in any search type: TypeAhead orders "Quill
+		// hidden" before "Quill own".
+		for _, q := range []string{"", "?pageSize=1", "?searchType=TypeAhead&q=Quill", "?searchType=TypeAhead&q=Quill&pageSize=1", "?searchType=Search&q=Quill", "?searchType=Search&q=Quill&pageSize=1"} {
 			coll := uiLookupResults(t, uiLookup(t, user, "Contact/AccountId"+q), "Account")
 			if got := uiListIDs(t, coll); !reflect.DeepEqual(got, []string{own}) || coll["nextPageToken"] != nil {
 				t.Fatal(q, got, coll)
@@ -206,8 +208,8 @@ func TestUIListTenantIsolationLookups(t *testing.T) {
 	if e != nil || tag.RowsAffected() != 1 {
 		t.Fatal("forged row", tag.RowsAffected(), e)
 	}
-	// Both fixtures' Accounts are named "Read fixture". UNVERIFIED for
-	// Search: that the index sees them.
+	// Both fixtures' Accounts are named "Read fixture"; the search index
+	// sees them, as each fixture's own read shows.
 	for _, q := range []string{"", "?searchType=TypeAhead&q=Read", "?searchType=Search&q=Read"} {
 		for _, c := range []readFixture{f, g} {
 			if got := uiLookupIDs(t, c, "Contact/AccountId"+q, "Account"); !reflect.DeepEqual(got, []string{c.account}) {

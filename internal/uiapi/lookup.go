@@ -28,6 +28,9 @@ const (
 const (
 	minTypeAhead = 3
 	minSearch    = 2
+	// minSearchWord is the fewest characters, * aside, of a word the search
+	// parser takes (search.ParseTerms); SearchTerms drops shorter ones.
+	minSearchWord = 2
 )
 
 // LookupRequest is a checked lookup: the search type, q as given, the one
@@ -202,14 +205,26 @@ func objectMembers(raw json.RawMessage) (map[string]json.RawMessage, bool) {
 	return members, err == nil && !repeated
 }
 
-// SearchTerms are the search terms of a lookup Search (D100-41): q made
-// literal (search.EscapeTerms: wildcards, operators and keywords are data),
-// trailing space dropped, and the implied wildcard put back on its last
-// term, so the last term matches as a prefix. Terms the parser refuses (a
-// word of one character) answer the fixed ILLEGAL_QUERY_PARAMETER_VALUE.
+// SearchTerms are the search terms of a lookup Search (D100-41): the words
+// of q (split at white space) that hold at least two characters besides *,
+// each made literal (search.EscapeTerms: wildcards, operators and keywords
+// are data), with the implied wildcard put back on the last one, so it
+// matches as a prefix. A shorter word, which the search parser refuses, is
+// dropped, so "Acme C" searches as "Acme" while the caller types. A q with
+// no such word has no terms: the zero search.Terms, which a searched target
+// answers with no record. Terms the parser still refuses answer the fixed
+// ILLEGAL_QUERY_PARAMETER_VALUE.
 func SearchTerms(q string) (search.Terms, error) {
-	escaped := search.EscapeTerms(strings.TrimRightFunc(q, unicode.IsSpace))
-	terms, err := search.ParseTerms(escaped + "*")
+	var words []string
+	for _, w := range strings.FieldsFunc(q, unicode.IsSpace) {
+		if utf8.RuneCountInString(strings.ReplaceAll(w, "*", "")) >= minSearchWord {
+			words = append(words, search.EscapeTerms(w))
+		}
+	}
+	if len(words) == 0 {
+		return search.Terms{}, nil
+	}
+	terms, err := search.ParseTerms(strings.Join(words, " ") + "*")
 	if err != nil {
 		return search.Terms{}, illegalValue()
 	}

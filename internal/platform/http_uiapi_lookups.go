@@ -172,8 +172,12 @@ func (s *Store) uiLookupRecent(ctx context.Context, p Principal, d uiapi.Describ
 // uiLookupSearch is a Search page of a searchable object (D100-41): REST's
 // search as p, the terms of uiapi.SearchTerms, over the tree of
 // uiapi.SearchQuery, which skips the earlier pages in rows p can see and asks
-// for one row more than the page.
+// for one row more than the page. A q with no word search takes has no
+// terms and finds no record; nothing is searched.
 func (s *Store) uiLookupSearch(ctx context.Context, p Principal, d uiapi.Describer, object string, shape uiapi.RecordShape, paths []uiapi.Path, req uiapi.LookupRequest) ([]uiapi.Record, bool, error) {
+	if req.Terms.TSQuery() == "" {
+		return nil, false, nil
+	}
 	tree := uiapi.SearchQuery(object, req.Page, paths, d)
 	if tree == nil {
 		return nil, false, nil
