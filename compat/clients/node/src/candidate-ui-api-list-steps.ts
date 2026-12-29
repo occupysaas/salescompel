@@ -151,8 +151,9 @@ export async function uiApiListFlows(c: GateContext, o: UiApiListOptions) {
     process.stderr.write(`UI API list check ${check}: failed\n`);
     throw error;
   } finally {
-    // A failed step leaves nothing behind: delete what is left, the Contacts
-    // first, then empty the bin, as the Plan 99 step does.
+    // Delete what is left, the Contacts first, then empty the bin, as the
+    // Plan 99 step does, so none of the step's records outlives it (the
+    // recent-view rows of the run's user stay).
     const left = contacts.map((id) => ({ object: "Contact", id }));
     if (account) left.push({ object: "Account", id: account });
     for (const { object, id } of left) {

@@ -42,7 +42,7 @@ const statuses = (r: Answer): number[] =>
   r.json?.results?.map((e: { statusCode: number }) => e.statusCode);
 
 /** Requests to the UI API as the bearer of token, each checked for status. */
-function client(url: string, token: string) {
+export function client(url: string, token: string) {
   const auth = { Authorization: `Bearer ${token}` };
   const send = (
     method: string,
@@ -77,7 +77,7 @@ function client(url: string, token: string) {
   return { send, get, post, tagged };
 }
 
-type Client = ReturnType<typeof client>;
+export type Client = ReturnType<typeof client>;
 
 export async function uiApiListTrafficFlows(
   c: GateContext,
@@ -244,7 +244,7 @@ async function relatedInfoChecks(h: Client) {
 
 // related-list-records of the Account's Contacts: one row a page, following
 // the next page token once, the POST form and both batch forms.
-async function relatedRecordChecks(
+export async function relatedRecordChecks(
   h: Client,
   account: string,
   contacts: string[],
@@ -263,7 +263,10 @@ async function relatedRecordChecks(
   const body = { pageSize: 2, includeColumnLabels: true };
   const posted = await h.post(200, path, body);
   assert.equal(posted.json?.count, 2);
-  assert.ok(Object.keys(posted.json?.columnLabels ?? {}).length > 0);
+  // At least one label, in an object keyed by field (not a string or list).
+  const labels: unknown = posted.json?.columnLabels;
+  assert.ok(labels && typeof labels === "object" && !Array.isArray(labels));
+  assert.ok(Object.keys(labels).length > 0);
   const batchPath = `/related-list-records/batch/${account}`;
   const batch = await h.tagged(`${batchPath}/Contacts,NoSuchList`);
   assert.deepEqual(statuses(batch), [200, 404]);
@@ -283,7 +286,7 @@ async function relatedRecordChecks(
 
 // lookups on Contact.AccountId: TypeAhead on the name prefix and Recent both
 // offer the Account. Each body names no source record (D100-42).
-async function lookupChecks(h: Client, account: string, prefix: string) {
+export async function lookupChecks(h: Client, account: string, prefix: string) {
   const lookup = "/lookups/Contact/AccountId";
   const typeAhead = `${lookup}?searchType=TypeAhead&q=`;
   const q = encodeURIComponent(prefix);

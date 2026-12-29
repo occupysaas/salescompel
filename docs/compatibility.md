@@ -561,7 +561,7 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   under `/services/data/v65.0/ui-api/`, with the access rules and the write
   path of REST ([record](compat/plan-99-ui-api-records.md)). List records,
   list views and the Recent lists, related lists and lookup suggestions,
-  with the same rows REST and the app show the caller
+  with only the rows the caller can read, by REST's access rules
   ([record](compat/plan-100-ui-api-lists.md)).
 - **GraphQL reads:** `/services/data/v65.0/graphql` answers the read-side
   `uiapi` query: records with filters, ordering, paging, parent and child

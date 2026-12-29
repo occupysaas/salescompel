@@ -289,7 +289,7 @@ doesn't show would be missed (`assumed`: none).
 | D100-05 | A list view id carries the `00B` prefix. A malformed one answers 400, checked before the list view store is asked, which would answer 404. A well-formed id of another tenant, of another user's private view or of nothing answers the one 404. | the prefix documented; the rest assumed | REF's path pattern; D99-06 |
 | D100-06 | `listViewApiName` is a view's developer name, matched exactly, case included, among the views the caller may see. `__Recent` names the Recent built-in, answered with `listViewApiName` `__Recent`. `__SearchResult` and names that match nothing answer the one 404. | the two special names documented; the rest assumed | REF names both; INTRO: assume case sensitivity; G100-23 |
 | D100-07 | `list-ui/{x}`: when `x` starts with `00B` it is a list view id (D100-05), so `00B` with a malformed rest answers 400; otherwise `x` is an object name and the answer is its list view summaries (D100-23). | assumed | REF serves both forms under one path; an object name never starts with a digit |
-| D100-08 | List records run REST's list view path: the stored definition gives the query; the caller's column masks, sort fallback and the Recent list's paging after security apply as on REST `results`. The UI API only appends checked paths and `LIMIT`/`OFFSET` to that tree; no request text reaches query text. | assumed | `.userrules` 4: one access path; pages silent on sharing |
+| D100-08 | List records run REST's list view path: the stored definition gives the query; the caller's column masks, sort fallback and the Recent list's paging after security apply as on REST `results`. The UI API only appends checked paths and `LIMIT`/`OFFSET` to that tree; no request text reaches query text. | assumed | one access path (our invariant); pages silent on sharing |
 | D100-09 | Same rows as REST: `list-records` returns exactly the ids that REST `listviews/{id}/results` returns to the caller for the same view and sort. A view filtered on a field the caller can't read answers REST's fixed 400 on every list resource. | assumed | One access path; a list must not show what REST hides |
 | D100-10 | Side effects: `list-records`, `list-ui` (both view forms), `mru-list-records` and `mru-list-ui` record the use of the list view as REST `results` does (D58-06). `mru-list-info`, the summaries, related lists and lookups record nothing. No resource here records a record view, and nothing else writes. | assumed | D58-06 counts a read of the list's rows as a use |
 | D100-11 | A name in `fields`, `optionalFields` or `sortBy` may be bare (`Name`: relative to the list's object, for a related list the child) or start with that object (`Contact.Name`). A bare name gets the object in front: `Account.Name` on Contact becomes `Contact.Account.Name`. | bare names in REF's related-list samples documented; the rule assumed | REF's request samples |
@@ -546,8 +546,9 @@ not rewritten; a line that touches a decision names it.
   - Task 11: `ParseLookup(q url.Values, body io.Reader, pg Paging)` in
     place of `(r *http.Request, pg Paging)`. `LookupRequest` holds one
     `Target` in place of `Targets []string`, and the parsed `Terms`.
-    `LookupTargets` became `FieldTargets` (target names from the caller's
-    describe) and `NarrowTargets`. `TypeAheadQuery(object, name, q, p,
+    The plan's `LookupTargets` is named `FieldTargets` (target names from
+    the caller's describe), as Plan 99 holds `LookupTargets`, beside
+    `NarrowTargets`. `TypeAheadQuery(object, name, q, p,
     paths, d)` in place of `(target records.Object, q, p)`.
     `Lookup(results, objectName, f metadata.Field, targets []string)` in
     place of `(results, field string, targets []records.Object)`. Added:
