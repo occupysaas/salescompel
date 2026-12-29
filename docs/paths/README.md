@@ -16,18 +16,24 @@ Open briefs have a "Keeping tests fast" section. It applies
 
 ## Where things stand
 
-As of 2026-12-28:
+As of 2026-12-29:
 
-- **Merged:** Plans 25–87, 91 (Bulk API 1.0), 99 (UI API records), 101
-  (GraphQL reads), 104 (Named Credentials) and 105 (External Services). Each has
-  a record in [docs/compat](../compat/) with its decisions, gaps and tests.
-- **Claimed:** Plan 100 (UI API lists) and Plan 102 (Reports API).
+- **Merged:** Plans 25–87, 91 (Bulk API 1.0), 99 (UI API records), 100 (UI
+  API lists), 101 (GraphQL reads), 104 (Named Credentials) and 105 (External
+  Services). Each has a record in [docs/compat](../compat/) with its decisions,
+  gaps and tests.
+- **Claimed:** Plan 102 (Reports API).
 - **Need nothing open:** Plans 88, 93, 98, 103 and 106. They can start
   in parallel. The other plans up to 123 wait for one of these or for a claimed
   plan; the table below has what each needs.
 - **First release:** Plans 48–50 have merged. The clean-machine test of the
   quickstart ([G50-01](../compat/plan-50-first-run-docs.md)) is done. None of the
   plans above holds up the release.
+
+Plan 100 (UI API lists, related lists and lookups, track I) has merged
+([#269](https://github.com/occupysaas/salescompel/pull/269)). `list-info` reads
+and `related-list-count` are approved as one follow-up against its record.
+[Decisions, gaps and tests](../compat/plan-100-ui-api-lists.md).
 
 Plan 104 (Named and External Credentials, track I) has merged
 ([#267](https://github.com/occupysaas/salescompel/pull/267)). Setup, deploy and

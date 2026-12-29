@@ -1,7 +1,8 @@
 # Plan 100 — UI API lists, related lists and lookups: sources and decisions
 
-Status: 2026-12-29, built on branch `plan-100-ui-api-lists`
-([plan](../superpowers/plans/2026-12-27-plan-100-ui-api-lists.md)). This
+Status: 2026-12-29, built and merged
+([#269](https://github.com/occupysaas/salescompel/pull/269),
+[plan](../superpowers/plans/2026-12-27-plan-100-ui-api-lists.md)). This
 record holds the sources, the decisions D100-01 to D100-49, the gaps
 G100-01 to G100-23, what changed while building and the tests.
 
@@ -646,6 +647,7 @@ Clients (`compat/clients/node`):
   unseen. Unit tests: `test/candidate-ui-api-lists-http.test.ts`.
 - `test/candidate-acceptance-contract.test.ts` lists both steps.
 
-Both steps run in the candidate acceptance in CI (GitHub Actions) only. They
-have not run yet, so they are not reported as passing. Their unit tests run
-offline.
+Both steps run in the candidate acceptance in CI (GitHub Actions) only. Both
+passed on 2026-12-29 on the merged head `63e24b9b`
+([run](https://github.com/occupysaas/salescompel/actions/runs/52555777786)).
+Their unit tests run offline.
