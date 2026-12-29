@@ -71,7 +71,7 @@ each body are under "Shapes".
 | `GET related-list-info/batch/{parentObject}/{relatedListNames}` | v50.0 | up to 20 names, comma-separated; `recordTypeId`; `restrictColumnsToLayout` (not in REF for the batch; `false` answers 400, D100-30) | `{results: [{statusCode, result}]}` |
 | `GET related-list-records/{parentRecordId}/{relatedListId}` | v50.0 | `fields`, `optionalFields`, `pageSize`, `pageToken`, `sortBy` | Related List Record Collection |
 | `POST related-list-records/{parentRecordId}/{relatedListId}` | v55.0; `includeColumnLabels` v65.0 | the same as a JSON body, and `includeColumnLabels` | Related List Record Collection |
-| `GET related-list-records/batch/{parentRecordId}/{relatedListIds}` | v50.0 | up to 20 ids; `fields`, `optionalFields`, `pageSize` (a total), `sortBy` | `{results: [{statusCode, result}]}` |
+| `GET related-list-records/batch/{parentRecordId}/{relatedListIds}` | v50.0 | up to 20 ids; `fields`, `optionalFields`, `pageSize` (a total), `pageToken` (checked, not used, D100-37), `sortBy` | `{results: [{statusCode, result}]}` |
 | `POST related-list-records/batch/{parentRecordId}` | v55.0 | `{relatedListParameters: [...]}`, up to 20 entries | `{results: [{statusCode, result}]}` |
 | `POST lookups/{object}/{field}` | v60.0 | `searchType`, `q`, `page`, `pageSize`, `targetApiName`; body `{sourceRecord}` | `{lookupResults, metadata}` |
 
@@ -311,12 +311,12 @@ doesn't show would be missed (`assumed`: none).
 | D100-29 | `recordTypeId` is accepted on related-list info: an unknown one answers 404, a malformed one 400. Without it the caller's default record type is used, else the master `012000000000000AAA`. The layout is still picked by profile. | the parameter and the default documented; the rest assumed | REF; D99-07, D99-35 |
 | D100-30 | Related-list info checks `fields` and `optionalFields` as D100-12 and echoes them; `displayColumns` stay the layout's visible columns. `restrictColumnsToLayout` is `true` by default; `false`, or a value that is not a flag, answers 400 (G100-11), also on the batch (D100-36). The summary `related-list-info/{parentObject}` lists no columns and ignores it, as every name but `recordTypeId` (D100-48). | the default documented for one related list; the reading assumed; on the batch assumed, our exception to D100-48 | REF says the two lists narrow the columns further without saying how; REF lists `restrictColumnsToLayout` for one related list only |
 | D100-31 | Related List Info and its summary collection carry REF's keys with the values under "Shapes"; `themeInfo` is `null`. | keys documented; values assumed | REF's samples; D99-31 |
-| D100-32 | `related-list-records` reads the parent record first, as the caller, `Id` only, recording no view; a hidden or unknown parent answers the one 404. The rows are exactly the ids the app's own related-list query returns for the caller, except under a layout sort on `Id` descending, which the app leaves out (Notes, Task 10). | assumed | One access path; the app checks the parent first too |
+| D100-32 | `related-list-records` reads the parent record first, as the caller, `Id` only, recording no view; a hidden or unknown parent answers the one 404. The rows are the ids the app's own related-list query returns for the caller, in its order and so page by page, except under a layout sort on `Id` descending, which the app leaves out: the ids are the same, but they come in descending order, so a page can hold other rows than the app's page (Changed while building). | assumed | One access path; the app checks the parent first too |
 | D100-33 | A related list's records hold the layout's visible columns, then `fields` and `optionalFields` (D100-11, D100-12). | the two lists documented; the columns assumed | REF |
 | D100-34 | `sortBy` on a related list takes up to five names, `-` for descending. If any name is unknown or hidden, also behind a parent hop, the whole `sortBy` is dropped without an error and the layout's sort applies. More than five answer 400. Rows are then ordered by `Id`. | five names and the silent drop documented; the rest assumed | REF |
 | D100-35 | `includeColumnLabels` is read on `POST` only and adds `columnLabels` from the caller's describe. | documented | REF lists it only for the request body, from v65.0 |
-| D100-36 | Batches answer 200 with one `{statusCode, result}` per name or id, in request order (D99-33); a failed entry holds the error and fails alone, except a related-list-records name one hop too many, which fails the whole request once an entry's list is found (Notes, Task 10). More than 20 names or ids answer 400. A hidden or unknown parent record fails the whole request with the one 404. The related-list info batch reads `restrictColumnsToLayout` (D100-30) and `recordTypeId` only; its parent object, record type and layout fail the whole request (one layout serves every entry). | `results` documented; the rest assumed | REF shows entries as `{}`; one parent serves all entries |
-| D100-37 | A `POST` batch entry takes `relatedListId` and the single `POST` body's members; others answer 400 `INVALID_INPUT` (D99-43). In a `GET` batch, `pageSize` is the total of rows across all lists, shared out in request order. | the entry's members as REF's sample shows; the total documented; the split assumed | REF; the split is fixed in Task 10 |
+| D100-36 | Batches answer 200 with one `{statusCode, result}` per name or id, in request order (D99-33); a failed entry holds the error and fails alone, except a related-list-records name one hop too many, which fails the whole request at the first found list it is too many for (Changed while building). More than 20 names or ids answer 400. A hidden or unknown parent record fails the whole request with the one 404. The related-list info batch reads `restrictColumnsToLayout` (D100-30) and `recordTypeId` only; its parent object, record type and layout fail the whole request (one layout serves every entry). | `results` documented; the rest assumed | REF shows entries as `{}`; one parent serves all entries |
+| D100-37 | A `POST` batch entry takes `relatedListId` and the single `POST` body's members; others answer 400 `INVALID_INPUT` (D99-43). In a `GET` batch, `pageSize` is the total of rows across all lists, shared out in request order; `pageToken` is checked as on one list but not used (our exception to D100-48, which would ignore it). | the entry's members as REF's sample shows; the total documented; the split assumed | REF; the split is fixed in Task 10 |
 | D100-38 | A lookup field is a reference field of the path's object visible to the caller. Its targets are the real objects of its `ReferenceTo` the caller can describe and retrieve, each queried as the caller, never a synthetic `Name` object. `targetApiName` narrows them; a name that isn't a visible target answers 400. | `targetApiName` documented; the rest assumed | REF |
 | D100-39 | `searchType=Recent`, the default, gives the caller's recent ids of each target, newest first, read as the caller. `q` is ignored. | the default documented; ignoring `q` assumed | REF is silent on `q` for `Recent` |
 | D100-40 | `searchType=TypeAhead` needs `q` of at least 3 characters and gives the records whose first readable name field starts with `q`. `q` is a `LIKE` literal with `%` and `_` escaped; a `?` is taken literally. | the length and the implied trailing wildcard documented; the rest assumed | REF says a client can't use `?` |
@@ -433,7 +433,8 @@ Filled in by Task 14; these were settled while building Tasks 4 to 10 (all
 - Related-list records (Task 10): a `GET` batch checks `pageToken` as one
   list does (a malformed one or one past 2,000 answers 400) but does not use
   it: every list starts at its first row, since one offset would not fit
-  lists of different lengths (D100-37, D100-48).
+  lists of different lengths (D100-37). Checked, not ignored: our exception
+  to D100-48, so a client never takes a malformed token for a used one.
   Its `fields` and `optionalFields` apply to every list, so toward the
   batch total of 1,000 entries they count once per list (D100-47).
 - A related list orders every sort key with nulls last, as the app's own
@@ -443,9 +444,13 @@ Filled in by Task 14; these were settled while building Tasks 4 to 10 (all
   by `Id` ascending: on `Id` ascending the two agree; a layout sort on `Id`
   descending is served descending here, so its pages hold other rows than
   the app's: the one exception to D100-32's same rows.
-- In a related-list batch a name one hop too many once the child object is
-  in front is refused once an entry's list is found, after the parent record
-  and the entries before it, and fails the whole request with its 400
+- In a related-list batch a name is checked for the hop limit once each
+  found list's child object is in front; a name that already starts with
+  that object is taken as it is, so on a `GET` batch
+  `Contacts,Opportunities?fields=Contact.A.B.C.D.E.F` passes for `Contacts`
+  and is one hop too many for `Opportunities`. It is refused at the first
+  found list it is too many for, after the parent record and the entries
+  before it, and fails the whole request with its 400
   (`ILLEGAL_QUERY_PARAMETER_VALUE` on `GET`, `INVALID_INPUT` on `POST`): a
   refused request, our exception to D100-36's entry that fails alone. An
   entry whose list is unknown or hidden still answers its 404 (D100-03), so

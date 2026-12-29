@@ -255,41 +255,82 @@ func uiHideFieldUndo(t *testing.T, f readFixture, field string) func() {
 	}
 }
 
-// TestUIRelatedDescriberRetrieve: a related list whose child object REST's
-// retrieve check refuses is not found (D100-27). No seeded child object is
-// refused, so the caller's catalog is copied with Contact marked so.
-func TestUIRelatedDescriberRetrieve(t *testing.T) {
+// TestUIRelatedDescriber: the related-list-records reads take their
+// describe from uiRelatedDescriber, and a tree the binder refuses answers
+// the fixed body. Its two subtests share one tenant.
+func TestUIRelatedDescriber(t *testing.T) {
 	f := newWriteFixture(t)
 	uiRelContacts(t, f, f.user, f.account, "Alpha")
-	e := as(t, f, f.user, func(s *Store, p Principal) error {
-		ctx := context.Background()
-		read := func(p Principal) (map[string]any, error) {
-			d := uiRelatedDescriber(p)
-			parent, e := s.uiRelatedParentTx(ctx, p, d, f.account)
-			if e != nil {
-				return nil, e
+	// A related list whose child object REST's retrieve check refuses is not
+	// found (D100-27). No seeded child object is refused, so the caller's
+	// catalog is copied with Contact marked so.
+	t.Run("retrieve check", func(t *testing.T) {
+		e := as(t, f, f.user, func(s *Store, p Principal) error {
+			ctx := context.Background()
+			read := func(p Principal) (map[string]any, error) {
+				d := uiRelatedDescriber(p)
+				parent, e := s.uiRelatedParentTx(ctx, p, d, f.account)
+				if e != nil {
+					return nil, e
+				}
+				return s.uiRelatedPage(ctx, p, d, parent, "Contacts", uiapi.ListParams{Page: uiapi.Page{Size: 2}}, uiapi.RelatedPaging)
 			}
-			return s.uiRelatedPage(ctx, p, d, parent, "Contacts", uiapi.ListParams{Page: uiapi.Page{Size: 2}}, uiapi.RelatedPaging)
-		}
-		if coll, e := read(p); e != nil || coll == nil {
-			t.Fatal("control read", e)
-		}
-		no, marked := false, *p.Catalog
-		marked.Objects = slices.Clone(marked.Objects)
-		for i := range marked.Objects {
-			if marked.Objects[i].Name == "Contact" {
-				marked.Objects[i].Retrieveable = &no
+			if coll, e := read(p); e != nil || coll == nil {
+				t.Fatal("control read", e)
 			}
+			no, marked := false, *p.Catalog
+			marked.Objects = slices.Clone(marked.Objects)
+			for i := range marked.Objects {
+				if marked.Objects[i].Name == "Contact" {
+					marked.Objects[i].Retrieveable = &no
+				}
+			}
+			p.Catalog = &marked
+			if coll, e := read(p); coll != nil || !uiIsNotFound(e) {
+				t.Fatal("child not retrievable", coll, e)
+			}
+			return nil
+		})
+		if e != nil {
+			t.Fatal(e)
 		}
-		p.Catalog = &marked
-		if coll, e := read(p); coll != nil || !uiIsNotFound(e) {
-			t.Fatal("child not retrievable", coll, e)
-		}
-		return nil
 	})
-	if e != nil {
-		t.Fatal(e)
-	}
+	// A tree the binder refuses answers the fixed INVALID_FIELD body, never
+	// the engine's text. A describe that names a field the catalog lacks
+	// lets the path pass the checks, so the binder refuses the tree
+	// uiRelatedPage built.
+	t.Run("engine errors mapped", func(t *testing.T) {
+		params := func(fields ...string) uiapi.ListParams {
+			return uiapi.ListParams{Fields: fields, Page: uiapi.Page{Size: 2}}
+		}
+		e := as(t, f, f.user, func(s *Store, p Principal) error {
+			ctx := context.Background()
+			real := uiRelatedDescriber(p)
+			parent, e := s.uiRelatedParentTx(ctx, p, real, f.account)
+			if e != nil {
+				return e
+			}
+			if coll, e := s.uiRelatedPage(ctx, p, real, parent, "Contacts", params("Contact.LastName"), uiapi.RelatedPaging); e != nil || coll == nil {
+				t.Fatal("control read", e)
+			}
+			forged := func(object string) (records.Object, bool) {
+				d, ok := real(object)
+				if ok && object == "Contact" {
+					d.Fields = append(slices.Clone(d.Fields), metadata.Field{Name: "NoSuch__c", Type: "string"})
+				}
+				return d, ok
+			}
+			coll, e := s.uiRelatedPage(ctx, p, forged, parent, "Contacts", params("Contact.NoSuch__c"), uiapi.RelatedPaging)
+			entry := uiErrorEntry(e)
+			if text := stringJSON(entry.Result); coll != nil || entry.StatusCode != 400 || text != `[{"errorCode":"INVALID_FIELD","message":"Field is unavailable"}]` {
+				t.Fatal("forged read", coll, e)
+			}
+			return nil
+		})
+		if e != nil {
+			t.Fatal(e)
+		}
+	})
 }
 
 // TestUIListUseRelated: related-list-records records nothing: no list view
@@ -373,7 +414,7 @@ func TestUIListTenantIsolationRelated(t *testing.T) {
 		var got error
 		var parent uiRelatedParent
 		e := rt.within(context.Background(), c.p, func(s *Store, p Principal) error {
-			parent, got = s.uiRelatedParentTx(context.Background(), p, uiRetrievable(p, uiDescriber(p)), g.account)
+			parent, got = s.uiRelatedParentTx(context.Background(), p, uiRelatedDescriber(p), g.account)
 			return nil
 		})
 		switch {
@@ -384,44 +425,5 @@ func TestUIListTenantIsolationRelated(t *testing.T) {
 		case !c.seen && (parent.id != "" || !reflect.DeepEqual(uiErrorEntry(got), uiErrorEntry(uiapi.NotFound()))):
 			t.Fatalf("as tenant %s: %v %v", c.p.Tenant, parent.id, got)
 		}
-	}
-}
-
-// TestUIListEngineErrorsMappedRelated: a tree the binder refuses answers the
-// fixed INVALID_FIELD body, never the engine's text. A describe that names a
-// field the catalog lacks lets the path pass the checks, so the binder
-// refuses the tree uiRelatedPage built.
-func TestUIListEngineErrorsMappedRelated(t *testing.T) {
-	f := newWriteFixture(t)
-	uiRelContacts(t, f, f.user, f.account, "Alpha")
-	params := func(fields ...string) uiapi.ListParams {
-		return uiapi.ListParams{Fields: fields, Page: uiapi.Page{Size: 2}}
-	}
-	e := as(t, f, f.user, func(s *Store, p Principal) error {
-		ctx := context.Background()
-		real := uiRetrievable(p, uiDescriber(p))
-		parent, e := s.uiRelatedParentTx(ctx, p, real, f.account)
-		if e != nil {
-			return e
-		}
-		if coll, e := s.uiRelatedPage(ctx, p, real, parent, "Contacts", params("Contact.LastName"), uiapi.RelatedPaging); e != nil || coll == nil {
-			t.Fatal("control read", e)
-		}
-		forged := func(object string) (records.Object, bool) {
-			d, ok := real(object)
-			if ok && object == "Contact" {
-				d.Fields = append(slices.Clone(d.Fields), metadata.Field{Name: "NoSuch__c", Type: "string"})
-			}
-			return d, ok
-		}
-		coll, e := s.uiRelatedPage(ctx, p, forged, parent, "Contacts", params("Contact.NoSuch__c"), uiapi.RelatedPaging)
-		entry := uiErrorEntry(e)
-		if text := stringJSON(entry.Result); coll != nil || entry.StatusCode != 400 || text != `[{"errorCode":"INVALID_FIELD","message":"Field is unavailable"}]` {
-			t.Fatal("forged read", coll, e)
-		}
-		return nil
-	})
-	if e != nil {
-		t.Fatal(e)
 	}
 }

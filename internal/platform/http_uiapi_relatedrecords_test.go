@@ -272,6 +272,23 @@ func TestUIRelatedRecords(t *testing.T) {
 		if statuses, _ := uiRelatedStatuses(t, uiRelatedBody(t, "unknown lists", code, body)); !slices.Equal(statuses, []int{404, 404}) {
 			t.Fatal(statuses)
 		}
+		code, body = uiRelRecords(a, "GET", "batch/"+f.account+"/NoSuch,Contacts?fields="+deep, "")
+		wantUIBody(t, "unknown, then found", code, body, 400, uiRelTooMany)
+		// A name starting with Contact is taken as it is for Contacts (seven
+		// segments, a field refusal of its entry alone) and is one hop too
+		// many for Opportunities, where Opportunity goes in front.
+		const contactDeep = "Contact.A.B.C.D.E.F"
+		code, body = uiRelRecords(a, "GET", "batch/"+f.account+"/Contacts,NoSuch?fields="+contactDeep, "")
+		statuses, results := uiRelatedStatuses(t, uiRelatedBody(t, "within the limit for Contacts", code, body))
+		if !slices.Equal(statuses, []int{400, 404}) || !reflect.DeepEqual(uiMap(results[0])["result"], uiFieldRefused) {
+			t.Fatal(statuses, results)
+		}
+		code, body = uiRelRecords(a, "GET", "batch/"+f.account+"/Contacts,Opportunities?fields="+contactDeep, "")
+		wantUIBody(t, "too many for Opportunities", code, body, 400, uiRelTooMany)
+		code, body = uiRelRecords(a, "POST", "batch/"+f.account, `{"relatedListParameters":[{"relatedListId":"NoSuch","fields":["`+deep+`"]}]}`)
+		if statuses, _ := uiRelatedStatuses(t, uiRelatedBody(t, "POST unknown list", code, body)); !slices.Equal(statuses, []int{404}) {
+			t.Fatal(statuses)
+		}
 		code, body = uiRelRecords(a, "POST", base, `{"fields":["`+deep+`"]}`)
 		wantFailure(t, "POST", code, body, 400, "INVALID_INPUT")
 		code, body = uiRelRecords(a, "POST", "batch/"+f.account, `{"relatedListParameters":[{"relatedListId":"Contacts","fields":["`+deep+`"]}]}`)
@@ -367,6 +384,7 @@ func TestUIRelatedRecordsBatch(t *testing.T) {
 			{"Contacts,Opportunities?pageSize=1", illegal},
 			{strings.Repeat("Contacts,", 20) + "Contacts", uiRelTooMany},
 			{"Contacts?where=x", illegal},
+			{"Contacts?pageToken=abc", illegal},
 			// 501 names shared by two lists are 1,002 entries over the batch.
 			{"Contacts,Opportunities?fields=" + strings.Repeat("Name,", 500) + "Name", uiRelTooMany},
 			{"Contacts,,Opportunities", illegal},

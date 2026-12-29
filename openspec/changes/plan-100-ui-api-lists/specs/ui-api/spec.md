@@ -177,8 +177,10 @@ caller can read (D100-32 to D100-37).
 #### Scenario: one hop too many in a batch
 
 - **WHEN** a related-list-records batch asks for a name that is one hop
-  over the limit once the child object is in front
-- **THEN** the whole request answers 400 once an entry's list is found;
+  over the limit once a found list's child object is in front (a name
+  that already starts with that object is taken as it is)
+- **THEN** the whole request answers 400 at the first found list the name
+  is too many for;
   a batch whose lists are all unknown or hidden answers 200 with their
   404 entries (D100-36).
 
@@ -258,9 +260,11 @@ caller (D100-09, D100-32).
 
 - `list-records` SHALL return exactly the ids REST
   `listviews/{id}/results` returns to the caller for the same view and sort.
-- `related-list-records` SHALL return exactly the ids of the app's own
-  related-list query for the caller, except under a layout sort on `Id`
-  descending, which the app leaves out and this resource serves (D100-32).
+- `related-list-records` SHALL return the ids of the app's own
+  related-list query for the caller, in its order and so page by page,
+  except under a layout sort on `Id` descending, which the app leaves out:
+  the same ids then come in descending order, so a page can hold other
+  rows than the app's page (D100-32).
 - A view filtered on a field the caller can't read SHALL answer REST's
   400 on every list resource.
 

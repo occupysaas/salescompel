@@ -87,7 +87,7 @@ func serveUIRelatedRecords(s *Store, ctx context.Context, p Principal, w http.Re
 // optionalFields and sortBy apply to every list; pageSize is the total of
 // rows across the lists, shared out in request order (uiapi.SplitRows), and
 // pageToken is checked like every parameter but not used: every list starts
-// at its first row (D100-48). The shared
+// at its first row (D100-37; our exception to D100-48). The shared
 // fields and optionalFields count once per list toward the batch total. Everything is
 // checked before anything is read; the parent fails the whole request.
 func serveUIRelatedRecordsBatch(s *Store, ctx context.Context, p Principal, w http.ResponseWriter, r *http.Request, rawParent, rawIDs string) {
@@ -306,7 +306,7 @@ func (s *Store) uiRelatedParentTx(ctx context.Context, p Principal, d uiapi.Desc
 // lp has been checked against pg; pg also bounds the next page token.
 // listInfoETag is the eTag of the list's Related List Info without
 // parameters. d is p's describe with the retrieve check (uiRelatedDescriber);
-// TestUIListEngineErrorsMappedRelated passes a forged one.
+// TestUIRelatedDescriber/"engine errors mapped" passes a forged one.
 func (s *Store) uiRelatedPage(ctx context.Context, p Principal, d uiapi.Describer, parent uiRelatedParent, listID string, lp uiapi.ListParams, pg uiapi.Paging) (map[string]any, error) {
 	o := parent.o
 	rl, ok := uiapi.FindRelated(o.Name, parent.dl, parent.placed, p.Catalog.ChildRelationships(o.Name), listID, d)
