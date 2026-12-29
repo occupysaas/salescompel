@@ -4,9 +4,10 @@
 
 ### Requirement: Serve list records
 
-`GET ui-api/list-records/{listViewId}`, `GET` and `POST
-list-records/{object}/{listViewApiName}` SHALL answer a List Record
-Collection for a list view the caller may see (D100-14).
+`GET` and `POST ui-api/list-records/{listViewId}`, and `GET` and `POST
+list-records/{object}/{listViewApiName}`, SHALL answer a List Record
+Collection for a list view the caller may see (D100-14). The `POST` by id is
+ours: REF, as read, names the `POST` by name only (D100-01).
 
 - **Finding the view.** A list view id SHALL carry the `00B` prefix; a
   malformed one SHALL answer 400 `ILLEGAL_QUERY_PARAMETER_VALUE` before the
@@ -23,8 +24,9 @@ Collection for a list view the caller may see (D100-14).
   be a decimal offset up to 2,000. `nextPageToken` SHALL be set only when
   another row exists (D100-16, D100-17).
 - **Sort.** `sortBy` SHALL take one field of the list's object, `-` for
-  descending; a hidden or unknown field SHALL answer 400 `INVALID_FIELD`
-  (D100-18).
+  descending; a hidden or unknown field SHALL answer 400 `INVALID_FIELD`,
+  and a readable field that cannot be sorted 400
+  `FIELD_INTEGRITY_EXCEPTION` (D100-18).
 - **Body.** The `POST` form SHALL take the same members as a JSON body,
   matched exactly; another member SHALL answer 400 `INVALID_INPUT`.
 - **Caching.** A `GET` SHALL carry an `ETag` header and SHALL be 304 for a
@@ -154,8 +156,9 @@ caller can read (D100-32 to D100-37).
   literal, the sort, then `Id`.
 - **Columns.** Records SHALL hold the layout's visible columns, then
   `fields` and `optionalFields`.
-- **Sort.** `sortBy` SHALL take up to five names; if any is unknown or
-  hidden, also behind a parent hop, the whole `sortBy` SHALL be dropped
+- **Sort.** `sortBy` SHALL take up to five names; if any is unknown,
+  hidden or not sortable, also behind a parent hop, the whole `sortBy` SHALL
+  be dropped
   without an error and the layout's sort SHALL apply (D100-34).
 - **Paging.** `pageSize` SHALL be 1 to 1,999, default 50. In a `GET` batch
   it SHALL be the total of rows across all lists (D100-37).
@@ -193,15 +196,24 @@ a lookup field the caller can see (D100-38 to D100-44).
   that the caller can describe and retrieve, each queried as the caller;
   `targetApiName` SHALL narrow them, and a name that isn't a visible target
   SHALL answer 400.
+- **Query text.** For every search type, `q` SHALL be at most 255
+  characters, valid UTF-8 and without a NUL; otherwise the answer SHALL be
+  400 (D100-44).
 - **Types.** `Recent` SHALL give the caller's recent records of a target,
-  newest first, and SHALL ignore `q`. `TypeAhead` SHALL need `q` of at
-  least 3 characters and SHALL match the start of the first readable name
-  field, with `q` only ever a literal. `Search` SHALL need `q` of at least 2
-  characters and SHALL run REST's search as the caller with an implied
-  trailing wildcard.
-- **Source record.** `sourceRecord.fields.Id` SHALL be required, `null` or
-  a well-formed id, and SHALL never be looked up; `apiName` and
-  `allowSaveOnDuplicate` SHALL be ignored (D100-42).
+  newest first; it SHALL check `q` as every type does and then leave it
+  unused. `TypeAhead` SHALL need `q` of at least 3 characters and SHALL match
+  the start of the first readable name field, with `q` only ever a literal.
+  `Search` SHALL need `q` of at least 2 characters and SHALL run REST's
+  search as the caller with an implied trailing wildcard. A word of `q` with
+  fewer than 2 characters besides `*` SHALL be dropped, not refused; when no
+  word is left, a searched target SHALL answer an empty collection
+  (D100-39 to D100-41).
+- **Source record.** The body SHALL be one JSON object whose only member is
+  `sourceRecord`; absent or `null`, there is no source record. A given
+  `sourceRecord` SHALL hold `fields` with `Id`, `null` or a well-formed id,
+  which SHALL never be looked up; `apiName` and `allowSaveOnDuplicate` SHALL
+  be ignored. Any other member, and a member given twice, SHALL answer 400
+  `INVALID_INPUT` (D100-42).
 - **Results.** Results SHALL hold only readable records, with `Id` and the
   target's first readable name field; a target whose name field is hidden
   SHALL answer an empty collection (D100-43).

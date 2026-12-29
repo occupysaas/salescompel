@@ -388,6 +388,15 @@ API with JSforce (`ui-api/object-info`, `ui-api/write`) and validates a real
 answer of every UI API operation against the OpenAPI document
 (`ui-api/traffic`).
 
+## User Interface API lists (Plan 100)
+
+[Plan 100](plan-100-ui-api-lists.md) records the public pages it was built
+from, decisions D100-01 to D100-49, gaps G100-01 to G100-23 and the tests. No
+org was authorized, so nothing in it is `observed`. The CI acceptance reads
+the lists, related lists and lookups with JSforce (`ui-api/lists`) and
+validates a real answer of every list operation against the OpenAPI document
+(`ui-api/lists-traffic`).
+
 ## Named and External Credentials (Plan 104)
 
 [Plan 104](plan-104-named-credentials-callouts.md) records the public pages it

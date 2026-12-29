@@ -1,10 +1,9 @@
 # Plan 100 — UI API lists, related lists and lookups: sources and decisions
 
-Status: 2026-12-28, planned on branch `plan-100-ui-api-lists`
+Status: 2026-12-29, built on branch `plan-100-ui-api-lists`
 ([plan](../superpowers/plans/2026-12-27-plan-100-ui-api-lists.md)). This
-record holds the sources, the decisions D100-01 to D100-49 and the gaps
-G100-01 to G100-23; what changed while building and the tests follow when
-the plan is built.
+record holds the sources, the decisions D100-01 to D100-49, the gaps
+G100-01 to G100-23, what changed while building and the tests.
 
 Brief: [plan-100](../paths/plan-100-ui-api-lists.md), issue
 [#196](https://github.com/occupysaas/salescompel/issues/196). Builds on
@@ -55,12 +54,15 @@ No third-party page is the basis of a decision.
 All under `/services/data/v65.0/ui-api/`. "Since" is the version REF gives.
 "dep." marks a resource REF lists as deprecated in favour of `list-info`
 and `list-records`; it is served because the brief names it. The keys of
-each body are under "Shapes".
+each body are under "Shapes". One row is ours: REF, as read, names the
+`POST` by name only, so the `POST` by id is `assumed` (Changed while
+building).
 
 | Method and path | Since | Takes | Returns |
 |---|---|---|---|
 | `GET list-records/{listViewId}`, `GET list-records/{object}/{listViewApiName}` | v42.0 | `fields`, `optionalFields`, `pageSize`, `pageToken`, `sortBy` | List Record Collection |
 | `POST list-records/{object}/{listViewApiName}` | v61.0 | the same as a JSON body | List Record Collection |
+| `POST list-records/{listViewId}` | not in REF as read (`assumed`) | the same body as the `POST` by name | List Record Collection |
 | `GET list-ui/{listViewId}`, `GET list-ui/{object}/{listViewApiName}` (dep.) | v42.0 | as `GET list-records` | `{eTag, info, records}`: List Info and List Record Collection |
 | `GET list-ui/{object}` (dep.) | v43.0 | `pageSize`, `pageToken`, `q`, `recentListsOnly` | List View Summary Collection |
 | `GET mru-list-info/{object}` (dep.) | v43.0 | nothing | List Info of the Recent list |
@@ -280,7 +282,7 @@ doesn't show would be missed (`assumed`: none).
 
 | ID | Decision | Mark | Source or reason |
 |---|---|---|---|
-| D100-01 | Served only under `/services/data/v65.0/ui-api/`. Every resource and parameter served appeared at v65.0 or earlier (Resources table). | the versions documented; one version assumed | REF; the server serves only v65.0 (D99-01) |
+| D100-01 | Served only under `/services/data/v65.0/ui-api/`. Every resource and parameter served appeared at v65.0 or earlier (Resources table), except `POST list-records/{listViewId}`, which REF as read doesn't name. | the versions documented; one version and the `POST` by id assumed | REF; the server serves only v65.0 (D99-01) |
 | D100-02 | Error bodies are Plan 99's array of `{errorCode, message}`, with fixed messages that repeat no name or id from the request (D99-02, D99-04). A bad query parameter answers 400 `ILLEGAL_QUERY_PARAMETER_VALUE`, a bad body member 400 `INVALID_INPUT`, malformed JSON 400 `JSON_PARSER_ERROR` (D99-43). | the array, 400 and 404 documented; the codes assumed | ERR; as Plan 99 |
 | D100-03 | Hidden looks like missing: a hidden object, list view (another user's private one), list view name, parent record, related list, child object, reference field, lookup field or lookup target answers as an unknown one, on every resource and in every batch entry. | assumed | Pages silent; D99-05. **Differs from ERR**, which names 403 for a refusal by permission |
 | D100-04 | An unknown or hidden object in the path, list view, parent record, related list or lookup field answers 404 `NOT_FOUND` with Plan 99's one fixed body. A malformed list view or parent record id answers 400 `ILLEGAL_QUERY_PARAMETER_VALUE` before any lookup (D99-07); a malformed record type id answers it once the object in the path is found, so that a hidden object answers 404 whatever the id is (D99-05). | 404 for not found and 400 for a bad id documented; the rest assumed | ERR; D99-06, D99-07 |
@@ -311,19 +313,19 @@ doesn't show would be missed (`assumed`: none).
 | D100-29 | `recordTypeId` is accepted on related-list info: an unknown one answers 404, a malformed one 400. Without it the caller's default record type is used, else the master `012000000000000AAA`. The layout is still picked by profile. | the parameter and the default documented; the rest assumed | REF; D99-07, D99-35 |
 | D100-30 | Related-list info checks `fields` and `optionalFields` as D100-12 and echoes them; `displayColumns` stay the layout's visible columns. `restrictColumnsToLayout` is `true` by default; `false`, or a value that is not a flag, answers 400 (G100-11), also on the batch (D100-36). The summary `related-list-info/{parentObject}` lists no columns and ignores it, as every name but `recordTypeId` (D100-48). | the default documented for one related list; the reading assumed; on the batch assumed, our exception to D100-48 | REF says the two lists narrow the columns further without saying how; REF lists `restrictColumnsToLayout` for one related list only |
 | D100-31 | Related List Info and its summary collection carry REF's keys with the values under "Shapes"; `themeInfo` is `null`. | keys documented; values assumed | REF's samples; D99-31 |
-| D100-32 | `related-list-records` reads the parent record first, as the caller, `Id` only, recording no view; a hidden or unknown parent answers the one 404. The rows are the ids the app's own related-list query returns for the caller. Without a usable `sortBy` they come in its order and so page by page, except under a layout sort on `Id` descending, which the app leaves out: the ids are the same, but they come in descending order, so a page can hold other rows than the app's page. A usable `sortBy` (D100-34) orders the same ids by the client's keys, which the app's query does not take, so its pages need not be the app's (Changed while building). | assumed | One access path; the app checks the parent first too |
+| D100-32 | `related-list-records` reads the parent record first, as the caller, `Id` only, recording no view; a hidden or unknown parent answers the one 404. The rows are the ids the app's own related-list query returns for the caller. A child relationship the layout doesn't place (D100-28) has no app related-list query to compare with, since the app answers not found there; its rows come in `Id` ascending order. Without a usable `sortBy` a placed list's rows come in the app's order and so page by page (the same sequence of rows; the app pages by locator, not by offset), except under a layout sort on `Id` descending, which the app leaves out: the ids are the same, but they come in descending order, so a page can hold other rows than the app's page. A usable `sortBy` (D100-34) orders the same ids by the client's keys, which the app's query does not take, so its pages need not be the app's (Changed while building). | assumed | One access path; the app checks the parent first too |
 | D100-33 | A related list's records hold the layout's visible columns, then `fields` and `optionalFields` (D100-11, D100-12). | the two lists documented; the columns assumed | REF |
-| D100-34 | `sortBy` on a related list takes up to five names, `-` for descending. If any name is unknown or hidden, also behind a parent hop, the whole `sortBy` is dropped without an error and the layout's sort applies. More than five answer 400. Rows are then ordered by `Id`. | five names and the silent drop documented; the rest assumed | REF |
-| D100-35 | `includeColumnLabels` is read on `POST` only and adds `columnLabels` from the caller's describe. | documented | REF lists it only for the request body, from v65.0 |
+| D100-34 | `sortBy` on a related list takes up to five names, `-` for descending. If any name is unknown, hidden or not sortable, also behind a parent hop, the whole `sortBy` is dropped without an error and the layout's sort applies. More than five answer 400. Rows are then ordered by `Id`. | five names and the silent drop documented; the rest assumed | REF |
+| D100-35 | `includeColumnLabels` is read on `POST` only and adds `columnLabels` from the caller's describe. | the parameter documented; reading it on `POST` only and the labels' source assumed | REF lists it only for the request body, from v65.0; it doesn't say where the labels come from |
 | D100-36 | Batches answer 200 with one `{statusCode, result}` per name or id, in request order (D99-33); a failed entry holds the error and fails alone, except a related-list-records name one hop too many, which fails the whole request at the first found list it is too many for (Changed while building). More than 20 names or ids answer 400. A hidden or unknown parent record fails the whole request with the one 404. The related-list info batch reads `restrictColumnsToLayout` (D100-30) and `recordTypeId` only; its parent object, record type and layout fail the whole request (one layout serves every entry). | `results` documented; the rest assumed | REF shows entries as `{}`; one parent serves all entries |
 | D100-37 | A `POST` batch entry takes `relatedListId` and the single `POST` body's members; others answer 400 `INVALID_INPUT` (D99-43). In a `GET` batch, `pageSize` is the total of rows across all lists, shared out in request order; `pageToken` is checked as on one list but not used (our exception to D100-48, which would ignore it). | the entry's members as REF's sample shows; the total documented; the split assumed | REF; the split is fixed in Task 10 |
 | D100-38 | A lookup field is a reference field of the path's object visible to the caller. Its targets are the real objects of its `ReferenceTo` the caller can describe and retrieve, each queried as the caller, never a synthetic `Name` object. `targetApiName` narrows them; a name that isn't a visible target answers 400. | `targetApiName` documented; the rest assumed | REF |
-| D100-39 | `searchType=Recent`, the default, gives the caller's recent ids of each target, newest first, read as the caller. `q` is ignored. | the default documented; ignoring `q` assumed | REF is silent on `q` for `Recent` |
+| D100-39 | `searchType=Recent`, the default, gives the caller's recent ids of each target, newest first, read as the caller. `q` is checked as for every type (D100-44), then unused. | the default documented; the use of `q` assumed | REF is silent on `q` for `Recent` |
 | D100-40 | `searchType=TypeAhead` needs `q` of at least 3 characters and gives the records whose first readable name field starts with `q`. `q` is a `LIKE` literal with `%` and `_` escaped; a `?` is taken literally. | the length and the implied trailing wildcard documented; the rest assumed | REF says a client can't use `?` |
 | D100-41 | `searchType=Search` needs `q` of at least 2 characters and runs REST's search as the caller, with a wildcard put back on the last escaped term. A word of `q` with fewer than 2 characters besides `*`, which the search parser refuses, is dropped ("Acme C" searches as "Acme"); a `q` without a longer word finds no record in a searched target. A target search doesn't index is queried as `TypeAhead` is, with `q` as given. Every search error answers a fixed body. | the length and the implied trailing wildcard documented; dropping short words and the rest assumed | REF; Plan 42's search |
-| D100-42 | The body is `{sourceRecord}`; `sourceRecord.fields` must hold `Id`: `null` or a well-formed id, never looked up, so a hidden or another tenant's id answers byte for byte as `null`. Other fields are unused (no lookup filters). `apiName` and `allowSaveOnDuplicate` are ignored; other members answer 400. | `Id`, `null` and the two unused members documented; the rest assumed | REF |
+| D100-42 | The body is one JSON object whose only member is `sourceRecord`. Absent or `null`, there is no source record (`{}`). Given, it is an object whose `fields` must hold `Id`: `null` or a well-formed id, never looked up, so a hidden or another tenant's id answers byte for byte as `null`. Other fields are unused (no lookup filters). `apiName` and `allowSaveOnDuplicate` are ignored; other members, and a member given twice, answer 400 `INVALID_INPUT`. | `Id`, `null` and the two unused members documented; the rest assumed | REF. **Differs from the plan's reading of REF,** which takes `sourceRecord` as required: absent or `null` it asks for no source record, as a `null` member counts as absent elsewhere here (Changed while building) |
 | D100-43 | Lookup results hold only records the caller can read, with `Id` and the target's first readable name field. A target whose name field is hidden answers an empty collection. Both bodies are shaped as under "Shapes". | assumed | REF shows the results as `{}` |
-| D100-44 | `page` is 1-based, default 1; `(page-1) × pageSize` is at most 2,000. `q` is at most 255 characters. | the default documented; the rest assumed | REF |
+| D100-44 | `page` is 1-based, default 1; `(page-1) × pageSize` is at most 2,000. `q` is at most 255 characters, valid UTF-8 and without a NUL, for every search type; otherwise 400 `ILLEGAL_QUERY_PARAMETER_VALUE`. | the default documented; the rest assumed | REF |
 | D100-45 | Every `GET` sends an `ETag` header, a hash of the body, and answers 304 to a matching `If-None-Match` (D99-22). `listInfoETag` is the info's `eTag`. `POST` answers send no `ETag`. | `ETag` and 304 documented; the rest assumed | INTRO |
 | D100-46 | Refused options answer 400, so a client never takes an unfiltered or differently sorted list for the one it asked for: `where`, `searchTerm`, D100-18 and D100-19, `restrictColumnsToLayout=false`, a non-empty lookup `orderBy` and `childRelationships` (D99-16). | assumed | G100-07 to G100-12 |
 | D100-47 | Fixed limits, constants checked before any query: page sizes and offsets of D100-17; 5 related-list `sortBy` names; 1,000 entries across `fields` and `optionalFields`, summed over a batch; 20 lists per batch; a `POST` batch's `pageSize` values summing to at most 1,999; lookup `q` up to 255 characters. | the offset and 1,999 documented; the rest assumed | REF; D99-08 |
@@ -372,11 +374,20 @@ needed" of the plan is given.
 - REF describes the related-list `pageToken` only as the value of the
   previous page's `nextPageToken`; that it is an offset here is our choice
   (D100-16).
+- A `Recent` lookup reads the caller's recent ids, which a record read with
+  `updateMru=true` or a write puts there (Plan 58). Whether a read of a User
+  record ever puts one there wasn't checked; if none does, a `Recent` lookup
+  on a User target (such as `Account.OwnerId`) always answers an empty
+  collection.
 
 ## Changed while building
 
-Filled in by Task 14; these were settled while building Tasks 4 to 10 (all
-`assumed`):
+These were settled while building Tasks 4 to 13 (all `assumed`). The design is
+not rewritten; a line that touches a decision names it.
+
+- `POST list-records/{listViewId}` is served beside the `POST` by name, with
+  the same body and rules (operation `uiApiListRecordsPost`). REF, as read,
+  names the `POST` by name only (Resources, D100-01).
 
 - A related-list `GET` batch whose `pageSize` is smaller than its number of
   lists answers 400: a list would get no row (D100-37).
@@ -469,7 +480,161 @@ Filled in by Task 14; these were settled while building Tasks 4 to 10 (all
   object with record types, `null` on an object without them (D100-15).
 - `listInfoETag` is the `eTag` that `related-list-info/{parentObject}/{relatedListId}`
   answers without parameters, for the caller's default record type (D100-45).
+- The `q` of `list-ui/{object}` has no length or UTF-8 bound (D100-23). It
+  is matched in memory against the labels of the views the caller may see,
+  and echoed in `queryString` and the page URLs; it never reaches query
+  text.
+- Lookups (Task 11): `searchType` is matched exactly, case included
+  (`typeahead` answers 400); another value, or one given empty, answers 400.
+  `targetApiName` takes one name, as REF documents one, matched without
+  regard to case among the visible targets; given empty it answers 400. The
+  lookup's object and field are matched without regard to case, as Plan 99's
+  names are. An empty `orderBy` asks for no order; a non-empty one answers
+  400 (G100-12).
+- A visible lookup field whose targets are all hidden answers 200 with
+  `lookupResults` `{}` and the field's `targetInfo` `{}` (D100-38).
+- `TypeAhead` orders by the name field, then `Id`, so pages are stable, and
+  reads one row more than the page to set `nextPageToken`. `Search` pages
+  through its tree's `OFFSET` and a `LIMIT` of the page size plus one, which
+  search counts in rows the caller can see. `Recent` reads all of the
+  caller's recent ids of the target (at most 200), keeps those the caller can
+  read, and cuts the page from them (D100-39 to D100-41).
+- A `Search` drops each word of `q` with fewer than 2 characters besides `*`,
+  instead of answering 400: a `q` with no longer word finds no record in a
+  searched target (D100-41). This replaced an earlier 400. The change only
+  takes terms away, and the search still runs as the caller, so only rows the
+  caller can read can appear. A target search doesn't index (User) takes `q`
+  as given, as a name prefix, short words included.
+- The lookup body (D100-42): an absent or empty body is not a JSON object
+  and answers 400 `JSON_PARSER_ERROR`. `{}` and `{"sourceRecord":null}` have
+  no source record, as a `null` member counts as absent elsewhere in this
+  plan. A given `sourceRecord` needs `fields`, an object with the key `Id`
+  (matched exactly); `{"sourceRecord":{}}` answers 400 `INVALID_INPUT`. A
+  member given twice, in the body, in `sourceRecord` or in its `fields`,
+  answers 400 `INVALID_INPUT`.
+- `q` (D100-44): over 255 characters (counted as characters, not bytes) it
+  answers 400 `ILLEGAL_QUERY_PARAMETER_VALUE` with Plan 99's limit message,
+  "Too many values in a query parameter". Invalid UTF-8 or a NUL answers 400
+  `ILLEGAL_QUERY_PARAMETER_VALUE` too. Both hold for every search type,
+  `Recent` included, which then leaves `q` unused (D100-39). The query is
+  built as a tree, so the SOQL lexer's own refusal of such text never runs;
+  without this check it would reach the database.
+- An engine or search refusal on one target fails the whole lookup with its
+  fixed body; the request never answers the other targets alone.
+- The OpenAPI schema `UiApiLookupInput` lets `sourceRecord.fields.Id` have
+  15 to 18 characters, while the server takes only 15 or 18
+  (`uiapi.ParseIDs`): the document is looser than the server, and an id of
+  16 or 17 characters answers 400 `INVALID_INPUT`.
+- Interfaces that differ from the plan's "Interfaces — Produces" lines:
+  - Task 4: `ListCollection` and `RelatedCollection` also take the `Paging`,
+    whose `MaxOffset` decides `nextPageToken` (the seam);
+    `RelatedCollection` also takes the info's eTag. `Qualify` returns an
+    error (the hop limit once qualified). `ListParams` has a `Body` flag.
+    Added: `QualifyList`, `QualifySort`, `ListQuery`, `PageValue`,
+    `SplitRows`, `CheckLookupQuery`.
+  - Task 5: `ListSummaries` also takes the `Paging`. Added: `ListUI`,
+    `ParseSummaryParams`, `ListReference`.
+  - Task 9: `FindRelated` also takes the related lists the resolved layout
+    places (`placed`), so a placed list the caller's layout leaves out
+    answers as unknown. The plan's `relatedListTx` became
+    `relatedLayoutTx` (object, record type, layout and placed lists) and
+    `uiRelatedInfo`. Added: `RelatedSort`, `ParseRelatedRecordType`,
+    `ParseRelatedInfoParams`, `ParseRelatedBatchParams`,
+    `ParseRelatedListNames`.
+  - Task 10: added `DecodeRelatedBatchBody` and `RelatedRecordPaths`; the
+    platform reads through `uiRelatedParentTx` and `uiRelatedPage`.
+  - Task 11: `ParseLookup(q url.Values, body io.Reader, pg Paging)` in
+    place of `(r *http.Request, pg Paging)`. `LookupRequest` holds one
+    `Target` in place of `Targets []string`, and the parsed `Terms`.
+    `LookupTargets` became `FieldTargets` (target names from the caller's
+    describe) and `NarrowTargets`. `TypeAheadQuery(object, name, q, p,
+    paths, d)` in place of `(target records.Object, q, p)`.
+    `Lookup(results, objectName, f metadata.Field, targets []string)` in
+    place of `(results, field string, targets []records.Object)`. Added:
+    `SearchQuery`, `LookupCollection`, `LookupNameField`, `LookupPaths`.
+- Traffic (Task 12): the step `ui-api/lists-traffic` reads the Recent list
+  (`__Recent`) for `list-records` and `list-ui`, because only this admin's
+  own reads change it: it holds the step's Account, and its ETag holds
+  between the 200 and the 304. The step runs right after `ui-api/traffic`,
+  last in the data gate. Each record it makes has its own fixture operation
+  id (`p100-traffic`, `p100-traffic-contact-1`, `p100-traffic-contact-2`),
+  since the fixture journal refuses a second intent under one id. The plan
+  named the plan-100 operations file
+  (`compat/clients/node/src/candidate-openapi-ui-api-lists.ts`) for Task 12,
+  but it was left unchanged: the error and 304 statuses are declared in the
+  YAML.
+- JSforce (Task 13): the step `ui-api/lists` checks one key per resource.
+  Most are documented in REF; the `lookupResults` shape (D100-43) and the
+  `__Recent` entry among the list view summaries (D100-23) are assumed. Both
+  steps send the lookup body `{"sourceRecord":{"fields":{"Id":null}}}`
+  (D100-42), and both ask a `TypeAhead` whose prefix matches nothing, which
+  answers an empty Account collection.
 
 ## Tests
 
-Filled in by Task 14.
+These tests use synthetic records and users. Nothing here was observed on an
+org.
+
+The plan's "Security analysis and Review Focus", item by item. Where the plan
+named a test that is called otherwise in the code, the row gives the name in
+the code. `A/b` is subtest `b` of test `A`. All are in `internal/platform`
+unless a package is named.
+
+| Item | Attack | Tests |
+| --- | --- | --- |
+| 1 | Another user's private list view | `TestUIListHiddenLooksMissing` (subtests `views`, `malformed_id`, `fields`, `hidden_object`), `TestListViewByName/missing`, `TestUIListUI/routes`, `TestUIListUI/hidden_object`, `TestUIMRULists/hidden_object` |
+| 2 | List Info that leaks | `TestUIListInfoHiddenFilterAndSort`, `TestUIMRUHiddenColumnAndFilter`; `TestListInfo` (`internal/uiapi`: a field missing from the describe never appears) |
+| 3 | Rows REST would not show | `TestUIListSameAsREST` (subtests `rows`, `hidden_column`, `recent`, `filter_on_a_hidden_field`) |
+| 4 | Recent lists of others or of hidden records | `TestUIMRUOwnAndVisible`, `TestListViewRowsProbe/recent_skips_hidden_records`, `TestListViewByName/recent`, `TestListViewByName/ids` |
+| 5 | Related records around the parent | `TestUIRelatedHiddenLooksMissing` (info), `TestUIRelatedRecordsHiddenLooksMissing` (records and batch entries), `TestUIRelatedSharing`, `TestUIRelatedRecords/hidden_column`, `TestUIRelatedNotRetrievable`, `TestUIRetrievableDescriber`, `TestUIRelatedDescriber/retrieve_check`; `TestFindRelated` (`internal/uiapi`) |
+| 6 | Lookups that reach too far | `TestUILookupHiddenLooksMissing`, `TestUILookupSharing` (subtests `hidden_by_sharing`, `source_record`, `hidden_name_field`, `retrieve_check`); `TestFieldTargets` (`internal/uiapi`) |
+| 7 | Injecting SOQL or search syntax | `TestRelatedQueryTree`, `TestLookupQueryTree`, `TestSearchTerms`, `TestListQuery`, `FuzzParseListParams` (`internal/uiapi`); `TestUILookup/type_ahead` (`%` and `_` match literally) |
+| 8 | Another tenant's ids | `TestUIListTenantIsolation`, `TestUIListTenantIsolationMRU`, `TestUIListTenantIsolationRelated`, `TestUIListTenantIsolationLookups`, `TestUIRelatedTenantIsolation`, `TestListViewByName/tenant_isolation` |
+| 9 | Paging tricks | `TestParsePaging`, `TestPageValue`, `TestCollectionPagingMaxOffset`, `TestLookupCollection` (`internal/uiapi`); `TestUIListRecords/paging`, `TestUIListRecords/seam`, `TestUIRelatedRecords/paging`, `TestUIRelatedRecords/seam`, `TestUILookup/recent`, `TestUILookup/type_ahead`, `TestUILookup/search`, `TestUIMRUOwnAndVisible`, `TestListViewRowsBounds` |
+| 10 | A false sense of safety | Lists: `TestUIListRefusedOptions`, `TestUIMRULists/refused`; `TestParseListParams` (`internal/uiapi`). Related-list info: `TestUIRelatedListInfo/one`, `TestUIRelatedListInfo/batch`; `TestParseRelatedInfoParams`, `TestParseRelatedBatchParams` (`internal/uiapi`). Related-list records: `TestUIListRefusedOptionsRelated`. Lookups: `TestUILookup/refused`; `TestParseLookup` (`internal/uiapi`). `childRelationships`: Plan 99's `TestUIRefusedOptions` |
+| 11 | Side effects | `TestUIListUse`, `TestUIMRULists/use`, `TestUIListUseRelated`, `TestUIListUseLookups` |
+| 12 | Engine text in an answer | `TestUIListEngineErrorsMapped`, `TestUIRelatedDescriber/engine_errors_mapped`, `TestUIListEngineErrorsMappedLookups` (a TypeAhead tree, and a search through `search.Execute`) |
+| 13 | Resource use | `TestListLimits`, `TestParsePaging`, `TestDecodeRelatedBatchBody`, `TestParseRelatedListNames` (`internal/uiapi`); `TestUIRelatedRecordsBatch/GET`, `TestUIRelatedRecordsBatch/POST` |
+
+The plan's family names carry a suffix in the code: `TestUIListTenantIsolation`
+with `MRU`, `Related` and `Lookups`; `TestUIListUse` with `Related` and
+`Lookups`; `TestUIListRefusedOptionsRelated`;
+`TestUIListEngineErrorsMappedLookups`. The related records'
+hidden-looks-missing test is `TestUIRelatedRecordsHiddenLooksMissing`, and the
+related engine-errors case is `TestUIRelatedDescriber/engine_errors_mapped`.
+
+Other coverage:
+
+| Area | Tests |
+| --- | --- |
+| Paging and parameters (`internal/uiapi`) | `TestParsePaging`, `TestPageValue`, `TestListLimits`, `TestParseListParams`, `TestQualify`, `TestListQuery`, `FuzzParseListParams` |
+| Collections, List Info and list-ui (`internal/uiapi`) | `TestCollection`, `TestCollectionPagingMaxOffset`, `TestListInfo`, `TestListSummaries`, `TestListUI`, `TestParseSummaryParams` |
+| Related lists (`internal/uiapi`) | `TestFindRelated`, `TestRelatedListInfo`, `TestRelatedListSummaries`, `TestParseRelatedInfoParams`, `TestParseRelatedBatchParams`, `TestParseRelatedListNames`, `TestRelatedQueryTree`, `TestDecodeRelatedBatchBody`, `TestRelatedRecordPaths`, `TestRelatedQueryNullsLast` |
+| Lookups (`internal/uiapi`) | `TestLookupQueryTree`, `TestParseLookup`, `TestSearchTerms`, `TestFieldTargets`, `TestLookupCollection` |
+| The shared list view page and the stores | `TestListViewRowsProbe`, `TestPageHasMore`, `TestListViewRowsBounds`, `TestListViewByName` |
+| List records and list-ui | `TestUIListRecords`, `TestUIListRefusedOptions`, `TestUIListUse`, `TestUIListSameAsREST`, `TestUIListHiddenLooksMissing`, `TestUIListTenantIsolation`, `TestUIListEngineErrorsMapped`, `TestUIListUI`, `TestUIListInfoHiddenFilterAndSort` |
+| Recent lists | `TestUIMRULists`, `TestUIMRUOwnAndVisible`, `TestUIListTenantIsolationMRU`, `TestUIMRUHiddenColumnAndFilter` |
+| Related-list info | `TestUIRelatedListInfo`, `TestUIRelatedHiddenLooksMissing`, `TestUIRelatedNotRetrievable`, `TestUIRelatedTenantIsolation`, `TestUIRetrievableDescriber` |
+| Related-list records | `TestUIRelatedRecords`, `TestUIRelatedRecordsBatch`, `TestUIListRefusedOptionsRelated`, `TestUIRelatedSharing`, `TestUIRelatedRecordsHiddenLooksMissing`, `TestUIRelatedDescriber`, `TestUIListUseRelated`, `TestUIListTenantIsolationRelated` |
+| Lookups | `TestUILookup`, `TestUILookupHiddenLooksMissing`, `TestUILookupSharing`, `TestUIListTenantIsolationLookups`, `TestUIListUseLookups`, `TestUIListEngineErrorsMappedLookups` |
+| OpenAPI | the 17 operations of `compat/clients/node/src/candidate-openapi-ui-api-lists.ts`, listed in `compat/clients/node/test/candidate-openapi-inventory-plan100.ts` for the contract test |
+
+The database tests need a throwaway PostgreSQL 17. A test skipped for want of
+one did not pass.
+
+Clients (`compat/clients/node`):
+
+- `ui-api/lists` (`src/candidate-ui-api-list-steps.ts`) drives the resources
+  with an unmodified JSforce connection. It makes an Account and two
+  Contacts, reads the Recent list, the list view summaries, the related lists
+  and the Contacts page by page, and runs a `TypeAhead` lookup that finds the
+  Account. Unit tests: `test/candidate-ui-api-list-steps.test.ts`.
+- `ui-api/lists-traffic` (`src/candidate-ui-api-lists-http.ts`) sends raw
+  HTTP through the OpenAPI traffic validator and covers all 17 operations,
+  with their 304 and error answers. Its last check fails if an operation went
+  unseen. Unit tests: `test/candidate-ui-api-lists-http.test.ts`.
+- `test/candidate-acceptance-contract.test.ts` lists both steps.
+
+Both steps run in the candidate acceptance in CI (GitHub Actions) only. They
+have not run yet, so they are not reported as passing. Their unit tests run
+offline.
