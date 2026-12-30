@@ -50,7 +50,7 @@ Mark: assumed. Our choice; the same rule as D104-15 and D104-47.
 
 ### D98-02 Data at delivery
 
-The queue holds the record's id, never its values. The worker reads the record when it sends (S1), as the "User to send as" (S4), with that user's object, field and record access. A record that is deleted, or that the user can't see, gives a notification whose `sObject` holds the record's `Id` and nothing else *(the deleted case documented in S7, its form and the hidden case assumed)*. A field the user can't read is left out.
+The queue holds the record's id, never its values. The worker reads the record when it sends (S1), as the "User to send as" (S4), with that user's object, field and record access. A record that is deleted, or that the user can't see, gives a notification whose `sObject` holds the record's `Id` and nothing else *(the deleted case documented in S7, its form and the hidden case assumed)*. A field the user can't read is left out. The endpoint, the fields and the user are those of the message at that moment, also for a delivery that was queued before a redeploy. When the catalog changes between the reading of the definition and the reading of the records, the batch goes back to the queue without an attempt, so the values are never those of another user or of other fields than the definition says.
 
 Mark: documented that the latest data is sent as the "User to send as" (S1, S4) and that a deleted record sends no data (S7); the form of that notification, the hidden record and the left-out field are assumed.
 
@@ -78,7 +78,7 @@ Mark: assumed. Storage is ours, and so are the id prefixes.
 
 ### D98-06 Batches
 
-The claim first locks one `outbound_messages` row (`FOR NO KEY UPDATE SKIP LOCKED`): the one with the oldest due delivery among those with `sending` on and no live lease. A plain `FOR UPDATE` would also skip a message while any save that queued it is still open, because the foreign key holds `FOR KEY SHARE` until that save ends, and it would block such saves. A second statement, after the lock, checks again that the message has no live lease, because the first one can have a snapshot from before another claim's commit. Then it takes that message's oldest due delivery and up to 99 more due ones with the same number of attempts. One envelope, one `Ack`, one outcome for all of them (S2). The envelope stops growing at 4 MiB, but always holds one notification, even a larger one; the rest goes back to the queue without an attempt. Two deliveries of one record in a batch are two notifications.
+The claim first locks one `outbound_messages` row (`FOR NO KEY UPDATE SKIP LOCKED`): the one with the oldest due delivery among those with `sending` on and no live lease. A plain `FOR UPDATE` would also skip a message while any save that queued it is still open, because the foreign key holds `FOR KEY SHARE` until that save ends, and it would block such saves. A second statement, after the lock, checks again that the message has no live lease, because the first one can have a snapshot from before another claim's commit. Then it takes that message's oldest due delivery and up to 99 more due ones with the same number of attempts. One envelope, one `Ack`, one outcome for all of them (S2). The envelope stops growing at 4 MiB, but always holds one notification, even a larger one; the rest goes back to the queue without an attempt. Two deliveries of one record in a batch are two notifications. Right before the call a committed statement renews the lease and checks once more that every delivery is still there, that the message is on and that the organization is no rehearsal; if not, the batch goes back to the queue without an attempt.
 
 Mark: documented: up to 100 notifications and one `Ack` for all (S1, S2). The grouping and the 4 MiB are assumed.
 
@@ -96,7 +96,7 @@ Mark: the timeout (S7) and the `Ack` element (S2) are documented, the rest assum
 
 ### D98-09 Retry
 
-After a failed attempt the wait is 1, 2, 4, 8, 16, 32 and 64 minutes, then 2 hours each time (the cap is documented, the start is assumed). At `expires_at`, 24 hours after queueing, the delivery becomes `failed` without another attempt: the claim takes only deliveries that haven't expired, and every round expires the others, also those of a message that is off. An unknown outcome (an expired lease) counts as an attempt and is sent again: at least once (S1). `callout.KindLimit` puts the batch back for 5 seconds later without counting an attempt.
+After a failed attempt the wait is 1, 2, 4, 8, 16, 32 and 64 minutes, then 2 hours each time (the cap is documented, the start is assumed). At `expires_at`, 24 hours after queueing, the delivery becomes `failed` without another attempt: the claim takes only deliveries that haven't expired, and every round expires the others, also those of a message that is off. An unknown outcome (a lease that ran out after 3 minutes, or a shutdown during the call) counts as an attempt and is sent again after the same wait: at least once (S1). `callout.KindLimit` puts the batch back for 5 seconds later without counting an attempt.
 
 Mark: documented: a growing interval, at most 2 hours, 24 hours in the queue, at least once (S1). The first interval and the steps are assumed.
 
@@ -108,7 +108,7 @@ Mark: documented that Retry gives a failed one another 24 hours (S8). The 7 days
 
 ### D98-11 Errors
 
-`last_error` is one of a closed set (`address`, `timeout`, `transport`, `size`, `status`, `ack`, `user`, `message`, `interrupted`), with the HTTP status beside it. Never a response body, a URL or a field value, there or in a log line.
+`last_error` is one of a closed set (`address`, `timeout`, `transport`, `size`, `status`, `ack`, `user`, `message`, `interrupted`), with the HTTP status beside it. `size` is an answer over 1 MiB or a message over the 12 MiB that a callout may send, and `message` a definition that is gone or can't be sent, or a value that can't be written, which fails its own delivery and not the batch. Never a response body, a URL or a field value, there or in a log line; a worker logs an error of the database or of the records service by its code only.
 
 Mark: assumed.
 
@@ -144,7 +144,7 @@ Mark: assumed.
 
 ### D98-16 `EnterpriseUrl` and `PartnerUrl`
 
-Both are the server's public URL with `/services/Soap/c/<apiVersion>/<org id>` and `/services/Soap/u/<apiVersion>/<org id>`. The form of both is *(assumed)*. The enterprise endpoint doesn't exist yet (Plan 90).
+Both are the server's public URL with `/services/Soap/c/<apiVersion>/<org id>` and `/services/Soap/u/<apiVersion>/<org id>`. The form of both is *(assumed)*, also that the version always has a fraction (`65.0` for a message that says `65`). The enterprise endpoint doesn't exist yet (Plan 90).
 
 Mark: documented: both elements exist (S2). Their form is assumed.
 

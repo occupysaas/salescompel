@@ -8,7 +8,7 @@
 - [x] 6. WSDL
 - [x] 7. Queue from workflow rules
 - [x] 8. Flow action
-- [ ] 9. Delivery worker
+- [x] 9. Delivery worker
 - [ ] 10. Run the worker in `serve`
 - [ ] 11. Setup endpoints
 - [ ] 12. Setup page
