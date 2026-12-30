@@ -9,7 +9,7 @@
 - [x] 7. Queue from workflow rules
 - [x] 8. Flow action
 - [x] 9. Delivery worker
-- [ ] 10. Run the worker in `serve`
+- [x] 10. Run the worker in `serve`
 - [ ] 11. Setup endpoints
 - [ ] 12. Setup page
 - [ ] 13. Client and browser coverage

@@ -48,6 +48,23 @@ func TestServeSchedulerWorkerSharesClient(t *testing.T) {
 	}
 }
 
+// runtimeLogins returns the records and the identity login of the test database.
+func runtimeLogins(t *testing.T, dsn string) (records, identity string) {
+	t.Helper()
+	records, identity = os.Getenv("TEST_RECORDS_URL"), os.Getenv("TEST_IDENTITY_URL")
+	if records == "" || identity == "" {
+		u, err := url.Parse(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u.User = url.User("sc_records_login")
+		records = u.String()
+		u.User = url.User("sc_identity_login")
+		identity = u.String()
+	}
+	return records, identity
+}
+
 // The scheduler worker opens on DATABASE_URL and AUTH_DATABASE_URL and
 // refuses to start without the second or with one login for both.
 func TestServeSchedulerWorkerLogins(t *testing.T) {
@@ -63,17 +80,7 @@ func TestServeSchedulerWorkerLogins(t *testing.T) {
 	if err = migration.Up(context.Background(), pool); err != nil {
 		t.Fatal(err)
 	}
-	records, identity := os.Getenv("TEST_RECORDS_URL"), os.Getenv("TEST_IDENTITY_URL")
-	if records == "" || identity == "" {
-		u, err := url.Parse(dsn)
-		if err != nil {
-			t.Fatal(err)
-		}
-		u.User = url.User("sc_records_login")
-		records = u.String()
-		u.User = url.User("sc_identity_login")
-		identity = u.String()
-	}
+	records, identity := runtimeLogins(t, dsn)
 	client, err := callout.NewClient(func(string) (string, bool) { return "", false })
 	if err != nil {
 		t.Fatal(err)

@@ -15,12 +15,12 @@ const savePathMessage = `<Workflow>
 <actions><type>OutboundMessage</type><name>Sent</name></actions></rules>
 </Workflow>`
 
-// An all-or-none request that undoes a good record takes its queued message
-// back too. The same records without all-or-none leave one.
-func TestCollectionsAllOrNoneQueuesNoMessage(t *testing.T) {
-	f := newSavePath(t)
+// installSaveMessage stores the Workflow file of Account with its rule Send
+// active and its message on.
+func installSaveMessage(t *testing.T, f savePathFixture, file string) {
+	t.Helper()
 	ctx := t.Context()
-	set, err := workflow.Parse("Account", []byte(savePathMessage))
+	set, err := workflow.Parse("Account", []byte(file))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,6 +44,13 @@ func TestCollectionsAllOrNoneQueuesNoMessage(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// An all-or-none request that undoes a good record takes its queued message
+// back too. The same records without all-or-none leave one.
+func TestCollectionsAllOrNoneQueuesNoMessage(t *testing.T) {
+	f := newSavePath(t)
+	installSaveMessage(t, f, savePathMessage)
 	for _, c := range []struct {
 		allOrNone string
 		saved     bool
@@ -55,7 +62,7 @@ func TestCollectionsAllOrNoneQueuesNoMessage(t *testing.T) {
 			t.Fatalf("allOrNone %s: %v", c.allOrNone, rows)
 		}
 		var n int
-		if err := f.s.pool.QueryRow(ctx, "SELECT count(*) FROM sc_flow.outbound_deliveries WHERE tenant_id=$1", f.tenant).Scan(&n); err != nil {
+		if err := f.s.pool.QueryRow(t.Context(), "SELECT count(*) FROM sc_flow.outbound_deliveries WHERE tenant_id=$1", f.tenant).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		if n != c.want {
