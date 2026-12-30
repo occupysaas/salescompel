@@ -24,6 +24,7 @@ const (
 	defaultLease = 3 * time.Minute
 	sendTimeout  = time.Minute     // Documented (S7).
 	limitWait    = 5 * time.Second // After a refusal by our own callout limits.
+	errorWait    = time.Minute     // After an error of ours before the send.
 )
 
 // Records opens a transaction bound to a tenant's user.
@@ -199,55 +200,75 @@ func (w *Worker) round(ctx context.Context, tenant, token string, rehearsal bool
 	return b, nil
 }
 
-// deliver sends a leased batch and records the outcome. When it returns an
-// error the rows keep their lease: the next round after it counts an attempt.
+// deliver sends a leased batch and records the outcome. An error before the
+// send, a shutdown included, puts the rows back without an attempt, because
+// nothing left; the wait keeps a lasting error from repeating at once. After a
+// panic, or when the send was cut off or its outcome can't be recorded, the rows
+// keep their lease, and the next round after it counts an attempt.
 func (w *Worker) deliver(ctx context.Context, tenant, token string, b *batch) error {
-	t, err := w.target(ctx, tenant, b)
-	switch {
-	case err != nil:
-		return err
-	case t.off:
-		return w.finish(ctx, tenant, token, b, b.deliveries, outcome{})
-	case t.failure != "":
-		return w.finish(ctx, tenant, token, b, b.deliveries, outcome{failure: t.failure})
-	}
-	values, current, err := w.values(ctx, tenant, t, b)
+	endpoint, p, err := w.prepare(ctx, tenant, token, b)
 	if err != nil {
-		return err
-	}
-	if !current {
-		return w.finish(ctx, tenant, token, b, b.deliveries, outcome{})
-	}
-	p := build(w.header(tenant, t, b), b.deliveries, values, orDefault(w.envelope, maxEnvelopeBytes))
-	if err := w.finish(ctx, tenant, token, b, p.bad, outcome{failure: ErrorMessage}); err != nil {
-		return err
-	}
-	if err := w.finish(ctx, tenant, token, b, p.rest, outcome{}); err != nil {
+		if back := w.finish(ctx, tenant, token, b, b.deliveries, outcome{wait: errorWait}); back != nil {
+			return errors.Join(err, back)
+		}
 		return err
 	}
 	if len(p.sent) == 0 {
 		return nil
 	}
-	var until time.Time
-	try, done := context.WithTimeout(ctx, markLimit)
-	err = w.scoped(try, tenant, func(tx pgx.Tx) error {
-		until, err = renew(try, tx, tenant, token, b.message, ids(p.sent), w.now, orDefault(w.Lease, defaultLease))
-		return err
-	})
-	done()
-	if err != nil {
-		return err
-	}
-	if until.IsZero() {
-		// The lease ran out, a row was deleted or the message was turned off.
-		return w.finish(ctx, tenant, token, b, p.sent, outcome{})
-	}
-	b.leaseEnd = until
-	o := w.send(ctx, tenant, t.endpoint, p.body)
+	o := w.send(ctx, tenant, endpoint, p.body)
 	if ctx.Err() != nil && !o.delivered {
 		return ctx.Err() // A shutdown, not an answer.
 	}
 	return w.finish(ctx, tenant, token, b, p.sent, o)
+}
+
+// prepare does everything up to the send. It settles the rows that this call
+// doesn't send, which can be all of them, and renews the lease of the others.
+func (w *Worker) prepare(ctx context.Context, tenant, token string, b *batch) (endpoint string, p parts, err error) {
+	t, err := w.target(ctx, tenant, b)
+	switch {
+	case err != nil:
+		return "", parts{}, err
+	case t.off:
+		return "", parts{}, w.finish(ctx, tenant, token, b, b.deliveries, outcome{})
+	case t.failure != "":
+		return "", parts{}, w.finish(ctx, tenant, token, b, b.deliveries, outcome{failure: t.failure})
+	}
+	values, current, err := w.values(ctx, tenant, t, b)
+	if err != nil {
+		return "", parts{}, err
+	}
+	if !current {
+		return "", parts{}, w.finish(ctx, tenant, token, b, b.deliveries, outcome{})
+	}
+	p = build(w.header(tenant, t, b), b.deliveries, values, orDefault(w.envelope, maxEnvelopeBytes))
+	if err := w.finish(ctx, tenant, token, b, p.bad, outcome{failure: ErrorMessage}); err != nil {
+		return "", parts{}, err
+	}
+	if err := w.finish(ctx, tenant, token, b, p.rest, outcome{}); err != nil {
+		return "", parts{}, err
+	}
+	if len(p.sent) == 0 {
+		return "", parts{}, nil
+	}
+	var until time.Time
+	try, done := context.WithTimeout(ctx, markLimit)
+	err = w.scoped(try, tenant, func(tx pgx.Tx) error {
+		until, err = renew(try, tx, tenant, token, b.message, t.revision, ids(p.sent), w.now, orDefault(w.Lease, defaultLease))
+		return err
+	})
+	done()
+	if err != nil {
+		return "", parts{}, err
+	}
+	if until.IsZero() {
+		// The lease ran out, a row was deleted, or the message was turned off or
+		// deployed again.
+		return "", parts{}, w.finish(ctx, tenant, token, b, p.sent, outcome{})
+	}
+	b.leaseEnd = until
+	return t.endpoint, p, nil
 }
 
 // send makes one call and says what became of it. Only the kind of a failure
@@ -296,7 +317,7 @@ func failed(err error) outcome {
 var (
 	markPause    = time.Second      // Between two tries to record an outcome.
 	markLimit    = 10 * time.Second // For one try.
-	shutdownMark = 10 * time.Second // For all tries once the shutdown began.
+	shutdownMark = 10 * time.Second // For all tries of one finish once the shutdown began.
 )
 
 // finish records the outcome of rows. It tries again until the lease runs out,

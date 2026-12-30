@@ -38,7 +38,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 			return err
 		}
 		if seen != nil { // Check, for a dry run.
-			if err := AddUncheckedMessages(ctx, tx, &catalog); err != nil {
+			if err := addUncheckedMessages(ctx, tx, &catalog); err != nil {
 				return err
 			}
 		}

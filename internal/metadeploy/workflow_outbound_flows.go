@@ -34,10 +34,10 @@ func (s *Snapshot) addMessages(obj metadata.Object, set workflow.Set) {
 	s.setMessages(obj.Name, names)
 }
 
-// AddUncheckedMessages adds to snap the stored messages that nothing has checked
+// addUncheckedMessages adds to snap the stored messages that nothing has checked
 // yet and that can be sent. It writes nothing. An import checks them before it
 // deploys (CheckTenantMessages), so its dry run counts on them as well.
-func AddUncheckedMessages(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot) error {
+func addUncheckedMessages(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot) error {
 	rows, err := messageRows(ctx, tx, snap.Tenant, "", true)
 	if err != nil {
 		return err

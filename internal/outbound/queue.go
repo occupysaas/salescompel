@@ -152,9 +152,11 @@ func holdMessage(ctx context.Context, tx pgx.Tx, tenant, message string) error {
 
 // renew extends the lease right before the send and returns its new end. It
 // returns the zero time, and changes nothing, unless all rows are still leased
-// by token, the message is still on and the tenant isn't a rehearsal: then
-// nothing may be sent.
-func renew(ctx context.Context, tx pgx.Tx, tenant, token, message string, rows []string, clock func() time.Time, lease time.Duration) (time.Time, error) {
+// by token, the message is still on, the catalog is still the one of revision,
+// by which the message was built, and the tenant isn't a rehearsal: then nothing
+// may be sent. A deploy or a switch that commits after this comes too late for
+// this send, which can still wait for a callout slot.
+func renew(ctx context.Context, tx pgx.Tx, tenant, token, message string, revision int64, rows []string, clock func() time.Time, lease time.Duration) (time.Time, error) {
 	if err := holdMessage(ctx, tx, tenant, message); err != nil {
 		return time.Time{}, err
 	}
@@ -165,8 +167,9 @@ func renew(ctx context.Context, tx pgx.Tx, tenant, token, message string, rows [
  renewed AS (UPDATE sc_flow.outbound_deliveries SET lease_until=$5 WHERE tenant_id=$1 AND id IN (SELECT id FROM held)
   AND (SELECT count(*) FROM held)=cardinality($2::text[])
   AND EXISTS(SELECT FROM sc_flow.outbound_messages WHERE tenant_id=$1 AND id=$6 AND sending)
+  AND EXISTS(SELECT FROM sc_catalog.revisions WHERE tenant_id=$1 AND revision=$7)
   AND EXISTS(SELECT FROM public.tenants WHERE id=$1 AND NOT rehearsal) RETURNING id)
- SELECT count(*) FROM renewed`, tenant, rows, token, now, until, message).Scan(&ours)
+ SELECT count(*) FROM renewed`, tenant, rows, token, now, until, message, revision).Scan(&ours)
 	if err != nil || ours != len(rows) {
 		return time.Time{}, err
 	}

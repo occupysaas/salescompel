@@ -155,9 +155,11 @@ func TestRenewReadsClockAfterLock(t *testing.T) {
 	var pid int
 	must(t, tx.QueryRow(t.Context(), "SELECT pg_backend_pid()").Scan(&pid))
 	var until time.Time
+	var revision int64
+	must(t, f.admin.QueryRow(t.Context(), "SELECT revision FROM sc_catalog.revisions WHERE tenant_id=$1", f.tenant).Scan(&revision))
 	go func() {
 		var err error
-		until, err = renew(t.Context(), tx, f.tenant, "one", b.message, ids(b.deliveries), clock, defaultLease)
+		until, err = renew(t.Context(), tx, f.tenant, "one", b.message, revision, ids(b.deliveries), clock, defaultLease)
 		done <- err
 	}()
 	for blocked := false; !blocked; {

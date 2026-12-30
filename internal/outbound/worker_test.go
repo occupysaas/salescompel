@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -226,16 +228,16 @@ func TestDeliveryAsIntegrationUser(t *testing.T) {
 // A definition that can't be sent, or is gone, fails the attempt.
 func TestDeliveryWithoutDefinition(t *testing.T) {
 	f := newFixture(t)
-	message := f.message(f.tenant, "Sent", f.url, "Name")
-	for what, change := range map[string]string{
-		"incomplete": "UPDATE sc_setup.workflow_actions SET source=replace(source,'<apiVersion>65.0</apiVersion>','') WHERE tenant_id=$1",
-		"gone":       "DELETE FROM sc_setup.workflow_actions WHERE tenant_id=$1",
+	for name, change := range map[string]string{
+		"Incomplete": "UPDATE sc_setup.workflow_actions SET source=replace(source,'<apiVersion>65.0</apiVersion>','') WHERE tenant_id=$1 AND name=$2 AND source LIKE '%<apiVersion>65.0<%'",
+		"Gone":       "DELETE FROM sc_setup.workflow_actions WHERE tenant_id=$1 AND name=$2",
 	} {
-		id := f.queue(f.tenant, message, newID(t, "001"), 0, 0)
-		f.exec(change)
+		id := f.queue(f.tenant, f.message(f.tenant, name, f.url, "Name"), newID(t, "001"), 0, 0)
+		if tag, err := f.admin.Exec(t.Context(), change, f.tenant, name); err != nil || tag.RowsAffected() != 1 {
+			t.Fatal(name, tag, err)
+		}
 		f.run(true)
-		f.want(what, id, row{State: "pending", Attempts: 1, Error: ErrorMessage, Due: time.Minute})
-		f.exec("DELETE FROM sc_flow.outbound_deliveries WHERE tenant_id=$1")
+		f.want(name, id, row{State: "pending", Attempts: 1, Error: ErrorMessage, Due: time.Minute})
 	}
 	if n := len(f.got()); n != 0 {
 		t.Errorf("%d requests", n)
@@ -243,7 +245,7 @@ func TestDeliveryWithoutDefinition(t *testing.T) {
 }
 
 // What changes between the claim and the send keeps the batch back, without an
-// attempt.
+// attempt, also when the records were read already.
 func TestDeliveryChangedMeanwhile(t *testing.T) {
 	f := newFixture(t)
 	message := f.message(f.tenant, "Sent", f.url)
@@ -253,19 +255,22 @@ func TestDeliveryChangedMeanwhile(t *testing.T) {
 		"a rehearsal":     "UPDATE public.tenants SET rehearsal=true WHERE id=$1",
 		"lease ran out":   "UPDATE sc_flow.outbound_deliveries SET lease_until='2039-12-31' WHERE tenant_id=$1",
 	} {
-		id := f.queue(f.tenant, message, newID(t, "001"), 0, 0)
-		f.before = func() { f.exec(change) }
-		f.run(true)
-		f.want(what, id, row{State: "pending"})
-		if n := len(f.got()); n != 0 {
-			t.Errorf("%s: %d requests", what, n)
+		for when, hook := range map[string]*func(){"before the read": &f.before, "after it": &f.after} {
+			what := what + " " + when
+			id := f.queue(f.tenant, message, newID(t, "001"), 0, 0)
+			*hook = func() { f.exec(change) }
+			f.run(true)
+			f.want(what, id, row{State: "pending"})
+			if n := len(f.got()); n != 0 {
+				t.Errorf("%s: %d requests", what, n)
+			}
+			*hook = nil
+			f.exec("UPDATE sc_flow.outbound_messages SET sending=true WHERE tenant_id=$1")
+			f.exec("UPDATE public.tenants SET rehearsal=false WHERE id=$1")
+			f.run(true)
+			f.want(what+", then sent", id, row{})
+			f.got()
 		}
-		f.before = nil
-		f.exec("UPDATE sc_flow.outbound_messages SET sending=true WHERE tenant_id=$1")
-		f.exec("UPDATE public.tenants SET rehearsal=false WHERE id=$1")
-		f.run(true)
-		f.want(what+", then sent", id, row{})
-		f.got()
 	}
 	// A deleted row takes its batch back to the queue, where the others go on.
 	gone, left := f.queue(f.tenant, message, newID(t, "001"), 0, 0), f.queue(f.tenant, message, newID(t, "001"), 0, 0)
@@ -419,6 +424,7 @@ func (f *fixture) row0Message() (id string) {
 // returned error or in the log.
 func TestDeliveryErrorsHideAnswer(t *testing.T) {
 	f := newFixture(t)
+	f.w.Client.Resolver = noHosts{}
 	const marker = "k3yM4rker"
 	account := f.account(senderID, map[string]any{"Name": marker})
 	var out bytes.Buffer
@@ -456,6 +462,13 @@ func TestDeliveryErrorsHideAnswer(t *testing.T) {
 	if all := strings.ToLower(strings.Join(texts, "\n") + err.Error() + out.String()); len(texts) != 4 || strings.Contains(all, strings.ToLower(marker)) {
 		t.Errorf("%d rows, or the marker in %s", len(texts), all)
 	}
+}
+
+// noHosts knows no host name, so no test asks the machine's resolver.
+type noHosts struct{}
+
+func (noHosts) LookupNetIP(_ context.Context, _, host string) ([]netip.Addr, error) {
+	return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
 }
 
 type failing func() error

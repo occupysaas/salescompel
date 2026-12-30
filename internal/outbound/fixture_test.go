@@ -46,8 +46,9 @@ type fixture struct {
 	tenant, url    string
 	now            time.Time
 	w              *Worker
-	// before runs when the worker is about to read the records.
-	before func()
+	// before runs when the worker is about to read the records, after when it has
+	// read them.
+	before, after func()
 
 	mu       sync.Mutex
 	answer   http.HandlerFunc // The default acknowledges.
@@ -124,7 +125,11 @@ func (f *fixture) Within(ctx context.Context, tenant, user string, fn func(*reco
 	if f.before != nil {
 		f.before()
 	}
-	return f.within(ctx, f.runtime, tenant, user, fn)
+	err := f.within(ctx, f.runtime, tenant, user, fn)
+	if f.after != nil {
+		f.after()
+	}
+	return err
 }
 
 func (f *fixture) within(ctx context.Context, pool *pgxpool.Pool, tenant, user string, fn func(*records.Tx) error) error {
@@ -188,13 +193,18 @@ func (f *fixture) exec(sql string, args ...any) {
 // message stores a message of Account that is on, and returns its id.
 func (f *fixture) message(tenant, name, endpoint string, fields ...string) string {
 	f.t.Helper()
+	return f.messageOf("Account", tenant, name, endpoint, fields...)
+}
+
+func (f *fixture) messageOf(object, tenant, name, endpoint string, fields ...string) string {
+	f.t.Helper()
 	ctx := f.t.Context()
 	xml := "<Workflow><outboundMessages><fullName>" + name + "</fullName><apiVersion>65.0</apiVersion><endpointUrl>" + strings.ReplaceAll(endpoint, "&", "&amp;") + "</endpointUrl>"
 	for _, field := range fields {
 		xml += "<fields>" + field + "</fields>"
 	}
 	xml += "<integrationUser>Sender@" + tenant + ".INVALID</integrationUser><name>" + name + "</name></outboundMessages></Workflow>"
-	set, err := workflow.Parse("Account", []byte(xml))
+	set, err := workflow.Parse(object, []byte(xml))
 	must(f.t, err)
 	var id string
 	must(f.t, metadata.OwnerTx(ctx, f.admin, tenant, func(tx pgx.Tx) error {
@@ -209,9 +219,14 @@ func (f *fixture) message(tenant, name, endpoint string, fields ...string) strin
 // account creates an Account owned by user.
 func (f *fixture) account(user string, values map[string]any) string {
 	f.t.Helper()
+	return f.record("Account", user, values)
+}
+
+func (f *fixture) record(object, user string, values map[string]any) string {
+	f.t.Helper()
 	var id string
 	must(f.t, f.within(f.t.Context(), f.admin, f.tenant, user, func(tx *records.Tx) (err error) {
-		id, err = tx.Create(f.t.Context(), "Account", values)
+		id, err = tx.Create(f.t.Context(), object, values)
 		return err
 	}))
 	return id
