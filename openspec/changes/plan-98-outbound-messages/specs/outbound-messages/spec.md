@@ -11,8 +11,8 @@ record's id and no field value. A message that a
 rule's immediate actions, or the actions of one time trigger, list twice SHALL be
 queued once. A record that is deleted after its rule fired SHALL still queue the
 message. Nothing SHALL be queued for a refused or rolled
-back record, a data load or a message whose switch is off, and nothing SHALL be
-sent for a rehearsal tenant.
+back record, a data load, a message whose switch is off or one that can't be
+sent when the save checks it, and nothing SHALL be sent for a rehearsal tenant.
 
 #### Scenario: One record of a batch is refused
 

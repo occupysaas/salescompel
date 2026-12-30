@@ -53,7 +53,9 @@ func syncMessages(ctx context.Context, tx pgx.Tx, old, file Set, send bool) erro
 // MessageChange says, for a warning, what a file changes about where a stored
 // message goes, what it sends or as whom, and "" when none of it changes. The
 // order and the case of the fields don't count, and neither does Id, which is
-// always sent. A stored message that can't be read may have been any other.
+// always sent. Another API version doesn't count: it only goes into two URLs of
+// the envelope (D98-16). A stored message that can't be read may have been any
+// other.
 func MessageChange(old, file Set, name string) string {
 	find := func(s Set) OutboundMessage {
 		for n, m := range s.Messages {
