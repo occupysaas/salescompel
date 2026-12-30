@@ -256,3 +256,58 @@ test('recentIds disable sorting even when the view has a saved sort key', async 
   assert.equal(requests.length, count);
   assert.equal(state.direction, 'ASC');
 });
+
+// SOQL refuses a WHERE clause of over 4,000 characters.
+const recentSetup = async (ids: string[], where: string, failOn = '') => {
+  const queries: string[] = [];
+  await setup(async (p) => {
+    if (p.includes('/soql'))
+      return Response.json({
+        query: `SELECT Id, Name FROM Thing__c WHERE ${where}Id IN (${ids.map((id) => `'${id}'`).join(',')}) ORDER BY Name ASC NULLS FIRST`,
+        recentIds: ids,
+      });
+    const q = decodeURIComponent(p.split('?q=')[1]!);
+    queries.push(q);
+    if (q.slice(q.indexOf(' WHERE ')).length > 4000 || (failOn && q.includes(failOn)))
+      return Response.json([{ errorCode: 'QUERY_TOO_COMPLICATED' }], { status: 400 });
+    const list = q.slice(q.lastIndexOf('Id IN ('));
+    return Response.json({
+      records: ids.filter((id) => list.includes(id)).sort().map((Id) => ({ Id })),
+    });
+  }, true);
+  return queries;
+};
+const manyIds = (n: number) =>
+  Array.from({ length: n }, (_, i) => `001${String(n - i).padStart(12, '0')}AAA`);
+
+test('a Recent list of 200 ids loads in queries SOQL accepts, newest first', async () => {
+  const ids = manyIds(200);
+  const filter = "ParentId IN ('001000000000999AAA') AND Id IN ('001000000000998AAA') AND ";
+  const queries = await recentSetup(ids, filter);
+  const s = new ObjectListState();
+  await s.open('Thing__c');
+  assert.equal(s.error, '');
+  assert.equal(queries.length, 2);
+  for (const q of queries) {
+    assert.ok(q.includes(filter));
+    assert.ok(q.endsWith(') ORDER BY Name ASC NULLS FIRST'));
+  }
+  while (s.hasMore) await s.more();
+  assert.deepEqual(s.rows.map((r) => r.Id), ids);
+});
+
+test('a Recent list of 100 ids stays one query', async () => {
+  const queries = await recentSetup(manyIds(100), '');
+  await new ObjectListState().open('Thing__c');
+  assert.equal(queries.length, 1);
+});
+
+test('a Recent list shows no rows when one of its queries fails', async () => {
+  const ids = manyIds(200);
+  await recentSetup(ids, '', ids[199]);
+  const s = new ObjectListState();
+  await s.open('Thing__c');
+  assert.equal(s.error, 'QUERY_TOO_COMPLICATED');
+  assert.equal(s.rows.length, 0);
+  assert.equal(s.hasMore, false);
+});
