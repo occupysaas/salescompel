@@ -188,7 +188,7 @@ func deleteOutboundDelivery(ctx context.Context, tx pgx.Tx, tenant, id string) e
 }
 
 // serveOutboundDeliveries is candidate/outboundDeliveries. Every route needs
-// Modify All Data (S8).
+// Modify All Data (S8, D98-19).
 func serveOutboundDeliveries(s *Store, p Principal, w http.ResponseWriter, r *http.Request, rest []string) {
 	if !flowLogAccess(p, w, rest, 2) {
 		return

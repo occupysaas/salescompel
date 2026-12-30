@@ -24,7 +24,7 @@ const (
 	defaultLease = 3 * time.Minute
 	sendTimeout  = time.Minute     // Documented (S7).
 	limitWait    = 5 * time.Second // After a refusal by our own callout limits.
-	errorWait    = time.Minute     // After an error of ours before the send.
+	errorWait    = time.Minute     // After an error of ours before the renewed lease.
 )
 
 // Records opens a transaction bound to a tenant's user.

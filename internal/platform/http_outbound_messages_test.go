@@ -186,8 +186,8 @@ func TestOutboundMessagesSetup(t *testing.T) {
 	}
 
 	t.Run("list", func(t *testing.T) {
-		// The row without a definition isn't listed. The stored runs is true for
-		// the messages that can't be sent and empty for the one that can.
+		// The row without a definition isn't listed. The stored runs is empty for
+		// Sent and broken, and true for Cut and Left, which can't be sent.
 		want := map[string]any{"items": []any{sentItem(),
 			item(broken, "Account", "broken", "Broken", "https://example.com/broken?key=setup", "", false, 0, 0),
 			item(cut, "Contact", "Cut", "", "", "", false, 0, 0),

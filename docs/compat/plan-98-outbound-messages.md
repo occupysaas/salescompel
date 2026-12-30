@@ -3,7 +3,7 @@
 Status: 2026-12-30, written before any code. The
 [plan](../superpowers/plans/2026-12-30-plan-98-outbound-messages.md) holds the
 tasks; it is a Short plan, so there is no separate spec. This record holds the
-sources, the marks, the decisions D98-01 to D98-18, the gaps G98-01 to G98-08
+sources, the marks, the decisions D98-01 to D98-19, the gaps G98-01 to G98-08
 and what an observation should check. The tests are listed when the plan is
 finished. Issue [#194](https://github.com/occupysaas/salescompel/issues/194).
 
@@ -108,13 +108,13 @@ Mark: documented that Retry gives a failed one another 24 hours (S8). The 7 days
 
 ### D98-11 Errors
 
-`last_error` is one of a closed set (`address`, `timeout`, `transport`, `size`, `status`, `ack`, `user`, `message`, `interrupted`), with the HTTP status beside it. `size` is an answer over 1 MiB or a message over the 12 MiB that a callout may send, and `message` a definition that is gone or can't be sent, or a value that can't be written, which fails its own delivery and not the batch. Never a response body, a URL or a field value, there or in a log line; a worker logs an error of the database or of the records service by its code only. Such an error before the call isn't stored (D98-09), so a delivery that expires without any attempt, like one whose message is off, is `failed` without a `last_error`.
+`last_error` is one of a closed set (`address`, `timeout`, `transport`, `size`, `status`, `ack`, `user`, `message`, `interrupted`), with the HTTP status beside it. `size` is an answer over 1 MiB or a message over the 12 MiB that a callout may send, and `message` a definition that is gone or can't be sent, or a value that can't be written, which fails its own delivery and not the batch. Never a response body, a URL or a field value, there or in a log line; a worker logs an error of the database or of the records service by its code only. Such an error before the renewed lease isn't stored (D98-09), so a delivery that expires without any attempt, like one whose message is off, is `failed` without a `last_error`.
 
 Mark: assumed.
 
 ### D98-12 "User to send as"
 
-The user is found by username, in any case, when the message is sent. A missing or inactive user is a failed attempt (`user`), so an admin can correct it within the 24 hours. A user who is deactivated between that lookup and the reading of the records is an error before the call (D98-09): nothing is sent, no attempt counts, and the batch goes back for a minute. A deploy can't check it: the snapshot holds no users, as with a task's assignee.
+The user is found by username, in any case, when the message is sent. A missing or inactive user is a failed attempt (`user`), so an admin can correct it within the 24 hours. A user who is deactivated between that lookup and the reading of the records is an error before the renewed lease (D98-09): nothing is sent, no attempt counts, and the batch goes back for a minute. A deploy can't check it: the snapshot holds no users, as with a task's assignee.
 
 Mark: documented that this user controls which data is visible (S4). The lookup and a missing or inactive user are assumed.
 
@@ -159,6 +159,18 @@ Mark: assumed.
 A rule queues one delivery per message, also when its immediate actions or the actions of one time trigger list the message twice. Two rules that use one message give two, and so do a rule's immediate actions and its time trigger. Whether a message can be sent is checked in the save, on the save's own catalog and with the check of the deploy (D98-13), not read from `runs`, which an older server may have left behind. A record that is deleted after its rule fired, such as by the automation of the rule's task, still sends its message, as one that is deleted before the delivery does (D98-02). One that is deleted earlier in the save fires no rule.
 
 Mark: assumed.
+
+### D98-19 Setup endpoints
+
+`candidate/outboundMessages` lists the messages, shows one with its definition, its problems, the rules that use it and the flow versions that do and are active or have waiting actions (as in D98-15), sets its switch and downloads its WSDL. `candidate/outboundDeliveries` lists the waiting and the failed deliveries, retries one and deletes one. Every route needs Modify All Data, and without it the answer is 403 whatever the path, the query or the method.
+
+- Whether a message can be sent is checked by the request's own catalog, not read from `runs`, for the reason in D98-18.
+- A message whose object is gone or whose definition can't be read is listed as one that can't be sent, and its detail says why. A row without a definition, which an older server can leave behind (D98-04), is left out, and its id answers 404. Its deliveries stay listed.
+- A message that can't be sent has no WSDL (409).
+- A page holds 100 deliveries. Its cursor is the time and the id of the last row, not the row, because a delivery is often sent, and its row deleted, before the next page is read. A delivery whose save commits late can fall behind the cursor and shows after a reload.
+- The message answers and the WSDL show the endpoint in full, also a token in it: whoever may turn a message on has to see where it goes. The delivery answers hold neither the endpoint nor a field value; of a failure they hold only the error of D98-11 and the HTTP status.
+
+Mark: documented: Modify All Data for the page of the delivery status, with its lists (S8), Retry and the removal of a delivery (S4, S8; what a retry changes is in D98-10). For the messages, their switch and the WSDL it is assumed, and so is the rest.
 
 ## Open for the maintainer
 

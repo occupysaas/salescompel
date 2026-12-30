@@ -400,7 +400,7 @@ validates a real answer of every list operation against the OpenAPI document
 ## Outbound messages (Plan 98)
 
 [Plan 98](plan-98-outbound-messages.md) records the public pages it is built
-from, decisions D98-01 to D98-17 and gaps G98-01 to G98-07. No org was
+from, decisions D98-01 to D98-19 and gaps G98-01 to G98-08. No org was
 authorized, so nothing in it is `observed`.
 
 ## Named and External Credentials (Plan 104)

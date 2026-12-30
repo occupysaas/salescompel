@@ -2,10 +2,13 @@ package platform
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"strings"
 	"testing"
@@ -46,7 +49,9 @@ type outboundSave struct {
 	savePathFixture
 	sender readFixture
 	w      *outbound.Worker
-	bodies []string // What the endpoint got.
+	bodies []string                  // What the endpoint got.
+	answer func(http.ResponseWriter) // Nil acknowledges.
+	url    string
 }
 
 func newOutboundSave(t *testing.T) *outboundSave {
@@ -55,9 +60,14 @@ func newOutboundSave(t *testing.T) *outboundSave {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		o.bodies = append(o.bodies, string(body))
+		if o.answer != nil {
+			o.answer(w)
+			return
+		}
 		io.WriteString(w, outboundAck)
 	}))
 	t.Cleanup(server.Close)
+	o.url = server.URL
 	requireScheduledDB(t)
 	base := newWriteFixture(t)
 	o.savePathFixture, o.sender = installSavePath(t, base.readFixture), base.newUser("sender", "Standard User")
@@ -157,8 +167,8 @@ func TestOutboundWorkerSenderAccess(t *testing.T) {
 }
 
 // A sender who is deactivated once the message was read, but before the records
-// are, sends nothing. It is an error before the send, so no attempt; the next
-// claim, a minute later, finds the user inactive and counts one (D98-12).
+// are, sends nothing. It is an error before the renewed lease, so no attempt; the
+// next claim, a minute later, finds the user inactive and counts one (D98-12).
 func TestOutboundWorkerSenderDeactivated(t *testing.T) {
 	f := newOutboundSave(t)
 	f.created("Account", `{"Name":"Acme"}`)
@@ -184,6 +194,66 @@ func TestOutboundWorkerSenderDeactivated(t *testing.T) {
 		t.Fatalf("the next claim: did=%v err=%v", did, err)
 	}
 	want("pending 1 user 00:01:00")
+}
+
+// The Setup answers about deliveries hold only the code and the status of a
+// failure: no part of the endpoint, no field value and nothing of the answer.
+func TestOutboundDeliveryAnswersHideEndpoint(t *testing.T) {
+	f := newOutboundSave(t)
+	f.w.Client.Resolver = outboundNoHosts{}
+	const marker = "k3yM4rker"
+	f.answer = func(w http.ResponseWriter) {
+		w.Header().Set("X-Marker", marker)
+		w.WriteHeader(500)
+		io.WriteString(w, marker)
+	}
+	hidden := func(what string, answer any) {
+		t.Helper()
+		text, err := json.Marshal(answer)
+		if err != nil || strings.Contains(strings.ToLower(string(text)), strings.ToLower(marker)) {
+			t.Errorf("%s: %s %v", what, text, err)
+		}
+	}
+	for i, x := range []struct {
+		endpoint, failure string
+		status            float64
+	}{{f.url + "/" + marker + "?key=" + marker, "status", 500}, {"https://" + marker + ".invalid/hook", "transport", 0}} {
+		f.change(`UPDATE sc_setup.workflow_actions SET source=regexp_replace(source,'<endpointUrl>[^<]*','<endpointUrl>'||$2::text) WHERE tenant_id=$1 AND kind='OutboundMessage'`, x.endpoint)
+		f.created("Account", `{"Name":"`+marker+`"}`)
+		if did, err := f.w.RunOnce(t.Context()); !did || err != nil {
+			t.Fatalf("%s: did=%v err=%v", x.failure, did, err)
+		}
+		var id string
+		f.sqlScan(&id, "SELECT id FROM sc_flow.outbound_deliveries WHERE tenant_id=$1 AND last_error=$2 AND coalesce(last_status,0)=$3", f.tenant, x.failure, x.status)
+		waiting := lvRequest(t, f.readFixture, "GET", outboundSetupDeliveries, nil, 200)
+		if n := len(waiting.(map[string]any)["items"].([]any)); n != i+1 {
+			t.Fatalf("%s: %d waiting", x.failure, n)
+		}
+		hidden("waiting", waiting)
+		f.change("UPDATE sc_flow.outbound_deliveries SET state='failed' WHERE tenant_id=$1 AND id=$2", id)
+		failed := lvRequest(t, f.readFixture, "GET", outboundSetupDeliveries+"?state=failed", nil, 200)
+		if n := len(failed.(map[string]any)["items"].([]any)); n != 1 {
+			t.Fatalf("%s: %d failed", x.failure, n)
+		}
+		hidden("failed", failed)
+		retried := lvRequest(t, f.readFixture, "POST", outboundSetupDeliveries+"/"+id+"/retry", nil, 200).(map[string]any)
+		if retried["lastError"] != x.failure || retried["lastStatus"] != x.status {
+			t.Errorf("retried %v", retried)
+		}
+		hidden("retry", retried)
+		// Not due for the next round, but still listed.
+		f.change("UPDATE sc_flow.outbound_deliveries SET due_at=now()+interval '1 hour' WHERE tenant_id=$1 AND id=$2", id)
+	}
+	if len(f.bodies) != 1 || !strings.Contains(f.bodies[0], marker) {
+		t.Errorf("the marker was not sent: %v", f.bodies)
+	}
+}
+
+// outboundNoHosts knows no host name, so no test asks the machine's resolver.
+type outboundNoHosts struct{}
+
+func (outboundNoHosts) LookupNetIP(_ context.Context, _, host string) ([]netip.Addr, error) {
+	return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
 }
 
 // beforeRecords runs fn before it reads the records, and keeps the error of the

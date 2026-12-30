@@ -118,7 +118,7 @@ func outboundMessagesStored(ctx context.Context, tx pgx.Tx, p Principal, id stri
 
 // check fills in the definition from set and whether it can be sent by the
 // request's own catalog. The stored result of the last check isn't read,
-// because an older server may have left it behind (D98-18).
+// because an older server may have left it behind (D98-19).
 func (m *outboundMessageStored) check(snap *metadata.Snapshot, set workflow.Set) {
 	m.set, m.def = set, workflow.OutboundMessage{Name: m.item.Name, Invalid: true}
 	for name, def := range set.Messages {
@@ -212,7 +212,7 @@ func outboundMessageSwitch(ctx context.Context, tx pgx.Tx, p Principal, id strin
 }
 
 // serveOutboundMessages is candidate/outboundMessages. Every route needs Modify
-// All Data (S8).
+// All Data (D98-19).
 func serveOutboundMessages(s *Store, p Principal, w http.ResponseWriter, r *http.Request, rest []string) {
 	if !flowLogAccess(p, w, rest, 2) {
 		return

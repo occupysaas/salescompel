@@ -240,6 +240,8 @@ func TestOutboundDeliveriesSetup(t *testing.T) {
 	// delivery. The other order would deadlock with the deletion.
 	t.Run("deleted message", func(t *testing.T) {
 		ctx := t.Context()
+		empty()
+		outboundSetupDelivery(a, 1, message, "pending", base, base)
 		tx, err := f.s.pool.Begin(ctx)
 		if err != nil {
 			t.Fatal(err)
