@@ -139,6 +139,10 @@ func run(ctx context.Context) error {
 			// Plan 105: External Service registrations and their operations.
 			"sc_setup.external_service_registrations": "sc_setup.external_service_registrations",
 			"sc_setup.external_service_operations":    "sc_setup.external_service_operations",
+
+			// Plan 98: outbound messages and their queued deliveries.
+			"sc_flow.outbound_messages":   "sc_flow.outbound_messages",
+			"sc_flow.outbound_deliveries": "sc_flow.outbound_deliveries",
 		}
 		for _, name := range []string{"Account", "Contact"} {
 			var schema, table string

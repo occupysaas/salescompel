@@ -2,7 +2,7 @@
 
 - [x] 1. Compatibility record and this change
 - [x] 2. Read the message's fields
-- [ ] 3. Tables
+- [x] 3. Tables
 - [ ] 4. Deploy, delete and dry run
 - [ ] 5. Envelope, acknowledgment and retry schedule
 - [ ] 6. WSDL

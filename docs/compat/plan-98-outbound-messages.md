@@ -78,7 +78,7 @@ Mark: assumed. Storage is ours, and so are the id prefixes.
 
 ### D98-06 Batches
 
-The claim first locks one `outbound_messages` row (`FOR UPDATE SKIP LOCKED`): the one with the oldest due delivery among those with `sending` on and no live lease. Then it takes that message's oldest due delivery and up to 99 more due ones with the same number of attempts. One envelope, one `Ack`, one outcome for all of them (S2). The envelope stops growing at 4 MiB; the rest goes back to the queue without an attempt. Two deliveries of one record in a batch are two notifications.
+The claim first locks one `outbound_messages` row (`FOR NO KEY UPDATE SKIP LOCKED`): the one with the oldest due delivery among those with `sending` on and no live lease. A plain `FOR UPDATE` would also skip a message while any save that queued it is still open, because the foreign key holds `FOR KEY SHARE` until that save ends, and it would block such saves. A second statement, after the lock, checks again that the message has no live lease, because the first one can have a snapshot from before another claim's commit. Then it takes that message's oldest due delivery and up to 99 more due ones with the same number of attempts. One envelope, one `Ack`, one outcome for all of them (S2). The envelope stops growing at 4 MiB; the rest goes back to the queue without an attempt. Two deliveries of one record in a batch are two notifications.
 
 Mark: documented: up to 100 notifications and one `Ack` for all (S1, S2). The grouping and the 4 MiB are assumed.
 
