@@ -332,7 +332,7 @@ doesn't show would be missed (`assumed`: none).
 | D100-47 | Fixed limits, constants checked before any query: page sizes and offsets of D100-17; 5 related-list `sortBy` names; 1,000 entries across `fields` and `optionalFields`, summed over a batch; 20 lists per batch; a `POST` batch's `pageSize` values summing to at most 1,999; lookup `q` up to 255 characters. | the offset and 1,999 documented; the rest assumed | REF; D99-08 |
 | D100-48 | A served path answers 405 `METHOD_NOT_ALLOWED` to another method and writes nothing. A query parameter of another name is ignored (D99-42). | assumed | As Plan 99's router |
 | D100-49 | A Composite subrequest to a `ui-api` path keeps answering 404 (D99-41). | assumed | G100-20 |
-| D100-50 | A Recent list's ids go into the parsed query's `Id IN` list (`listviews.ExpandRecent`), not into its text, so all 200 (D100-25) pass on REST `results` and the UI API; the binder still checks each id and the 1,000 values. REST describe's `query` text keeps every id, so a client that runs it fails from about 191 (D100-08). | the 4,000-character WHERE limit documented; a Recent list of 200 that answers assumed | Plan 29 (WHERE limit); D100-25 |
+| D100-50 | A Recent list's ids go into the parsed query's `Id IN` list (`listviews.ExpandRecent`), not into its text, so all 200 (D100-25) pass on REST `results` and the UI API; the binder still checks each id and the 1,000 values. REST describe's `query` text and the candidate's `/soql` text of a list view keep every id, so a client that runs either fails from about 191; the app's Recent list runs the `/soql` text through `query?q=`. Neither is changed here. | a 4,000-character limit on strings in a WHERE clause documented; that the candidate applies it to the clause text, and a Recent list of 200 that answers, assumed | Plan 29 (WHERE strings); D100-25 |
 
 ## Gaps
 
@@ -575,14 +575,18 @@ not rewritten; a line that touches a decision names it.
 - A Recent list of about 191 ids or more (its cap is 200) failed on REST
   `results` and on the UI API alike (found by the first CI run of
   `ui-api/lists`, after the bulk steps filled the admin's Account Recent
-  list): its ids as `Id IN (...)` text pass SOQL's 4,000 characters of WHERE
-  clause (documented, Plan 29), and the binder's refusal answered 400
-  `FIELD_INTEGRITY_EXCEPTION`. Older than this plan; fixed here (D100-50)
-  because D100-25 holds the 200. The query text is parsed with the newest id
+  list): its ids as `Id IN (...)` text make a WHERE clause of over 4,000
+  characters. Plan 29 records the documented 4,000-character limit on strings
+  in a WHERE clause; the candidate applies it to the clause text (assumed),
+  and the binder's refusal answered 400 `FIELD_INTEGRITY_EXCEPTION`. Older
+  than this plan; fixed here (D100-50) because D100-25 holds the 200. The
+  query text is parsed with the newest id
   alone, and `listviews.ExpandRecent` then puts all of them into its `Id IN`
   list before binding, so the binder still checks each id and SOQL's 1,000
-  values. They are the store's own ids, never request text. REST's `query`
-  text is unchanged (D100-08, D100-25).
+  values. They are the store's own ids, never request text. REST describe's
+  `query` text and the candidate's list view `/soql` text, which the Recent
+  list of the app runs through `query?q=`, are unchanged and still fail from
+  about 191 ids.
 
 ## Tests
 
