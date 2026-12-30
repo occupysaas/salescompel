@@ -781,6 +781,8 @@
   "setup.workflow.reason.assignee-unsupported": "Destinataire non pris en charge",
   "setup.workflow.reason.email-not-sent": "L’alerte par e-mail n’est pas envoyée",
   "setup.workflow.reason.outbound-not-sent": "Le message sortant n’est pas envoyé",
+  "setup.workflow.reason.outbound-incomplete": "Le message sortant est incomplet",
+  "setup.workflow.reason.outbound-field-unsupported": "Le message sortant contient un champ qui ne peut pas être envoyé",
   "setup.workflow.reason.action-unsupported": "Action non prise en charge",
   "setup.workflow.reason.action-missing": "Action introuvable",
   "setup.workflow.reason.notification-not-sent": "La notification au destinataire n’est pas envoyée.",

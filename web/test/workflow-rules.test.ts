@@ -19,7 +19,7 @@ const detail = { ...rule, criteria: [], formula: 'true', actions: [
   { id: 'later', offset: 1, unit: 'Hours', field: '', actions: [] },
 ], report: { runs: true, reasons: [], missing: [{ action: 'Call', code: 'notification-not-sent' }] },
 items: [{ id: 'P', recordId: 'ABC', state: 'failed', dueAt: '2026-12-19T12:00:00Z', error: 'Record locked' }] };
-const errors = ['criteria-unsupported','formula-invalid','boolean-filter-invalid','time-trigger-invalid','value-invalid','assignee-unsupported','email-not-sent','outbound-not-sent','action-unsupported','action-missing','notification-not-sent','no-runnable-action','field-not-updateable'];
+const errors = ['criteria-unsupported','formula-invalid','boolean-filter-invalid','time-trigger-invalid','value-invalid','assignee-unsupported','email-not-sent','outbound-not-sent','outbound-incomplete','outbound-field-unsupported','action-unsupported','action-missing','notification-not-sent','no-runnable-action','field-not-updateable'];
 test('a reason repeats no generic server message and leaves no dangling dash', async ctx => {
   const server = await startServer(ctx);
   const { i18n } = await server.ssrLoadModule('/src/i18n.ts');

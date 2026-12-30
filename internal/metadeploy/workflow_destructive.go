@@ -18,7 +18,7 @@ func destructiveWorkflow(ctx context.Context, s *Snapshot, c mdapi.Component) ([
 		obj = o.Name
 	}
 	kind := strings.TrimPrefix(c.Type, "Workflow")
-	if kind == "" || kind == "FieldUpdate" || kind == "Task" {
+	if kind == "" || kind == "FieldUpdate" || kind == "Task" || kind == "OutboundMessage" {
 		processes, err := approval.Load(ctx, s.Tx, obj, false)
 		if err != nil {
 			return failure(c, err.Error())
@@ -60,6 +60,17 @@ func destructiveWorkflow(ctx context.Context, s *Snapshot, c mdapi.Component) ([
 		if !exists {
 			return false, false, nil
 		}
+		var gone int64
+		switch kind {
+		case "":
+			gone, err = workflow.RemoveMessages(ctx, tx, obj)
+		case "OutboundMessage":
+			gone, err = workflow.RemoveMessage(ctx, tx, obj, name)
+		}
+		if err != nil {
+			return false, false, err
+		}
+		setNote(ctx, deliveriesGone(gone))
 		if kind != "" {
 			if err := workflow.Remove(ctx, tx, obj, kind, name); err != nil {
 				return false, false, err

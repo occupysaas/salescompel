@@ -781,6 +781,8 @@
   "setup.workflow.reason.assignee-unsupported": "הנמען אינו נתמך",
   "setup.workflow.reason.email-not-sent": "התראת הדוא״ל אינה נשלחת",
   "setup.workflow.reason.outbound-not-sent": "ההודעה היוצאת אינה נשלחת",
+  "setup.workflow.reason.outbound-incomplete": "ההודעה היוצאת אינה שלמה",
+  "setup.workflow.reason.outbound-field-unsupported": "ההודעה היוצאת כוללת שדה שלא ניתן לשלוח",
   "setup.workflow.reason.action-unsupported": "פעולה שאינה נתמכת",
   "setup.workflow.reason.action-missing": "הפעולה לא נמצאה",
   "setup.workflow.reason.notification-not-sent": "ההודעה לנמען אינה נשלחת.",

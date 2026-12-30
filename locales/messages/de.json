@@ -781,6 +781,8 @@
   "setup.workflow.reason.assignee-unsupported": "Nicht unterstützter Zuständiger",
   "setup.workflow.reason.email-not-sent": "E-Mail-Benachrichtigung wird nicht gesendet",
   "setup.workflow.reason.outbound-not-sent": "Ausgehende Nachricht wird nicht gesendet",
+  "setup.workflow.reason.outbound-incomplete": "Ausgehende Nachricht ist unvollständig",
+  "setup.workflow.reason.outbound-field-unsupported": "Ausgehende Nachricht enthält ein Feld, das nicht gesendet werden kann",
   "setup.workflow.reason.action-unsupported": "Nicht unterstützte Aktion",
   "setup.workflow.reason.action-missing": "Aktion nicht gefunden",
   "setup.workflow.reason.notification-not-sent": "Die Benachrichtigung an den Zuständigen wird nicht gesendet.",

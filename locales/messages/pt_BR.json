@@ -781,6 +781,8 @@
   "setup.workflow.reason.assignee-unsupported": "Destinatário sem suporte",
   "setup.workflow.reason.email-not-sent": "O alerta por e-mail não é enviado",
   "setup.workflow.reason.outbound-not-sent": "A mensagem de saída não é enviada",
+  "setup.workflow.reason.outbound-incomplete": "A mensagem de saída está incompleta",
+  "setup.workflow.reason.outbound-field-unsupported": "A mensagem de saída tem um campo que não pode ser enviado",
   "setup.workflow.reason.action-unsupported": "Ação sem suporte",
   "setup.workflow.reason.action-missing": "Ação não encontrada",
   "setup.workflow.reason.notification-not-sent": "A notificação ao destinatário não é enviada.",

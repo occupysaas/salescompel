@@ -37,7 +37,7 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 		if err != nil {
 			return err
 		}
-		s := &Snapshot{Snapshot: catalog, workflows: map[string]workflowPreview{}, workflowMembers: manifestMembers(a.Manifest), ruleExists: map[string]bool{}, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}, deployingFlows: map[string]bool{}, flowDefinitions: map[string]bool{}, computed: map[string]bool{}, creds: &credentialState{keys: e.Keys}}
+		s := &Snapshot{Snapshot: catalog, workflows: map[string]workflowPreview{}, workflowMembers: manifestMembers(a.Manifest), ruleExists: map[string]bool{}, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}, deployingFlows: map[string]bool{}, flowDefinitions: map[string]bool{}, computed: map[string]bool{}, creds: &credentialState{keys: e.Keys}, holdOutbound: j.hold}
 		for _, c := range cs {
 			if c.Type == "Flow" {
 				base, _, err := flowName(c.FullName)
@@ -118,7 +118,8 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 				}
 				if c.Type == "Workflow" {
 					checked.Catalog = &s.Snapshot
-					checked.Workflow = s.workflows[strings.ToLower(c.FullName)].deployed
+					preview := s.workflows[strings.ToLower(c.FullName)]
+					checked.Workflow, checked.HeldMessages, checked.UnsentMessages = preview.deployed, preview.held, preview.unsent
 				}
 				seen(checked)
 				if !del && c.Type == "CustomObject" && s.whole[c.FullName] {

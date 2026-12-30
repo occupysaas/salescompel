@@ -781,6 +781,8 @@
   "setup.workflow.reason.assignee-unsupported": "Unsupported assignee",
   "setup.workflow.reason.email-not-sent": "Email alert isn’t sent",
   "setup.workflow.reason.outbound-not-sent": "Outbound message isn’t sent",
+  "setup.workflow.reason.outbound-incomplete": "Outbound message is incomplete",
+  "setup.workflow.reason.outbound-field-unsupported": "Outbound message has a field that can’t be sent",
   "setup.workflow.reason.action-unsupported": "Unsupported action",
   "setup.workflow.reason.action-missing": "Action not found",
   "setup.workflow.reason.notification-not-sent": "The assignee notification isn’t sent.",

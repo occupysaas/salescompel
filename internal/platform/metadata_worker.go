@@ -13,8 +13,9 @@ func (s *Store) SetCredentialKeys(keys *credkeys.Ring) { s.keys = keys }
 
 // RunMetadataWorker converts the credentials stored before Plan 104 in every
 // tenant (Task 10), then the External Service registrations stored before
-// Plan 105 (Plan 105 Task 14), then runs the worker. A tenant whose
-// conversion fails is logged and converted at the next start; the worker
+// Plan 105 (Plan 105 Task 14), checks the outbound messages stored before
+// Plan 98, then runs the worker. A tenant whose conversion or check fails is
+// logged and tried again at the next start; the worker
 // still starts. Only a failure to list the tenants, or ctx ending, stops it
 // before it claims a job.
 func (s *Store) RunMetadataWorker(ctx context.Context) error {
@@ -22,6 +23,9 @@ func (s *Store) RunMetadataWorker(ctx context.Context) error {
 		return err
 	}
 	if err := metadeploy.ConvertStoredExternalServices(ctx, s.pool, nil); err != nil {
+		return err
+	}
+	if err := metadeploy.CheckStoredMessages(ctx, s.pool, nil); err != nil {
 		return err
 	}
 	e := &metadeploy.Engine{Pool: s.pool, Keys: s.keys}

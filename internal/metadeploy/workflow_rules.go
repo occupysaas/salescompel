@@ -63,6 +63,7 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 		return failure(c, err.Error())
 	}
 	var legacy *workflow.Set
+	hold := s.holdOutbound
 	var msgs []mdapi.DeployMessage
 	key := strings.ToLower(obj.Name)
 	if p, ok := s.workflows[key]; ok {
@@ -80,6 +81,7 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 			}
 			if err != nil {
 				msgs = append(msgs, warning(c, "The earlier Workflow file could not be read and is replaced."))
+				hold = true // It may have held the same messages (D98-04).
 			} else {
 				legacy = &prior
 				old = prior
@@ -129,6 +131,20 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 			return failure(c, msg)
 		}
 	}
+	switches, err := messageSwitches(ctx, s.Tx, s.Tenant, obj.Name)
+	if err != nil {
+		return failure(c, err.Error())
+	}
+	refusal, warnings, held, unsent := checkMessages(&s.Snapshot, obj, file, func(name string) bool {
+		if hasMessage(old, name) {
+			return legacy == nil && switches[strings.ToLower(name)]
+		}
+		return !hold
+	})
+	if refusal != "" {
+		return failure(c, refusal)
+	}
+	msgs = append(msgs, outboundWarnings(c, warnings)...)
 	if storedInactive {
 		msgs = append(info(c), msgs...)
 	} else if len(msgs) > 0 {
@@ -149,7 +165,7 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 			deployed.Rules = append(deployed.Rules, r)
 		}
 	}
-	s.workflows[key] = workflowPreview{set: set, parent: true, deployed: &deployed}
+	s.workflows[key] = workflowPreview{set: set, parent: true, deployed: &deployed, held: held, unsent: unsent}
 	return msgs, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		before, err := workflow.Load(ctx, tx, obj.Name)
 		if err != nil {
@@ -166,7 +182,10 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 				return false, false, err
 			}
 		}
-		if err = workflow.Merge(ctx, tx, file, s.User); err != nil {
+		if err = workflow.MergeSending(ctx, tx, file, s.User, !hold); err != nil {
+			return false, false, err
+		}
+		if err = checkObjectMessages(ctx, tx, s.Tenant, obj.Name); err != nil {
 			return false, false, err
 		}
 		after, err := workflow.Load(ctx, tx, obj.Name)
@@ -207,17 +226,29 @@ func workflowReasons(rs []WorkflowReason) string {
 	return strings.Join(texts, "; ")
 }
 
-func recheckWorkflow(ctx context.Context, tx pgx.Tx, tenant string) error {
+// recheckWorkflow runs at the end of every deploy. before holds the outbound
+// messages that could be sent when it began.
+func recheckWorkflow(ctx context.Context, tx pgx.Tx, tenant string, before map[string]bool) error {
+	if err := workflow.RemoveOrphanMessages(ctx, tx); err != nil {
+		return err
+	}
+	messages, err := messageRows(ctx, tx, tenant, "", false)
+	if err != nil {
+		return err
+	}
 	rows, err := tx.Query(ctx, "select distinct sobject_type from sc_setup.workflow_rules where tenant_id=$1 and active order by sobject_type", tenant)
 	if err != nil {
 		return err
 	}
 	objects, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil || len(objects) == 0 {
+	if err != nil || len(objects) == 0 && len(messages) == 0 {
 		return err
 	}
 	snap, err := metadata.LoadSnapshot(ctx, tx, tenant)
 	if err != nil {
+		return err
+	}
+	if err := writeMessageRuns(ctx, tx, tenant, &snap, messages, before); err != nil {
 		return err
 	}
 	for _, obj := range objects {

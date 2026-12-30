@@ -43,6 +43,8 @@ type Snapshot struct {
 	// services holds what the deploy's External Service registrations count
 	// (Plan 105).
 	services *serviceState
+	// holdOutbound starts new outbound messages with their switch off (D98-04).
+	holdOutbound bool
 }
 type Step struct {
 	Apply func(context.Context, pgx.Tx) (changed, created bool, err error)

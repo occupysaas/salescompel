@@ -79,3 +79,26 @@ func TestDryRunWorkflow(t *testing.T) {
 		t.Fatalf("exported object = %+v", items)
 	}
 }
+
+// A message that sends nothing has an item of its own, also when no rule is
+// active.
+func TestDryRunOutboundMessages(t *testing.T) {
+	xml := "<Workflow>" + workflowRuleXML("Inactive", "false", "") + "</Workflow>"
+	cp := mdapi.Component{Type: "Workflow", FullName: "Lead", FileName: "workflows/Lead.workflow", Node: node(t, xml)}
+	items := classifyAssignment(t, metadeploy.CheckResult{
+		Components: []metadeploy.Checked{{Component: cp, Outcome: metadeploy.OutcomeApplied, HeldMessages: []string{"A", "B"}, UnsentMessages: []string{"C"}}},
+		Files:      map[string][]byte{cp.FileName: []byte(xml)},
+	})
+	var held, unsent []string
+	for _, it := range items {
+		if it.Code == "outbound-held" && it.Type == "WorkflowOutboundMessage" && it.Classification == Supported && it.Severity == Warning {
+			held = append(held, it.Name)
+		}
+		if it.Code == "outbound-field-unsupported" && it.Classification == StoredNotEnforced && it.Severity == Warning {
+			unsent = append(unsent, it.Name)
+		}
+	}
+	if !reflect.DeepEqual(held, []string{"Lead.A", "Lead.B"}) || !reflect.DeepEqual(unsent, []string{"Lead.C"}) || len(items) != 4 {
+		t.Fatalf("got %+v", items)
+	}
+}

@@ -43,6 +43,8 @@ type job struct {
 	options                []byte
 	zip                    []byte
 	opts                   mdapi.DeployOptions
+	// hold is the job's hold_outbound (D98-04).
+	hold bool
 }
 
 func (e *Engine) tenants(ctx context.Context) ([]string, error) {
@@ -110,7 +112,7 @@ func (e *Engine) claim(ctx context.Context, tenant string) (job, bool, error) {
 		if _, err := tx.Exec(ctx, "select pg_advisory_xact_lock(35005,hashtext($1))", tenant); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `UPDATE sc_setup.metadata_jobs SET status='InProgress',started_at=$2 WHERE tenant_id=$1 AND id=(SELECT id FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='Pending' AND NOT EXISTS(SELECT FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='InProgress') ORDER BY created_at,id LIMIT 1) RETURNING id,created_by,zip,options,kind`, tenant, e.now()).Scan(&j.id, &j.user, &j.zip, &j.options, &j.kind)
+		return tx.QueryRow(ctx, `UPDATE sc_setup.metadata_jobs SET status='InProgress',started_at=$2 WHERE tenant_id=$1 AND id=(SELECT id FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='Pending' AND NOT EXISTS(SELECT FROM sc_setup.metadata_jobs WHERE tenant_id=$1 AND status='InProgress') ORDER BY created_at,id LIMIT 1) RETURNING id,created_by,zip,options,kind,hold_outbound`, tenant, e.now()).Scan(&j.id, &j.user, &j.zip, &j.options, &j.kind, &j.hold)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return j, false, nil
