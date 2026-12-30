@@ -96,6 +96,40 @@ func TestMetadataWorkerConvertsFirst(t *testing.T) {
 	}
 }
 
+// TestMetadataWorkerChecksMessagesFirst: the worker checks the outbound
+// messages stored before Plan 98 before its engine runs (D98-05).
+func TestMetadataWorkerChecksMessagesFirst(t *testing.T) {
+	url, _ := migrationDB(t)
+	ctx := context.Background()
+	s, err := Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	p := dryTenant(t, s)
+	for _, q := range []string{
+		`INSERT INTO sc_setup.workflow_actions(tenant_id,sobject_type,kind,name,payload,source) VALUES($1,'Account','OutboundMessage','Sent','{"Name":"Sent","Type":"OutboundMessage"}',
+ '<outboundMessages><fullName>Sent</fullName><apiVersion>65.0</apiVersion><endpointUrl>https://example.com/hook</endpointUrl><integrationUser>sender@example.com</integrationUser><name>Sent</name></outboundMessages>')`,
+		`INSERT INTO sc_flow.outbound_messages(tenant_id,id,sobject_type,name,sending) VALUES($1,'04k000000000001AAA','Account','Sent',false)`,
+	} {
+		if _, err := s.pool.Exec(ctx, q, p.Tenant); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ran := false
+	var runs *bool
+	s.runEngine = func(ctx context.Context, e *metadeploy.Engine) error {
+		ran = true
+		return s.pool.QueryRow(ctx, "SELECT runs FROM sc_flow.outbound_messages WHERE tenant_id=$1", p.Tenant).Scan(&runs)
+	}
+	if err := s.RunMetadataWorker(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !ran || runs == nil || !*runs {
+		t.Fatalf("engine ran: %v, with the result %v", ran, runs)
+	}
+}
+
 // TestLoadConvertsStoredCredentials: import load converts its own tenant's
 // credentials stored before Plan 104 before it deploys (Task 10).
 func TestLoadConvertsStoredCredentials(t *testing.T) {

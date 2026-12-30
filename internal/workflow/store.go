@@ -27,13 +27,15 @@ func lock(ctx context.Context, tx pgx.Tx) error {
 }
 
 // Merge applies a parsed file in the caller's tenant-scoped owner transaction.
-// An outbound message that is new starts with its switch off.
+// An outbound message that is new starts with its switch off, and a stored one
+// that gets another endpoint is turned off.
 func Merge(ctx context.Context, tx pgx.Tx, s Set, by string) error {
 	return MergeSending(ctx, tx, s, by, false)
 }
 
 // MergeSending is Merge with the switch that a new outbound message starts
-// with (D98-04). A stored message keeps its own.
+// with (D98-04). A stored message keeps its own, but for one case: without
+// send, another endpoint turns it off.
 func MergeSending(ctx context.Context, tx pgx.Tx, s Set, by string, send bool) error {
 	if err := lock(ctx, tx); err != nil {
 		return err

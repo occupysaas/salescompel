@@ -114,7 +114,7 @@ func TestOutboundFileChecks(t *testing.T) {
 	// The switch is the administrator's.
 	f.exec("update sc_flow.outbound_messages set sending=false where tenant_id=$1")
 	r = f.workflowDeploy(strings.Replace(good, "<includeSessionId>false", "<includeSessionId>true", 1))
-	if text = outboundTexts(r); !r.Success || !strings.Contains(text, "(outbound-session-ignored)") || !strings.Contains(text, "(outbound-held)") {
+	if text = outboundTexts(r); !r.Success || !strings.Contains(text, "(outbound-session-ignored)") || !strings.Contains(text, "(outbound-held)") || strings.Contains(text, "marker") {
 		t.Fatal(r.Success, text)
 	}
 	f.message().expect(t, false, true)
@@ -394,8 +394,12 @@ func TestUsedMessageIsNotDeleted(t *testing.T) {
 	}
 	first := f.message()
 	r := f.files(map[string]string{"destructiveChangesPost.xml": manifest("WorkflowOutboundMessage", "Opportunity.Sent")})
-	if r.Success || f.message() != first && f.message().ID != first.ID {
-		t.Fatal(r.Success, f.message())
+	if first.ID == "" || r.Success || !strings.Contains(problemsOf(r), "is used by workflow rule") {
+		t.Fatal(first, r.Success, problemsOf(r))
+	}
+	m := f.message()
+	if m.expect(t, true, true); m.ID != first.ID {
+		t.Fatalf("got %+v after %+v", m, first)
 	}
 }
 

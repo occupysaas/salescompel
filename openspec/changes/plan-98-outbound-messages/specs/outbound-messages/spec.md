@@ -22,11 +22,17 @@ A deploy SHALL refuse a file with a message that can't be read or lacks a name,
 a usable endpoint, an API version or a user, or that lists a field twice or one
 that the object doesn't have. A message with a field that can't be sent SHALL
 deploy with a warning and SHALL NOT run. An incomplete message stored before
-this change SHALL NOT stop a deploy that doesn't carry it.
+this change SHALL NOT stop a deploy that doesn't carry it. A deploy SHALL be
+refused when a message in its own file is incomplete once the deploy is done.
 
 #### Scenario: The endpoint is missing
 
 - **WHEN** a deployed file holds a message without an endpoint
+- **THEN** the deploy fails and names the message.
+
+#### Scenario: The same deploy deletes a field that the message sends
+
+- **WHEN** a package holds a message and deletes one of its fields
 - **THEN** the deploy fails and names the message.
 
 ### Requirement: Delivery
@@ -63,12 +69,19 @@ notification id.
 
 A message SHALL start with its switch on only when a deploy that isn't an import
 creates it. A message stored before this change, or created by `import load`,
-SHALL start with the switch off, and a redeploy SHALL NOT change the switch.
+SHALL start with the switch off. An import that gives a message another endpoint
+SHALL turn its switch off and warn. Any other redeploy SHALL NOT change the
+switch.
 
 #### Scenario: Upgrade with an active rule
 
 - **WHEN** an org whose active rule uses a stored message is upgraded and a record meets the rule
 - **THEN** nothing is queued until an admin turns the message on.
+
+#### Scenario: An import changes the endpoint
+
+- **WHEN** `import load` brings a message whose switch is on, with another endpoint
+- **THEN** the switch is off and the deploy result warns about it.
 
 ### Requirement: Setup
 

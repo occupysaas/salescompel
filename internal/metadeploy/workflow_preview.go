@@ -18,11 +18,13 @@ type workflowPreview struct {
 	// deployed is set with the rules of the file this deploy carries, for
 	// Checked.Workflow.
 	deployed *workflow.Set
-	// held names the file's messages that can be sent but start with, or
-	// keep, their switch off.
+	// held names the file's messages that can be sent but whose switch is off
+	// after the deploy.
 	held []string
 	// unsent names those with a field that can't be sent.
 	unsent []string
+	// carried names all messages of the file.
+	carried []string
 }
 
 func readWorkflowPreview(ctx context.Context, tx pgx.Tx, tenant, obj string) (workflowPreview, error) {

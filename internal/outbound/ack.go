@@ -85,12 +85,12 @@ func ReadAck(answer []byte) bool {
 }
 
 // asciiCharset reads the two declared character sets besides UTF-8 that a
-// listener may well name: US-ASCII, where any other byte is an error, and
-// ISO-8859-1, where each byte is the code point.
+// listener may well name: US-ASCII, and ISO-8859-1, where each byte is the code
+// point. Under US-ASCII only bytes that are no UTF-8 are refused.
 func asciiCharset(name string, input io.Reader) (io.Reader, error) {
 	switch strings.ToLower(name) {
 	case "us-ascii":
-		return input, nil // The decoder itself refuses a lone byte above 0x7F.
+		return input, nil // The decoder refuses what is no UTF-8.
 	case "iso-8859-1":
 		raw, err := io.ReadAll(input)
 		if err != nil {

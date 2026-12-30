@@ -43,7 +43,8 @@ type Snapshot struct {
 	// services holds what the deploy's External Service registrations count
 	// (Plan 105).
 	services *serviceState
-	// holdOutbound starts new outbound messages with their switch off (D98-04).
+	// holdOutbound starts new outbound messages with their switch off, and
+	// turns off those that get another endpoint (D98-04).
 	holdOutbound bool
 }
 type Step struct {
@@ -114,6 +115,7 @@ type operation struct {
 	storedObject bool
 	launches     string // the process whose launches apply has to check
 	xml          string
+	messages     []string // the outbound messages in a Workflow file
 }
 
 // Components splits a, keeps what the manifest names and orders it for

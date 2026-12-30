@@ -128,6 +128,9 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 			}
 			if step != nil {
 				op := operation{c: c, step: step, index: index, deletion: del}
+				if !del && c.Type == "Workflow" {
+					op.messages = s.workflows[strings.ToLower(c.FullName)].carried
+				}
 				if !del && c.Type == "CustomObject" && s.whole[c.FullName] {
 					_, catalogErr := s.Object(c.FullName)
 					op.storedObject = catalogErr != nil

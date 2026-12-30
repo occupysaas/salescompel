@@ -40,8 +40,9 @@ func CheckOutbound(snap *metadata.Snapshot, obj metadata.Object, m workflow.Outb
 
 // checkMessages checks every message of a file, used by a rule or not. An
 // incomplete one refuses the file (D98-13). sends tells whether a message's
-// switch will be on after the deploy. No text holds the endpoint.
-func checkMessages(snap *metadata.Snapshot, obj metadata.Object, file workflow.Set, sends func(name string) bool) (refusal string, warnings, held, unsent []string) {
+// switch will be on after the deploy, and whether the deploy turns it off. No
+// text holds the endpoint.
+func checkMessages(snap *metadata.Snapshot, obj metadata.Object, file workflow.Set, sends func(name string) (on, stopped bool)) (refusal string, warnings, held, unsent []string) {
 	for _, name := range slices.Sorted(maps.Keys(file.Messages)) {
 		m := file.Messages[name]
 		warn := func(code, text string) {
@@ -61,8 +62,12 @@ func checkMessages(snap *metadata.Snapshot, obj metadata.Object, file workflow.S
 		if m.IncludeSession {
 			warn(outboundSessionIgnored, "No session id is ever sent")
 		}
-		if !sends(name) {
-			warn(outboundHeld, "Sending is off until an administrator turns it on in Setup")
+		if on, stopped := sends(name); !on {
+			text := "Sending is off until an administrator turns it on in Setup"
+			if stopped {
+				text = "The endpoint changed, so sending is turned off until an administrator turns it on in Setup"
+			}
+			warn(outboundHeld, text)
 			if runs {
 				held = append(held, name)
 			}
@@ -146,30 +151,75 @@ func checkRows(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, rows []m
 	return out, nil
 }
 
-// runningMessages holds the ids of the messages that can be sent before a
-// deploy changes anything. It checks them, because an older server changes a
-// field or a message without storing the result in runs.
-func runningMessages(ctx context.Context, tx pgx.Tx, tenant string) (map[string]bool, error) {
+// messagesBefore is what a deploy finds before it changes anything, by id.
+type messagesBefore struct {
+	runs map[string]bool // The messages that can be sent.
+	// idle holds the active rules that have nothing left to run, because a
+	// message of theirs can't be sent.
+	idle map[string]bool
+}
+
+// runningMessages reads what a deploy finds. It checks the messages, because an
+// older server changes a field or a message without storing the result in runs.
+func runningMessages(ctx context.Context, tx pgx.Tx, tenant string) (messagesBefore, error) {
+	out := messagesBefore{runs: map[string]bool{}, idle: map[string]bool{}}
 	rows, err := messageRows(ctx, tx, tenant, "", false)
 	if err != nil || len(rows) == 0 {
-		return nil, err
+		return out, err
 	}
 	snap, err := metadata.LoadSnapshot(ctx, tx, tenant)
 	if err != nil {
-		return nil, err
+		return out, err
 	}
 	checks, err := checkRows(ctx, tx, &snap, rows)
-	out := map[string]bool{}
-	for _, c := range checks {
-		out[c.ID] = c.runs
+	if err != nil {
+		return out, err
 	}
-	return out, err
+	seen := map[string]bool{}
+	for _, c := range checks {
+		out.runs[c.ID] = c.runs
+		if key := strings.ToLower(c.Object); !c.runs && c.rule != "" && !seen[key] {
+			seen[key] = true
+			set, err := workflow.Load(ctx, tx, c.Object)
+			if err != nil {
+				return out, err
+			}
+			for _, r := range set.Rules {
+				if r.Active && lostToMessage(CheckWorkflowRule(&snap, set, r)) {
+					out.idle[r.ID] = true
+				}
+			}
+		}
+	}
+	return out, nil
 }
+
+// lostToMessage tells whether a rule doesn't run for one reason only: it has no
+// runnable action, and one of its actions is a message that can't be sent.
+func lostToMessage(r WorkflowReport) bool {
+	return len(r.Reasons) == 1 && r.Reasons[0].Code == "no-runnable-action" && slices.ContainsFunc(r.Missing, func(m WorkflowReason) bool {
+		return m.Code == workflow.OutboundIncomplete || m.Code == workflow.OutboundFieldUnsupported
+	})
+}
+
+// carriedMessages names the messages in the Workflow files of a deploy.
+func carriedMessages(ops []operation) map[string]bool {
+	out := map[string]bool{}
+	for _, op := range ops {
+		for _, name := range op.messages {
+			out[messageKey(op.c.FullName, name)] = true
+		}
+	}
+	return out
+}
+
+func messageKey(object, name string) string { return strings.ToLower(object + "." + name) }
 
 // writeMessageRuns checks the listed messages and stores each result that
 // changed. It refuses when a message that is in before can no longer be sent
-// while an active rule uses it (D98-13).
-func writeMessageRuns(ctx context.Context, tx pgx.Tx, tenant string, snap *metadata.Snapshot, rows []messageRow, before map[string]bool) error {
+// while an active rule uses it, and when one that the deploy carried has become
+// incomplete, such as by a field that the same deploy deletes (D98-13).
+func writeMessageRuns(ctx context.Context, tx pgx.Tx, tenant string, snap *metadata.Snapshot, rows []messageRow, before, carried map[string]bool) error {
 	checks, err := checkRows(ctx, tx, snap, rows)
 	if err != nil {
 		return err
@@ -177,6 +227,9 @@ func writeMessageRuns(ctx context.Context, tx pgx.Tx, tenant string, snap *metad
 	for _, c := range checks {
 		if !c.runs && before[c.ID] && c.rule != "" {
 			return fmt.Errorf("the outbound message %s.%s, which the active workflow rule %s uses, could no longer be sent after this deploy: %s (%s)", c.Object, c.Name, c.rule, c.problem.Message, c.problem.Code)
+		}
+		if !c.runs && carried[messageKey(c.Object, c.Name)] && c.problem.Code == workflow.OutboundIncomplete {
+			return fmt.Errorf("the outbound message %s.%s of this deploy would be incomplete after it: %s (%s)", c.Object, c.Name, c.problem.Message, c.problem.Code)
 		}
 		if c.Runs != nil && *c.Runs == c.runs {
 			continue
@@ -200,7 +253,7 @@ func checkObjectMessages(ctx context.Context, tx pgx.Tx, tenant, object string) 
 	if err != nil {
 		return err
 	}
-	return writeMessageRuns(ctx, tx, tenant, &snap, rows, nil)
+	return writeMessageRuns(ctx, tx, tenant, &snap, rows, nil, nil)
 }
 
 // activeRuleWith names the first active rule that uses the message, at once or
@@ -285,7 +338,7 @@ func CheckTenantMessages(ctx context.Context, pool *pgxpool.Pool, tenant string)
 		if err != nil {
 			return err
 		}
-		if err := writeMessageRuns(ctx, tx, tenant, &snap, rows, nil); err != nil {
+		if err := writeMessageRuns(ctx, tx, tenant, &snap, rows, nil, nil); err != nil {
 			return err
 		}
 		return metadata.BumpRevisionTx(ctx, tx, tenant)

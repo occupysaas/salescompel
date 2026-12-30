@@ -76,7 +76,7 @@ func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.Dep
 		if err := applyTerritories(ctx, tx, j.tenant, ops); err != nil {
 			return err
 		}
-		if err := recheckWorkflow(ctx, tx, j.tenant, before); err != nil {
+		if err := recheckWorkflow(ctx, tx, j.tenant, before, carriedMessages(ops)); err != nil {
 			return err
 		}
 		if err := metadata.BumpRevisionTx(ctx, tx, j.tenant); err != nil {

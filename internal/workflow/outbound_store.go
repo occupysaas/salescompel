@@ -15,6 +15,8 @@ import (
 // is off. Any other message is new and starts with send. A row that already
 // has its name was left by a server that doesn't know the table, so it goes
 // first, with its deliveries: the new message must not inherit them (D98-04).
+// Without send, a message that was there and gets another endpoint is turned
+// off: nobody has agreed yet that the new endpoint is called.
 func syncMessages(ctx context.Context, tx pgx.Tx, old, file Set, send bool) error {
 	stored := map[string]bool{}
 	for _, a := range old.Others {
@@ -32,17 +34,32 @@ func syncMessages(ctx context.Context, tx pgx.Tx, old, file Set, send bool) erro
 				return err
 			}
 		}
+		stop := known && !send && EndpointChanged(old, file, a.Name)
 		id, err := recordid.New("04k")
 		if err != nil {
 			return err
 		}
 		if _, err = tx.Exec(ctx, `INSERT INTO sc_flow.outbound_messages AS m(tenant_id,id,sobject_type,name,sending) VALUES(`+tenant+`,$1,$2,$3,$4)
- ON CONFLICT (tenant_id,lower(sobject_type),lower(name)) DO UPDATE SET sobject_type=excluded.sobject_type,name=excluded.name
- WHERE (m.sobject_type,m.name) IS DISTINCT FROM (excluded.sobject_type,excluded.name)`, id, file.Object, a.Name, send && !known); err != nil {
+ ON CONFLICT (tenant_id,lower(sobject_type),lower(name)) DO UPDATE SET sobject_type=excluded.sobject_type,name=excluded.name,sending=m.sending AND NOT $5
+ WHERE (m.sobject_type,m.name) IS DISTINCT FROM (excluded.sobject_type,excluded.name) OR (m.sending AND $5)`, id, file.Object, a.Name, send && !known, stop); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// EndpointChanged tells whether a file gives a stored message another endpoint.
+// A stored message that can't be read counts as having none.
+func EndpointChanged(old, file Set, name string) bool {
+	endpoint := func(s Set) string {
+		for n, m := range s.Messages {
+			if strings.EqualFold(n, name) {
+				return m.Endpoint
+			}
+		}
+		return ""
+	}
+	return endpoint(old) != endpoint(file)
 }
 
 // RemoveMessage deletes the row of one message, not its definition, and returns
