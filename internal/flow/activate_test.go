@@ -2,6 +2,7 @@ package flow
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -29,6 +30,24 @@ func TestActivateRefused(t *testing.T) {
 	}
 	if err = Deactivate(ctx, tx, "Nobody"); !errors.Is(err, ErrNoSuchFlow) {
 		t.Fatalf("deactivate a missing flow: %v", err)
+	}
+}
+
+// UserMode is stored as deployed, and the flow stays inactive.
+func TestActivateUserModeRefused(t *testing.T) {
+	registerForTest(t, "start", "recordUpdates")
+	registerTypeForTest(t, "AutoLaunchedFlow", "")
+	tx, ctx := ownerTx(t), t.Context()
+	body := []byte("<Flow><processType>AutoLaunchedFlow</processType><runInMode>UserMode</runInMode><start/></Flow>")
+	if _, _, err := AddVersion(ctx, tx, "Strict", body, "005u1"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Activate(ctx, tx, "Strict", 1)
+	if err != nil || r.Supported || !slices.ContainsFunc(r.Reasons, func(x Reason) bool { return x.Element == "runInMode" }) {
+		t.Fatalf("report %+v, err %v", r, err)
+	}
+	if d, vs := mustGet(t, tx, "Strict"); d.ActiveVersion != nil || vs[0].RunInMode != "UserMode" {
+		t.Fatalf("active %v, runInMode %q", d.ActiveVersion, vs[0].RunInMode)
 	}
 }
 

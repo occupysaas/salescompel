@@ -12,6 +12,4 @@ See the [implementation plan](../../../docs/superpowers/plans/2026-12-14-plan-66
 - [x] Serve `candidate/flows` and update the candidate API description.
 - [x] Add the Setup → Flows page.
 - [x] Name the support check's reasons in the dry run and cover `FlowDefinition`.
-- [ ] Add the client and browser coverage, finish the record and close the change.
-  Client and browser coverage are done and the record is finished; the review
-  of the Flow-related release notes since Plan 62 is still open.
+- [x] Add the client and browser coverage, finish the record and close the change.

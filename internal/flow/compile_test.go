@@ -190,3 +190,18 @@ func TestCompileAdditionalPermissionRequired(t *testing.T) {
 		t.Fatal(g, r)
 	}
 }
+
+func TestCompileRunInMode(t *testing.T) {
+	const body = "<Flow><processType>AutoLaunchedFlow</processType><runInMode>%s</runInMode><start><connector><targetReference>a</targetReference></connector></start><assignments><name>a</name></assignments></Flow>"
+	for _, v := range []string{"DefaultMode", "SystemModeWithSharing", "SystemModeWithoutSharing"} {
+		if _, r := compileSample(t, strings.Replace(body, "%s", v, 1)); !r.Supported {
+			t.Fatal(v, r)
+		}
+	}
+	// UserMode (API 68.0) must not run as DefaultMode, which takes the caller's access.
+	g, r := compileSample(t, strings.Replace(body, "%s", "UserMode", 1))
+	want := []Reason{{"runInMode", "", CodeUnsupportedOption, "UserMode isn't supported in flows yet"}}
+	if g != nil || !slices.Equal(r.Reasons, want) {
+		t.Fatal(g, r)
+	}
+}
