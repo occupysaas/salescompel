@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/signal"
 	"strings"
 	"syscall"
 	"testing"
@@ -86,6 +87,11 @@ func TestServeSendsOutboundMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
+	// Caught here too: when serve has ended by itself, the signal would end the
+	// tests.
+	caught := make(chan os.Signal, 1)
+	signal.Notify(caught, syscall.SIGTERM)
+	defer signal.Stop(caught)
 	stopped := make(chan error, 1)
 	go func() {
 		stopped <- serve(s, []string{"--addr=127.0.0.1:0", "--assets=", "--public-url=https://crm.example.com", "--bulk-workers=0", "--scheduler-workers=0"}, io.Discard)
@@ -107,6 +113,11 @@ func TestServeSendsOutboundMessages(t *testing.T) {
 		var left int
 		if err = pool.QueryRow(ctx, "SELECT count(*) FROM sc_flow.outbound_deliveries WHERE tenant_id=$1", tenant).Scan(&left); err != nil {
 			t.Fatal(err)
+		}
+		select {
+		case err := <-stopped:
+			t.Fatal("serve ended: ", err)
+		default:
 		}
 		if left == 0 {
 			break

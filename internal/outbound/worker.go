@@ -204,7 +204,9 @@ func (w *Worker) round(ctx context.Context, tenant, token string, rehearsal bool
 // send, a shutdown included, puts the rows back without an attempt, because
 // nothing left; the wait keeps a lasting error from repeating at once. After a
 // panic, or when the send was cut off or its outcome can't be recorded, the rows
-// keep their lease, and the next round after it counts an attempt.
+// keep their lease, and the next round after it counts an attempt. The send
+// begins with the wait for a callout slot: a shutdown during that wait counts
+// too, although nothing left.
 func (w *Worker) deliver(ctx context.Context, tenant, token string, b *batch) error {
 	endpoint, p, err := w.prepare(ctx, tenant, token, b)
 	if err != nil {

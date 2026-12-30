@@ -96,7 +96,7 @@ Mark: the timeout (S7) and the `Ack` element (S2) are documented, the rest assum
 
 ### D98-09 Retry
 
-After a failed attempt the wait is 1, 2, 4, 8, 16, 32 and 64 minutes, then 2 hours each time (the cap is documented, the start is assumed). At `expires_at`, 24 hours after queueing, the delivery becomes `failed` without another attempt: the claim takes only deliveries that haven't expired, and every round expires the others, also those of a message that is off. An unknown outcome (a lease that ran out after 3 minutes, or a shutdown once the call began) counts as an attempt and is sent again after the same wait: at least once (S1). An error of the server itself before the call, such as of the database, and a shutdown before it are no attempt, because nothing was sent: the batch goes back for a minute, and a lasting error is met again each time, until the delivery expires. When even that can't be recorded, or the process is killed or the worker panics before the call, the lease runs out, which counts as an attempt. `callout.KindLimit` puts the batch back for 5 seconds later without counting an attempt.
+After a failed attempt the wait is 1, 2, 4, 8, 16, 32 and 64 minutes, then 2 hours each time (the cap is documented, the start is assumed). At `expires_at`, 24 hours after queueing, the delivery becomes `failed` without another attempt: the claim takes only deliveries that haven't expired, and every round expires the others, also those of a message that is off. An unknown outcome (a lease that ran out after 3 minutes, or a shutdown once the call began) counts as an attempt and is sent again after the same wait: at least once (S1). The call begins with its wait for a free callout slot, up to a minute, so a shutdown during that wait counts as well, although nothing was sent. An error of the server itself before the call, such as of the database, and a shutdown before it are no attempt, because nothing was sent: the batch goes back for a minute, and a lasting error is met again each time, until the delivery expires. When even that can't be recorded, or the process is killed or the worker panics before the call, the lease runs out, which counts as an attempt. `callout.KindLimit` puts the batch back for 5 seconds later without counting an attempt.
 
 Mark: documented: a growing interval, at most 2 hours, 24 hours in the queue, at least once (S1). The first interval, the steps and what is no attempt are assumed.
 
@@ -114,7 +114,7 @@ Mark: assumed.
 
 ### D98-12 "User to send as"
 
-The user is found by username, in any case, when the message is sent. A missing or inactive user is a failed attempt (`user`), so an admin can correct it within the 24 hours. A deploy can't check it: the snapshot holds no users, as with a task's assignee.
+The user is found by username, in any case, when the message is sent. A missing or inactive user is a failed attempt (`user`), so an admin can correct it within the 24 hours. A user who is deactivated between that lookup and the reading of the records is an error before the call (D98-09): nothing is sent, no attempt counts, and the batch goes back for a minute. A deploy can't check it: the snapshot holds no users, as with a task's assignee.
 
 Mark: documented that this user controls which data is visible (S4). The lookup and a missing or inactive user are assumed.
 
