@@ -79,10 +79,11 @@ type messageFlow struct {
 	Version int
 	Content []byte
 	Waiting bool
+	Active  bool
 }
 
 func storedMessageFlows(ctx context.Context, tx pgx.Tx, tenant string) ([]messageFlow, error) {
-	rows, err := tx.Query(ctx, `select api_name,version_number,content,waiting from (
+	rows, err := tx.Query(ctx, `select api_name,version_number,content,waiting,version_number is not distinct from active_version from (
 	 select d.api_name,d.active_version,v.version_number,v.content,exists(select from sc_flow.scheduled_items i
 	  where i.tenant_id=v.tenant_id and i.version_id=v.id and i.state in ('pending','running')) as waiting
 	 from sc_catalog.flow_definitions d join sc_catalog.flow_versions v on (v.tenant_id,v.definition_id)=(d.tenant_id,d.id)
@@ -91,6 +92,29 @@ func storedMessageFlows(ctx context.Context, tx pgx.Tx, tenant string) ([]messag
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[messageFlow])
+}
+
+// MessageFlow is a stored flow version that can still run and sends a message.
+type MessageFlow struct {
+	Name            string
+	Version         int
+	Active, Waiting bool
+}
+
+// FlowsWithMessage lists, for Setup, the flow versions that keep the message
+// name of object from being deleted (D98-15), by name and version.
+func FlowsWithMessage(ctx context.Context, tx pgx.Tx, tenant, object, name string) ([]MessageFlow, error) {
+	flows, err := storedMessageFlows(ctx, tx, tenant)
+	if err != nil {
+		return nil, err
+	}
+	var out []MessageFlow
+	for _, f := range flows {
+		if flowUsesMessage(f.Content, object, name) {
+			out = append(out, MessageFlow{Name: f.Name, Version: f.Version, Active: f.Active, Waiting: f.Waiting})
+		}
+	}
+	return out, nil
 }
 
 // messageFlows is storedMessageFlows at this point of the validation: a flow
@@ -106,13 +130,13 @@ func (s *Snapshot) messageFlows(ctx context.Context) ([]messageFlow, error) {
 		if st == nil {
 			out = append(out, f)
 		} else if f.Waiting && f.Version != st.active && st.has(f.Version) {
-			f.Content = st.versions[f.Version]
+			f.Content, f.Active = st.versions[f.Version], false
 			out = append(out, f)
 		}
 	}
 	for _, st := range s.flows {
 		if st.active != 0 {
-			out = append(out, messageFlow{Name: st.name, Version: st.active, Content: st.versions[st.active]})
+			out = append(out, messageFlow{Name: st.name, Version: st.active, Content: st.versions[st.active], Active: true})
 		}
 	}
 	slices.SortFunc(out, func(a, b messageFlow) int {

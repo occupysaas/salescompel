@@ -30,5 +30,8 @@ func setupRoutes(o Options) map[string]candidateRoute {
 		"externalCredentials": serveExternalCredentials,
 		// Plan 105: External Service registrations.
 		"externalServices": serveExternalServices,
+		// Plan 98: outbound messages and their queued and failed deliveries.
+		"outboundMessages":   serveOutboundMessages,
+		"outboundDeliveries": serveOutboundDeliveries,
 	}
 }

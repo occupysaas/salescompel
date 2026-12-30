@@ -10,6 +10,10 @@ import {
   candidateExternalServiceOperation,
   externalServiceSource,
 } from "./candidate-openapi-external-services.ts";
+import {
+  candidateOutboundOperation,
+  outboundSource,
+} from "./candidate-openapi-outbound-messages.ts";
 import { candidateAnalyticsSource } from "./candidate-openapi-reports.ts";
 import { candidateListViewSource } from "./candidate-openapi-listviews.ts";
 import { filePolicy } from "./candidate-openapi-files.ts";
@@ -214,6 +218,8 @@ export function operationPolicy(
     if (source !== credentialSource) throw 0;
   } else if (candidateExternalServiceOperation(path, id)) {
     if (source !== externalServiceSource) throw 0;
+  } else if (candidateOutboundOperation(path, id)) {
+    if (source !== outboundSource) throw 0;
   } else if (path.startsWith("/services/data/v65.0/actions/custom")) {
     if (source !== "docs/compat/plan-67-flow-runtime.md") throw 0;
   } else if (
