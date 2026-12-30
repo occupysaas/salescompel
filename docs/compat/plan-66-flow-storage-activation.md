@@ -36,9 +36,11 @@ Spring '27 is a preview, so its notes can still change.
 - The Flow titles under Automation on the four contents pages were read.
 - The "Metadata API", "New and Changed Objects" and "Tooling API New and
   Changed Objects" pages of each release were searched for "flow".
-- Twelve single notes were opened. Six are in the table below. The other six
-  change nothing here: run-time changes in API 68.0 (they point to the first
-  note of N1 and to a screen-visibility change), edit history and flow tags
+- Twelve single notes were opened. Six are in the table below; the other six
+  add no row. The run-time changes in API 68.0 (Winter '27) point to the first
+  note of N1 and to a change in how screen visibility rules evaluate formulas,
+  which was not assessed against the
+  [Plan 72 record](plan-72-screen-flows.md). Edit history and flow tags
   (Winter '27), the visual version comparison (Summer '26), version run
   analytics (Spring '26) and the layout of the automation settings page
   (Spring '27) are features of Salesforce's own flow tools.
@@ -60,8 +62,11 @@ values: N1's `UserMode`, and `Activation`, `MarketingCloudEvent` and
 types that SalesCompel stores and doesn't run. `FlowDefinition`,
 `FlowDefinitionView`, the file layout and the five `status` values don't appear.
 The other flow entries there are elements, fields and values inside a flow
-(start, action, condition, screen, collection filter and Get Records), flow tests, value maps, flow settings, and objects SalesCompel doesn't
-serve (`FlowRecord` and its versions, orchestration work items, test results).
+(start, action, condition, screen, wait, collection filter and Get Records; the
+two start fields that Spring '27 removes, `relatedRecordObject` and
+`relatedRecordPrimaryField`, are not reported here), flow tests, value maps,
+flow settings, and objects SalesCompel doesn't serve
+(`FlowRecord` and its versions, orchestration work items, test results).
 A deploy keeps such a flow's bytes, and the support check decides whether it can
 run.
 
@@ -80,7 +85,7 @@ run.
 | G9 | Version numbers can be reused: delete `X-n` (the latest version), then deploy bare `X`, and the new version is n again (latest + 1 of what is stored). Salesforce is not known to reuse a version number. | Delete the latest version, deploy again and query `FlowVersionView.VersionNumber`. |
 | G10 | `runInMode` `UserMode` (N1, documented) is stored and reported, but the support check refuses it, so the flow stays inactive. | Support it: the flow never takes over its caller's access. |
 | G11 | The number of versions per flow has no limit; Salesforce stops at 50 (N2, documented). | Refuse a deploy that would store a 51st version of a flow, if the maintainer wants the limit. |
-| G12 | A destructive `X-n` deletes an inactive version that paused screen-flow runs still use, and those runs can't be resumed. A bare `X` that removes the flow removes its runs too. Salesforce refuses to delete such a version unless it is forced (N2, documented). | Refuse the delete while a run uses the version, as for waiting scheduled actions. |
+| G12 | A destructive `X-n` deletes an inactive version that paused screen-flow runs still use, and those runs can't be resumed. A bare `X` that removes the flow removes its runs too. An `X-n` deploy that replaces such a version (G2) changes the flow under the paused run. Salesforce refuses to delete such a version unless it is forced (N2, documented). What SalesCompel does is by reading the code; no test covers it. | Refuse the delete and the replace while a run uses the version, as for waiting scheduled actions. |
 
 Fields of D3 and D4 that describe does not list, because nothing fills them
 yet: `TriggerObjectOrEventId`, `TriggerObjectOrEventLabel`,
