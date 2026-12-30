@@ -27,10 +27,14 @@ func TestWorkflowPreviewRemovesMessage(t *testing.T) {
 // The checked set describes the file, also for a message that the same package
 // deletes afterwards.
 func TestCheckedWorkflowKeepsDeletedMessage(t *testing.T) {
+	message := func(name string) string {
+		return "<outboundMessages><fullName>" + name + "</fullName><apiVersion>65.0</apiVersion><endpointUrl>https://example.com/hook</endpointUrl>" +
+			"<includeSessionId>false</includeSessionId><integrationUser>sender@example.com</integrationUser><name>" + name + "</name><protected>false</protected></outboundMessages>"
+	}
 	f := setup(t)
 	r := f.check(archive(t, map[string]string{
 		"package.xml":                manifestOf("Workflow"),
-		wfPath:                       "<Workflow><outboundMessages><fullName>Gone</fullName></outboundMessages><outboundMessages><fullName>Kept</fullName></outboundMessages></Workflow>",
+		wfPath:                       "<Workflow>" + message("Gone") + message("Kept") + "</Workflow>",
 		"destructiveChangesPost.xml": manifest("WorkflowOutboundMessage", "Opportunity.Gone"),
 	}))
 	if d := checked(t, r, "WorkflowOutboundMessage", "Opportunity.Gone"); d.Outcome == OutcomeFailed {
