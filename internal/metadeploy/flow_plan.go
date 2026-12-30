@@ -36,8 +36,8 @@ func (st *flowState) versionNumber(base string, n int, content []byte) (int, boo
 	if st.active == n {
 		return 0, false, fmt.Errorf("Version %d of flow %s is active and can't be replaced.", n, base)
 	}
-	if count := st.waiting[n]; count > 0 {
-		return 0, false, errors.New(waitingProblem(base, n, count, "replaced"))
+	if problem := st.inUse(base, n, "replaced"); problem != "" {
+		return 0, false, errors.New(problem)
 	}
 	return n, true, nil
 }

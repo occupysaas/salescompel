@@ -183,7 +183,8 @@ func AddVersion(ctx context.Context, tx pgx.Tx, apiName string, content []byte, 
 // PutVersion stores a deploy of X-n: n = latest + 1 creates version n (the
 // first one creates the flow), and an existing inactive n gets the new bytes.
 // Bytes equal to version n's change nothing, also when n is active.
-// A version with waiting actions keeps its bytes (ErrWaiting).
+// A version with waiting actions or saved runs keeps its bytes (ErrWaiting,
+// ErrSavedRuns).
 // Validate refuses every other case first, so here it is an error.
 func PutVersion(ctx context.Context, tx pgx.Tx, apiName string, n int, content []byte, by string) error {
 	d, err := ensureDefinition(ctx, tx, apiName)
@@ -201,7 +202,7 @@ func PutVersion(ctx context.Context, tx pgx.Tx, apiName string, n int, content [
 	if d.ActiveVersion != nil && *d.ActiveVersion == n {
 		return fmt.Errorf("flow %s: version %d is active and can't be replaced", d.APIName, n)
 	}
-	if err = refuseWaiting(ctx, tx, apiName, n); err != nil {
+	if err = refuseUsed(ctx, tx, apiName, n); err != nil {
 		return err
 	}
 	p, perr := Parse(content)
@@ -251,8 +252,8 @@ func insertVersion(ctx context.Context, tx pgx.Tx, definitionID string, n int, c
 
 // DeleteVersion deletes version n. Deleting the active version fails with the
 // foreign key violation of flow_definitions_active_version, and one with
-// waiting actions with ErrWaiting. A flow left with no versions and no
-// definition file is deleted as well.
+// waiting actions or saved runs with ErrWaiting or ErrSavedRuns. A flow left
+// with no versions and no definition file is deleted as well.
 func DeleteVersion(ctx context.Context, tx pgx.Tx, apiName string, n int) error {
 	d, found, err := definition(ctx, tx, apiName, " FOR UPDATE")
 	if err != nil {
@@ -261,7 +262,7 @@ func DeleteVersion(ctx context.Context, tx pgx.Tx, apiName string, n int) error 
 	if !found {
 		return ErrNoSuchFlow
 	}
-	if err = refuseWaiting(ctx, tx, apiName, n); err != nil {
+	if err = refuseUsed(ctx, tx, apiName, n); err != nil {
 		return err
 	}
 	if err = dropFailedItems(ctx, tx, d.ID, n); err != nil {
@@ -279,8 +280,8 @@ func DeleteVersion(ctx context.Context, tx pgx.Tx, apiName string, n int) error 
 }
 
 // DeleteFlow deletes every version of a flow that has no active version and
-// no waiting actions (ErrWaiting). A stored definition file stays, as a
-// FlowDefinition component of its own.
+// no waiting actions or saved runs (ErrWaiting, ErrSavedRuns). A stored
+// definition file stays, as a FlowDefinition component of its own.
 func DeleteFlow(ctx context.Context, tx pgx.Tx, apiName string) error {
 	d, found, err := definition(ctx, tx, apiName, " FOR UPDATE")
 	if err != nil {
@@ -292,7 +293,7 @@ func DeleteFlow(ctx context.Context, tx pgx.Tx, apiName string) error {
 	if d.ActiveVersion != nil {
 		return ErrActive
 	}
-	if err = refuseWaiting(ctx, tx, apiName, 0); err != nil {
+	if err = refuseUsed(ctx, tx, apiName, 0); err != nil {
 		return err
 	}
 	if err = dropFailedItems(ctx, tx, d.ID, 0); err != nil {

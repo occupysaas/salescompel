@@ -249,8 +249,9 @@ See the [record](compat/plan-43-reports-dashboards.md).
   every core action except Send Email don't run, and activating a flow that
   uses them is refused: it stays inactive and its deploy carries a Warning. So
   is one whose `runInMode` is `UserMode` (API 68.0, G10). A flow can have more
-  than 50 versions (G11), and deleting or replacing a version that saved
-  screen-flow runs (paused or in progress) still use is not refused (G12). All
+  than 50 versions (G11). A version can't be deleted or replaced while saved
+  screen-flow runs (paused or in progress) still use it, and there is no
+  forced delete (G12). All
   inputs of a call share one transaction and the governor limits of Plan 65;
   a step guard stands in for the CPU limit and a heap guard for the 215 MB
   per interview. Retrieve returns the deployed

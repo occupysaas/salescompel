@@ -36,7 +36,7 @@ interface Visit { label: string; account: string; accountName: string; visitor: 
 
 // Deploys a copy of the flow under its own name and label, makes the Account it runs from, runs the journey, and
 // removes the Contacts, the Account and the flow. The flow's runs belong to the browser's user and end with the
-// journey; a run left by a failed check goes with the flow (its run is then unavailable) or after a day.
+// journey; one left by a failed check keeps the flow from being deleted (Plan 66, G12) until it expires.
 async function withVisit(request: APIRequestContext, tag: string, journey: (visit: Visit & { name: string }) => Promise<void>) {
   const suffix = process.env.CANDIDATE_RUN_ID!.replace(/[^A-Za-z0-9]/g, '').slice(-12);
   const name = `Compat_P72_Web_${tag}_${suffix}`;

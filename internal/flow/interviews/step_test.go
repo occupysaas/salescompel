@@ -239,10 +239,17 @@ func TestScreenResumeUnavailable(t *testing.T) {
 		return err
 	})
 	n := f.deploy(f.xml + " ")
-	f.owner(func(tx pgx.Tx) error { return flow.DeleteVersion(f.ctx, tx, "Probe", 1) })
 	if n != 2 {
 		t.Fatal(n)
 	}
+	f.owner(func(tx pgx.Tx) error {
+		if err := flow.DeleteVersion(f.ctx, tx, "Probe", 1); !errors.Is(err, flow.ErrSavedRuns) {
+			return fmt.Errorf("delete a version with a paused run: %w", err)
+		}
+		// Before that was refused, a deploy could leave a run without its version.
+		_, err := tx.Exec(f.ctx, "DELETE FROM sc_catalog.flow_versions WHERE tenant_id=$1 AND version_number=1", f.c.Tenant)
+		return err
+	})
 	if _, err := f.request(resume(paused)); !errors.Is(err, ErrUnavailable) {
 		t.Fatal("the version is gone:", err)
 	}
