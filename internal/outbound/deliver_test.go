@@ -55,8 +55,8 @@ func TestDeliveryOffAfterClaim(t *testing.T) {
 	}
 }
 
-// An error of ours or a shutdown before the send is no attempt, because nothing
-// left. The wait keeps a lasting error from repeating in every round.
+// An error of ours or a shutdown before the renewed lease is no attempt, because
+// nothing left. The wait keeps a lasting error from repeating in every round.
 func TestDeliveryErrorBeforeSend(t *testing.T) {
 	f := newFixture(t)
 	message := f.message(f.tenant, "Sent", f.url)

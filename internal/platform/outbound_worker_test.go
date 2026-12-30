@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -162,11 +163,12 @@ func TestOutboundWorkerSenderDeactivated(t *testing.T) {
 	f := newOutboundSave(t)
 	f.created("Account", `{"Name":"Acme"}`)
 	bound := f.w.Records
+	var read error // The worker's own error names no cause.
 	f.w.Records = beforeRecords{bound, func() {
 		f.change("UPDATE sc_setup.users SET is_active=false WHERE tenant_id=$1 AND id=$2", f.sender.user)
-	}}
-	if did, err := f.w.RunOnce(t.Context()); !did || err == nil {
-		t.Fatalf("did=%v err=%v", did, err)
+	}, &read}
+	if did, err := f.w.RunOnce(t.Context()); !did || err == nil || !errors.Is(read, errInactiveUser) {
+		t.Fatalf("did=%v err=%v, reading the records: %v", did, err, read)
 	}
 	want := func(want string) {
 		t.Helper()
@@ -184,13 +186,16 @@ func TestOutboundWorkerSenderDeactivated(t *testing.T) {
 	want("pending 1 user 00:01:00")
 }
 
-// beforeRecords runs fn before it reads the records.
+// beforeRecords runs fn before it reads the records, and keeps the error of the
+// reading in err.
 type beforeRecords struct {
 	outbound.Records
-	fn func()
+	fn  func()
+	err *error
 }
 
 func (b beforeRecords) Within(ctx context.Context, tenant, user string, fn func(*records.Tx) error) error {
 	b.fn()
-	return b.Records.Within(ctx, tenant, user, fn)
+	*b.err = b.Records.Within(ctx, tenant, user, fn)
+	return *b.err
 }
