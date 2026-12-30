@@ -4,9 +4,9 @@ import "context"
 
 // The written flag (Plan 105, "Running an action" 1) tells whether the save
 // unit has work that is not committed yet: a record insert, update or delete,
-// a queued email and its outbox row, or a queued master save. A callout may
-// not follow uncommitted work in the same transaction, so a callout is refused
-// while the flag is set. Reads never set it, resetChunk keeps it, and only a
+// a queued email and its outbox row, a queued outbound message, or a queued
+// master save. A callout may not follow uncommitted work in the same
+// transaction, so a callout is refused while the flag is set. Reads never set it, resetChunk keeps it, and only a
 // rollback to a savepoint taken before the write restores the earlier value
 // (unitSavepoint.Rollback).
 

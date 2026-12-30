@@ -24,8 +24,8 @@ type workflowDefinitionCache struct {
 }
 
 // workflow is the workflow-rules stage: it judges the object's rules, runs the
-// field updates of those that fire, then creates their tasks and maintains the
-// record's time-dependent items.
+// field updates of those that fire, then creates their tasks, queues their
+// outbound messages and maintains the record's time-dependent items.
 // An object without the catalog flag costs no query. Data loads don't run
 // rules.
 func (s *saveState) workflow(ctx context.Context) error {

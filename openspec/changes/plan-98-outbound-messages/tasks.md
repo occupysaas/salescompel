@@ -3,10 +3,10 @@
 - [x] 1. Compatibility record and this change
 - [x] 2. Read the message's fields
 - [x] 3. Tables
-- [ ] 4. Deploy, delete and dry run
-- [ ] 5. Envelope, acknowledgment and retry schedule
-- [ ] 6. WSDL
-- [ ] 7. Queue from workflow rules
+- [x] 4. Deploy, delete and dry run
+- [x] 5. Envelope, acknowledgment and retry schedule
+- [x] 6. WSDL
+- [x] 7. Queue from workflow rules
 - [ ] 8. Flow action
 - [ ] 9. Delivery worker
 - [ ] 10. Run the worker in `serve`

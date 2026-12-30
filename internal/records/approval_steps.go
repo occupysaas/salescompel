@@ -308,7 +308,8 @@ func (a *approvalRun) close(ctx context.Context, status string, lock bool) error
 
 // actions runs approval actions as a timed workflow action runs: the field
 // updates in a system save of the record, the rules they fire, then the
-// tasks (D75-07). Alerts and other action types do nothing (D75-05).
+// tasks (D75-07). Alerts and other action types do nothing (D75-05,
+// G98-01).
 func (a *approvalRun) actions(ctx context.Context, refs []workflow.ActionRef) error {
 	if len(refs) == 0 {
 		return nil

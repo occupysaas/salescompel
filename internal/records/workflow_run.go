@@ -115,6 +115,9 @@ func (t *Tx) runWorkflowItem(ctx context.Context, ruleID, triggerID, id string, 
 	if err = s.workflowTasks(ctx, set, tr.Actions); err != nil {
 		return done, err
 	}
+	if err = s.workflowMessages(ctx, set, tr.Actions); err != nil {
+		return done, err
+	}
 	if wrote || len(others) > 0 {
 		if err = s.finishWorkflow(ctx, set, others); err != nil {
 			return done, err
