@@ -159,12 +159,17 @@ func notification(b *bytes.Buffer, h Header, n Notification) error {
 	return nil
 }
 
-// element escapes the text. EscapeText writes U+FFFD for what XML 1.0 can't
-// hold: control characters and bytes that are no UTF-8, such as a surrogate.
 func element(b *bytes.Buffer, name, text string) {
 	b.WriteString("<" + name + ">")
-	_ = xml.EscapeText(b, []byte(text)) // A bytes.Buffer returns no error.
+	escape(b, text)
 	b.WriteString("</" + name + ">")
+}
+
+// escape writes text for an element or an attribute. EscapeText writes U+FFFD
+// for what XML 1.0 can't hold: control characters and bytes that are no UTF-8,
+// such as a surrogate.
+func escape(b *bytes.Buffer, text string) {
+	_ = xml.EscapeText(b, []byte(text)) // A bytes.Buffer returns no error.
 }
 
 var errValue = errors.New("the value doesn't fit the field's type")
