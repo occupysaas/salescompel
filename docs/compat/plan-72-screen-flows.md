@@ -83,7 +83,9 @@ execution. Each one overrides the design where they differ.
 - **D72-06a, failed steps.** A step that fails keeps none of its own record
   changes, as Plan 67 does for a failed interview. Earlier steps stay.
 - **D72-07a, versions.** A run continues on the version it started with, also
-  after a newer version is activated (S3).
+  after a newer version is activated (S3). That version can't be deleted or
+  replaced until the run ends
+  ([Plan 66, G12](plan-66-flow-storage-activation.md)).
 - **D72-07b, resumed runs.** A resumed run is listed under Paused flows while
   it is open too, so closing the tab or changing browsers doesn't hide it. The
   run says whether it was resumed. After a day without activity it is paused

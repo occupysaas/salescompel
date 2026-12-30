@@ -26,6 +26,9 @@ type flowState struct {
 	// waiting counts, by version, the scheduled actions of a process that
 	// haven't run. Such a version can't be deleted or replaced.
 	waiting map[int]int
+	// runs counts, by version, the screen flow runs that haven't finished. Such
+	// a version can't be deleted or replaced either.
+	runs map[int]int
 }
 
 func (st *flowState) has(n int) bool {
@@ -58,13 +61,19 @@ func (s *Snapshot) flowState(ctx context.Context, name string) (*flowState, erro
 	if d.ActiveVersion != nil {
 		st.active = *d.ActiveVersion
 	}
-	process := false
+	process, screens := false, false
 	for _, v := range vs {
 		st.versions[v.Number] = v.Content
 		process = process || v.ProcessType == "Workflow"
+		screens = screens || v.ProcessType == "Flow"
 	}
 	if process {
 		if st.waiting, err = flow.WaitingVersions(ctx, s.Tx, name); err != nil {
+			return nil, err
+		}
+	}
+	if screens {
+		if st.runs, err = flow.SavedRunVersions(ctx, s.Tx, name); err != nil {
 			return nil, err
 		}
 	}
@@ -220,7 +229,7 @@ func flowVersion(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 		} else {
 			version := n
 			write = func(ctx context.Context, tx pgx.Tx) error {
-				return waitingRefusal(ctx, tx, base, version, "replaced", flow.PutVersion(ctx, tx, base, version, content, s.User))
+				return usedRefusal(ctx, tx, base, version, "replaced", flow.PutVersion(ctx, tx, base, version, content, s.User))
 			}
 		}
 	}
