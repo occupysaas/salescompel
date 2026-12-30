@@ -22,6 +22,7 @@ func TestAckReader(t *testing.T) {
 		return strings.Replace(ackTrue, old, new, 1)
 	}
 	ack := func(value string) string { return in("true", value) }
+	accented := ackStart + "<s:Header>\xe9</s:Header>" + ackBody + ackEnd // é in ISO-8859-1.
 	padded := func(size int) string { return ackTrue + strings.Repeat(" ", size-len(ackTrue)) }
 	for _, tt := range []struct {
 		name, answer string
@@ -34,6 +35,8 @@ func TestAckReader(t *testing.T) {
 		{"prefixed", ackStart + `<s:Body><o:notificationsResponse xmlns:o="http://soap.sforce.com/2005/09/outbound"><o:Ack>true</o:Ack></o:notificationsResponse></s:Body>` + ackEnd, true},
 		{"header", ackStart + `<s:Header><a><Ack>false</Ack></a></s:Header>` + ackBody + ackEnd, true},
 		{"1 MiB", padded(MaxAckBytes), true},
+		{"US-ASCII", `<?xml version="1.0" encoding="us-ascii"?>` + ackTrue, true},
+		{"ISO-8859-1", `<?xml version="1.0" encoding="ISO-8859-1"?>` + accented, true},
 
 		{"1 MiB and a byte", padded(MaxAckBytes + 1), false},
 		{"false", ack("false"), false}, {"0", ack("0"), false}, {"empty", ack(""), false},
@@ -43,6 +46,10 @@ func TestAckReader(t *testing.T) {
 		{"cut", ackTrue[:len(ackTrue)-1], false}, {"wrong nesting", in("</Ack></notificationsResponse>", "</notificationsResponse></Ack>"), false},
 		{"entity declaration", `<!DOCTYPE a [<!ENTITY t "true">]>` + ack("&t;"), false},
 		{"document type", `<!DOCTYPE a>` + ackTrue, false}, {"unknown entity", ack("&t;"), false},
+		{"cut after Ack", ackTrue[:strings.Index(ackTrue, "</notificationsResponse>")], false},
+		{"cut after the body", ackStart + ackBody, false},
+		{"US-ASCII with another byte", `<?xml version="1.0" encoding="us-ascii"?>` + accented, false},
+		{"ISO-8859-1, not true", `<?xml version="1.0" encoding="iso-8859-1"?>` + ack("tru\xe9"), false},
 		{"another character set", `<?xml version="1.0" encoding="utf-16"?>` + ackTrue, false},
 		{"SOAP 1.2", in("http://schemas.xmlsoap.org/soap/envelope/", "http://www.w3.org/2003/05/soap-envelope"), false},
 		{"another namespace", in("2005/09/outbound", "2005/09/other"), false},

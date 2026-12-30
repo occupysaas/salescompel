@@ -58,7 +58,7 @@ Mark: documented that the latest data is sent as the "User to send as" (S1, S4) 
 
 `SessionId` is always sent empty (`xsi:nil`), whatever `includeSessionId` says (S11). A deploy with `true` succeeds and warns.
 
-Mark: documented (S11).
+Mark: documented that none is sent (S11); `xsi:nil` is assumed.
 
 ### D98-04 A switch per message
 
@@ -78,7 +78,7 @@ Mark: assumed. Storage is ours, and so are the id prefixes.
 
 ### D98-06 Batches
 
-The claim first locks one `outbound_messages` row (`FOR NO KEY UPDATE SKIP LOCKED`): the one with the oldest due delivery among those with `sending` on and no live lease. A plain `FOR UPDATE` would also skip a message while any save that queued it is still open, because the foreign key holds `FOR KEY SHARE` until that save ends, and it would block such saves. A second statement, after the lock, checks again that the message has no live lease, because the first one can have a snapshot from before another claim's commit. Then it takes that message's oldest due delivery and up to 99 more due ones with the same number of attempts. One envelope, one `Ack`, one outcome for all of them (S2). The envelope stops growing at 4 MiB; the rest goes back to the queue without an attempt. Two deliveries of one record in a batch are two notifications.
+The claim first locks one `outbound_messages` row (`FOR NO KEY UPDATE SKIP LOCKED`): the one with the oldest due delivery among those with `sending` on and no live lease. A plain `FOR UPDATE` would also skip a message while any save that queued it is still open, because the foreign key holds `FOR KEY SHARE` until that save ends, and it would block such saves. A second statement, after the lock, checks again that the message has no live lease, because the first one can have a snapshot from before another claim's commit. Then it takes that message's oldest due delivery and up to 99 more due ones with the same number of attempts. One envelope, one `Ack`, one outcome for all of them (S2). The envelope stops growing at 4 MiB, but always holds one notification, even a larger one; the rest goes back to the queue without an attempt. Two deliveries of one record in a batch are two notifications.
 
 Mark: documented: up to 100 notifications and one `Ack` for all (S1, S2). The grouping and the 4 MiB are assumed.
 
@@ -90,7 +90,7 @@ Mark: assumed.
 
 ### D98-08 Acknowledged
 
-A delivery is acknowledged when the answer is status 200 and a SOAP 1.1 envelope whose body holds `notificationsResponse` with `Ack` `true` or `1`, in the namespace of S2. Everything else is a failed attempt: another status, a redirect, a fault, `false`, no or malformed XML, a timeout after 60 seconds, an address refusal. The answer is read up to 1 MiB by a small `encoding/xml` token reader in `internal/outbound` that refuses directives and bounds depth and elements (`mdapi.ParseTree` drops namespaces, so it can't check them).
+A delivery is acknowledged when the answer is status 200 and a SOAP 1.1 envelope whose body holds `notificationsResponse` with `Ack` `true` or `1`, in the namespace of S2. Everything else is a failed attempt: another status, a redirect, a fault, `false`, no or malformed XML, a timeout after 60 seconds, an address refusal. The answer is read up to 1 MiB by a small `encoding/xml` token reader in `internal/outbound` that refuses directives and bounds depth and elements (`mdapi.ParseTree` drops namespaces, so it can't check them). Besides UTF-8 it reads a declared `us-ascii` or `ISO-8859-1`; an answer in any other encoding is a failed attempt *(assumed)*.
 
 Mark: the timeout (S7) and the `Ack` element (S2) are documented, the rest assumed.
 
@@ -120,7 +120,7 @@ Mark: documented that this user controls which data is visible (S4). The lookup 
 
 ### D98-13 Deploy checks
 
-`endpointUrl` must be an absolute `http` or `https` URL without a user name, a fragment or a port outside S3's; `apiVersion`, `integrationUser` and `name` must be there; every field must exist on the object, once. A message in a deployed file that fails one of these, or that can't be read, is a component failure (`outbound-incomplete`), used by a rule or not. This also refuses a file that deployed before this plan: a tenant that deploys its own incomplete file again after the upgrade has to complete it first. `apiVersion` is a whole number with or without `.0` *(assumed; S6 has a double)*. S6's lower bounds (8.0, then 18.0 or later) aren't checked, because the version only goes into the URLs of D98-16 *(assumed)*. S6 also requires `includeSessionId` and `protected`; a file without them deploys and counts as false *(assumed)*, because neither has an effect here. Address, location, Base64 and encrypted fields can't be sent, and neither can any field whose definition is only stored, such as a formula that isn't calculated here, because it has no value: `outbound-field-unsupported`. That is no component failure, but the action doesn't run, and the deploy warns about it, whether a rule uses the message or not. `Id` may be listed and is always sent. A message stored before this plan can fail the checks as well, but no deploy carries it, so there is nothing to refuse. A rule that uses it reports `outbound-incomplete` among its missing actions, as it reports `outbound-not-sent` today. It is never a reason that stops the rule: `recheckWorkflow` would then refuse every later deploy of a tenant whose active rule uses such a message. Apart from the component failures above, a message refuses a deploy only when the deploy turns its `runs` from true to false while an active rule or a flow of D98-15 uses it.
+`endpointUrl` must be an absolute `http` or `https` URL without a user name, a fragment or a port outside S3's; `apiVersion`, `integrationUser` and `name` must be there; every field must exist on the object, once. A message in a deployed file that fails one of these, or that can't be read, is a component failure (`outbound-incomplete`), used by a rule or not. This also refuses a file that deployed before this plan: a tenant that deploys its own incomplete file again after the upgrade has to complete it first. `apiVersion` is a whole number with or without `.0` *(assumed; S6 has a double)*. S6's lower bounds (8.0, then 18.0 or later) aren't checked, because the version only goes into the URLs of D98-16 *(assumed)*. S6 also requires `includeSessionId` and `protected`; a file without them deploys and counts as false *(assumed)*, because neither has an effect here. Address, location, Base64 and encrypted fields can't be sent, and neither can any field whose definition is only stored, such as a formula that isn't calculated here, because it has no value: `outbound-field-unsupported`. That is no component failure, but the action doesn't run, and the deploy warns about it, whether a rule uses the message or not. `Id` may be listed and is always sent. A message stored before this plan can fail the checks as well, but no deploy carries it, so there is nothing to refuse. A rule that uses it reports `outbound-incomplete` among its missing actions, as it reports `outbound-not-sent` today. It is never a reason that stops the rule: `recheckWorkflow` would then refuse every later deploy of a tenant whose active rule uses such a message. Apart from the component failures above, a message refuses a deploy only when the deploy turns its `runs` from true to false while an active rule or a flow of D98-15 uses it. D98-15 refuses some deletes besides.
 
 Mark: documented: the required elements (S6) and the ports (S3). The rest is assumed, also that a file without `includeSessionId` or `protected` deploys and that any whole API version does.
 
@@ -180,7 +180,7 @@ Each line is `assumed` until an authorized org has shown it.
 2. How an empty field is written, and the notification of a deleted record or of
    one that the "User to send as" can't see.
 3. Which answers count as failed: another status, a fault, a redirect, `false`,
-   no XML.
+   no XML, another encoding than UTF-8.
 4. The first retry interval and the steps up to 2 hours.
 5. What the notification's own `Id` is, and whether it stays the same on a retry.
 6. The WSDL's service, port and binding names.
@@ -191,3 +191,6 @@ Each line is `assumed` until an authorized org has shown it.
 10. Which field types can't be selected, and what a deploy says about them.
 11. Which API versions a deploy accepts, and what it says about a message without
     `includeSessionId` or `protected`.
+12. How the empty `SessionId` is written (here `xsi:nil`), the `xsi:type` of an
+    `sObject` (here `sf:<Object>`), a double (here always with a fraction digit)
+    and a date with a time (here UTC with milliseconds and `Z`).

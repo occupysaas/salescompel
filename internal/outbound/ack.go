@@ -3,6 +3,7 @@ package outbound
 import (
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"io"
 	"strings"
 )
@@ -26,13 +27,14 @@ var soapHeader = xml.Name{Space: soapNS, Local: "Header"}
 
 // ReadAck reports whether an answer acknowledges the notifications: a SOAP 1.1
 // envelope whose one body holds one notificationsResponse, and that one Ack of
-// "true" or "1", with nothing beside them. The answer comes from outside, so
-// anything else counts as no acknowledgment.
+// "true" or "1", with no other element beside them. The answer comes from
+// outside, so anything else counts as no acknowledgment.
 func ReadAck(answer []byte) bool {
 	if len(answer) > MaxAckBytes {
 		return false
 	}
 	d := xml.NewDecoder(bytes.NewReader(bytes.TrimPrefix(answer, []byte("\ufeff"))))
+	d.CharsetReader = asciiCharset
 	// depth counts the open elements, and matched those of them that lie on
 	// ackPath, from the root down. found is how much of the path was seen.
 	depth, matched, found, elements := 0, 0, 0, 0
@@ -80,4 +82,25 @@ func ReadAck(answer []byte) bool {
 	}
 	value := strings.TrimSpace(text.String())
 	return found == len(ackPath) && (value == "true" || value == "1")
+}
+
+// asciiCharset reads the two declared character sets besides UTF-8 that a
+// listener may well name: US-ASCII, where any other byte is an error, and
+// ISO-8859-1, where each byte is the code point.
+func asciiCharset(name string, input io.Reader) (io.Reader, error) {
+	switch strings.ToLower(name) {
+	case "us-ascii":
+		return input, nil // The decoder itself refuses a lone byte above 0x7F.
+	case "iso-8859-1":
+		raw, err := io.ReadAll(input)
+		if err != nil {
+			return nil, err
+		}
+		text := make([]rune, len(raw))
+		for i, c := range raw {
+			text[i] = rune(c)
+		}
+		return strings.NewReader(string(text)), nil
+	}
+	return nil, errors.New("unsupported character set")
 }

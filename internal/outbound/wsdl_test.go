@@ -3,6 +3,7 @@ package outbound
 import (
 	"encoding/xml"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -149,6 +150,19 @@ func (d description) elements(t *testing.T, typ node) []node {
 	return typ.child(t, "sequence").Children
 }
 
+// pattern is what a simple type allows: its own pattern in the WSDL, or for a
+// type of XML Schema the part of it that is written here.
+func (d description) pattern(t *testing.T, typ node, ref string) string {
+	t.Helper()
+	if typ.XMLName.Local == "simpleType" {
+		return typ.child(t, "restriction").child(t, "pattern").attr("value")
+	}
+	return map[string]string{
+		"string": `(?s).*`, "boolean": `true|false|1|0`, "int": `-?[0-9]+`, "double": `-?[0-9]+(\.[0-9]+)?`,
+		"date": `\d{4}-\d\d-\d\d`, "dateTime": `\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z`,
+	}[d.name(t, ref).Local]
+}
+
 // check compares an element with its declaration, with all it holds. It
 // returns every difference.
 func (d description) check(t *testing.T, space string, decl, got node) []string {
@@ -176,6 +190,9 @@ func (d description) check(t *testing.T, space string, decl, got node) []string 
 	if typ.XMLName.Local != "complexType" {
 		if len(got.Children) > 0 {
 			return []string{path + " holds elements"}
+		}
+		if pattern := d.pattern(t, typ, decl.attr("type")); !regexp.MustCompile(`^(?:` + pattern + `)$`).MatchString(got.Text) {
+			return []string{path + " has a value of another type"}
 		}
 		return nil
 	}
@@ -240,6 +257,11 @@ func TestWSDL(t *testing.T) {
 	if _, err := WSDL("Account", []Column{{"a><b", "string"}}, endpoint); err == nil {
 		t.Error("accepted a field name that XML does not allow")
 	}
+	for _, typ := range []string{"", "base64Binary", `string" minOccurs="1`} {
+		if _, err := WSDL("Account", []Column{{"Name", typ}}, endpoint); err == nil {
+			t.Errorf("accepted the type %q", typ)
+		}
+	}
 }
 
 // What is sent and what is read must be what the WSDL says.
@@ -281,6 +303,9 @@ func TestEnvelopeMatchesWSDL(t *testing.T) {
 		"namespace": {"<sf:Name>A</sf:Name>", "<Name>A</Name>"},
 		"missing":   {"<sf:Id>001000000000001AAA</sf:Id>", ""},
 		"type":      {`xsi:type="sf:Account"`, `xsi:type="sf:Contact"`},
+		"id":        {"<sf:Id>001000000000001AAA</sf:Id>", "<sf:Id>001000000000001</sf:Id>"},
+		"number":    {"<sf:Size__c>2</sf:Size__c>", "<sf:Size__c>2.0</sf:Size__c>"},
+		"date":      {"<sf:Since__c>2026-01-02</sf:Since__c>", "<sf:Since__c>2026-01-02T00:00:00Z</sf:Since__c>"},
 	} {
 		changed := strings.Replace(string(sent), change[0], change[1], 1)
 		if changed == string(sent) {

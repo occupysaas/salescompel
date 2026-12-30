@@ -63,7 +63,26 @@ type Notification struct {
 	Values       map[string]any
 }
 
-var xmlName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var (
+	xmlName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	// xmlID is what the WSDL's type ID allows.
+	xmlID       = regexp.MustCompile(`^[a-zA-Z0-9]{18}$`)
+	columnTypes = []string{"ID", "string", "boolean", "int", "double", "date", "dateTime"}
+)
+
+// checkNames refuses an object or a column that can't be written into XML
+// unescaped.
+func checkNames(object string, columns []Column) error {
+	if !xmlName.MatchString(object) || slices.ContainsFunc(columns, func(c Column) bool { return !xmlName.MatchString(c.Name) }) {
+		return errors.New("the object or a field has a name that XML does not allow")
+	}
+	for _, c := range columns {
+		if !slices.Contains(columnTypes, c.Type) {
+			return fmt.Errorf("the field %s has a type that can't be sent", c.Name)
+		}
+	}
+	return nil
+}
 
 // Columns resolves a message's fields, in the object's order and spelling.
 // Id is left out because every notification holds it.
@@ -98,8 +117,9 @@ func Columns(object metadata.Object, fields []string) ([]Column, error) {
 }
 
 // Envelope writes the first notifications as one SOAP message and returns how
-// many it holds: at least one, at most MaxNotifications, and no more than fit
-// into 4 MiB. No error holds a field value.
+// many it holds, at most MaxNotifications. It stops before one that would take
+// it over 4 MiB, but the first is always written, even when it alone is larger.
+// Every id must have 18 characters. No error holds an id or a field value.
 func Envelope(h Header, ns []Notification) ([]byte, int, error) {
 	return envelope(h, ns, maxEnvelopeBytes)
 }
@@ -108,8 +128,11 @@ func envelope(h Header, ns []Notification, limit int) ([]byte, int, error) {
 	if len(ns) == 0 {
 		return nil, 0, errors.New("an envelope needs a notification")
 	}
-	if !xmlName.MatchString(h.Object) || slices.ContainsFunc(h.Columns, func(c Column) bool { return !xmlName.MatchString(c.Name) }) {
-		return nil, 0, errors.New("the object or a field has a name that XML does not allow")
+	if err := checkNames(h.Object, h.Columns); err != nil {
+		return nil, 0, err
+	}
+	if !xmlID.MatchString(h.OrgID) || !xmlID.MatchString(h.ActionID) {
+		return nil, 0, errors.New("the organization or the message has a malformed id")
 	}
 	var b bytes.Buffer
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" +
@@ -138,6 +161,9 @@ func envelope(h Header, ns []Notification, limit int) ([]byte, int, error) {
 }
 
 func notification(b *bytes.Buffer, h Header, n Notification) error {
+	if !xmlID.MatchString(n.ID) || !xmlID.MatchString(n.RecordID) {
+		return errors.New("the notification or its record has a malformed id")
+	}
 	b.WriteString("<Notification>")
 	element(b, "Id", n.ID)
 	b.WriteString(`<sObject xmlns:sf="` + objectNS + `" xsi:type="sf:` + h.Object + `">`)
@@ -199,7 +225,11 @@ func wireValue(typ string, v any) (string, error) {
 			}
 		}
 		return t.UTC().Format("2006-01-02T15:04:05.000Z"), nil
-	case "ID", "string":
+	case "ID":
+		if s, ok := v.(string); ok && (s == "" || xmlID.MatchString(s)) {
+			return s, nil
+		}
+	case "string":
 		if s, ok := v.(string); ok {
 			return s, nil
 		}

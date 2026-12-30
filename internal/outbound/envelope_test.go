@@ -19,6 +19,11 @@ func header(columns ...Column) Header {
 		Object:        "Account", Columns: columns}
 }
 
+// one is a notification with ids of the right form.
+func one(values map[string]any) Notification {
+	return Notification{ID: "04l000000000001AAA", RecordID: "001000000000001AAA", Values: values}
+}
+
 // The expected text is written by hand from the structure on the page "Outbound
 // Messaging WSDL" (S2 of the record).
 func TestEnvelopeGolden(t *testing.T) {
@@ -88,7 +93,7 @@ func TestEnvelopeEscapes(t *testing.T) {
 	} {
 		h := header(Column{"Name", "string"})
 		h.EnterpriseURL = tt.in
-		doc, _, err := Envelope(h, []Notification{{ID: "n", RecordID: "r", Values: map[string]any{"Name": tt.in}}})
+		doc, _, err := Envelope(h, []Notification{one(map[string]any{"Name": tt.in})})
 		if err != nil {
 			t.Fatal(tt.name, err)
 		}
@@ -122,17 +127,19 @@ func TestEnvelopeValues(t *testing.T) {
 		{"dateTime", "2026-03-04T05:06:07.000+0000", "2026-03-04T05:06:07.000Z"},
 		{"dateTime", "2026-03-04T23:30:00-02:00", "2026-03-05T01:30:00.000Z"}, {"dateTime", at, "2026-03-05T01:30:00.000Z"},
 	} {
-		doc, _, err := Envelope(header(Column{"F", tt.typ}), []Notification{{Values: map[string]any{"F": tt.in}}})
+		doc, _, err := Envelope(header(Column{"F", tt.typ}), []Notification{one(map[string]any{"F": tt.in})})
 		if err != nil {
 			t.Errorf("%s %v: %v", tt.typ, tt.in, err)
 		} else if got := texts(t, doc)["F"]; got != tt.want {
 			t.Errorf("%s %v: got %q, want %q", tt.typ, tt.in, got, tt.want)
 		}
 	}
-	for _, v := range []any{nil, ""} {
-		doc, _, err := Envelope(header(Column{"F", "string"}), []Notification{{Values: map[string]any{"F": v}}})
-		if err != nil || strings.Contains(string(doc), "sf:F") {
-			t.Errorf("an empty field %#v is written: %v %s", v, err, doc)
+	for _, typ := range []string{"string", "ID"} {
+		for _, v := range []any{nil, ""} {
+			doc, _, err := Envelope(header(Column{"F", typ}), []Notification{one(map[string]any{"F": v})})
+			if err != nil || strings.Contains(string(doc), "sf:F") {
+				t.Errorf("an empty %s %#v is written: %v %s", typ, v, err, doc)
+			}
 		}
 	}
 }
@@ -140,11 +147,11 @@ func TestEnvelopeValues(t *testing.T) {
 func TestEnvelopeRefusesWrongValue(t *testing.T) {
 	t.Parallel()
 	for typ, values := range map[string][]any{
-		"string": {1, map[string]any{"a": "marker"}}, "ID": {true}, "boolean": {"marker"}, "int": {"1.5", "marker", true},
+		"string": {1, map[string]any{"a": "marker"}}, "ID": {true, "marker", "001000000000001", "001000000000001AAAA", "001000000000001AA<"}, "boolean": {"marker"}, "int": {"1.5", "marker", true},
 		"double": {"marker", "1e999", "NaN", "Inf", "1.", ""}, "date": {"marker", "2026-13-01"}, "dateTime": {"marker", 5}, "base64Binary": {"marker"},
 	} {
 		for _, v := range values {
-			_, _, err := Envelope(header(Column{"F", typ}), []Notification{{Values: map[string]any{"F": v}}})
+			_, _, err := Envelope(header(Column{"F", typ}), []Notification{one(map[string]any{"F": v})})
 			if err == nil || !strings.Contains(err.Error(), "the field F") || strings.Contains(err.Error(), "marker") {
 				t.Errorf("%s %v: got %v", typ, v, err)
 			}
@@ -156,8 +163,29 @@ func TestEnvelopeRefusesWrongValue(t *testing.T) {
 	bad := header()
 	bad.Object = "A b"
 	for _, h := range []Header{bad, header(Column{"a><b", "string"})} {
-		if _, _, err := Envelope(h, []Notification{{}}); err == nil {
+		if _, _, err := Envelope(h, []Notification{one(nil)}); err == nil {
 			t.Errorf("accepted the names of %+v", h)
+		}
+	}
+	if _, _, err := Envelope(header(Column{"F", "base64Binary"}), []Notification{one(nil)}); err == nil {
+		t.Error("accepted a type that can't be sent")
+	}
+}
+
+func TestEnvelopeRefusesMalformedID(t *testing.T) {
+	t.Parallel()
+	for _, id := range []string{"", "00D000000000001", "00D000000000001EA<", "00D000000000001EAAA", "00D000000000001EAA\n"} {
+		for name, change := range map[string]func(*Header, *Notification){
+			"organization": func(h *Header, _ *Notification) { h.OrgID = id },
+			"message":      func(h *Header, _ *Notification) { h.ActionID = id },
+			"notification": func(_ *Header, n *Notification) { n.ID = id },
+			"record":       func(_ *Header, n *Notification) { n.RecordID = id },
+		} {
+			h, n := header(), one(nil)
+			change(&h, &n)
+			if _, _, err := Envelope(h, []Notification{n}); err == nil || id != "" && strings.Contains(err.Error(), id) {
+				t.Errorf("%s %q: got %v", name, id, err)
+			}
 		}
 	}
 }
@@ -166,7 +194,7 @@ func TestEnvelopeLimits(t *testing.T) {
 	t.Parallel()
 	many := make([]Notification, MaxNotifications+1)
 	for i := range many {
-		many[i] = Notification{ID: "n", RecordID: "r", Values: map[string]any{"Name": strings.Repeat("x", 50)}}
+		many[i] = one(map[string]any{"Name": strings.Repeat("x", 50)})
 	}
 	h := header(Column{"Name", "string"})
 	doc, n, err := Envelope(h, many)
@@ -186,6 +214,16 @@ func TestEnvelopeLimits(t *testing.T) {
 			t.Errorf("limit %d: got %d bytes", limit, len(doc))
 		}
 		texts(t, doc)
+	}
+	// The first is written even when it alone is over the limit.
+	large := one(map[string]any{"Name": strings.Repeat("x", maxEnvelopeBytes)})
+	doc, n, err = Envelope(h, []Notification{large, many[0]})
+	if err != nil || n != 1 || len(doc) <= maxEnvelopeBytes {
+		t.Errorf("a large notification: got %d in %d bytes, %v", n, len(doc), err)
+	}
+	doc, n, err = Envelope(h, []Notification{many[0], large})
+	if err != nil || n != 1 || len(doc) > maxEnvelopeBytes {
+		t.Errorf("a large second notification: got %d in %d bytes, %v", n, len(doc), err)
 	}
 }
 

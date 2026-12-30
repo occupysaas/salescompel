@@ -2,8 +2,6 @@ package outbound
 
 import (
 	"bytes"
-	"errors"
-	"slices"
 	"strconv"
 )
 
@@ -19,8 +17,8 @@ const (
 // The object's type holds only the message's own fields. Each prefix is
 // declared once, on the root.
 func WSDL(object string, columns []Column, endpoint string) ([]byte, error) {
-	if !xmlName.MatchString(object) || slices.ContainsFunc(columns, func(c Column) bool { return !xmlName.MatchString(c.Name) }) {
-		return nil, errors.New("the object or a field has a name that XML does not allow")
+	if err := checkNames(object, columns); err != nil {
+		return nil, err
 	}
 	var b bytes.Buffer
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
