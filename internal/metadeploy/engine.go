@@ -141,9 +141,11 @@ func Components(a *mdapi.Archive) (cs []mdapi.Component, failures []mdapi.Deploy
 	// Credentials come before the permission sets and profiles that grant
 	// their principals; an External Credential before the Named Credentials
 	// that name it (Plan 104). An External Service registration comes after
-	// its Named Credential and before the flows that call it (Plan 105).
+	// its Named Credential and before the flows that call it (Plan 105). A
+	// Workflow file comes before the flows too: they may send its outbound
+	// messages (Plan 98).
 	ranks := map[string]int{"CustomObject": 10, "CustomField": 20, "RecordType": 30, "Layout": 40, "ExternalCredential": 42, "NamedCredential": 44,
-		"ExternalServiceRegistration": 46, "PermissionSet": 50, "Profile": 60, "Flow": 70, "FlowDefinition": 80,
+		"ExternalServiceRegistration": 46, "PermissionSet": 50, "Profile": 60, "Workflow": 65, "Flow": 70, "FlowDefinition": 80,
 		// A template's folder comes first: it may be in the same deploy.
 		"EmailFolder": 90, "EmailTemplateFolder": 90, "EmailTemplate": 100}
 	rank := func(c mdapi.Component) int {

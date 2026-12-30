@@ -32,11 +32,12 @@ func namedInUseText(named, service string) string {
 
 // destructiveOrder orders a destructive manifest's types: namedBeforeExternal,
 // then registrations before the first Named or External Credential, then
-// flows before the first of those three. Nothing else moves.
+// flows before the first of those three and of the Workflow files and outbound
+// messages, which a flow can send. Nothing else moves.
 func destructiveOrder(types []mdapi.PackageType) []mdapi.PackageType {
 	types = namedBeforeExternal(types)
 	types = moveBefore(types, externalServiceType, "NamedCredential", "ExternalCredential")
-	return moveBefore(types, "Flow", externalServiceType, "NamedCredential", "ExternalCredential")
+	return moveBefore(types, "Flow", externalServiceType, "NamedCredential", "ExternalCredential", "Workflow", "WorkflowOutboundMessage")
 }
 
 // moveBefore moves the entries of type mover that follow the first entry of

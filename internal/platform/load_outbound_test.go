@@ -51,3 +51,32 @@ func TestImportHoldsMessages(t *testing.T) {
 		t.Errorf("the import queued %d deliveries", n)
 	}
 }
+
+// An import checks the messages stored before Plan 98 before it deploys, so
+// that a flow it brings can send one. The message stays off. The dry run comes
+// before that check and takes the flow for one that can't run, so the blockers
+// are accepted here.
+func TestImportFlowSendsStoredMessage(t *testing.T) {
+	f := newLoadFixture(t, map[string]string{"Account.csv": "Id,Name\n001000000000001AAA,Acme\n"})
+	f.exec(`INSERT INTO sc_setup.workflow_actions(tenant_id,sobject_type,kind,name,payload,source) VALUES($1,'Account','OutboundMessage','Sent','{"Name":"Sent","Type":"OutboundMessage"}',
+ '<outboundMessages><fullName>Sent</fullName><apiVersion>65.0</apiVersion><endpointUrl>https://example.com/hook</endpointUrl><integrationUser>sender@example.com</integrationUser><name>Sent</name></outboundMessages>')`, f.p.Tenant)
+	f.exec("INSERT INTO sc_flow.outbound_messages(tenant_id,id,sobject_type,name,sending) VALUES($1,'04k000000000001AAA','Account','Sent',false)", f.p.Tenant)
+	o := f.opts()
+	o.AcceptBlockers = true
+	o.Metadata = writeZip(t, map[string]string{
+		"package.xml": `<Package xmlns="http://soap.sforce.com/2006/04/metadata"><types><members>*</members><name>Flow</name></types><version>65.0</version></Package>`,
+		"flows/Sends.flow": `<Flow xmlns="http://soap.sforce.com/2006/04/metadata"><label>Sends</label><processType>AutoLaunchedFlow</processType>
+<start><connector><targetReference>Send</targetReference></connector><object>Account</object><recordTriggerType>Create</recordTriggerType><triggerType>RecordAfterSave</triggerType></start>
+<actionCalls><name>Send</name><actionName>Account.Sent</actionName><actionType>outboundMessage</actionType></actionCalls><status>Active</status></Flow>`,
+	})
+	res, err := f.s.Load(f.ctx, o)
+	if err != nil || res.Exit != 0 {
+		t.Fatalf("exit %d err %v", res.Exit, err)
+	}
+	if n := f.count("SELECT count(*) FROM sc_catalog.flow_definitions WHERE tenant_id=$1 AND api_name='Sends' AND active_version=1"); n != 1 {
+		t.Error("the flow is not active")
+	}
+	if n := f.count("SELECT count(*) FROM sc_flow.outbound_messages WHERE tenant_id=$1 AND name='Sent' AND NOT sending AND runs"); n != 1 {
+		t.Error("the import did not leave one message that can be sent and is off")
+	}
+}

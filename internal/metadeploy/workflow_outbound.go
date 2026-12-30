@@ -155,7 +155,8 @@ func checkRows(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot, rows []m
 type messagesBefore struct {
 	runs map[string]bool // The messages that can be sent.
 	// idle holds the active rules that have nothing left to run, because a
-	// message of theirs can't be sent.
+	// message of theirs can't be sent. Flows need no such list: no deploy checks
+	// an active flow again at its end.
 	idle map[string]bool
 }
 
@@ -217,16 +218,30 @@ func messageKey(object, name string) string { return strings.ToLower(object + ".
 
 // writeMessageRuns checks the listed messages and stores each result that
 // changed. It refuses when a message that is in before can no longer be sent
-// while an active rule uses it, and when one that the deploy carried has become
-// incomplete, such as by a field that the same deploy deletes (D98-13).
+// while an active rule or a flow that can still run uses it (D98-15), and when
+// one that the deploy carried has become incomplete, such as by a field that the
+// same deploy deletes (D98-13).
 func writeMessageRuns(ctx context.Context, tx pgx.Tx, tenant string, snap *metadata.Snapshot, rows []messageRow, before, carried map[string]bool) error {
 	checks, err := checkRows(ctx, tx, snap, rows)
 	if err != nil {
 		return err
 	}
+	var flows []messageFlow // Read once, and only when a message stops being sent.
+	read := false
 	for _, c := range checks {
 		if !c.runs && before[c.ID] && c.rule != "" {
 			return fmt.Errorf("the outbound message %s.%s, which the active workflow rule %s uses, could no longer be sent after this deploy: %s (%s)", c.Object, c.Name, c.rule, c.problem.Message, c.problem.Code)
+		}
+		if !c.runs && before[c.ID] {
+			if !read {
+				if flows, err = storedMessageFlows(ctx, tx, tenant); err != nil {
+					return err
+				}
+				read = true
+			}
+			if user := messageUser(flows, c.Object, c.Name); user != "" {
+				return fmt.Errorf("the outbound message %s.%s, which the flow %s uses, could no longer be sent after this deploy: %s (%s)", c.Object, c.Name, user, c.problem.Message, c.problem.Code)
+			}
 		}
 		if !c.runs && carried[messageKey(c.Object, c.Name)] && c.problem.Code == workflow.OutboundIncomplete {
 			return fmt.Errorf("the outbound message %s.%s of this deploy would be incomplete after it: %s (%s)", c.Object, c.Name, c.problem.Message, c.problem.Code)

@@ -40,6 +40,16 @@ func destructiveWorkflow(ctx context.Context, s *Snapshot, c mdapi.Component) ([
 			return failure(c, err.Error())
 		}
 	}
+	messages := deletedMessages(preview.set, kind, name)
+	if len(messages) > 0 {
+		flows, err := s.messageFlows(ctx)
+		if err != nil {
+			return failure(c, err.Error())
+		}
+		if text := messageInUse(flows, obj, messages); text != "" {
+			return failure(c, text)
+		}
+	}
 	exists, err := preview.remove(kind, name, c.FullName)
 	if err != nil {
 		return failure(c, err.Error())
@@ -48,10 +58,23 @@ func destructiveWorkflow(ctx context.Context, s *Snapshot, c mdapi.Component) ([
 		return missingComponent(c)
 	}
 	s.workflows[key] = preview
+	if len(messages) > 0 {
+		s.dropMessages(obj, messages)
+	}
 	return nil, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		current, err := readWorkflowPreview(ctx, tx, s.Tenant, obj)
 		if err != nil {
 			return false, false, err
+		}
+		// A flow can have been activated since the validation.
+		if messages := deletedMessages(current.set, kind, name); len(messages) > 0 {
+			flows, err := storedMessageFlows(ctx, tx, s.Tenant)
+			if err != nil {
+				return false, false, err
+			}
+			if text := messageInUse(flows, obj, messages); text != "" {
+				return false, false, contract.Invalid("DELETE_FAILED", text)
+			}
 		}
 		exists, err := current.remove(kind, name, c.FullName)
 		if err != nil {

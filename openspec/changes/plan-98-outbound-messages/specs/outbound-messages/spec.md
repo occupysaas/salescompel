@@ -19,6 +19,44 @@ sent when the save checks it, and nothing SHALL be sent for a rehearsal tenant.
 - **WHEN** 200 records are created, an active rule sends a message for each, and one record is refused
 - **THEN** 199 deliveries are queued.
 
+### Requirement: Flow action
+
+An `outboundMessage` action SHALL compile only in a record-triggered flow that
+runs after the save, on its immediate, scheduled and asynchronous paths, and only
+for a message of the triggering object that can be sent. It SHALL queue the
+message for the record that started the flow. An active flow whose message the
+catalog no longer lists SHALL fail the save that starts it. When only the check of
+the save finds that the message can't be sent, the element SHALL fault. A message
+whose switch is off SHALL do nothing.
+
+#### Scenario: A flow and its message in one deploy
+
+- **WHEN** a package holds a message and an active flow that sends it
+- **THEN** the deploy succeeds and the flow is active.
+
+#### Scenario: The message is off
+
+- **WHEN** a flow sends a message whose switch is off and then calls out
+- **THEN** nothing is queued and the callout runs.
+
+#### Scenario: The flow copies the record first
+
+- **WHEN** a flow creates a copy of `$Record` and then sends a message
+- **THEN** the delivery names the record that started the flow, not the copy.
+
+### Requirement: Delete
+
+Deleting a message SHALL delete its waiting and failed deliveries. It SHALL be
+refused while a workflow rule, an approval process or a flow version that is
+active or has waiting work uses the message. A deploy SHALL be refused when it
+makes a message unable to be sent that an active rule or such a flow version uses.
+Deleting the object SHALL delete its messages without that check.
+
+#### Scenario: An active flow sends the message
+
+- **WHEN** a deploy deletes a message that an active flow sends
+- **THEN** the deploy fails and names the flow.
+
 ### Requirement: Check at deploy
 
 A deploy SHALL refuse a file with a message that can't be read or lacks a name,

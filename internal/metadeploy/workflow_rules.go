@@ -149,6 +149,7 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 		return failure(c, refusal)
 	}
 	msgs = append(msgs, outboundWarnings(c, warnings)...)
+	s.addMessages(obj, set)
 	if storedInactive {
 		msgs = append(info(c), msgs...)
 	} else if len(msgs) > 0 {

@@ -73,6 +73,10 @@ func (c *compiler) call(e *xmlOption, n *Node) {
 			c.serviceCall(e, n)
 			return
 		}
+		if n.Action.Type == outboundAction {
+			c.outboundCall(e, n)
+			return
+		}
 		if n.Action.Type != "emailSimple" || n.Action.Name != "emailSimple" {
 			unsupported := n.Action.Type
 			if unsupported == "emailSimple" {
