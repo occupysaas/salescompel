@@ -7,7 +7,10 @@
 A workflow rule's immediate or time-dependent action and the action of an
 after-save record-triggered flow SHALL queue one delivery per message in the
 transaction of the save or of the scheduled run. A delivery SHALL hold the
-record's id and no field value. Nothing SHALL be queued for a refused or rolled
+record's id and no field value. A message that a
+rule's immediate actions, or the actions of one time trigger, list twice SHALL be
+queued once. A record that is deleted after its rule fired SHALL still queue the
+message. Nothing SHALL be queued for a refused or rolled
 back record, a data load or a message whose switch is off, and nothing SHALL be
 sent for a rehearsal tenant.
 
@@ -69,8 +72,9 @@ notification id.
 
 A message SHALL start with its switch on only when a deploy that isn't an import
 creates it. A message stored before this change, or created by `import load`,
-SHALL start with the switch off. An import that gives a message another endpoint
-SHALL turn its switch off and warn. Any other redeploy SHALL NOT change the
+SHALL start with the switch off. An import that gives a message another endpoint,
+other fields or another user to send as, or that replaces a stored one that
+can't be read, SHALL turn its switch off and warn. Any other redeploy SHALL NOT change the
 switch.
 
 #### Scenario: Upgrade with an active rule
@@ -81,6 +85,11 @@ switch.
 #### Scenario: An import changes the endpoint
 
 - **WHEN** `import load` brings a message whose switch is on, with another endpoint
+- **THEN** the switch is off and the deploy result warns about it.
+
+#### Scenario: An import adds a field
+
+- **WHEN** `import load` brings a message whose switch is on, with one more field
 - **THEN** the switch is off and the deploy result warns about it.
 
 ### Requirement: Setup

@@ -246,7 +246,7 @@ The metadata holds an outbound message that SalesCompel can send.
 
 **After a load:** The message is there with its switch off, so nothing is queued and its endpoint is never called. A rule that uses it is active and its other actions run. This is a warning.
 
-**To remove it:** Check the message's endpoint, then turn the message on in Setup when the outside system may be called.
+**To remove it:** Check the message's endpoint, fields and user to send as, then turn the message on in Setup when the outside system may be called.
 
 ## assignment-email-not-sent
 

@@ -3,7 +3,7 @@
 Status: 2026-12-30, written before any code. The
 [plan](../superpowers/plans/2026-12-30-plan-98-outbound-messages.md) holds the
 tasks; it is a Short plan, so there is no separate spec. This record holds the
-sources, the marks, the decisions D98-01 to D98-17, the gaps G98-01 to G98-07
+sources, the marks, the decisions D98-01 to D98-18, the gaps G98-01 to G98-07
 and what an observation should check. The tests are listed when the plan is
 finished. Issue [#194](https://github.com/occupysaas/salescompel/issues/194).
 
@@ -62,7 +62,7 @@ Mark: documented that none is sent (S11); `xsi:nil` is assumed.
 
 ### D98-04 A switch per message
 
-`sc_flow.outbound_messages.sending` holds the switch. It starts on in one case only: a deploy that isn't held creates a message that wasn't in `workflow_actions` before the merge. **Off** in every other case: messages stored before this plan, a file from before Plan 73 that is merged at the next deploy, a message that replaces such a file when it can't be read, a stored message that has no `outbound_messages` row yet, and those that `import load` creates. Otherwise an upgrade, or a test in an imported org, would start calling real endpoints that nobody expected. An import only queues a deploy job, which a server's worker may run, so the hold is stored with the job, in its own column (D98-05), and read by whichever engine runs it. It is no `DeployOptions` field (the job's `options`): REST and SOAP can't set it. A job queued before the upgrade is held, because it doesn't say where it came from. While it is off nothing is queued. An admin turns it on in Setup; a redeploy doesn't change it, with one exception: a held job that gives a message another `endpointUrl` turns its switch off and warns (`outbound-held`), because nobody has agreed yet that the new endpoint is called. Turning it off keeps the queued deliveries but doesn't send them; they expire like others. A server from before this plan deletes a message without its row; the next deploy or start of the metadata worker removes the row. If such a server also stores the message again before that, the message keeps the old id and switch: older and newer servers shouldn't run beside each other for longer than an upgrade takes.
+`sc_flow.outbound_messages.sending` holds the switch. It starts on in one case only: a deploy that isn't held creates a message that wasn't in `workflow_actions` before the merge. **Off** in every other case: messages stored before this plan, a file from before Plan 73 that is merged at the next deploy, a message that replaces such a file when it can't be read, a stored message that has no `outbound_messages` row yet, and those that `import load` creates. Otherwise an upgrade, or a test in an imported org, would start calling real endpoints that nobody expected. An import only queues a deploy job, which a server's worker may run, so the hold is stored with the job, in its own column (D98-05), and read by whichever engine runs it. It is no `DeployOptions` field (the job's `options`): REST and SOAP can't set it. A job queued before the upgrade is held, because it doesn't say where it came from. While it is off nothing is queued. An admin turns it on in Setup; a redeploy doesn't change it, with one exception: a held job that gives a message another `endpointUrl`, other `fields` (their order, their case and `Id` don't count) or another `integrationUser` turns its switch off and warns (`outbound-held`), because nobody has agreed yet to where the message goes now, what it sends and as whom. A held job that changes a rule, a field or the user's permissions leaves the switch alone. A stored message that can't be read counts as one with another endpoint, because it may have been any. Turning it off keeps the queued deliveries but doesn't send them; they expire like others. A server from before this plan deletes a message without its row; the next deploy or start of the metadata worker removes the row. If such a server also stores the message again before that, the message keeps the old id and switch: older and newer servers shouldn't run beside each other for longer than an upgrade takes.
 
 Mark: assumed. Our design; Salesforce has no such switch.
 
@@ -149,6 +149,12 @@ Mark: documented: both elements exist (S2). Their form is assumed.
 ### D98-17 Limits
 
 Queueing counts against no governor limit, as workflow tasks don't (D73-05).
+
+Mark: assumed.
+
+### D98-18 What a save queues
+
+A rule queues one delivery per message, also when its immediate actions or the actions of one time trigger list the message twice. Two rules that use one message give two, and so do a rule's immediate actions and its time trigger. Whether a message can be sent is checked in the save, on the save's own catalog and with the check of the deploy (D98-13), not read from `runs`, which an older server may have left behind. A record that is deleted after its rule fired, such as by the automation of the rule's task, still sends its message, as one that is deleted before the delivery does (D98-02). One that is deleted earlier in the save fires no rule.
 
 Mark: assumed.
 

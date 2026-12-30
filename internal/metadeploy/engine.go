@@ -44,7 +44,7 @@ type Snapshot struct {
 	// (Plan 105).
 	services *serviceState
 	// holdOutbound starts new outbound messages with their switch off, and
-	// turns off those that get another endpoint (D98-04).
+	// turns off those whose endpoint, fields or user to send as change (D98-04).
 	holdOutbound bool
 }
 type Step struct {

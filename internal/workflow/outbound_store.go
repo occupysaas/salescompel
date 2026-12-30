@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -15,8 +16,9 @@ import (
 // is off. Any other message is new and starts with send. A row that already
 // has its name was left by a server that doesn't know the table, so it goes
 // first, with its deliveries: the new message must not inherit them (D98-04).
-// Without send, a message that was there and gets another endpoint is turned
-// off: nobody has agreed yet that the new endpoint is called.
+// Without send, a message that was there and gets another endpoint, other fields
+// or another user to send as is turned off: nobody has agreed yet to what it
+// would send now, or where.
 func syncMessages(ctx context.Context, tx pgx.Tx, old, file Set, send bool) error {
 	stored := map[string]bool{}
 	for _, a := range old.Others {
@@ -34,7 +36,7 @@ func syncMessages(ctx context.Context, tx pgx.Tx, old, file Set, send bool) erro
 				return err
 			}
 		}
-		stop := known && !send && EndpointChanged(old, file, a.Name)
+		stop := known && !send && MessageChange(old, file, a.Name) != ""
 		id, err := recordid.New("04k")
 		if err != nil {
 			return err
@@ -48,18 +50,46 @@ func syncMessages(ctx context.Context, tx pgx.Tx, old, file Set, send bool) erro
 	return nil
 }
 
-// EndpointChanged tells whether a file gives a stored message another endpoint.
-// A stored message that can't be read counts as having none.
-func EndpointChanged(old, file Set, name string) bool {
-	endpoint := func(s Set) string {
+// MessageChange says, for a warning, what a file changes about where a stored
+// message goes, what it sends or as whom, and "" when none of it changes. The
+// order and the case of the fields don't count, and neither does Id, which is
+// always sent. A stored message that can't be read may have been any other.
+func MessageChange(old, file Set, name string) string {
+	find := func(s Set) OutboundMessage {
 		for n, m := range s.Messages {
 			if strings.EqualFold(n, name) {
-				return m.Endpoint
+				return m
 			}
 		}
+		return OutboundMessage{Invalid: true}
+	}
+	was, is := find(old), find(file)
+	if was.Invalid {
+		return "The stored message can't be read"
+	}
+	var changed []string
+	if was.Endpoint != is.Endpoint {
+		changed = append(changed, "endpoint")
+	}
+	if !slices.Equal(sentFields(was), sentFields(is)) {
+		changed = append(changed, "fields")
+	}
+	if !strings.EqualFold(was.User, is.User) {
+		changed = append(changed, "user to send as")
+	}
+	if len(changed) == 0 {
 		return ""
 	}
-	return endpoint(old) != endpoint(file)
+	return "The " + strings.Join(changed, " and the ") + " changed"
+}
+
+func sentFields(m OutboundMessage) []string {
+	out := []string{"id"}
+	for _, f := range m.Fields {
+		out = append(out, strings.ToLower(f))
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // RemoveMessage deletes the row of one message, not its definition, and returns

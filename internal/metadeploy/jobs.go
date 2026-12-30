@@ -26,8 +26,8 @@ func StartDeploy(ctx context.Context, q Querier, tenant, user string, zip []byte
 }
 
 // StartHeldDeploy queues a deploy whose new outbound messages start with their
-// switch off, and that turns off those it gives another endpoint, whichever
-// engine runs it: import load's (D98-04).
+// switch off, and that turns off those whose endpoint, fields or user to send as
+// it changes, whichever engine runs it: import load's (D98-04).
 func StartHeldDeploy(ctx context.Context, q Querier, tenant, user string, zip []byte, opts mdapi.DeployOptions) (string, error) {
 	return startDeploy(ctx, q, tenant, user, zip, opts, true)
 }

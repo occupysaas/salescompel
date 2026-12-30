@@ -40,9 +40,9 @@ func CheckOutbound(snap *metadata.Snapshot, obj metadata.Object, m workflow.Outb
 
 // checkMessages checks every message of a file, used by a rule or not. An
 // incomplete one refuses the file (D98-13). sends tells whether a message's
-// switch will be on after the deploy, and whether the deploy turns it off. No
-// text holds the endpoint.
-func checkMessages(snap *metadata.Snapshot, obj metadata.Object, file workflow.Set, sends func(name string) (on, stopped bool)) (refusal string, warnings, held, unsent []string) {
+// switch will be on after the deploy, and why the deploy turns it off, if it
+// does. No text holds the endpoint.
+func checkMessages(snap *metadata.Snapshot, obj metadata.Object, file workflow.Set, sends func(name string) (on bool, stopped string)) (refusal string, warnings, held, unsent []string) {
 	for _, name := range slices.Sorted(maps.Keys(file.Messages)) {
 		m := file.Messages[name]
 		warn := func(code, text string) {
@@ -64,8 +64,8 @@ func checkMessages(snap *metadata.Snapshot, obj metadata.Object, file workflow.S
 		}
 		if on, stopped := sends(name); !on {
 			text := "Sending is off until an administrator turns it on in Setup"
-			if stopped {
-				text = "The endpoint changed, so sending is turned off until an administrator turns it on in Setup"
+			if stopped != "" {
+				text = stopped + ", so sending is turned off until an administrator turns it on in Setup"
 			}
 			warn(outboundHeld, text)
 			if runs {

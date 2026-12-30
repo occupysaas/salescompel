@@ -135,13 +135,15 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 	if err != nil {
 		return failure(c, err.Error())
 	}
-	refusal, warnings, held, unsent := checkMessages(&s.Snapshot, obj, file, func(name string) (on, stopped bool) {
+	refusal, warnings, held, unsent := checkMessages(&s.Snapshot, obj, file, func(name string) (on bool, stopped string) {
 		if hasMessage(old, name) {
 			on = legacy == nil && switches[strings.ToLower(name)]
-			stopped = on && hold && workflow.EndpointChanged(old, file, name)
-			return on && !stopped, stopped
+			if on && hold {
+				stopped = workflow.MessageChange(old, file, name)
+			}
+			return on && stopped == "", stopped
 		}
-		return !hold, false
+		return !hold, ""
 	})
 	if refusal != "" {
 		return failure(c, refusal)

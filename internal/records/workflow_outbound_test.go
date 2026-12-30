@@ -1,6 +1,7 @@
 package records
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -148,6 +149,29 @@ func TestRefusedSaveQueuesNoMessage(t *testing.T) {
 		}
 		b.wantDeliveries("", want, fmt.Sprint("partial ", partial))
 	}
+}
+
+// A record that the save's own automation deletes, here that of the rule's
+// task, still sends its message: the receiver gets the id of the record.
+func TestMessageOfADeletedRecordIsQueued(t *testing.T) {
+	b := queueFixture(t)
+	t.Cleanup(resetSlotsForTest)
+	RegisterSlot(StageAfterTriggers, "Task", func(ctx context.Context, a *Automation, row SlotRow) error {
+		if row.Op() != "create" {
+			return nil
+		}
+		return a.Delete(ctx, ModeSystem, "Account", row.New("WhatId").(string))
+	})
+	installMessages(b, "Account", map[string]string{"Sent": "Name"}, []workflow.Task{ownerTask("Call")},
+		sending("R", "TRUE", workflow.ActionRef{Type: "Task", Name: "Call"}, messageRef("Sent")))
+	id := b.create("Account", map[string]any{"Name": "yes"})
+	if n := b.count("SELECT count(*) FROM "+b.object("Account").TableSQL()+" WHERE tenant_id=$1 AND id=$2", id); n != 0 {
+		t.Fatal("the account is still there")
+	}
+	if tasks, _ := b.doneAndQueued(id); tasks != 0 {
+		t.Errorf("%d tasks are left", tasks)
+	}
+	b.wantDeliveries(id, 1, "the record is gone")
 }
 
 func TestTimedMessageIsQueuedWhenDue(t *testing.T) {

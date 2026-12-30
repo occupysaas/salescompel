@@ -91,31 +91,45 @@ func TestCarriedMessageKeepsItsFields(t *testing.T) {
 	}
 }
 
-// An import that gives a message another endpoint turns its switch off. Any
+// An import that gives a message another endpoint, other fields or another user
+// to send as turns its switch off, and the warning says which. Any
 // other redeploy leaves the switch as it is.
 func TestImportOfAnotherEndpointTurnsOff(t *testing.T) {
-	same := outboundXML("Sent", "<fields>Name</fields>")
-	other := strings.Replace(outboundXML("SENT", ""), "example.com/hook", "example.org/hook", 1)
+	same := outboundXML("Sent", "<fields>name</fields><fields>Id</fields><fields>StageName</fields>")
+	stored := outboundXML("Sent", "<fields>StageName</fields><fields>Name</fields>")
+	more := outboundXML("Sent", "<fields>Name</fields><fields>StageName</fields><fields>Amount</fields>")
+	fewer := outboundXML("Sent", "<fields>Name</fields>")
+	user := strings.Replace(stored, "sender@example.com", "admin@example.com", 1)
+	other := strings.Replace(strings.Replace(stored, "<fullName>Sent", "<fullName>SENT", 1), "example.com/hook", "example.org/hook", 1)
 	for name, c := range map[string]struct {
 		body string
 		held bool
 		on   bool
+		why  string // The start of the warning, when it isn't the endpoint.
 		// before changes the stored state, and pre is deleted first.
 		before func(f fixture)
 		pre    string
 	}{
-		"import, same endpoint":    {body: same, held: true, on: true},
+		"import, same content":   {body: same, held: true, on: true},
+		"import, same user":      {body: strings.Replace(stored, "sender@", "Sender@", 1), held: true, on: true},
+		"import, one more field": {body: more, held: true, why: "The fields changed"},
+		"import, one field less": {body: fewer, held: true, why: "The fields changed"},
+		"import, another user":   {body: user, held: true, why: "The user to send as changed"},
+		"import, all of it": {body: strings.NewReplacer("example.com/hook", "example.org/hook", "sender@", "admin@").Replace(more), held: true,
+			why: "The endpoint and the fields and the user to send as changed, so"},
+		"deploy, one more field":   {body: more, on: true, why: "The fields changed"},
+		"deploy, another user":     {body: user, on: true, why: "The user to send as changed"},
 		"import, another endpoint": {body: other, held: true},
 		"deploy, another endpoint": {body: other, on: true},
 		// What can't be read may have been any endpoint.
-		"import over an unreadable message": {body: same, held: true, before: func(f fixture) {
+		"import over an unreadable message": {body: same, held: true, why: "The stored message can't be read", before: func(f fixture) {
 			f.exec("update sc_setup.workflow_actions set source='<outboundMessages>' where tenant_id=$1 and kind='OutboundMessage'")
 		}},
 		"import after a delete on the object": {body: other, held: true, pre: "Opportunity.Next"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := setup(t)
-			if r := f.workflowDeploy(wfUpdate + outboundXML("Sent", "")); !r.Success {
+			if r := f.workflowDeploy(wfUpdate + stored); !r.Success {
 				t.Fatal(outboundTexts(r))
 			}
 			first := f.message()
@@ -130,8 +144,12 @@ func TestImportOfAnotherEndpointTurnsOff(t *testing.T) {
 			raw := archive(t, files)
 			// The dry run, which speaks for an import, says the same.
 			held := checked(t, f.check(raw), "Workflow", "Opportunity").HeldMessages
-			if wantHeld := c.body == other || c.before != nil; (len(held) == 1) != wantHeld {
+			if wantHeld := c.body == other || c.before != nil || c.why != ""; (len(held) == 1) != wantHeld {
 				t.Errorf("the check names %v as held", held)
+			}
+			why := c.why
+			if why == "" {
+				why = "The endpoint changed"
 			}
 			start := StartDeploy
 			if c.held {
@@ -146,7 +164,7 @@ func TestImportOfAnotherEndpointTurnsOff(t *testing.T) {
 			}
 			r, err := DeployStatus(f.ctx, f.Pool, f.tenant, id, true)
 			text := outboundTexts(r)
-			if err != nil || !r.Success || strings.Contains(text, "The endpoint changed") == c.on || strings.Contains(text, "(outbound-held)") == c.on || strings.Contains(text, "marker") {
+			if err != nil || !r.Success || strings.Contains(text, why) == c.on || strings.Contains(text, "(outbound-held)") == c.on || strings.Contains(text, "marker") {
 				t.Fatal(err, r.ErrorMessage, text)
 			}
 			m := f.message()
