@@ -80,12 +80,12 @@ run.
 | G4 | Only Modify All Data or View All Data reads the views. | Query them as a user without either. |
 | G5 | `FlowVersionView.Status` is `Active` for the running version and `Draft` for every other; never `Obsolete`. | Query after activating a newer version. |
 | G6 | The Tooling API `Flow` and `FlowDefinition` objects are not served (Q66-01). | Out of scope. |
-| G7 | A destructive bare `X` deletes the flow when no version is active; a `FlowDefinition` delete removes only its file; a definition for a missing flow is stored and its activation refused. | Destructive deploys of each. |
+| G7 | A destructive bare `X` deletes every version when none is active, and the flow with them unless a `FlowDefinition` file is stored; a `FlowDefinition` delete removes only its file, and the flow too when it has no versions; a definition for a missing flow is stored and its activation refused. | Destructive deploys of each. |
 | G8 | `IsActive`: the latest version runs. `IsOutOfDate`: a version runs and it is not the latest. | Query with an older version active. |
 | G9 | Version numbers can be reused: delete `X-n` (the latest version), then deploy bare `X`, and the new version is n again (latest + 1 of what is stored). Salesforce is not known to reuse a version number. | Delete the latest version, deploy again and query `FlowVersionView.VersionNumber`. |
 | G10 | `runInMode` `UserMode` (N1, documented) is stored and reported, but the support check refuses it, so the flow stays inactive. | Support it: the flow never takes over its caller's access. |
 | G11 | The number of versions per flow has no limit; Salesforce stops at 50 (N2, documented). | Refuse a deploy that would store a 51st version of a flow, if the maintainer wants the limit. |
-| G12 | A destructive `X-n` deletes an inactive version that paused screen-flow runs still use, and those runs can't be resumed. A bare `X`, or an `X-n` that deletes the last version, removes the flow and its runs with it. If the flow has a stored `FlowDefinition` file, the flow stays, and its runs stay listed but can't be resumed. An `X-n` deploy that replaces such a version (G2) changes the flow under the paused run. Salesforce refuses to delete such a version unless it is forced (N2, documented). `TestScreenResumeUnavailable` (`internal/flow/interviews`) shows the delete in the store and the refused resume; the replace, the removed or kept flow and the deploy itself are by reading the code, without a test that has a paused run. | Refuse the delete and the replace while a run uses the version, as for waiting scheduled actions. |
+| G12 | A destructive `X-n` deletes an inactive version that saved screen-flow runs (paused or in progress) still use, and those runs can't go on or be resumed. A bare `X`, or an `X-n` that deletes the flow's only remaining version, removes the flow and its runs with it. If the flow has a stored `FlowDefinition` file, the flow stays and so do its runs: the paused ones stay listed, but none can go on or be resumed. Deleting that file from a flow without versions then removes the flow and those runs. An `X-n` deploy that replaces such a version (G2) changes the flow under its runs. Salesforce refuses to delete such a version unless it is forced (N2, documented). `TestScreenResumeUnavailable` (`internal/flow/interviews`) shows the delete in the store and the refused resume; the replace, the removed or kept flow, the file delete and the deploy itself are by reading the code, without a test that has a saved run. | Refuse the delete and the replace while a run uses the version, as for waiting scheduled actions. |
 
 Fields of D3 and D4 that describe does not list, because nothing fills them
 yet: `TriggerObjectOrEventId`, `TriggerObjectOrEventLabel`,
@@ -109,8 +109,8 @@ open), so the entries live here. `docs/compatibility.md` lists flows under
 | The reported fields (`label`, `description`, `processType`, `status`, `runInMode`, `apiVersion`, `triggerOrder`, and `triggerType`, `recordTriggerType` and `object` of `start`) are read from the first element of each name, with all the text inside it; an empty element counts as absent. `triggerOrder` counts only as 1 to 9 digits between white space. The migration reads stored files the same way, for UTF-8 files without another declared encoding and without entities from a DTD (the migration parses such files, a deploy reports no fields for them). | assumed (our call) |
 | `<status>Active</status>` asks for activation; the support check refuses it, so the flow stays inactive and the component gets a Warning. The deploy succeeds. | assumed (Q66-03); differs from D1, where the deployed version becomes active |
 | Retrieve of `X` or `X-n` returns the deployed bytes unchanged, also when they say `Active`. | assumed (Q66-02) |
-| A destructive `X-n` deletes an inactive version; the active one is refused. | documented (D1), except versions that paused runs use (G12) |
-| A destructive bare `X` deletes the flow when no version is active. | assumed (G7) |
+| A destructive `X-n` deletes an inactive version; the active one is refused. | documented (D1), except versions that saved runs use (G12) |
+| A destructive bare `X` deletes every version when none is active, and the flow with them unless a `FlowDefinition` file is stored. | assumed (G7) |
 | `listMetadata` names one entry per flow, without a version number. | assumed (spec) |
 
 ### `FlowDefinition`
@@ -122,7 +122,7 @@ open), so the entries live here. `docs/compatibility.md` lists flows under
 | `activeVersionNumber` 0 or absent deactivates. | assumed; settled by deploying a definition with 0 |
 | A definition for a flow without that version is stored; its activation is refused with "no such version". | assumed (G7) |
 | A definition whose `activeVersionNumber` is not a number fails the component. One already stored before the upgrade is kept, with its `masterLabel` and `description`. | assumed (our call) |
-| A destructive `FlowDefinition` removes only the stored file. | assumed (G7) |
+| A destructive `FlowDefinition` removes only the stored file; a flow without versions goes with it. | assumed (G7) |
 | Retrieve returns the deployed file unchanged; without one, a generated file whose `activeVersionNumber` is the real active version, or 0. | assumed (Q66-02 for the bytes; the generated file is our call) |
 
 ### `FlowDefinitionView`

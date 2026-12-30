@@ -249,10 +249,11 @@ See the [record](compat/plan-43-reports-dashboards.md).
   every core action except Send Email don't run, and activating a flow that
   uses them is refused: it stays inactive and its deploy carries a Warning. So
   is one whose `runInMode` is `UserMode` (API 68.0, G10). A flow can have more
-  than 50 versions (G11), and deleting a version that paused screen-flow runs
-  still use is not refused (G12). All inputs of a call share one transaction and the
-  governor limits of Plan 65; a step guard stands in for the CPU limit and a
-  heap guard for the 215 MB per interview. Retrieve returns the deployed
+  than 50 versions (G11), and deleting or replacing a version that saved
+  screen-flow runs (paused or in progress) still use is not refused (G12). All
+  inputs of a call share one transaction and the governor limits of Plan 65;
+  a step guard stands in for the CPU limit and a heap guard for the 215 MB
+  per interview. Retrieve returns the deployed
   files unchanged, so they may still say `Active`; Setup → Flows,
   `FlowDefinitionView` and `FlowVersionView` show the real state. The Tooling
   API flow objects aren't served (G6; G10 to G12 are in the same [record](compat/plan-66-flow-storage-activation.md);
