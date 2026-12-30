@@ -110,6 +110,21 @@ export function orderRecent(rows: RecordData[], ids: string[]): RecordData[] {
   return ids.flatMap((id) => (byID.has(id) ? [byID.get(id)!] : []));
 }
 
+// SOQL allows 4,000 characters of WHERE clause, and the 200 ids a Recent list
+// may hold take more. Splits a Recent list's query into queries of at most 100
+// ids each; orderRecent puts their rows back in order. The server writes the
+// ids last, after any filter, so the last list is theirs.
+export function recentQueries(query: string): string[] {
+  const match = /^([\s\S]*\bId IN \()('[A-Za-z0-9]+'(?:,'[A-Za-z0-9]+')*)(\)[\s\S]*)$/.exec(query);
+  if (!match) return [query];
+  const [, before, list, after] = match;
+  const ids = list!.split(',');
+  const queries: string[] = [];
+  for (let i = 0; i < ids.length; i += 100)
+    queries.push(before + ids.slice(i, i + 100).join(',') + after);
+  return queries;
+}
+
 export function canEditView(view: ListView | null): boolean {
   return !!view && (!!view.builtin || view.ownedByMe);
 }

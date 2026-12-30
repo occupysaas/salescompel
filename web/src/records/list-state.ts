@@ -4,7 +4,7 @@ import { errorCode } from './errors.ts';
 import { describe, layouts } from './metadata.ts';
 import { listColumns, listQuery } from './columns.ts';
 import { addColumns, relatedNames, sortByName, type RelatedName } from './related-names.ts';
-import { ListViewState, orderRecent } from './list-view-state.ts';
+import { ListViewState, orderRecent, recentQueries } from './list-view-state.ts';
 import { loadViews, describeView, viewQuery } from './list-views.ts';
 interface QueryPage { records: RecordData[]; nextRecordsUrl?: string }
 export class ObjectListState {
@@ -125,16 +125,18 @@ export class ObjectListState {
     const named = this.views.selected
       ? sortByName(addColumns(compiled.query, this.names.flatMap(n => n.paths)), this.names) : compiled.query;
     const query = this.object === 'Contact' ? contactQuery(named, this.description?.fields ?? []) : named;
-    const page = await api<QueryPage>(`query?q=${encodeURIComponent(query)}`);
-    this.acceptPage(page, version);
+    // All of them answer before any row is kept, so a failed one never leaves a partial list.
+    const queries = this.recentIds !== undefined ? recentQueries(query) : [query];
+    const pages = await Promise.all(queries.map(q => api<QueryPage>(`query?q=${encodeURIComponent(q)}`)));
     if (version !== this.version) return;
-    if (this.recentIds !== undefined) {
-      while (this.next) {
+    for (const page of pages) {
+      this.acceptPage(page, version);
+      while (this.recentIds !== undefined && this.next) {
         await this.fetchPage(this.next, version);
         if (version !== this.version) return;
       }
-      this.buffered = orderRecent(this.buffered, this.recentIds);
     }
+    if (this.recentIds !== undefined) this.buffered = orderRecent(this.buffered, this.recentIds);
     this.rows = this.buffered.splice(0, 50);
   }
   private async fetchPage(path: string, version: number): Promise<void> {
