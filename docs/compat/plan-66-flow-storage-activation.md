@@ -27,11 +27,29 @@ source was read.
 | D4 | Object Reference, `FlowVersionView` | API 46.0 and later; `describeSObjects()` and `query()` only. Fields include `DurableId`, `FlowDefinitionViewId`, `VersionNumber`, `Status` (the five values of D1), `Label`, `Description`, `ProcessType`, `RunInMode`, `ApiVersion`, `ApiVersionRuntime`. A query must filter on `DurableId` or `FlowDefinitionViewId`. | documented |
 | O1 | [Plan 47 record](plan-47-connected-extraction.md), reference org | `FlowVersionView` describes as `retrieveable: false`. An unfiltered query fails with `MALFORMED_QUERY`, "a filter on a reified column is required". | observed |
 
-Release notes: the Flow-related release notes since Plan 62 have **not been
-reviewed**. This stays open for the contributor; nothing in this record
-rests on them.
+Release-notes review, 2026-12-29: the Flow parts of the Salesforce release
+notes for Spring '26, Summer '26, Winter '27 and Spring '27 (releases 260, 262,
+264 and 266; Plan 60 covered the releases up to Winter '26) were gone through
+in a browser. Spring '27 is a preview, so its notes can still change. On the
+four contents pages the Flow titles under Automation were read. In each release the
+"Metadata API", "New and Changed Objects" and "Tooling API New and Changed
+Objects" pages were searched for "flow". Of the single notes, twelve on
+versions, activation, deploys and run-time changes were opened; the others were
+judged by title only.
 
-## Gaps (all `assumed` until observed)
+| Ref | Release note | What it says, in our words | Effect here |
+|---|---|---|---|
+| N1 | Winter '27, [user context enforced](https://help.salesforce.com/s/articleView?id=release-notes.rn_automate_flow_builder_user_context_264.htm&release=264&type=5), [Metadata API](https://help.salesforce.com/s/articleView?id=release-notes.rn_api_meta.htm&release=264&type=5) and [Tooling API objects](https://help.salesforce.com/s/articleView?id=release-notes.rn_api_tooling_new_and_changed_objects.htm&release=264&type=5) | `Flow.runInMode` and `FlowVersionView.RunInMode` gain the value `UserMode`, for screen and autolaunched flows that run on API 68.0 or later: the flow keeps the running user's access whatever started it. A flow in the older user context takes over a caller's system access. | New gap G10. The second part is a public source for a child's `DefaultMode` taking its parent's mode, which the [Plan 71 record](plan-71-subflows-actions.md) (D71-02a) marks as not observed. |
+| N2 | Spring '27 (preview), [bulk version cleanup](https://help.salesforce.com/s/articleView?id=release-notes.rn_automate_flow_version_cleanup.htm&release=266&type=5) and [force delete](https://help.salesforce.com/s/articleView?id=release-notes.rn_automate_flow_version_force_delete.htm&release=266&type=5) | A flow with 50 versions refuses further saves and deploys until versions are deleted. A version that saved interviews still use can't be deleted; a new permission allows it by abandoning them. | New gap G11. |
+| N3 | Spring '27 (preview), [deploy as active](https://help.salesforce.com/s/articleView?id=release-notes.rn_automate_flow_deploy_as_active.htm&release=266&type=5) | A deploy can choose whether its flows arrive as drafts or active. Version numbers that differ between orgs no longer fail a deploy. | None yet. Once released, it bears on G2 (a higher n is refused here) and on D1's activation by `status`. |
+| N4 | Spring '27 (preview), [activation actions](https://help.salesforce.com/s/articleView?id=release-notes.rn_automate_flow_activate_deactivate_flow_actions.htm&release=266&type=5) | Two new flow actions activate and deactivate another flow. | None: a flow action the runtime doesn't know keeps the flow inactive. |
+| N5 | Spring '26, [run-time changes in API 66.0](https://help.salesforce.com/s/articleView?id=release-notes.rn_automate_flow_versioned_updates.htm&release=260&type=5) | A before-save flow that sets a field that isn't editable fails with an error. | None on storage; the before-save rules are in the [Plan 68 record](plan-68-before-save-flows.md). |
+
+None of these pages changes the fields of `FlowDefinition`, `FlowDefinitionView`
+or `FlowVersionView` beyond N1's new value, the file layout, or the five
+`status` values.
+
+## Gaps (all `assumed` until observed, except where a source is named)
 
 | Gap | What SalesCompel does | What would settle it |
 |---|---|---|
@@ -44,6 +62,8 @@ rests on them.
 | G7 | A destructive bare `X` deletes the flow when no version is active; a `FlowDefinition` delete removes only its file; a definition for a missing flow is stored and its activation refused. | Destructive deploys of each. |
 | G8 | `IsActive`: the latest version runs. `IsOutOfDate`: a version runs and it is not the latest. | Query with an older version active. |
 | G9 | Version numbers can be reused: delete `X-n` (the latest version), then deploy bare `X`, and the new version is n again (latest + 1 of what is stored). Salesforce is not known to reuse a version number. | Delete the latest version, deploy again and query `FlowVersionView.VersionNumber`. |
+| G10 | `runInMode` `UserMode` (N1, documented) is stored and reported, but the support check refuses it, so the flow stays inactive. | Support it: the flow never takes over its caller's access. |
+| G11 | The number of versions per flow has no limit; Salesforce stops at 50 (N2, documented). | Refuse version 51 on deploy, if the maintainer wants the limit. |
 
 Fields of D3 and D4 that describe does not list, because nothing fills them
 yet: `TriggerObjectOrEventId`, `TriggerObjectOrEventLabel`,
@@ -154,7 +174,7 @@ Go (database tests need `TEST_DATABASE_URL`, `TEST_RECORDS_URL` and
 `TEST_IDENTITY_URL` on a throwaway PostgreSQL 17):
 
 - `internal/migration`: `TestFlowStorageMigration`, `TestFlowStorageIsolation`, `TestFlowStorageActiveVersionKey`, `TestFlowStorageJobKind`, `TestFlowStorageCaseCollisions`, `TestFlowStorageUpgradeEqualsFresh`.
-- `internal/flow`: `TestParse`, `TestParseRefuses`, `TestParseDefinitionFile`, `TestParseAsMigration`, `TestCheckEmptyRegistry`, `TestCheckPartlyRegistered`, `TestCheckUnparseable`, `TestAddVersion`, `TestDefinitionType`, `TestPutVersion`, `TestDeleteVersionsAndFiles`, `TestDefinitionFallsBackToLatestVersion`, `TestActivateRefused`, `TestActivateSupported`.
+- `internal/flow`: `TestParse`, `TestParseRefuses`, `TestParseDefinitionFile`, `TestParseAsMigration`, `TestCheckEmptyRegistry`, `TestCheckPartlyRegistered`, `TestCheckUnparseable`, `TestCompileRunInMode`, `TestAddVersion`, `TestDefinitionType`, `TestPutVersion`, `TestDeleteVersionsAndFiles`, `TestDefinitionFallsBackToLatestVersion`, `TestActivateRefused`, `TestActivateSupported`.
 - `internal/metadeploy`: `TestDeployFlowVersions`, `TestDeployFlowOrder`, `TestDeployActiveFlowStaysInactive`, `TestDeployFlowDefinitionWins`, `TestDeployDefinitionWithoutFlow`, `TestDeployReplaceActiveVersionFails`, `TestDestructiveFlow`, `TestFlowNotInRemainders`, `TestRetrieveFlowBytes`, `TestRetrieveFlowDefinitionActive`, `TestListFlows`, `TestDescribeListsFlowTypes`, `TestDeployNoLookupToFlowViews`, `TestDeployNoGrantsOnFlowViews`, `TestFlowActivationJobRefused`, `TestFlowActivationJobActivates`, `TestFlowActivationJobDeactivates`, `TestFlowActivationJobNotFound`, `TestFlowActivationNotADeploy`, `TestFlowActivationResultKindFilter`, `TestFlowActivationTenantIsolation`, `TestFlowActivationInterrupted`, `TestFlowActivationNegativeVersion`.
 - `internal/metadata`: `TestFlowViewObjects`, `TestFlowViewsExcluded`, `TestNoLookupToFlowViews`.
 - `internal/soql`: `TestFlowVersionViewNeedsFilter`, `TestFlowViewSources`. `internal/policy`: `TestFlowViewPolicy`. `internal/records`: `TestNoGrantsOnFlowViews`.
