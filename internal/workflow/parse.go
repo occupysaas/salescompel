@@ -93,6 +93,9 @@ func Parse(object string, content []byte) (Set, error) {
 			kind = "Task"
 		}
 		resolved.sources[otherKey(kind, name)] = source
+		if kind == outboundKind {
+			resolved.Messages[name] = parseOutbound(name, source)
+		}
 		return nil
 	})
 	return resolved, err

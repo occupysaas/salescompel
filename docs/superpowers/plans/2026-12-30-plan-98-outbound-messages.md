@@ -144,7 +144,7 @@ The record holds each as a D98 row.
 - [ ] `OutboundMessage{Name, Label, Description, Endpoint, User, APIVersion, Fields, IncludeSession, DeadLetter, Protected}`; `Set.Messages map[string]OutboundMessage` beside the unchanged `Others` entry.
 - [ ] `Load` reads `source` for this kind and parses it, so rows stored before this plan work. A stored element that can't be parsed gives a message marked invalid, never an error for the whole object.
 - [ ] `Merged` carries `Messages` as it does `Others` (a file's message replaces the stored one of the same name in any case), because the deploy check runs on the merged set. The copies of a set's maps (`Cached`, `deployed` in `workflow_rules.go`) and `workflowPreview.remove` include them.
-- [ ] `CheckOutbound(object, message) (runs bool, problems)` with the rules of D98-13 lives here, because `internal/records`, `internal/metadeploy` and Task 8 need it and `metadeploy` imports `records`.
+- [ ] `CheckOutbound(snapshot, object, message) (runs bool, problems)` with the rules of D98-13 lives here, because `internal/records`, `internal/metadeploy` and Task 8 need it and `metadeploy` imports `records`.
 - [ ] Tests without a database: every field, repeated and missing elements, namespaces, a file parsed and a row loaded give the same message. `Merged` keeps a stored message that the file omits and replaces one in another case. `Cached` returns a copy the caller owns.
 
 ### Task 3: Tables

@@ -234,6 +234,16 @@ func Merged(old, file Set) (Set, error) {
 		for _, a := range src.Others {
 			k := otherKey(a.Type, strings.ToLower(a.Name))
 			delete(s.Others, otherKey(a.Type, names[k]))
+			if a.Type == outboundKind {
+				delete(s.Messages, names[k])
+				m, ok := src.Messages[a.Name]
+				if !ok {
+					// A set built without the content has no source to store
+					// either, so this is what Load will return for it.
+					m = OutboundMessage{Name: a.Name, Invalid: true}
+				}
+				s.Messages[a.Name] = m
+			}
 			names[k] = a.Name
 			s.Others[otherKey(a.Type, a.Name)] = a
 		}

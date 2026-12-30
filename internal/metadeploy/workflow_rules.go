@@ -142,6 +142,7 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 	// Later destructive changes edit set's maps, so the checked set has its own.
 	deployed := set
 	deployed.Updates, deployed.Tasks, deployed.Others = maps.Clone(set.Updates), maps.Clone(set.Tasks), maps.Clone(set.Others)
+	deployed.Messages = maps.Clone(set.Messages)
 	deployed.Rules = nil
 	for _, r := range set.Rules {
 		if included[r.Name] {

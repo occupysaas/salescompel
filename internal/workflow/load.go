@@ -36,7 +36,8 @@ SELECT jsonb_build_object('Object',$2::text,'Rules',(SELECT jsonb_agg(jsonb_buil
  FROM rules r LEFT JOIN refs a ON a.rule_id=r.id AND a.trigger_key='' LEFT JOIN timers t ON t.rule_id=r.id),
  'Updates',coalesce((SELECT jsonb_object_agg(name,payload) FROM actions WHERE kind='FieldUpdate'),'{}'),
  'Tasks',coalesce((SELECT jsonb_object_agg(name,payload) FROM actions WHERE kind='Task'),'{}'),
- 'Others',coalesce((SELECT jsonb_object_agg(kind||':'||name,payload) FROM actions WHERE kind NOT IN ('Task','FieldUpdate')),'{}'))`
+ 'Others',coalesce((SELECT jsonb_object_agg(kind||':'||name,payload) FROM actions WHERE kind NOT IN ('Task','FieldUpdate')),'{}'),
+ 'MessageSources',coalesce((SELECT jsonb_object_agg(name,source) FROM actions WHERE kind='OutboundMessage'),'{}'))`
 
 func read(ctx context.Context, q formula.Querier, object, scopedTenant string) ([]byte, error) {
 	// Use the session tenant even when the caller supplied a snapshot.
@@ -52,9 +53,25 @@ func Load(ctx context.Context, q formula.Querier, object string) (Set, error) {
 	if err != nil {
 		return Set{}, err
 	}
-	var s Set
-	err = json.Unmarshal(raw, &s)
-	return s, err
+	return decode(raw)
+}
+
+// decode turns the row of readSet into a Set. The payload of an outbound
+// message holds only its name, so its content comes from the stored element.
+func decode(raw []byte) (Set, error) {
+	var row struct {
+		Set
+		MessageSources map[string]string
+	}
+	if err := json.Unmarshal(raw, &row); err != nil {
+		return Set{}, err
+	}
+	s := row.Set
+	s.Messages = make(map[string]OutboundMessage, len(row.MessageSources))
+	for name, source := range row.MessageSources {
+		s.Messages[name] = parseOutbound(name, source)
+	}
+	return s, nil
 }
 
 type cacheKey struct {
@@ -90,7 +107,7 @@ func Cached(ctx context.Context, q formula.Querier, snap *metadata.Snapshot, obj
 	e, ok := cache.entries[k]
 	if !ok || !bytes.Equal(e.raw, raw) {
 		e = entry{raw: raw}
-		if err = json.Unmarshal(raw, &e.s); err != nil {
+		if e.s, err = decode(raw); err != nil {
 			return nil, err
 		}
 		if len(cache.entries) >= 1000 {
@@ -102,6 +119,11 @@ func Cached(ctx context.Context, q formula.Querier, snap *metadata.Snapshot, obj
 	s.Updates = maps.Clone(s.Updates)
 	s.Tasks = maps.Clone(s.Tasks)
 	s.Others = maps.Clone(s.Others)
+	s.Messages = maps.Clone(s.Messages)
+	for name, m := range s.Messages {
+		m.Fields = slices.Clone(m.Fields)
+		s.Messages[name] = m
+	}
 	s.Rules = slices.Clone(s.Rules)
 	for i := range s.Rules {
 		r := &s.Rules[i]

@@ -3,6 +3,7 @@ package metadeploy
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -67,6 +68,9 @@ func (p *workflowPreview) remove(kind, name, fullName string) (bool, error) {
 	for k, a := range s.Others {
 		if kind == a.Type && strings.EqualFold(name, a.Name) {
 			delete(s.Others, k)
+			if kind == "OutboundMessage" {
+				maps.DeleteFunc(s.Messages, func(n string, _ workflow.OutboundMessage) bool { return strings.EqualFold(n, name) })
+			}
 			return true, nil
 		}
 	}
