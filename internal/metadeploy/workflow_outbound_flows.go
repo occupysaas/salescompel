@@ -34,6 +34,26 @@ func (s *Snapshot) addMessages(obj metadata.Object, set workflow.Set) {
 	s.setMessages(obj.Name, names)
 }
 
+// AddUncheckedMessages adds to snap the stored messages that nothing has checked
+// yet and that can be sent. It writes nothing. An import checks them before it
+// deploys (CheckTenantMessages), so its dry run counts on them as well.
+func AddUncheckedMessages(ctx context.Context, tx pgx.Tx, snap *metadata.Snapshot) error {
+	rows, err := messageRows(ctx, tx, snap.Tenant, "", true)
+	if err != nil {
+		return err
+	}
+	checks, err := checkRows(ctx, tx, snap, rows)
+	if err != nil {
+		return err
+	}
+	for _, c := range checks {
+		if c.runs {
+			snap.AddOutboundMessage(c.Object, c.Name)
+		}
+	}
+	return nil
+}
+
 // dropMessages takes deleted messages out of the deploy's catalog.
 func (s *Snapshot) dropMessages(object string, names []string) {
 	left := maps.Clone(s.OutboundMessages[strings.ToLower(object)])
@@ -80,12 +100,9 @@ func (s *Snapshot) messageFlows(ctx context.Context) ([]messageFlow, error) {
 	if err != nil {
 		return nil, err
 	}
-	names := map[string]string{}
 	var out []messageFlow
 	for _, f := range stored {
-		key := strings.ToLower(f.Name)
-		names[key] = f.Name
-		st := s.flows[key]
+		st := s.flows[strings.ToLower(f.Name)]
 		if st == nil {
 			out = append(out, f)
 		} else if f.Waiting && f.Version != st.active && st.has(f.Version) {
@@ -93,9 +110,9 @@ func (s *Snapshot) messageFlows(ctx context.Context) ([]messageFlow, error) {
 			out = append(out, f)
 		}
 	}
-	for key, st := range s.flows {
+	for _, st := range s.flows {
 		if st.active != 0 {
-			out = append(out, messageFlow{Name: cmp.Or(names[key], key), Version: st.active, Content: st.versions[st.active]})
+			out = append(out, messageFlow{Name: st.name, Version: st.active, Content: st.versions[st.active]})
 		}
 	}
 	slices.SortFunc(out, func(a, b messageFlow) int {

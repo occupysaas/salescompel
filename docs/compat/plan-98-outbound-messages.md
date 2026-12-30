@@ -3,7 +3,7 @@
 Status: 2026-12-30, written before any code. The
 [plan](../superpowers/plans/2026-12-30-plan-98-outbound-messages.md) holds the
 tasks; it is a Short plan, so there is no separate spec. This record holds the
-sources, the marks, the decisions D98-01 to D98-18, the gaps G98-01 to G98-07
+sources, the marks, the decisions D98-01 to D98-18, the gaps G98-01 to G98-08
 and what an observation should check. The tests are listed when the plan is
 finished. Issue [#194](https://github.com/occupysaas/salescompel/issues/194).
 
@@ -128,9 +128,9 @@ Mark: documented: the required elements (S6) and the ports (S3). The rest is ass
 
 The action has `actionType` `outboundMessage`, `actionName` `<Object>.<Name>` or `<Name>` *(assumed)*, only in an after-save record-triggered flow and only for a message of the triggering object (S10); on its scheduled and asynchronous paths too *(assumed)*. S10 has no input; an `SObjectRowId` input is accepted when it is `$Record.Id` *(assumed)*, and any other input is refused. A message that doesn't exist, or can't run (D98-13), stops the activation. A message whose switch is off does nothing, without a fault. Process Builder keeps refusing the action.
 
-A flow and its message can come in one deploy: a `Workflow` file is applied before the flows. An activation goes by the stored result of the last check (`runs`), and so does every run, because it compiles the active flow against the catalog. A message without that result, or without its row, therefore makes the flow one that can't run: a save that would start it fails with `CANNOT_EXECUTE_FLOW_TRIGGER`, without the element's fault connector, as with any other active flow that no longer compiles. Deploys don't lead there (D98-13, D98-15), but for a deleted object that is created again without the message while its flow stayed active; an older server can as well. When `runs` still says that the message can be sent and the check of the save (D98-18) finds that it can't, the element faults with `UNKNOWN_EXCEPTION`. The message goes out for the record that started the flow, also when the flow has copied `$Record` into a new record before. A message that is off queues nothing, so a callout may follow it in the same transaction; one that was queued counts as uncommitted work, like any write. The dry run of `import load` comes before the import checks the messages stored before this plan. Until a server has started once after the upgrade, it therefore reports an active flow that uses such a message as `flow-inactive`, a blocker that has to be accepted (`--accept-blockers`); the import itself then activates the flow.
+A flow and its message can come in one deploy: a `Workflow` file is applied before the flows. An activation goes by the stored result of the last check (`runs`), and so does every run, because it compiles the active flow against the catalog. A message without that result, or without its row, therefore makes the flow one that can't run: a save that would start it fails with `CANNOT_EXECUTE_FLOW_TRIGGER`, without the element's fault connector, as with any other active flow that no longer compiles. Deploys don't lead there (D98-13, D98-15), but for a deleted object that is created again without the message while its flow stayed active; an older server can as well. When `runs` still says that the message can be sent and the check of the save (D98-18) finds that it can't, the element faults with `UNKNOWN_EXCEPTION`. The message goes out for the record that started the flow, also when the flow has copied `$Record` into a new record before. A message that is off queues nothing, so a callout may follow it in the same transaction; one that was queued counts as uncommitted work, like any write. The dry run of `import load` comes before the import checks the messages stored before this plan. It checks those that have no result yet itself, without storing one, so it reports a flow that uses such a message as the import will treat it.
 
-Mark: documented: after the save, the triggering object, no input (S10). The names, the scheduled and asynchronous paths and the `SObjectRowId` input are assumed.
+Mark: documented: after the save, the triggering object, no input (S10). The names, the scheduled and asynchronous paths, the `SObjectRowId` input, the record that the message goes out for after a copy, both failure codes and the callout after a message that is off are assumed.
 
 ### D98-15 Deleting a message
 
@@ -138,7 +138,7 @@ Its `outbound_messages` row and its deliveries go with it on every way a message
 
 - The action alone (`workflow.Remove`) is refused while a rule, an approval process or a flow version that is active or has waiting actions uses it.
 - The whole `Workflow` file (`workflow_destructive.go`) is refused while an approval process or such a flow version uses one of its messages. Its rules go with it; an active one refuses the delete, as today. For both, the deploy result says how many deliveries went.
-- **Exception:** a deleted object (`metadata.deleteWorkflowTx`) and a `Workflow` file deployed for an object that doesn't exist (`metadeploy/workflow_rules.go`) aren't refused for a flow and report no number. Both go through `metadata.ClearWorkflowTx`. Deleting an object isn't refused for its flows today, and a flow can only use a message of its own triggering object (D98-14), so no record is left that could start it. A path that is still waiting fails as it does today, because its flow no longer compiles without the object (`flow/schedule/paths.go`).
+- **Exception:** a deleted object (`metadata.deleteWorkflowTx`) and a `Workflow` file deployed for an object that doesn't exist (`metadeploy/workflow_rules.go`) aren't refused for a flow and report no number. Both go through `metadata.ClearWorkflowTx`. Deleting an object isn't refused for its flows today, and a flow can only use a message of its own triggering object (D98-14), so no record is left that could start it, unless the object is created again (G98-08). A path that is still waiting fails as it does today, because its flow no longer compiles without the object (`flow/schedule/paths.go`): the item keeps the error and is tried again like any other failed item.
 
 Mark: assumed.
 
@@ -179,6 +179,7 @@ Mark: assumed.
 | G98-05 | No editor in Setup: messages come from a deploy. |
 | G98-06 | The WSDL names no enterprise WSDL that exists here (Plan 90), and an `sObject` in it holds only the message's own fields. |
 | G98-07 | Nothing observed: no authorized org. The list below is what an observation should check. |
+| G98-08 | A deleted object takes its messages but leaves its flows, as today. When the object is created again without the message while such a flow stayed active, every save that would start the flow fails until the message is deployed or the flow is turned off (D98-14, D98-15). |
 
 ## What an observation should check
 
@@ -205,3 +206,9 @@ Each line is `assumed` until an authorized org has shown it.
 13. Whether a message that a rule's actions list twice goes out once (D98-18).
 14. Whether a record that the rule's own automation deletes in the same save still
     sends its message (D98-18).
+15. Which record a flow's message goes out for after the flow has copied
+    `$Record` into a new record (D98-14).
+16. What a save returns when its flow's message is gone or can't be sent, and
+    whether the element's fault connector is taken (D98-14).
+17. Whether a callout may follow a message that is off, or one that was queued
+    (D98-14).

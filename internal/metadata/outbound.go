@@ -17,17 +17,23 @@ func loadOutboundMessages(ctx context.Context, tx pgx.Tx, out *Snapshot) error {
 	}
 	var object, name string
 	_, err = pgx.ForEachRow(rows, []any{&object, &name}, func() error {
-		key := strings.ToLower(object)
-		if out.OutboundMessages == nil {
-			out.OutboundMessages = map[string]map[string]string{}
-		}
-		if out.OutboundMessages[key] == nil {
-			out.OutboundMessages[key] = map[string]string{}
-		}
-		out.OutboundMessages[key][strings.ToLower(name)] = name
+		out.AddOutboundMessage(object, name)
 		return nil
 	})
 	return err
+}
+
+// AddOutboundMessage lists a message that can be sent. It changes the maps in
+// place, so the snapshot must be the caller's own.
+func (s *Snapshot) AddOutboundMessage(object, name string) {
+	key := strings.ToLower(object)
+	if s.OutboundMessages == nil {
+		s.OutboundMessages = map[string]map[string]string{}
+	}
+	if s.OutboundMessages[key] == nil {
+		s.OutboundMessages[key] = map[string]string{}
+	}
+	s.OutboundMessages[key][strings.ToLower(name)] = name
 }
 
 // OutboundMessage finds the outbound message of object named name, both in any

@@ -162,7 +162,7 @@ func TestFlowKeepsMessage(t *testing.T) {
 	// A flow that the same deploy activates counts too.
 	files := messageBundle("Active")
 	files["destructiveChangesPost.xml"] = manifest("WorkflowOutboundMessage", "Opportunity.Sent")
-	if r := f.files(files); r.Success || !strings.Contains(strings.ToLower(problemsOf(r)), strings.ToLower(sentInUse)) {
+	if r := f.files(files); r.Success || !strings.Contains(problemsOf(r), sentInUse) {
 		t.Fatal(r.Success, problemsOf(r))
 	}
 	mustSucceed(t, f.files(messageBundle("Active")))
@@ -277,6 +277,12 @@ func TestDeletedObjectTakesFlowMessage(t *testing.T) {
 	mustSucceed(t, f.files(map[string]string{"destructiveChanges.xml": manifest("CustomObject", wfObject)}))
 	if m := f.message(); m.ID != "" {
 		t.Fatalf("left %+v", m)
+	}
+	// The flow stays active when the object is created again without the
+	// message (G98-08).
+	mustSucceed(t, f.files(map[string]string{"package.xml": manifestOf("CustomObject"), "objects/Ex__c.object": files["objects/Ex__c.object"]}))
+	if f.activeVersion("Sends") != 1 || f.message().ID != "" {
+		t.Fatalf("active %d, message %+v", f.activeVersion("Sends"), f.message())
 	}
 }
 

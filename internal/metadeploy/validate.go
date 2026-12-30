@@ -37,6 +37,11 @@ func (e *Engine) validateTx(ctx context.Context, tx pgx.Tx, j job, a *mdapi.Arch
 		if err != nil {
 			return err
 		}
+		if seen != nil { // Check, for a dry run.
+			if err := AddUncheckedMessages(ctx, tx, &catalog); err != nil {
+				return err
+			}
+		}
 		s := &Snapshot{Snapshot: catalog, workflows: map[string]workflowPreview{}, workflowMembers: manifestMembers(a.Manifest), ruleExists: map[string]bool{}, User: j.user, Tx: tx, Files: a.Files, whole: map[string]bool{}, RecordTypes: map[string]string{}, storedElements: map[string][]string{}, deployingFlows: map[string]bool{}, flowDefinitions: map[string]bool{}, computed: map[string]bool{}, creds: &credentialState{keys: e.Keys}, holdOutbound: j.hold}
 		for _, c := range cs {
 			if c.Type == "Flow" {

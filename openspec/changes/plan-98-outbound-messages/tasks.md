@@ -7,7 +7,7 @@
 - [x] 5. Envelope, acknowledgment and retry schedule
 - [x] 6. WSDL
 - [x] 7. Queue from workflow rules
-- [ ] 8. Flow action
+- [x] 8. Flow action
 - [ ] 9. Delivery worker
 - [ ] 10. Run the worker in `serve`
 - [ ] 11. Setup endpoints

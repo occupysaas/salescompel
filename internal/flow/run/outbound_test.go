@@ -130,6 +130,34 @@ func TestAfterSaveMessageMissing(t *testing.T) {
 	}
 }
 
+// The active flow is compiled against the catalog when a save starts it. A
+// message that the catalog no longer lists therefore fails the save, and the
+// element's fault connector isn't taken (D98-14).
+func TestAfterSaveMessageNotListed(t *testing.T) {
+	for what, change := range map[string]string{
+		"can't be sent": "UPDATE sc_flow.outbound_messages SET runs=false WHERE tenant_id=$1 AND name='Sent'",
+		"not checked":   "UPDATE sc_flow.outbound_messages SET runs=NULL WHERE tenant_id=$1 AND name='Sent'",
+		"no row":        "DELETE FROM sc_flow.outbound_messages WHERE tenant_id=$1 AND name='Sent'",
+	} {
+		t.Run(what, func(t *testing.T) {
+			f := messageProbe(t)
+			installAfter(t, f, "Sends", "Account", "Create", "", "", sendStep("Sent", "", "Caught")+createTask("Caught", "caught", ""))
+			_, err := f.db.Exec(t.Context(), change, f.p.Tenant)
+			check(t, err)
+			reloadBefore(t, f)
+			_, err = f.tx.Create(t.Context(), "Account", map[string]any{"Name": "a"})
+			var api *records.APIError
+			if !errors.As(err, &api) || api.Code != "CANNOT_EXECUTE_FLOW_TRIGGER" || !strings.Contains(api.Message, "The outbound message Sent doesn't exist on Account or can't be sent") {
+				t.Fatal(err)
+			}
+			wantTasks(t, f)
+			if got := queuedFor(t, f); len(got) != 0 {
+				t.Fatalf("queued for %v", got)
+			}
+		})
+	}
+}
+
 // On a path, a callout may follow a message that is off. After one that is on
 // the callout is refused, because the queued delivery is not committed yet.
 func TestCalloutAfterMessage(t *testing.T) {

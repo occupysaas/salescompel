@@ -53,7 +53,8 @@ func TestPathQueuesMessage(t *testing.T) {
 			f.deliveries(id, 1)
 			f.count("", 0)
 			// The deploy that deletes an object takes its messages. A path that
-			// still waits then sends nothing.
+			// still waits then sends nothing: its flow no longer compiles, so the
+			// item fails and waits for its next attempt.
 			id = f.seed("two")
 			must(t, metadata.OwnerTx(t.Context(), f.pool, f.tenant, func(tx pgx.Tx) error {
 				_, err := metadata.ClearWorkflowTx(t.Context(), tx, f.tenant, "Account")
@@ -61,6 +62,8 @@ func TestPathQueuesMessage(t *testing.T) {
 			}))
 			f.turn(true)
 			f.deliveries(id, 0)
+			f.count("", 1)
+			f.checkGroupFault("The outbound message Account.Sent doesn't exist on Account or can't be sent")
 		})
 	}
 }

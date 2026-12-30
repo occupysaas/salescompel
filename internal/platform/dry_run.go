@@ -122,6 +122,9 @@ func (s *Store) dryRunRead(ctx context.Context, tx pgx.Tx, tenant string, rest [
 	if err != nil {
 		return metadata.Snapshot{}, check, err
 	}
+	if err = metadeploy.AddUncheckedMessages(ctx, tx, &snap); err != nil {
+		return metadata.Snapshot{}, check, err
+	}
 	if invalid == "" && haveData {
 		// User "" : the check needs no user.
 		if check, err = (&metadeploy.Engine{Pool: s.pool}).Check(ctx, tx, tenant, "", rest); err != nil {

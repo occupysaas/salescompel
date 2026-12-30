@@ -2,6 +2,7 @@ package metadeploy
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -19,6 +20,7 @@ import (
 // the earlier operations of this deploy. Validate decides every refusal and
 // every activation from it; apply only writes.
 type flowState struct {
+	name     string // As stored; for a new flow, as its component names it. Never empty.
 	exists   bool
 	versions map[int][]byte
 	active   int // 0: none
@@ -54,7 +56,7 @@ func (s *Snapshot) flowState(ctx context.Context, name string) (*flowState, erro
 	if err != nil {
 		return nil, err
 	}
-	st := &flowState{exists: found, versions: map[int][]byte{}, file: d.DefinitionFile}
+	st := &flowState{name: cmp.Or(d.APIName, name), exists: found, versions: map[int][]byte{}, file: d.DefinitionFile}
 	if d.ActiveVersion != nil {
 		st.active = *d.ActiveVersion
 	}
@@ -201,6 +203,9 @@ func flowVersion(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 	}
 	content := s.Files[c.FileName]
 	created := !st.exists
+	if created {
+		st.name = base
+	}
 	var write func(context.Context, pgx.Tx) error
 	bare := n == 0
 	n, replace, err := st.versionNumber(base, n, content)
