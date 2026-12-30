@@ -24,7 +24,8 @@ off.
 
 One migration (two tables in `sc_flow`, a column on `sc_setup.metadata_jobs`),
 `internal/workflow`, `internal/outbound` (new), `internal/records`,
-`internal/flow`, `internal/metadeploy`, `internal/dryrun`, `internal/platform`,
+`internal/flow`, `internal/metadata`, `internal/metadeploy`, `internal/dryrun`,
+`internal/platform`,
 `cmd/salescompel` (`--outbound-workers`), `api/candidate-openapi.yaml`, `web/`
 and `docs/compatibility.md`. The
 [plan](../../../docs/superpowers/plans/2026-12-30-plan-98-outbound-messages.md)

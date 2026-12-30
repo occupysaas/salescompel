@@ -16,6 +16,19 @@ sent for a rehearsal tenant.
 - **WHEN** 200 records are created, an active rule sends a message for each, and one record is refused
 - **THEN** 199 deliveries are queued.
 
+### Requirement: Check at deploy
+
+A deploy SHALL refuse a file with a message that can't be read or lacks a name,
+a usable endpoint, an API version or a user, or that lists a field twice or one
+that the object doesn't have. A message with a field that can't be sent SHALL
+deploy with a warning and SHALL NOT run. An incomplete message stored before
+this change SHALL NOT stop a deploy that doesn't carry it.
+
+#### Scenario: The endpoint is missing
+
+- **WHEN** a deployed file holds a message without an endpoint
+- **THEN** the deploy fails and names the message.
+
 ### Requirement: Delivery
 
 A worker SHALL send a SOAP 1.1 envelope with up to 100 notifications of one
@@ -35,9 +48,9 @@ rule, and no redirect. No transaction SHALL be open during the request.
 
 ### Requirement: Acknowledgment and retry
 
-Only status 200 with an `Ack` of `true` in the outbound namespace SHALL count as
-delivered. Any other outcome SHALL be retried at growing intervals of at most
-2 hours. A delivery SHALL become failed 24 hours after it was queued and SHALL
+Only status 200 with an `Ack` of `true` or `1` in the outbound namespace SHALL
+count as delivered. Any other outcome SHALL be retried at growing intervals of
+at most 2 hours. A delivery SHALL become failed 24 hours after it was queued and SHALL
 be deleted 7 days later. A message MAY arrive more than once, with the same
 notification id.
 
@@ -62,7 +75,7 @@ SHALL start with the switch off, and a redeploy SHALL NOT change the switch.
 Users with Modify All Data SHALL be able to list the messages and the waiting
 and failed deliveries, turn a message on or off, download its WSDL, and retry or
 delete a delivery. Others SHALL get `403`. Errors SHALL show a code and an HTTP
-status, never a response body, a URL's query or a field value.
+status, never a response body, a URL or a field value.
 
 #### Scenario: Retry a failed delivery
 

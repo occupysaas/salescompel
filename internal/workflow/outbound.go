@@ -25,9 +25,9 @@ type OutboundMessage struct {
 }
 
 // parseOutbound reads one element, from a file or from a stored row. An
-// unreadable one is marked and not refused: files that hold one deploy, and it
-// must not hide the object's other actions. The caller's name is kept as it is,
-// because Others lists the message under the same one.
+// unreadable one is marked and not refused, because a stored one must not hide
+// the object's other actions; CheckOutbound reports it. The caller's name is
+// kept as it is, because Others lists the message under the same one.
 func parseOutbound(name, source string) OutboundMessage {
 	invalid := OutboundMessage{Name: name, Invalid: true}
 	root, err := mdapi.ParseTree(name, []byte(source))

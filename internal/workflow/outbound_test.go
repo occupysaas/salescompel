@@ -191,6 +191,7 @@ func outboundObject() metadata.Object {
 func outboundSnapshot() *metadata.Snapshot {
 	return &metadata.Snapshot{Stored: []metadata.StoredField{
 		{Object: outboundObject().Name, Name: "Cipher__c", Kind: "EncryptedText"},
+		{Object: outboundObject().Name, Name: "Total__c", Kind: "Formula"},
 		{Object: "Elsewhere__c", Name: "Other__c", Kind: "EncryptedText"},
 	}}
 }
@@ -217,6 +218,8 @@ func TestCheckOutbound(t *testing.T) {
 		"version 65.5":          {version("65.5"), []string{incomplete}},
 		"version 65.":           {version("65."), []string{incomplete}},
 		"version 65.00":         {version("65.00"), []string{incomplete}},
+		"version 0":             {version("0"), nil},
+		"version 7.0":           {version("7.0"), nil},
 		"version v65":           {version("v65.0"), []string{incomplete}},
 		"negative version":      {version("-65.0"), []string{incomplete}},
 
@@ -260,6 +263,7 @@ func TestCheckOutbound(t *testing.T) {
 		"encrypted":             {fields("Secret__c"), []string{unsupported}},
 		"base64":                {fields("Data__c"), []string{unsupported}},
 		"stored only":           {fields("cipher__c"), []string{unsupported}},
+		"stored formula":        {fields("Total__c"), []string{unsupported}},
 		"stored elsewhere":      {fields("Other__c"), []string{incomplete}},
 		"content of the object": {fields("body"), []string{unsupported}},
 	} {
