@@ -112,7 +112,7 @@ test('home pages', async t => {
       let html = await page('/src/home/SettingsHome.vue');
       assert.match(html, /<h1[^>]*>Settings home/); assert.match(html, /href="\/o\/Contact"[^>]*>.*Contacts/); assert.doesNotMatch(html, /href="\/setup/);
       setupAllowed.value = true; html = await page('/src/home/SettingsHome.vue'); setupAllowed.value = false;
-      for (const path of ['/setup', '/setup/flows', '/setup/workflow-rules', '/setup/assignment-rules']) assert.match(html, new RegExp(`href="${path}"`));
+      for (const path of ['/setup', '/setup/flows', '/setup/workflow-rules', '/setup/outbound-messages', '/setup/assignment-rules']) assert.match(html, new RegExp(`href="${path}"`));
     });
     await t.test('Home sums up the areas and no longer lists objects', async () => {
       const html = await page('/src/app/Home.vue', { state: await loaded(homeQueries(context), { sources: { recent: { load: async () => [] } } }) });

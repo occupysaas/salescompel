@@ -32,6 +32,7 @@ const home = (area: string): NavItem => ({ key: `${area}Home`, label: `nav.${are
 const automation: NavItem[] = [
   { key: 'flows', label: 'setup.flows.title', path: '/setup/flows' },
   { key: 'workflowRules', label: 'setup.workflow.title', path: '/setup/workflow-rules' },
+  { key: 'outboundMessages', label: 'setup.outbound.title', path: '/setup/outbound-messages' },
   { key: 'assignmentRules', label: 'setup.assignmentRules.title', path: '/setup/assignment-rules' },
 ];
 /** Entries that need access to Setup (see setup/setup-access.ts). */

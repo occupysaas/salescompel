@@ -5,7 +5,8 @@ import LoadingSpinner from '../app/LoadingSpinner.vue';
 import { setupAllowed } from '../setup/setup-access.ts';
 const setup = [
   { path: '/setup', label: 'nav.setup' }, { path: '/setup/flows', label: 'setup.flows.title' },
-  { path: '/setup/workflow-rules', label: 'setup.workflow.title' }, { path: '/setup/assignment-rules', label: 'setup.assignmentRules.title' },
+  { path: '/setup/workflow-rules', label: 'setup.workflow.title' }, { path: '/setup/outbound-messages', label: 'setup.outbound.title' },
+  { path: '/setup/assignment-rules', label: 'setup.assignmentRules.title' },
 ];
 </script>
 <template>

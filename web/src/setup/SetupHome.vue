@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Setup's start page: links to Flows, to failed flow interviews, to Workflow rules, to Assignment rules, to Territories,
-// to Email access, to Named Credentials and to External Services, and pick an object to manage its validation rules or its formula fields.
+// Setup's start page: links to Flows, to failed flow interviews, to Workflow rules, to Outbound messages, to Assignment rules,
+// to Territories, to Email access, to Named Credentials and to External Services, and pick an object to manage its validation rules or its formula fields.
 import { t } from '../i18n';
 import { objects, catalogLoading } from '../app/catalog';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
@@ -14,6 +14,8 @@ import LoadingSpinner from '../app/LoadingSpinner.vue';
     <p class="hint">{{ t('setup.flowFailures.homeHint') }}</p>
     <p><RouterLink to="/setup/workflow-rules">{{ t('setup.workflow.title') }}</RouterLink></p>
     <p class="hint">{{ t('setup.workflow.homeHint') }}</p>
+    <p><RouterLink to="/setup/outbound-messages">{{ t('setup.outbound.title') }}</RouterLink></p>
+    <p class="hint">{{ t('setup.outbound.homeHint') }}</p>
     <p><RouterLink to="/setup/assignment-rules">{{ t('setup.assignmentRules.title') }}</RouterLink></p>
     <p class="hint">{{ t('setup.assignmentRules.homeHint') }}</p>
     <p><RouterLink to="/setup/territories">{{ t('setup.territories.title') }}</RouterLink></p>

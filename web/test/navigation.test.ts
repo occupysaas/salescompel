@@ -13,7 +13,7 @@ test('every sidebar entry opens a page', () => {
     { sales: ['salesHome /sales', 'leads /o/Lead', 'contacts /o/Contact', 'accounts /o/Account', 'opportunities /o/Opportunity', 'quotes /o/Quote', 'campaigns /o/Campaign', 'products /o/Product2', 'priceBooks /o/Pricebook2', 'forecasts /forecasts', 'reports /analytics/reports', 'dashboards /analytics/dashboards'] },
     { service: ['serviceHome /service', 'contacts /o/Contact', 'accounts /o/Account'] },
     { marketing: ['marketingHome /marketing', 'campaigns /o/Campaign', 'contacts /o/Contact', 'leads /o/Lead', 'listEmails /list-emails', 'reports /analytics/reports', 'dashboards /analytics/dashboards'] },
-    { settings: ['settingsHome /settings', commerce, { automation: ['flows /setup/flows', 'workflowRules /setup/workflow-rules', 'assignmentRules /setup/assignment-rules'] }, 'setup /setup', 'recycleBin /recycle-bin'] },
+    { settings: ['settingsHome /settings', commerce, { automation: ['flows /setup/flows', 'workflowRules /setup/workflow-rules', 'outboundMessages /setup/outbound-messages', 'assignmentRules /setup/assignment-rules'] }, 'setup /setup', 'recycleBin /recycle-bin'] },
   ]);
 });
 test('Automation and Setup need access to Setup', () => {
