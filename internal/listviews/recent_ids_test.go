@@ -2,6 +2,7 @@ package listviews
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"salescompel/internal/soql"
@@ -64,6 +65,10 @@ func TestExpandRecentPutsEveryIDInTheTree(t *testing.T) {
 	}
 	if _, e := soql.Parse(full); e != nil {
 		t.Fatal(e)
+	}
+	at := strings.Index(full, " WHERE ")
+	if at < 0 || len(full)-at <= 4000 {
+		t.Fatalf("the WHERE text of 200 ids is not over 4,000 characters: %q", full)
 	}
 	q := parsedTemplate(t, recentView(ids))
 	if e := ExpandRecent(q, ids); e != nil {

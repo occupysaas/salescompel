@@ -3,7 +3,7 @@
 Status: 2026-12-29, built and merged
 ([#269](https://github.com/occupysaas/salescompel/pull/269),
 [plan](../superpowers/plans/2026-12-27-plan-100-ui-api-lists.md)). This
-record holds the sources, the decisions D100-01 to D100-49, the gaps
+record holds the sources, the decisions D100-01 to D100-50, the gaps
 G100-01 to G100-23, what changed while building and the tests.
 
 Brief: [plan-100](../paths/plan-100-ui-api-lists.md), issue
@@ -332,6 +332,7 @@ doesn't show would be missed (`assumed`: none).
 | D100-47 | Fixed limits, constants checked before any query: page sizes and offsets of D100-17; 5 related-list `sortBy` names; 1,000 entries across `fields` and `optionalFields`, summed over a batch; 20 lists per batch; a `POST` batch's `pageSize` values summing to at most 1,999; lookup `q` up to 255 characters. | the offset and 1,999 documented; the rest assumed | REF; D99-08 |
 | D100-48 | A served path answers 405 `METHOD_NOT_ALLOWED` to another method and writes nothing. A query parameter of another name is ignored (D99-42). | assumed | As Plan 99's router |
 | D100-49 | A Composite subrequest to a `ui-api` path keeps answering 404 (D99-41). | assumed | G100-20 |
+| D100-50 | A Recent list's ids go into the parsed query's `Id IN` list (`listviews.ExpandRecent`), not into its text, so all 200 (D100-25) pass on REST `results` and the UI API; the binder still checks each id and the 1,000 values. REST describe and the candidate's `/soql` of a list view answer, but the `query` text they return keeps every id: run through `query?q=`, as the app's Recent list runs the `/soql` text, it answers 400 `QUERY_TOO_COMPLICATED` from about 191. That text is not changed here. | a 4,000-character limit on strings in a WHERE clause documented; that it means the whole clause, as the candidate applies it, and a Recent list of 200 that answers assumed | Plan 29 (WHERE strings; "Errors and limits"); D100-25 |
 
 ## Gaps
 
@@ -571,16 +572,23 @@ not rewritten; a line that touches a decision names it.
   steps send the lookup body `{"sourceRecord":{"fields":{"Id":null}}}`
   (D100-42), and both ask a `TypeAhead` whose prefix matches nothing, which
   answers an empty Account collection.
-- A Recent list at its cap of 200 ids failed on REST `results` and on the
-  UI API alike (found by the first CI run of `ui-api/lists`, after the bulk
-  steps filled the admin's Account Recent list): its ids as `Id IN (...)`
-  text pass SOQL's 4,000 characters of WHERE clause, and the binder's refusal
-  answered 400 `FIELD_INTEGRITY_EXCEPTION`. Older than this plan; fixed here
-  because D100-25 holds the 200. The query text is parsed with the newest id
-  alone, and `listviews.ExpandRecent` then puts all of them into its `Id IN`
-  list before binding, so the binder still checks each id and SOQL's 1,000
-  values. They are the store's own ids, never request text. REST's `query`
-  text is unchanged (D100-08, D100-25).
+- A Recent list of about 191 ids or more (its cap is 200) failed on REST
+  `results` and on the UI API alike (found by the first CI run of
+  `ui-api/lists`, after the bulk steps filled the admin's Account Recent
+  list): its ids as `Id IN (...)` text make a WHERE clause of over 4,000
+  characters. Plan 29 records the documented 4,000-character limit on strings
+  in a WHERE clause, and the candidate applies it to the whole clause text
+  (Plan 29, "Errors and limits"; that the documented limit means this is
+  assumed). The binder's refusal answered 400 `FIELD_INTEGRITY_EXCEPTION`.
+  Older than this plan; fixed here (D100-50) because D100-25 holds the 200.
+  The query text is parsed with the newest id alone, and
+  `listviews.ExpandRecent` then puts all of them into its `Id IN` list before
+  binding, so the binder still checks each id and SOQL's 1,000 values. They
+  are the store's own ids, never request text. REST describe and the
+  candidate's list view `/soql` answer, but the `query` text they return is
+  unchanged and keeps every id: run through `query?q=`, as the app's Recent
+  list runs the `/soql` text, it answers 400 `QUERY_TOO_COMPLICATED` from
+  about 191 ids.
 
 ## Tests
 

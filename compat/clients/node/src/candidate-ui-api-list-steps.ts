@@ -153,7 +153,8 @@ export async function uiApiListFlows(c: GateContext, o: UiApiListOptions) {
   } finally {
     // Delete what is left, the Contacts first, then empty the bin, as the
     // Plan 99 step does, so none of the step's records outlives it (the
-    // recent-view rows of the run's user stay).
+    // recent-view rows of the run's user stay, and so does the use of the
+    // list views it read, D100-10).
     const left = contacts.map((id) => ({ object: "Contact", id }));
     if (account) left.push({ object: "Account", id: account });
     for (const { object, id } of left) {
