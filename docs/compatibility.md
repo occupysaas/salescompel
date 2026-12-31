@@ -307,7 +307,9 @@ See the [record](compat/plan-43-reports-dashboards.md).
   (`emailAlert`), Chatter posts (`chatterPost`), custom notifications
   (`customNotificationAction`), quick actions (`quickAction`) and
   `createTask`, submit for approval (`submit`), Apex actions, external
-  services and every other type. Send Email refuses templates, attachments,
+  services and every other type. An outbound message (`outboundMessage`) runs
+  only in an after-save flow, its scheduled and its asynchronous paths. Send
+  Email refuses templates, attachments,
   threading tokens and any sender but the running user (G71-01 to G71-16,
   [record](compat/plan-71-subflows-actions.md#gaps)).
 - Screen flows run in a window in the app, from a record page's Run flow menu
@@ -341,13 +343,20 @@ See the [record](compat/plan-43-reports-dashboards.md).
   carries a Warning. Load the users, then activate it in Setup → Assignment
   rules. Setup can't create or edit rules, and Case rules aren't run
   (G76-10, G76-04, [record](compat/plan-76-lead-assignment-rules.md)).
-- Workflow email alerts don't run yet. Outbound
-  messages, flow actions, Knowledge publishing and tasks for a role or a team
-  don't run either, and nobody is notified of an assigned task. A rule runs
+- Workflow email alerts don't run yet. Flow actions, Knowledge publishing and
+  tasks for a role or a team don't run either, and nobody is notified of an assigned task. A rule runs
   without such an action, and the deploy, Setup and the dry run name it. A
   rule left with no action that can run is stored inactive with a Warning. Setup
   can't create or edit rules (G73-01 to G73-18,
   [record](compat/plan-73-workflow-rules.md#gaps)).
+- Outbound messages are sent by workers that `serve` starts
+  (`--outbound-workers`, default 2), only to public addresses over `https`
+  unless the operator opens others. Messages that were stored before an
+  upgrade, or that an import brings, are off until an administrator turns them
+  on in Setup → Outbound messages. Approval processes don't send them, no
+  session ID is sent, and the Send Outbound Messages permission doesn't exist
+  here (G98-01 to G98-09,
+  [record](compat/plan-98-outbound-messages.md#gaps)).
 - Workflow time triggers need a scheduler worker, which `serve` starts
   (`--scheduler-workers`, default 1). Without one, delayed actions wait. They
   run as the user whose save queued them, or else as the user who deployed the
@@ -434,12 +443,14 @@ restrictions are the exception, and the first item below.
 - **Code and automation:** Apex, custom UI, unsupported flow types,
   processes with an element that can't run, Case assignment rules, and
   duplicate rules with conditions (`duplicateRuleFilter`, G77-10).
-- **Workflow rules, in part:** email alerts, outbound messages and the other
-  actions that don't run are stored and come back on retrieve
+- **Workflow rules, in part:** email alerts and the other actions that don't
+  run, also an outbound message with a field that can't be sent, are stored and
+  come back on retrieve
   ([`workflow-action-not-run`](migration/dry-run-codes.md#workflow-action-not-run),
   G73-01 to G73-04, [record](compat/plan-73-workflow-rules.md#gaps)).
 - **Approval processes, in part:** queue and hierarchy approvers aren't
-  assigned, email alerts don't run, portal submitters match nobody, and
+  assigned, email alerts and outbound messages don't run (G98-01), portal
+  submitters match nobody, and
   delegates, approval emails and `ProcessInstanceNode` are not modelled. A
   process that can't run is stored inactive. Approval history is not migrated
   (G75-01 to G75-13, [record](compat/plan-75-approval-processes.md#gaps)).
@@ -650,14 +661,24 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   UTC day ([record](compat/plan-80-email-deliverability.md)).
 - **Workflow rules:** active rules run on every create and update through the
   API, Bulk jobs and the app, and when a roll-up changes their record. They update fields of
-  the record or its master, re-evaluate rules, create tasks, and queue the
-  actions of time triggers. On any object, `RecordTypeId` criteria compare
+  the record or its master, re-evaluate rules, create tasks, send outbound
+  messages, and queue the actions of time triggers. On any object, `RecordTypeId` criteria compare
   comma-separated IDs (15 or 18 characters), developer names and labels without
   regard to case or surrounding spaces. `equals` matches any entry and `notEqual`
   matches none (assumed, D73-09). `Workflow` files deploy by merging; single rules, field
   updates and tasks can be retrieved and deleted. Setup → Workflow rules shows
   each rule, what it can't run and its scheduled work, and turns rules on and
   off ([record](compat/plan-73-workflow-rules.md)).
+- **Outbound messages:** `WorkflowOutboundMessage` metadata deploys, retrieves
+  and deletes, and each message has a WSDL for the endpoint that receives it.
+  Workflow rules, their time triggers and after-save flows queue a message in
+  the save's own transaction. A worker then sends the record's current values as
+  a SOAP notification, with the access of the message's user, and repeats it for
+  up to 24 hours until the endpoint acknowledges it. A message can arrive more
+  than once. Setup → Outbound messages turns each message on or off and shows,
+  retries and deletes what waits or has failed
+  ([Deployment](deployment.md#outbound-message-workers),
+  [record](compat/plan-98-outbound-messages.md)).
 - **Approval processes:** deployed processes run through REST
   `process/approvals` (submit, approve, reject, recall), with sequential steps,
   unanimous or first-response approvers (users, a user lookup field or the

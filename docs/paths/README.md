@@ -22,8 +22,8 @@ As of 2026-12-29:
   API lists), 101 (GraphQL reads), 104 (Named Credentials) and 105 (External
   Services). Each has a record in [docs/compat](../compat/) with its decisions,
   gaps and tests.
-- **Claimed:** Plan 102 (Reports API).
-- **Need nothing open:** Plans 88, 93, 98, 103 and 106. They can start
+- **Claimed:** Plans 98 (Outbound messages) and 102 (Reports API).
+- **Need nothing open:** Plans 88, 93, 103 and 106. They can start
   in parallel. The other plans up to 123 wait for one of these or for a claimed
   plan; the table below has what each needs.
 - **First release:** Plans 48–50 have merged. The clean-machine test of the

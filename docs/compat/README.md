@@ -400,8 +400,12 @@ validates a real answer of every list operation against the OpenAPI document
 ## Outbound messages (Plan 98)
 
 [Plan 98](plan-98-outbound-messages.md) records the public pages it is built
-from, decisions D98-01 to D98-19 and gaps G98-01 to G98-08. No org was
-authorized, so nothing in it is `observed`.
+from, decisions D98-01 to D98-19, gaps G98-01 to G98-09 and the tests. No org
+was authorized, so nothing in it is `observed`. The CI acceptance deploys a
+workflow rule with a message to its own listener, reads the WSDL, answers the
+first notification without an acknowledgment, retries it, and retrieves and
+deletes the message with JSforce (`outbound-messages/deploy` to
+`outbound-messages/delete`).
 
 ## Named and External Credentials (Plan 104)
 

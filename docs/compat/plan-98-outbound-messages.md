@@ -1,11 +1,10 @@
 # Plan 98 — Outbound messages: sources and decisions
 
-Status: 2026-12-30, in progress. Written before the code and corrected with it. The
+Status: 2026-12-31, built. Written before the code and corrected with it. The
 [plan](../superpowers/plans/2026-12-30-plan-98-outbound-messages.md) holds the
 tasks; it is a Short plan, so there is no separate spec. This record holds the
-sources, the marks, the decisions D98-01 to D98-19, the gaps G98-01 to G98-09
-and what an observation should check. The tests are listed when the plan is
-finished. Issue [#194](https://github.com/occupysaas/salescompel/issues/194).
+sources, the marks, the decisions D98-01 to D98-19, the gaps G98-01 to G98-09,
+the tests and what an observation should check. Issue [#194](https://github.com/occupysaas/salescompel/issues/194).
 
 Builds on [Plan 73](plan-73-workflow-rules.md) (Workflow Rules),
 [Plan 69](plan-69-after-save-flows.md) (after-save flows),
@@ -193,6 +192,40 @@ Mark: documented: Modify All Data for the page of the delivery status with its l
 | G98-07 | Nothing observed: no authorized org. The list below is what an observation should check. |
 | G98-08 | A deleted object takes its messages but leaves its flows, as today. When the object is created again without the message while such a flow stayed active, every save that would start the flow fails until the message is deployed or the flow is turned off (D98-14, D98-15). |
 | G98-09 | The question before a message is turned on shows the endpoint, the fields and the user as they were when it opened. A deploy that changes them before the confirmation isn't noticed: the message goes on with the new ones. A deploy that isn't held doesn't ask for a message that is on either (D98-04). |
+
+## Tests
+
+These tests use synthetic data and listeners of their own. The plan's "Security
+analysis and Review Focus", item by item:
+
+| Item | Threat | Tests |
+|---|---|---|
+| 1 | A call to an inside address | `TestDeliveryUsesAddressRule` (`internal/outbound`), beside the tests of the address rule in `internal/callout` |
+| 2 | Data the sender may not see | `TestDeliveryAsIntegrationUser` (`internal/outbound`); `TestOutboundWorkerSenderAccess`, `TestOutboundWorkerSenderDeactivated` (`internal/platform`) |
+| 3 | Data of another organization | `TestOutboundIsolation` (`internal/migration`); `TestClaimStaysInTenant` (`internal/outbound`) |
+| 4 | Messages after an upgrade or an import | `TestOutboundUpgrade` (`internal/migration`); `TestHeldMessageQueuesNothing` (`internal/records`); `TestImportHoldsMessages` (`internal/platform`); `TestQueuedJobIsHeld`, `TestStoredMessageStaysOff`, `TestImportOfAnotherEndpointTurnsOff`, `TestRecreatedMessageStartsAnew` (`internal/metadeploy`) |
+| 5 | Values that break the XML | `TestEnvelopeEscapes`, `TestEnvelopeRefusesWrongValue`, `TestEnvelopeRefusesMalformedID` (`internal/outbound`) |
+| 6 | A hostile answer | `TestAckReader`, `TestDeliveryTooLarge` (`internal/outbound`) |
+| 7 | A leak through errors | `TestDeliveryErrorsHideAnswer` (`internal/outbound`); `TestOutboundDeliveryAnswersHideEndpoint` (`internal/platform`) |
+| 8 | Setup without rights | `TestOutboundMessagesSetup`, `TestOutboundDeliveriesSetup` (`internal/platform`) |
+| 9 | Two workers | `TestClaimOnce`, `TestOneCallPerMessage`, `TestOpenSaveHidesNoMessage`, `TestOffMessageBlocksNone`, `TestLeaseLost`, `TestLostLeaseBacksOff`, `TestRenewReadsClockAfterLock` (`internal/outbound`) |
+
+Other coverage:
+
+| Area | Tests |
+|---|---|
+| Reading and checking the definition | `TestCheckOutbound`, `TestCheckOutboundReportsAllInOrder`, `TestOutboundFileAndRow`, `TestOutboundUnreadableElement`, `TestOutboundUnreadableRow`, `TestMergedOutboundMessages`, `TestMessageChange` (`internal/workflow`) |
+| Deploy and delete | `TestOutboundFileChecks`, `TestOutboundUnsupportedField`, `TestCheckStoredMessages`, `TestDeletedFieldStopsMessage`, `TestCarriedMessageKeepsItsFields`, `TestIdleRuleStopsNoDeploy`, `TestLastRunnableActionIsKept`, `TestDeletedMessageTakesItsRows`, `TestUsedMessageIsNotDeleted`, `TestApprovalKeepsMessage`, `TestFlowKeepsMessage`, `TestRecreatedObjectHasNoMessages` (`internal/metadeploy`) |
+| Dry run | `TestDryRunOutboundMessages` (`internal/dryrun`); `TestDryRunMessageAndFlow`, `TestDryRunChecksStoredMessage` (`internal/platform`) |
+| Queue from rules | `TestWorkflowMessagesAreQueued`, `TestTimedMessageIsQueuedWhenDue`, `TestRefusedSaveQueuesNoMessage`, `TestQueueOutboundIsUndone`, `TestMessageOfADeletedRecordIsQueued`, `TestApprovalActionQueuesNoMessage` (`internal/records`); `TestCollectionsAllOrNoneQueuesNoMessage` (`internal/platform`) |
+| Queue from flows | `TestOutboundMessageCompiles`, `TestOutboundMessageRefusals`, `TestOutboundMessageRefusedInProcess` (`internal/flow`); `TestAfterSaveQueuesMessages`, `TestAfterSaveMessageOff`, `TestAfterSaveMessageMissing`, `TestCalloutAfterMessage` (`internal/flow/run`); `TestPathQueuesMessage`, `TestPathMessageOfDeletedObject` (`internal/flow/schedule`) |
+| Envelope and WSDL | `TestEnvelopeGolden`, `TestEnvelopeValues`, `TestEnvelopeLimits`, `TestWSDL`, `TestEnvelopeMatchesWSDL`, `TestAcceptanceSamples` (`internal/outbound`) |
+| Delivery and retries | `TestDeliveryAcknowledged`, `TestDeliveryFailures`, `TestDeliveryLifetime`, `TestDeliveryBatches`, `TestDeliveryLimit`, `TestDeliveryInterrupted`, `TestDeliveryChangedMeanwhile`, `TestDeliveryErrorBeforeSend`, `TestRehearsalSendsNothing`, `TestBackoff` (`internal/outbound`) |
+| `serve` | `TestServeOutboundWorkersFlag`, `TestServeSendsOutboundMessages` (`cmd/salescompel`) |
+| Setup page | `web/test/outbound-messages.test.ts`, `web/test/outbound-messages-api.test.ts`; the browser journey `web/test/outbound-messages.spec.ts` in en_US and iw |
+| Client | `outbound-messages/deploy`, `wsdl`, `delivered`, `retry`, `retrieve` and `delete` with JSforce, in the `oauth` acceptance group |
+
+Not tested against a real endpoint product: the listeners are our own.
 
 ## What an observation should check
 

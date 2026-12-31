@@ -10,7 +10,7 @@
 - [x] 8. Flow action
 - [x] 9. Delivery worker
 - [x] 10. Run the worker in `serve`
-- [ ] 11. Setup endpoints
-- [ ] 12. Setup page
-- [ ] 13. Client and browser coverage
+- [x] 11. Setup endpoints
+- [x] 12. Setup page
+- [x] 13. Client and browser coverage
 - [ ] 14. Documentation and final review
