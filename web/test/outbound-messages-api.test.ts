@@ -5,15 +5,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { ApiError } from '../src/api.ts';
+import { bootstrap, endSession } from '../src/session.ts';
 import { appRoutes } from '../src/app/routes.ts';
 import { fallbackLayers, isModal, type RouteLike } from '../src/app/modal-layers.ts';
 import { isCurrentNavigation, navigation, type NavItem } from '../src/app/navigation.ts';
 import { outboundMessagesApi, type OutboundDeliveryPage, type OutboundMessagesApi } from '../src/setup/outbound-messages-api.ts';
 import {
-  ERROR_CODES, OutboundDeliveriesState, OutboundListState, deliveryFailure, errorText, outboundFailure, sentFields, switchChoice, waitingText,
+  ERROR_CODES, OutboundDeliveriesState, OutboundListState, deliveryFailure, errorText, messageFailure, outboundFailure, sentFields, switchChoice, waitingText,
   wsdlFailure, wsdlFile,
 } from '../src/setup/outbound-messages.ts';
-import { delivery, id, message, page } from './support/outbound-messages-mount.ts';
+import { delivery, endpoint, id, message, page } from './support/outbound-messages-mount.ts';
 
 const read = (path: string) => readFile(new URL(path, import.meta.url), 'utf8');
 const catalog = async (code: string): Promise<Record<string, string>> => JSON.parse(await read(`../../locales/messages/${code}.json`));
@@ -63,10 +64,27 @@ test('every error code the server can store has its own text, an unknown one a g
 });
 
 test('a refusal shows in our words: no access, being sent, gone, no WSDL', () => {
-  const e = (status: number) => new ApiError(status, 'X');
+  // Our words win over a message of the server's own, which is English.
+  const e = (status: number) => Object.assign(new ApiError(status, 'X'), { message: 'Not found' });
+  assert.deepEqual([403, 404].map(status => messageFailure(e(status), t)), ['setup.outbound.noAccess', 'setup.outbound.messageGone']);
   assert.equal(outboundFailure(e(403), t), 'setup.outbound.noAccess');
   assert.deepEqual([403, 404, 409].map(status => deliveryFailure(e(status), t)), ['setup.outbound.noAccess', 'setup.outbound.deliveryGone', 'setup.outbound.beingSent']);
-  assert.deepEqual([wsdlFailure(e(409), t), wsdlFailure(e(403), t)], ['setup.outbound.noWsdl', 'setup.outbound.noAccess']);
+  assert.deepEqual([409, 403, 404].map(status => wsdlFailure(e(status), t)), ['setup.outbound.noWsdl', 'setup.outbound.noAccess', 'setup.outbound.messageGone']);
+});
+
+test('a message of the server never reaches the page: it could hold the endpoint, and a token in it', async ctx => {
+  ctx.mock.method(globalThis, 'fetch', async (path: string) => String(path).endsWith('/session/token')
+    ? Response.json({ accessToken: 'mock', expiresIn: 300, user: {} })
+    : Response.json([{ errorCode: 'REQUEST_FAILED', message: `No answer from ${endpoint}` }], { status: 500 }));
+  ctx.after(() => endSession());
+  await bootstrap();
+  const api = outboundMessagesApi();
+  const calls = [api.list(), api.get(id), api.setSending(id, true), api.deliveries('failed'), api.retry('a'), api.remove('a'), api.wsdl(id)];
+  for (const call of calls) {
+    const e = await call.then(() => undefined, (refused: unknown) => refused);
+    assert.ok(e instanceof ApiError && e.status === 500, String(e));
+    for (const text of [e.message, messageFailure(e, t), deliveryFailure(e, t), wsdlFailure(e, t)]) assert.doesNotMatch(text, /listener|token/);
+  }
 });
 
 test('Id is always among the fields, once; the count takes its plural form; the file has the server’s name', () => {
@@ -89,6 +107,19 @@ test('a switch that answers while the list loads reloads the list, which may be 
   state.changed(message({ sending: true }));
   first.resolve([message()]); await loading; await new Promise(r => setImmediate(r));
   assert.deepEqual([calls, state.rows.map(r => r.sending), state.loading], [2, [true], false]);
+});
+
+test('a refresh of the messages keeps the rows meanwhile; a failed one leaves no old rows', async () => {
+  const second = later<ReturnType<typeof message>[]>();
+  let calls = 0;
+  const state = new OutboundListState(t, fake({ list: () => { calls++; if (calls === 3) throw new ApiError(403, 'X'); return calls === 1 ? Promise.resolve([message()]) : second.promise; } }));
+  await state.load();
+  const refreshing = state.load(true);
+  assert.deepEqual([state.rows.length, state.loading], [1, true]);
+  second.resolve([message(), message({ id: 'b' })]); await refreshing;
+  assert.deepEqual([state.rows.length, state.loading], [2, false]);
+  await state.load(true);
+  assert.deepEqual([state.rows, state.error, state.loading], [[], 'setup.outbound.noAccess', false]);
 });
 
 test('deliveries page by the cursor; a refresh keeps the rows and reloads as many', async () => {

@@ -20,7 +20,10 @@ const outdated = (e: unknown): boolean => status(e) === 409 || status(e) === 404
 export function deliveryFailure(e: unknown, t: Translate): string {
   return outdated(e) ? t(status(e) === 409 ? 'setup.outbound.beingSent' : 'setup.outbound.deliveryGone') : outboundFailure(e, t);
 }
-export const wsdlFailure = (e: unknown, t: Translate): string => status(e) === 409 ? t('setup.outbound.noWsdl') : outboundFailure(e, t);
+/** Another admin or a deploy deleted the message. */
+export const messageGone = (e: unknown): boolean => status(e) === 404;
+export const messageFailure = (e: unknown, t: Translate): string => messageGone(e) ? t('setup.outbound.messageGone') : outboundFailure(e, t);
+export const wsdlFailure = (e: unknown, t: Translate): string => status(e) === 409 ? t('setup.outbound.noWsdl') : messageFailure(e, t);
 
 /** The error of a delivery in words. A waiting one without an error has none to show. */
 export function errorText(d: Pick<OutboundDelivery, 'state' | 'lastError'>, t: Translate): string {
@@ -80,11 +83,12 @@ export class OutboundListState {
     this.rows = this.rows.map(r => r.id === detail.id ? detail : r);
     if (this.loading) void this.load(true);
   }
+  /** A refusal shows in actionError; one that says the message is gone reloads as well. */
   async turnOff(id: string): Promise<void> {
     if (this.busy) return;
     this.busy = true; this.actionError = '';
     try { this.changed(await this.api.setSending(id, false)); }
-    catch (e) { this.actionError = outboundFailure(e, this.t); }
+    catch (e) { this.actionError = messageFailure(e, this.t); if (messageGone(e)) void this.load(true); }
     finally { this.busy = false; }
   }
 }

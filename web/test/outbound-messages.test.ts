@@ -58,7 +58,7 @@ test('a failed load of either table says so and offers a retry', async ctx => {
 });
 
 test('waiting deliveries show the next attempt and the expiry, failed ones when they failed; one being sent has no actions', async ctx => {
-  const m = await mountAt(ctx, 'OutboundMessages', [page], { deliveries: [
+  const m = await mountAt(ctx, 'OutboundMessages', [page], { messages: [message({ sending: true })], deliveries: [
     delivery('a', { lastError: 'status', lastStatus: 503 }), delivery('b', { state: 'sending' }), delivery('c'), delivery('d', { state: 'failed' }),
   ] });
   const rows = () => marked(m.root, 'data-delivery');
@@ -88,6 +88,27 @@ test('Show more asks for the page after the cursor and adds its rows', async ctx
   assert.deepEqual(m.seen(), [`${waiting}&before=x%2B1%3D`]);
   assert.deepEqual(marked(m.root, 'data-delivery').map(r => r.props['data-delivery']), ['a', 'b', 'c']);
   assert.equal(button(m.root, 'Show more'), undefined, 'the last page has no cursor');
+});
+
+test('a page that comes back empty takes Show more away and gives the focus to the heading', async ctx => {
+  const m = await mountAt(ctx, 'OutboundMessages', [page], { pages: (_, before) => before ? { items: [], next: '' } : { items: [delivery('a')], next: 'x' } });
+  // Nothing else in the section can take the focus: the fake's selectors would find its first element for an error's Retry.
+  marked(m.root, 'data-load-more')[0]!.closest('section')!.querySelector = () => null;
+  await click(button(m.root, 'Show more'));
+  assert.deepEqual([marked(m.root, 'data-delivery').length, button(m.root, 'Show more')], [1, undefined]);
+  assert.equal(words(m.focused()!), 'Deliveries');
+});
+
+test('a delivery of a message that is off waits for the switch and names no next attempt, also after a Retry', async ctx => {
+  const m = await mountAt(ctx, 'OutboundMessages', [page], { deliveries: [delivery('a'), delivery('b', { messageId: 'unlisted' })] });
+  const next = () => marked(m.root, 'data-delivery').map(r => cells(r)[4]);
+  const due = when('2026-12-30T10:00:00Z');
+  assert.deepEqual(next(), ['When the message is turned on', due], 'nothing is known about a message that isn’t listed');
+  await click(button(marked(m.root, 'data-delivery')[0]!, 'Retry'));
+  assert.deepEqual(next(), ['When the message is turned on', due]);
+  await flip(switches(m.root)[0]!, true);
+  await click(button(openDialog(m.root, 'Turn on outbound message')!, 'Turn on'));
+  assert.deepEqual(next(), [due, due]);
 });
 
 test('Retry sends at once and reloads the deliveries and the counts', async ctx => {
@@ -120,6 +141,21 @@ test('Delete asks first, then reloads the deliveries and the counts', async ctx 
   assert.deepEqual([confirm.open, m.seen()], [false, ['DELETE candidate/outboundDeliveries/a', list, waiting]]);
   assert.deepEqual(marked(m.root, 'data-delivery').map(r => r.props['data-delivery']), ['b']);
   assert.equal(cells(marked(m.root, 'data-message')[0]!)[5], '1');
+});
+
+test('after a Delete the row is gone, so the focus goes to the page’s heading and not to its button', async ctx => {
+  const slow = deferred(); // The row goes at once, not with the reload.
+  let reload = false;
+  const m = await mountAt(ctx, 'OutboundMessages', [page], { deliveries: [delivery('a')], refuse: call => reload && call === waiting ? slow.promise : undefined });
+  const heading = m.root.find('h1')[0]!, opener = button(marked(m.root, 'data-delivery')[0]!, 'Delete');
+  Object.defineProperty(opener, 'isConnected', { get: () => m.root.findAll(el => el === opener).length > 0 });
+  (globalThis as any).document.querySelector = (selector: string) => selector === 'main h1' ? heading : null;
+  opener.focus();
+  await click(opener);
+  reload = true;
+  await click(button(openDialog(m.root, 'Delete delivery')!, 'Delete'));
+  assert.ok(m.focused() === heading);
+  slow.resolve(); await flush();
 });
 
 test('a Retry of a delivery that is being sent says so and reloads; another failure only shows', async ctx => {
@@ -175,6 +211,56 @@ test('turning on asks first, with what the server has now; Cancel sends nothing,
   assert.deepEqual([dialog.open, switches(m.root)[0]!.props.checked], [false, true]);
 });
 
+test('Cancel while the question loads leaves a late answer without effect on the next question', async ctx => {
+  const other = '04k000000000002AAA', slow = deferred();
+  const m = await mountAt(ctx, 'OutboundMessages', [page], { messages: [message(), message({ id: other, name: 'Sync', user: 'other@example.com' })],
+    refuse: call => call === one ? slow.promise : undefined });
+  await flip(switches(m.root)[0]!, true);
+  const dialog = openDialog(m.root, 'Turn on outbound message Lead.Notify')!;
+  await click(button(dialog, 'Cancel'));
+  assert.equal(dialog.open, false);
+  await flip(switches(m.root)[1]!, true);
+  slow.resolve(); await flush();
+  assert.equal(words(marked(openDialog(m.root, 'Turn on outbound message Lead.Sync')!, 'data-fact', 'user')[0]!), 'other@example.com');
+  assert.deepEqual(m.writes(), []);
+});
+
+test('the question about a message that is gone says so, offers nothing to try and reloads the messages', async ctx => {
+  let gone = false;
+  const m = await mountAt(ctx, 'OutboundMessages', [page], { refuse: (call, ApiError) => gone && call.startsWith('PATCH') ? new ApiError(404, 'NOT_FOUND') : undefined });
+  const text = 'This outbound message no longer exists. It was deleted in the meantime.';
+  await flip(switches(m.root)[0]!, true);
+  const dialog = openDialog(m.root, 'Turn on outbound message')!;
+  // Deleted after the question had loaded.
+  gone = true; m.messages.length = 0; m.seen();
+  await click(button(dialog, 'Turn on'));
+  assert.deepEqual([dialog.open, alerts(dialog), marked(dialog, 'data-fact').length], [true, [text], 0]);
+  assert.deepEqual([button(dialog, 'Try again'), button(dialog, 'Turn on').props.disabled], [undefined, true]);
+  assert.deepEqual([m.seen(), marked(m.root, 'data-message').length], [[`PATCH candidate/outboundMessages/${id}`, list], 0]);
+});
+
+test('a message that is gone before the question loads, or when it is turned off, is taken out of the list', async ctx => {
+  const m = await mountAt(ctx, 'OutboundMessages', [page], { messages: [message(), message({ id: '04k000000000002AAA', name: 'Sync', sending: true })] });
+  const [first, second] = switches(m.root);
+  m.messages.shift();
+  await flip(first!, true);
+  const dialog = openDialog(m.root, 'Turn on outbound message')!;
+  assert.deepEqual([alerts(dialog).length, button(dialog, 'Try again')], [1, undefined]);
+  await click(button(dialog, 'Cancel'));
+  assert.deepEqual(marked(m.root, 'data-message').map(r => cells(r)[0]), ['Sync']);
+  m.messages.length = 0;
+  await flip(second!, false);
+  assert.deepEqual([alerts(m.root.find('section')[0]!), marked(m.root, 'data-message').length], [['This outbound message no longer exists. It was deleted in the meantime.'], 0]);
+});
+
+test('a message that can’t be sent can be turned on, and the question says what happens to the deliveries that wait', async ctx => {
+  const m = await mountAt(ctx, 'OutboundMessages', [page], { messages: [message({ runs: false })], deliveries: [delivery('a'), delivery('b')] });
+  await flip(switches(m.root)[0]!, true);
+  const dialog = openDialog(m.root, 'Turn on outbound message')!;
+  assert.match(words(marked(dialog, 'data-cannot-send')[0]!), /nothing goes out until it can be sent/);
+  assert.equal(words(marked(dialog, 'data-waiting')[0]!), 'Waiting deliveries: 2. Once the message is turned on, each of their attempts fails until it can be sent.');
+});
+
 test('a message that can’t be sent can be turned on, and the question says that nothing goes out', async ctx => {
   const m = await mountAt(ctx, 'OutboundMessages', [page], { messages: [message({ runs: false })] });
   await flip(switches(m.root)[0]!, true);
@@ -190,14 +276,15 @@ test('when the message fails to load there is nothing to confirm until a retry; 
   const m = await mountAt(ctx, 'OutboundMessages', [page], { refuse: (call, ApiError) => refuse && (call === one || call.startsWith('PATCH')) ? new ApiError(500, 'REQUEST_FAILED') : undefined });
   await flip(switches(m.root)[0]!, true);
   const dialog = openDialog(m.root, 'Turn on outbound message')!;
-  assert.equal(alerts(dialog).length, 1);
+  assert.deepEqual(alerts(dialog), ['The request failed. Please try again.Try again']);
   assert.equal(button(dialog, 'Turn on').props.disabled, true);
   refuse = false;
   await click(button(dialog, 'Try again'));
   assert.deepEqual([alerts(dialog), button(dialog, 'Turn on').props.disabled], [[], false]);
   refuse = true;
   await click(button(dialog, 'Turn on'));
-  assert.deepEqual([dialog.open, alerts(dialog).length, switches(m.root)[0]!.props.checked], [true, 1, false]);
+  assert.deepEqual([dialog.open, switches(m.root)[0]!.props.checked], [true, false]);
+  assert.deepEqual(alerts(dialog), ['The request failed. Please try again.']);
   assert.ok(!alerts(dialog).join().includes('listener.example.com'));
 });
 
@@ -226,7 +313,7 @@ test('closing the detail reloads the messages and the deliveries', async ctx => 
 
 test('the detail shows the definition, why the message can’t be sent and what uses it, and has no WSDL then', async ctx => {
   const m = await mountAt(ctx, 'OutboundMessageDetail', [page, `${page}/${id}`], { messages: [message({ runs: false, useDeadLetterQueue: true,
-    problems: [{ code: 'outbound-incomplete', message: 'The field Gone__c does not exist' }, { code: 'outbound-field-unsupported', message: 'The field Address can’t be sent' }],
+    problems: [{ code: 'outbound-incomplete', message: 'The field Gone__c does not exist' }, { code: 'outbound-field-unsupported', message: 'The field Address can’t be sent' }, { code: 'new-code', message: 'Another reason' }],
     rules: [{ id: '01Q1/a', name: 'Escalate', active: true }, { id: '01Q2', name: 'Old', active: false }],
     flows: [{ name: 'Lead_Notify', version: 3, active: true, waiting: false }, { name: 'Lead_Notify', version: 2, active: false, waiting: true }] })] });
   assert.deepEqual(m.seen(), [one]);
@@ -239,7 +326,8 @@ test('the detail shows the definition, why the message can’t be sent and what 
   });
   const items = (name: string) => marked(dialog, name)[0]!.find('li').map(words);
   const targets = (name: string) => marked(dialog, name)[0]!.find('a').map(a => a.props.href.slice(a.props.href.indexOf('/setup/')));
-  assert.deepEqual(items('data-problems'), ['The field Gone__c does not exist', 'The field Address can’t be sent']);
+  assert.deepEqual(items('data-problems'), ['Outbound message is incomplete — The field Gone__c does not exist',
+    'Outbound message has a field that can’t be sent — The field Address can’t be sent', 'new-code — Another reason']);
   assert.deepEqual(items('data-rules'), ['Escalate — active', 'Old — not active']);
   assert.deepEqual(targets('data-rules'), ['/setup/workflow-rules/01Q1%2Fa', '/setup/workflow-rules/01Q2']);
   assert.deepEqual(items('data-flows'), ['Lead_Notify — version 3, active', 'Lead_Notify — version 2, not active, has scheduled work waiting']);
@@ -260,6 +348,27 @@ test('the detail of a message in order says so, names no users, and shows a refu
   m.seen();
   await click(download);
   assert.deepEqual([m.seen(), alerts(dialog)], [[`${one}/wsdl`], ['There is no WSDL while the message can’t be sent.']]);
+});
+
+test('Download saves the WSDL under the message’s name; one that comes after the message is gone saves nothing', async ctx => {
+  let hold: ReturnType<typeof deferred> | undefined;
+  const m = await mountAt(ctx, 'OutboundMessageDetail', [page, `${page}/${id}`], { messages: [message({ sending: true })], refuse: call => call.endsWith('/wsdl') ? hold?.promise : undefined });
+  const saved: string[] = [], document = (globalThis as any).document;
+  document.body = { append() {} };
+  document.createElement = () => ({ download: '', click() { saved.push(this.download); }, remove() {} });
+  ctx.mock.timers.enable({ apis: ['setTimeout'] }); // The address of the file is given back later.
+  const dialog = openDialog(m.root, 'Outbound message Notify')!, download = marked(dialog, 'data-download')[0]!;
+  await click(download);
+  assert.deepEqual([saved, alerts(dialog)], [['Notify.wsdl'], []]);
+  hold = deferred();
+  const late = click(download);
+  m.messages.length = 0;
+  await flip(switches(m.root)[0]!, false);
+  assert.ok(openDialog(m.root, 'Page not found'), 'the switch finds the message gone');
+  m.messages.push(message()); // The file was made before the message went.
+  hold.resolve(); await late;
+  ctx.mock.timers.reset();
+  assert.deepEqual([saved, alerts(m.root)], [['Notify.wsdl'], []]);
 });
 
 test('the switch of the detail asks before it turns on and turns off at once', async ctx => {

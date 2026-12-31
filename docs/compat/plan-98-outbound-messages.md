@@ -1,9 +1,9 @@
 # Plan 98 — Outbound messages: sources and decisions
 
-Status: 2026-12-30, written before any code. The
+Status: 2026-12-30, in progress. Written before the code and corrected with it. The
 [plan](../superpowers/plans/2026-12-30-plan-98-outbound-messages.md) holds the
 tasks; it is a Short plan, so there is no separate spec. This record holds the
-sources, the marks, the decisions D98-01 to D98-19, the gaps G98-01 to G98-08
+sources, the marks, the decisions D98-01 to D98-19, the gaps G98-01 to G98-09
 and what an observation should check. The tests are listed when the plan is
 finished. Issue [#194](https://github.com/occupysaas/salescompel/issues/194).
 
@@ -170,7 +170,7 @@ Mark: assumed.
 - A page holds 100 deliveries. Its cursor is the time and the id of the last row, not the row, because a delivery is often sent, and its row deleted, before the next page is read. A delivery whose save commits late can fall behind the cursor and shows after a reload.
 - The message answers and the WSDL show the endpoint in full, also a token in it: whoever may turn a message on has to see where it goes. The delivery answers hold neither the endpoint nor a field value; of a failure they hold only the error of D98-11 and the HTTP status.
 
-Mark: documented: Modify All Data for the page of the delivery status, with its lists (S8), Retry and the removal of a delivery (S4, S8; what a retry changes is in D98-10). For the messages, their switch and the WSDL it is assumed, and so is the rest.
+Mark: documented: Modify All Data for the page of the delivery status with its lists (S8), and that this page has Retry and Del (S4, S8; what a retry changes is in D98-10). That these two need the same permission is concluded from both pages, not said on either. For the messages, their switch and the WSDL it is assumed, and so is the rest.
 
 ## Open for the maintainer
 
@@ -192,6 +192,7 @@ Mark: documented: Modify All Data for the page of the delivery status, with its 
 | G98-06 | The WSDL names no enterprise WSDL that exists here (Plan 90), and an `sObject` in it holds only the message's own fields. |
 | G98-07 | Nothing observed: no authorized org. The list below is what an observation should check. |
 | G98-08 | A deleted object takes its messages but leaves its flows, as today. When the object is created again without the message while such a flow stayed active, every save that would start the flow fails until the message is deployed or the flow is turned off (D98-14, D98-15). |
+| G98-09 | The question before a message is turned on shows the endpoint, the fields and the user as they were when it opened. A deploy that changes them before the confirmation isn't noticed: the message goes on with the new ones. A deploy that isn't held doesn't ask for a message that is on either (D98-04). |
 
 ## What an observation should check
 

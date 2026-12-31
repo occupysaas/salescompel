@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The deliveries under Setup → Outbound messages: the waiting ones, the oldest first, or the failed ones, the latest
-// first, a page at a time. Retry makes one due now, Delete asks first; one that is being sent has neither. changed
-// tells the page that the messages' counts may be other ones now.
+// first, a page at a time. Retry makes one due now, Delete asks first; one that is being sent has neither. off holds
+// the ids of the messages that are turned off: their deliveries wait until that changes, whatever their next attempt
+// says. changed tells the page that the messages' counts may be other ones now.
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue';
 import { t } from '../i18n';
 import { loadMore } from '../app/load-more-focus.ts';
@@ -12,7 +13,7 @@ import RequestError from '../app/RequestError.vue';
 import { OutboundDeliveriesState, errorText, isolate, messageName, outboundTime } from './outbound-messages.ts';
 import type { OutboundDelivery, OutboundMessagesApi } from './outbound-messages-api.ts';
 import { locale } from './workflow-rule-state.ts';
-const props = defineProps<{ api: OutboundMessagesApi }>();
+const props = defineProps<{ api: OutboundMessagesApi; off: ReadonlySet<string> }>();
 const emit = defineEmits<{ changed: [] }>();
 const state = reactive(new OutboundDeliveriesState(t, props.api, () => emit('changed'))) as OutboundDeliveriesState;
 void state.load();
@@ -24,13 +25,19 @@ const time = (value: string) => outboundTime(value, locale());
 const named = (d: OutboundDelivery) => messageName({ object: d.object, name: d.message });
 const names = (d: OutboundDelivery | null) => ({ message: isolate(d ? named(d) : ''), record: isolate(d?.recordId ?? '') });
 const root = ref<HTMLElement>(), heading = ref<HTMLElement>();
-const more = () => loadMore(root.value, { items: 'tbody tr', button: '[data-load-more]' }, () => state.more());
+// The button that had the focus may be gone, with its row or because no more rows came.
+function keepFocus() {
+  const active = document.activeElement;
+  if (!active || active === document.body) heading.value?.focus();
+}
+async function more() {
+  await loadMore(root.value, { items: 'tbody tr', button: '[data-load-more]' }, () => state.more());
+  keepFocus();
+}
 async function retry(d: OutboundDelivery) {
   await state.retry(d.id);
   await nextTick();
-  // The row, and its button that had the focus, may be gone.
-  const active = document.activeElement;
-  if (!active || active === document.body) heading.value?.focus();
+  keepFocus();
 }
 const confirm = ref<InstanceType<typeof AppModal>>();
 const pending = ref<OutboundDelivery | null>(null);
@@ -75,7 +82,7 @@ async function confirmDelete() {
           <td>{{ t(`setup.outbound.state.${d.state}`) }}</td>
           <td>{{ d.attempts }}</td>
           <td v-if="failed"><bdi>{{ time(d.updatedAt) }}</bdi></td>
-          <template v-else><td><bdi v-if="d.state === 'pending'">{{ time(d.dueAt) }}</bdi></td><td><bdi>{{ time(d.expiresAt) }}</bdi></td></template>
+          <template v-else><td><template v-if="d.state === 'pending'"><template v-if="off.has(d.messageId)">{{ t('setup.outbound.whenOn') }}</template><bdi v-else>{{ time(d.dueAt) }}</bdi></template></td><td><bdi>{{ time(d.expiresAt) }}</bdi></td></template>
           <td class="message">{{ errorText(d, t) }}</td>
           <td><template v-if="d.lastStatus">{{ d.lastStatus }}</template></td>
           <td><div v-if="d.state !== 'sending'" class="actions">

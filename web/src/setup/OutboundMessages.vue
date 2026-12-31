@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Setup → Outbound messages (Plan 98): the deployed messages with their switch, and their deliveries. A name opens the
 // detail, a full-page modal with its own address (docs/ui-ux.md). Turning a message on asks first; off is done at once.
-import { onBeforeUnmount, reactive, ref, useId } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, useId } from 'vue';
 import { t } from '../i18n';
 import { onModalClosed } from '../app/route-modal.ts';
 import LoadingSpinner from '../app/LoadingSpinner.vue';
@@ -19,6 +19,7 @@ onModalClosed(() => { void state.load(true); });
 onBeforeUnmount(() => state.cancel());
 const turnOn = ref<InstanceType<typeof OutboundSwitchModal>>();
 const enc = encodeURIComponent;
+const off = computed(() => new Set(state.rows.filter(m => !m.sending).map(m => m.id)));
 function toggle(message: OutboundMessage, event: Event) {
   const choice = switchChoice(event, message.sending);
   if (!choice || state.busy) return;
@@ -63,8 +64,8 @@ function toggle(message: OutboundMessage, event: Event) {
     <p v-else-if="!state.error" role="status">{{ t('setup.outbound.empty') }}</p>
     <LoadingSpinner v-if="state.loading && state.rows.length" inline />
   </section>
-  <OutboundDeliveries :api="api" @changed="state.load(true)" />
-  <OutboundSwitchModal ref="turnOn" :api="api" @changed="state.changed($event)" />
+  <OutboundDeliveries :api="api" :off="off" @changed="state.load(true)" />
+  <OutboundSwitchModal ref="turnOn" :api="api" @changed="state.changed($event)" @gone="state.load(true)" />
 </template>
 <style scoped>
 th, td { text-align: start; }

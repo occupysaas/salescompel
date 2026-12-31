@@ -4,7 +4,6 @@
 // closes from its X, Escape or the footer's Close.
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { t } from '../i18n';
-import { ApiError } from '../api.ts';
 import { useRouteModal } from '../app/route-modal.ts';
 import { usePageUpdate } from '../app/page-update.ts';
 import AppModal from '../app/AppModal.vue';
@@ -12,8 +11,9 @@ import LoadingSpinner from '../app/LoadingSpinner.vue';
 import RequestError from '../app/RequestError.vue';
 import OutboundSwitchModal from './OutboundSwitchModal.vue';
 import { saveBlob } from './external-services-api.ts';
-import { isolate, messageName, outboundFailure, sentFields, switchChoice, wsdlFailure, wsdlFile } from './outbound-messages.ts';
+import { isolate, messageFailure, messageGone, messageName, outboundFailure, sentFields, switchChoice, wsdlFailure, wsdlFile } from './outbound-messages.ts';
 import { outboundMessagesApi, type OutboundFlow, type OutboundMessageDetail, type OutboundMessagesApi } from './outbound-messages-api.ts';
+import { reasonText } from './workflow-rule-state.ts';
 const props = defineProps<{ id: string; api?: OutboundMessagesApi }>();
 const api = props.api ?? outboundMessagesApi();
 const switchId = useId(), hintId = useId();
@@ -31,7 +31,7 @@ async function load() {
   try { const d = await api.get(props.id); if (v === version) detail.value = d; }
   catch (e) {
     if (v !== version) return;
-    if (e instanceof ApiError && e.status === 404) notFound.value = true;
+    if (messageGone(e)) notFound.value = true;
     else loadError.value = outboundFailure(e, t);
   } finally { if (v === version) loading.value = false; }
   if (v === version) await updatePage();
@@ -53,15 +53,21 @@ async function toggle(event: Event) {
   const v = version;
   busy.value = true;
   try { const changed = await api.setSending(d.id, false); if (v === version) detail.value = changed; }
-  catch (e) { if (v === version) actionError.value = outboundFailure(e, t); }
+  catch (e) { if (v === version) refused(e, messageFailure(e, t)); }
   finally { busy.value = false; }
 }
 async function download() {
   const d = detail.value;
   if (!d) return;
+  const v = version;
   actionError.value = '';
-  try { saveBlob(await api.wsdl(d.id), wsdlFile(d.name)); }
-  catch (e) { actionError.value = wsdlFailure(e, t); }
+  try { const file = await api.wsdl(d.id); if (v === version) saveBlob(file, wsdlFile(d.name)); }
+  catch (e) { if (v === version) refused(e, wsdlFailure(e, t)); }
+}
+/** A message that no longer exists shows as such; any other refusal shows beside the detail. */
+function refused(e: unknown, text: string) {
+  if (messageGone(e)) void load();
+  else actionError.value = text;
 }
 </script>
 <template>
@@ -90,7 +96,7 @@ async function download() {
         </dl>
         <template v-if="detail.problems.length">
           <h3>{{ t('setup.outbound.problems') }}</h3>
-          <ul data-problems><li v-for="(problem, i) in detail.problems" :key="i"><bdi>{{ problem.message }}</bdi></li></ul>
+          <ul data-problems><li v-for="(problem, i) in detail.problems" :key="i"><bdi>{{ reasonText(problem.code, problem.message) }}</bdi></li></ul>
         </template>
         <p v-else-if="detail.runs">{{ t('setup.outbound.noProblems') }}</p>
         <p class="download">
@@ -109,7 +115,7 @@ async function download() {
     </section>
     <template #footer><button type="button" :disabled="busy" @click="close()">{{ t('action.close') }}</button></template>
   </AppModal>
-  <OutboundSwitchModal ref="turnOn" :api="api" @changed="detail = $event" />
+  <OutboundSwitchModal ref="turnOn" :api="api" @changed="detail = $event" @gone="load()" />
 </template>
 <style scoped>
 .switch label { margin-inline-start: .35rem; }
