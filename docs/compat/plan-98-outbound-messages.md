@@ -225,7 +225,7 @@ Other coverage:
 | Delivery and retries | `TestDeliveryAcknowledged`, `TestDeliveryFailures`, `TestDeliveryLifetime`, `TestDeliveryBatches`, `TestDeliveryLimit`, `TestDeliveryInterrupted`, `TestDeliveryChangedMeanwhile`, `TestDeliveryErrorBeforeSend`, `TestDeliveryTooLarge`, `TestDeliveryWithoutDefinition`, `TestRehearsalSendsNothing`, `TestBackoff` (`internal/outbound`) |
 | `serve` | `TestServeOutboundWorkersFlag`, `TestServeSendsOutboundMessages` (`cmd/salescompel`) |
 | Setup page | `web/test/outbound-messages.test.ts`, `web/test/outbound-messages-api.test.ts`; the browser journey `web/test/outbound-messages.spec.ts` in en_US and iw |
-| Client | `outbound-messages/deploy`, `wsdl`, `delivered`, `retry`, `retrieve` and `delete` with JSforce, in the `oauth` acceptance group |
+| Client | `outbound-messages/deploy`, `wsdl`, `delivered`, `retry`, `retrieve` and `delete` with JSforce, in the `api` acceptance group |
 
 Not tested against a real endpoint product: the listeners are our own.
 
