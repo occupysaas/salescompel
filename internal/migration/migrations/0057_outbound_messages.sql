@@ -48,6 +48,9 @@ CREATE TABLE sc_flow.outbound_deliveries (
 -- The claim takes one message's oldest due deliveries; the cascade uses the
 -- same prefix.
 CREATE INDEX outbound_deliveries_claim ON sc_flow.outbound_deliveries(tenant_id,message_id,state,due_at,id);
+-- Every round looks for leases that ran out: at most a batch per worker, so it
+-- mustn't read the rows that wait.
+CREATE INDEX outbound_deliveries_leased ON sc_flow.outbound_deliveries(tenant_id,lease_until) WHERE state='sending';
 CREATE INDEX outbound_deliveries_expiry ON sc_flow.outbound_deliveries(tenant_id,expires_at) WHERE state<>'failed';
 -- The two lists of Setup. The failed one also serves the deletion after 7 days.
 CREATE INDEX outbound_deliveries_waiting ON sc_flow.outbound_deliveries(tenant_id,created_at,id) WHERE state<>'failed';

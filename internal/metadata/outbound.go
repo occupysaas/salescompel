@@ -9,9 +9,11 @@ import (
 
 // loadOutboundMessages adds the names of the tenant's outbound messages that
 // passed their last check to out. A message that nothing has checked yet has
-// no result, so it is left out.
+// no result, so it is left out, and so is a row whose definition a server that
+// doesn't know the table deleted: the next deploy removes it (D98-04).
 func loadOutboundMessages(ctx context.Context, tx pgx.Tx, out *Snapshot) error {
-	rows, err := tx.Query(ctx, "SELECT sobject_type,name FROM sc_flow.outbound_messages WHERE tenant_id=$1 AND runs", out.Tenant)
+	rows, err := tx.Query(ctx, `SELECT m.sobject_type,m.name FROM sc_flow.outbound_messages m WHERE m.tenant_id=$1 AND m.runs AND EXISTS(SELECT FROM sc_setup.workflow_actions a
+ WHERE a.tenant_id=$1 AND a.kind='OutboundMessage' AND lower(a.sobject_type)=lower(m.sobject_type) AND lower(a.name)=lower(m.name))`, out.Tenant)
 	if err != nil {
 		return err
 	}

@@ -352,8 +352,9 @@ See the [record](compat/plan-43-reports-dashboards.md).
 - Outbound messages are sent by workers that `serve` starts
   (`--outbound-workers`, default 2), only to public addresses over `https`
   unless the operator opens others. Messages that were stored before an
-  upgrade, or that an import brings, are off until an administrator turns them
-  on in Setup → Outbound messages. Approval processes don't send them, no
+  upgrade, or that an import creates or gives another endpoint, other fields or
+  another user, are off until an administrator turns them on in Setup →
+  Outbound messages. Approval processes don't send them, no
   session ID is sent, and the Send Outbound Messages permission doesn't exist
   here (G98-01 to G98-09,
   [record](compat/plan-98-outbound-messages.md#gaps)).
@@ -671,8 +672,8 @@ have a depth limit of 16. A limit error rolls back the transaction unit or bulk 
   off ([record](compat/plan-73-workflow-rules.md)).
 - **Outbound messages:** `WorkflowOutboundMessage` metadata deploys, retrieves
   and deletes, and each message has a WSDL for the endpoint that receives it.
-  Workflow rules, their time triggers and after-save flows queue a message in
-  the save's own transaction. A worker then sends the record's current values as
+  Workflow rules and after-save flows queue a message in the save's own
+  transaction, time triggers and later paths when they are due. A worker then sends the record's current values as
   a SOAP notification, with the access of the message's user, and repeats it for
   up to 24 hours until the endpoint acknowledges it. A message can arrive more
   than once. Setup → Outbound messages turns each message on or off and shows,

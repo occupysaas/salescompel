@@ -117,6 +117,25 @@ func TestFlowUsesMessage(t *testing.T) {
 	}
 }
 
+// An older server stored a message without a row. The file doesn't name it, but
+// the flow beside it does: the check and the deploy have to agree.
+func TestFlowWithMessageOfOlderServer(t *testing.T) {
+	registerMessageFlow(t)
+	f := setup(t)
+	f.storeMessage(outboundXML("Sent", ""))
+	files := messageBundle("Active")
+	files[wfPath] = "<Workflow>" + outboundXML("Fresh", "") + "</Workflow>"
+	for _, checkOnly := range []bool{true, false} {
+		mustSucceed(t, f.deploy(archive(t, files), mdapi.DeployOptions{RollbackOnError: true, CheckOnly: checkOnly}))
+	}
+	if got := f.activeVersion("Sends"); got != 1 {
+		t.Errorf("active version %d", got)
+	}
+	if n := f.count("select count(*) from sc_flow.outbound_messages where tenant_id=$1 and name='Sent' and runs and not sending"); n != 1 {
+		t.Errorf("%d rows of the stored message are off and can be sent, want one", n)
+	}
+}
+
 // A flow compiles against the message that its own bundle brings, wherever the
 // files are in the zip.
 func TestBundleOfMessageAndFlow(t *testing.T) {

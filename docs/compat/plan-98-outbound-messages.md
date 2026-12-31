@@ -1,6 +1,7 @@
 # Plan 98 — Outbound messages: sources and decisions
 
-Status: 2026-12-31, built. Written before the code and corrected with it. The
+Status: 2026-12-31, built; the acceptance steps and the browser journey run first
+in the CI of the pull request. Written before the code and corrected with it. The
 [plan](../superpowers/plans/2026-12-30-plan-98-outbound-messages.md) holds the
 tasks; it is a Short plan, so there is no separate spec. This record holds the
 sources, the marks, the decisions D98-01 to D98-19, the gaps G98-01 to G98-09,
@@ -127,7 +128,7 @@ Mark: documented: the required elements (S6) and the ports (S3). The rest is ass
 
 The action has `actionType` `outboundMessage`, `actionName` `<Object>.<Name>` or `<Name>` *(assumed)*, only in an after-save record-triggered flow and only for a message of the triggering object (S10); on its scheduled and asynchronous paths too *(assumed)*. S10 has no input; an `SObjectRowId` input is accepted when it is `$Record.Id` *(assumed)*, and any other input is refused. A message that doesn't exist, or can't run (D98-13), stops the activation. A message whose switch is off does nothing, without a fault. Process Builder keeps refusing the action.
 
-A flow and its message can come in one deploy: a `Workflow` file is applied before the flows. An activation goes by the stored result of the last check (`runs`), and so does every run, because it compiles the active flow against the catalog. A message without that result, or without its row, therefore makes the flow one that can't run: a save that would start it fails with `CANNOT_EXECUTE_FLOW_TRIGGER`, without the element's fault connector, as with any other active flow that no longer compiles. Deploys don't lead there (D98-13, D98-15), but for a deleted object that is created again without the message while its flow stayed active; an older server can as well. When `runs` still says that the message can be sent and the check of the save (D98-18) finds that it can't, the element faults with `UNKNOWN_EXCEPTION`. The message goes out for the record that started the flow, also when the flow has copied `$Record` into a new record before. A message that is off queues nothing, so a callout may follow it in the same transaction; one that was queued counts as uncommitted work, like any write. The dry run of `import load` comes before the import checks the messages stored before this plan. It checks those that have no result yet itself, without storing one, so it reports a flow that uses such a message as the import will treat it.
+A flow and its message can come in one deploy: a `Workflow` file is applied before the flows. An activation goes by the stored result of the last check (`runs`), and so does every run, because it compiles the active flow against the catalog. A message without that result, without its row or without its definition therefore makes the flow one that can't run: a save that would start it fails with `CANNOT_EXECUTE_FLOW_TRIGGER`, without the element's fault connector, as with any other active flow that no longer compiles. Deploys don't lead there (D98-13, D98-15), but for a deleted object that is created again without the message while its flow stayed active; an older server can as well. When `runs` still says that the message can be sent and the check of the save (D98-18) finds that it can't, the element faults with `UNKNOWN_EXCEPTION`. The message goes out for the record that started the flow, also when the flow has copied `$Record` into a new record before. A message that is off queues nothing, so a callout may follow it in the same transaction; one that was queued counts as uncommitted work, like any write. The dry run of `import load` comes before the import checks the messages stored before this plan. It checks those that have no result yet itself, without storing one, so it reports a flow that uses such a message as the import will treat it.
 
 Mark: documented: after the save, the triggering object, no input (S10). The names, the scheduled and asynchronous paths, the `SObjectRowId` input, the record that the message goes out for after a copy, both failure codes and the callout after a message that is off are assumed.
 
@@ -161,7 +162,7 @@ Mark: assumed.
 
 ### D98-19 Setup endpoints
 
-`candidate/outboundMessages` lists the messages, shows one with its definition, its problems, the rules that use it and the flow versions that do and are active or have waiting actions (as in D98-15), sets its switch and downloads its WSDL. `candidate/outboundDeliveries` lists the waiting and the failed deliveries, retries one and deletes one. Every route needs Modify All Data, and without it the answer is 403 whatever the path, the query or the method.
+`candidate/outboundMessages` lists the messages, shows one with its definition, its problems, the rules that use it and the flow versions that do and are active or have waiting actions (as in D98-15), sets its switch and downloads its WSDL. `candidate/outboundDeliveries` lists the waiting and the failed deliveries, retries one and deletes one. Every route needs Modify All Data, and without it the answer to any well-formed path is 403, whatever the query or the method.
 
 - Whether a message can be sent is checked by the request's own catalog, not read from `runs`, for the reason in D98-18.
 - A message whose object is gone or whose definition can't be read is listed as one that can't be sent, and its detail says why. A row without a definition, which an older server can leave behind (D98-04), is left out, and its id answers 404. Its deliveries stay listed.
@@ -200,12 +201,12 @@ analysis and Review Focus", item by item:
 
 | Item | Threat | Tests |
 |---|---|---|
-| 1 | A call to an inside address | `TestDeliveryUsesAddressRule` (`internal/outbound`), beside the tests of the address rule in `internal/callout` |
+| 1 | A call to an inside address | `TestDeliveryUsesAddressRule`, `TestDeliveryFailures` (a redirect) (`internal/outbound`), beside the tests of the address rule in `internal/callout` |
 | 2 | Data the sender may not see | `TestDeliveryAsIntegrationUser` (`internal/outbound`); `TestOutboundWorkerSenderAccess`, `TestOutboundWorkerSenderDeactivated` (`internal/platform`) |
 | 3 | Data of another organization | `TestOutboundIsolation` (`internal/migration`); `TestClaimStaysInTenant` (`internal/outbound`) |
 | 4 | Messages after an upgrade or an import | `TestOutboundUpgrade` (`internal/migration`); `TestHeldMessageQueuesNothing` (`internal/records`); `TestImportHoldsMessages` (`internal/platform`); `TestQueuedJobIsHeld`, `TestStoredMessageStaysOff`, `TestImportOfAnotherEndpointTurnsOff`, `TestRecreatedMessageStartsAnew` (`internal/metadeploy`) |
 | 5 | Values that break the XML | `TestEnvelopeEscapes`, `TestEnvelopeRefusesWrongValue`, `TestEnvelopeRefusesMalformedID` (`internal/outbound`) |
-| 6 | A hostile answer | `TestAckReader`, `TestDeliveryTooLarge` (`internal/outbound`) |
+| 6 | A hostile answer | `TestAckReader`, `TestDeliveryFailures` (a long answer) (`internal/outbound`) |
 | 7 | A leak through errors | `TestDeliveryErrorsHideAnswer` (`internal/outbound`); `TestOutboundDeliveryAnswersHideEndpoint` (`internal/platform`) |
 | 8 | Setup without rights | `TestOutboundMessagesSetup`, `TestOutboundDeliveriesSetup` (`internal/platform`) |
 | 9 | Two workers | `TestClaimOnce`, `TestOneCallPerMessage`, `TestOpenSaveHidesNoMessage`, `TestOffMessageBlocksNone`, `TestLeaseLost`, `TestLostLeaseBacksOff`, `TestRenewReadsClockAfterLock` (`internal/outbound`) |
@@ -215,12 +216,12 @@ Other coverage:
 | Area | Tests |
 |---|---|
 | Reading and checking the definition | `TestCheckOutbound`, `TestCheckOutboundReportsAllInOrder`, `TestOutboundFileAndRow`, `TestOutboundUnreadableElement`, `TestOutboundUnreadableRow`, `TestMergedOutboundMessages`, `TestMessageChange` (`internal/workflow`) |
-| Deploy and delete | `TestOutboundFileChecks`, `TestOutboundUnsupportedField`, `TestCheckStoredMessages`, `TestDeletedFieldStopsMessage`, `TestCarriedMessageKeepsItsFields`, `TestIdleRuleStopsNoDeploy`, `TestLastRunnableActionIsKept`, `TestDeletedMessageTakesItsRows`, `TestUsedMessageIsNotDeleted`, `TestApprovalKeepsMessage`, `TestFlowKeepsMessage`, `TestRecreatedObjectHasNoMessages` (`internal/metadeploy`) |
+| Deploy and delete | `TestOutboundFileChecks`, `TestOutboundUnsupportedField`, `TestCheckStoredMessages`, `TestIncompleteStoredMessageStopsNoDeploy`, `TestStaleResultStopsNoDeploy`, `TestOrphanedMessageRowGoes`, `TestDeletedFieldStopsMessage`, `TestCarriedMessageKeepsItsFields`, `TestIdleRuleStopsNoDeploy`, `TestLastRunnableActionIsKept`, `TestDeletedMessageTakesItsRows`, `TestUsedMessageIsNotDeleted`, `TestApprovalKeepsMessage`, `TestFlowKeepsMessage`, `TestFlowWithMessageOfOlderServer`, `TestRecreatedObjectHasNoMessages` (`internal/metadeploy`) |
 | Dry run | `TestDryRunOutboundMessages` (`internal/dryrun`); `TestDryRunMessageAndFlow`, `TestDryRunChecksStoredMessage` (`internal/platform`) |
 | Queue from rules | `TestWorkflowMessagesAreQueued`, `TestTimedMessageIsQueuedWhenDue`, `TestRefusedSaveQueuesNoMessage`, `TestQueueOutboundIsUndone`, `TestMessageOfADeletedRecordIsQueued`, `TestApprovalActionQueuesNoMessage` (`internal/records`); `TestCollectionsAllOrNoneQueuesNoMessage` (`internal/platform`) |
-| Queue from flows | `TestOutboundMessageCompiles`, `TestOutboundMessageRefusals`, `TestOutboundMessageRefusedInProcess` (`internal/flow`); `TestAfterSaveQueuesMessages`, `TestAfterSaveMessageOff`, `TestAfterSaveMessageMissing`, `TestCalloutAfterMessage` (`internal/flow/run`); `TestPathQueuesMessage`, `TestPathMessageOfDeletedObject` (`internal/flow/schedule`) |
+| Queue from flows | `TestOutboundMessageCompiles`, `TestOutboundMessageFingerprint`, `TestOutboundMessageRefusals`, `TestOutboundMessageRefusedInProcess` (`internal/flow`); `TestAfterSaveQueuesMessages`, `TestAfterSaveMessageAfterCopy`, `TestAfterSaveMessageOff`, `TestAfterSaveMessageMissing`, `TestCalloutAfterMessage` (`internal/flow/run`); `TestPathQueuesMessage`, `TestPathMessageOfDeletedObject` (`internal/flow/schedule`); `TestImportFlowSendsStoredMessage` (`internal/platform`) |
 | Envelope and WSDL | `TestEnvelopeGolden`, `TestEnvelopeValues`, `TestEnvelopeLimits`, `TestWSDL`, `TestEnvelopeMatchesWSDL`, `TestAcceptanceSamples` (`internal/outbound`) |
-| Delivery and retries | `TestDeliveryAcknowledged`, `TestDeliveryFailures`, `TestDeliveryLifetime`, `TestDeliveryBatches`, `TestDeliveryLimit`, `TestDeliveryInterrupted`, `TestDeliveryChangedMeanwhile`, `TestDeliveryErrorBeforeSend`, `TestRehearsalSendsNothing`, `TestBackoff` (`internal/outbound`) |
+| Delivery and retries | `TestDeliveryAcknowledged`, `TestDeliveryFailures`, `TestDeliveryLifetime`, `TestDeliveryBatches`, `TestDeliveryLimit`, `TestDeliveryInterrupted`, `TestDeliveryChangedMeanwhile`, `TestDeliveryErrorBeforeSend`, `TestDeliveryTooLarge`, `TestDeliveryWithoutDefinition`, `TestRehearsalSendsNothing`, `TestBackoff` (`internal/outbound`) |
 | `serve` | `TestServeOutboundWorkersFlag`, `TestServeSendsOutboundMessages` (`cmd/salescompel`) |
 | Setup page | `web/test/outbound-messages.test.ts`, `web/test/outbound-messages-api.test.ts`; the browser journey `web/test/outbound-messages.spec.ts` in en_US and iw |
 | Client | `outbound-messages/deploy`, `wsdl`, `delivered`, `retry`, `retrieve` and `delete` with JSforce, in the `oauth` acceptance group |

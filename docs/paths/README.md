@@ -16,7 +16,7 @@ Open briefs have a "Keeping tests fast" section. It applies
 
 ## Where things stand
 
-As of 2026-12-29:
+As of 2026-12-31:
 
 - **Merged:** Plans 25–87, 91 (Bulk API 1.0), 99 (UI API records), 100 (UI
   API lists), 101 (GraphQL reads), 104 (Named Credentials) and 105 (External

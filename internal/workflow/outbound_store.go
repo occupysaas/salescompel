@@ -13,7 +13,8 @@ import (
 // syncMessages gives each message of a file its outbound_messages row. old is
 // what was stored before the merge. A message that was there keeps its row,
 // with the id a receiver knows and the switch; without a row it gets one that
-// is off. Any other message is new and starts with send. A row that already
+// is off, also when the file doesn't name it: a check of the deploy counts on
+// it, and Setup lists it. Any other message is new and starts with send. A row that already
 // has its name was left by a server that doesn't know the table, so it goes
 // first, with its deliveries: the new message must not inherit them (D98-04).
 // Without send, a message that was there and gets another endpoint, other fields
@@ -22,8 +23,17 @@ import (
 func syncMessages(ctx context.Context, tx pgx.Tx, old, file Set, send bool) error {
 	stored := map[string]bool{}
 	for _, a := range old.Others {
-		if a.Type == outboundKind {
-			stored[strings.ToLower(a.Name)] = true
+		if a.Type != outboundKind {
+			continue
+		}
+		stored[strings.ToLower(a.Name)] = true
+		id, err := recordid.New("04k")
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO sc_flow.outbound_messages(tenant_id,id,sobject_type,name,sending) VALUES(`+tenant+`,$1,$2,$3,false)
+ ON CONFLICT (tenant_id,lower(sobject_type),lower(name)) DO NOTHING`, id, file.Object, a.Name); err != nil {
+			return err
 		}
 	}
 	for _, a := range file.Others {

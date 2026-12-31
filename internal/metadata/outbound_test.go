@@ -31,7 +31,17 @@ func TestOutboundMessageSnapshot(t *testing.T) {
 	store(tenant, "04k000000000002AAA", "Off", false, true)
 	store(tenant, "04k000000000003AAA", "Broken", true, false)
 	store(tenant, "04k000000000004AAA", "Unchecked", true, nil)
+	store(tenant, "04k000000000006AAA", "Orphan", true, true)
 	store(other, "04k000000000005AAA", "Theirs", true, true)
+	// Names match in any case. Only the orphan has no definition.
+	for owner, names := range map[string][]string{tenant: {"sENT", "Off", "Broken", "Unchecked"}, other: {"Theirs", "Orphan"}} {
+		inTenant(t, p, owner, func(tx pgx.Tx) {
+			if _, err := tx.Exec(ctx, `INSERT INTO sc_setup.workflow_actions(tenant_id,sobject_type,kind,name,payload,source)
+ SELECT $1,'aCCOUNT','OutboundMessage',n,'{}','' FROM unnest($2::text[]) n`, owner, names); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 	snap := loadCatalog(t, p, tenant)
 	for _, c := range []struct{ object, name, want string }{
 		{"Account", "Sent", "Sent"},
@@ -40,6 +50,7 @@ func TestOutboundMessageSnapshot(t *testing.T) {
 		{"Account", "Broken", ""},
 		{"Account", "Unchecked", ""},
 		{"Account", "Theirs", ""},
+		{"Account", "Orphan", ""},
 		{"Contact", "Sent", ""},
 	} {
 		if got, ok := snap.OutboundMessage(c.object, c.name); got != c.want || ok != (c.want != "") {

@@ -13,4 +13,4 @@
 - [x] 11. Setup endpoints
 - [x] 12. Setup page
 - [x] 13. Client and browser coverage
-- [ ] 14. Documentation and final review
+- [x] 14. Documentation and final review
