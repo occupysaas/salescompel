@@ -3,7 +3,7 @@
 // outside system. It reads the message again when it opens, so what it names is what the server has now; until then,
 // and when that failed, Turn on stays disabled. The safe choice has focus. A refusal shows here and the modal stays
 // open; a change emits changed with the message's detail. When the message no longer exists there is nothing left to
-// try, and gone tells the page to load again.
+// try, and gone tells the page to load the messages and the deliveries again.
 import { onBeforeUnmount, ref } from 'vue';
 import { t } from '../i18n';
 import AppModal from '../app/AppModal.vue';

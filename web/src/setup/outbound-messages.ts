@@ -59,12 +59,12 @@ export function switchChoice(event: Event, stored: boolean): 'on' | 'off' | '' {
   return wanted === stored ? '' : wanted ? 'on' : 'off';
 }
 
-/** The messages, in the order the server answers. */
+/** The messages, in the order the server answers. deleted runs when one turned out to be gone, with its deliveries. */
 export class OutboundListState {
   rows: OutboundMessage[] = []; loading = false; error = ''; busy = false; actionError = '';
   private version = 0;
-  private t: Translate; private api: OutboundMessagesApi;
-  constructor(t: Translate, api: OutboundMessagesApi = outboundMessagesApi()) { this.t = t; this.api = api; }
+  private t: Translate; private api: OutboundMessagesApi; private deleted: () => void;
+  constructor(t: Translate, api: OutboundMessagesApi = outboundMessagesApi(), deleted: () => void = () => {}) { this.t = t; this.api = api; this.deleted = deleted; }
   cancel(): void { this.version++; }
   /** refresh keeps the rows on screen while loading; a failure still removes them. */
   async load(refresh = false): Promise<void> {
@@ -83,12 +83,17 @@ export class OutboundListState {
     this.rows = this.rows.map(r => r.id === detail.id ? detail : r);
     if (this.loading) void this.load(true);
   }
+  /** A message no longer exists: it leaves the list, and its deliveries theirs. */
+  gone(): void {
+    void this.load(true);
+    this.deleted();
+  }
   /** A refusal shows in actionError; one that says the message is gone reloads as well. */
   async turnOff(id: string): Promise<void> {
     if (this.busy) return;
     this.busy = true; this.actionError = '';
     try { this.changed(await this.api.setSending(id, false)); }
-    catch (e) { this.actionError = messageFailure(e, this.t); if (messageGone(e)) void this.load(true); }
+    catch (e) { this.actionError = messageFailure(e, this.t); if (messageGone(e)) this.gone(); }
     finally { this.busy = false; }
   }
 }

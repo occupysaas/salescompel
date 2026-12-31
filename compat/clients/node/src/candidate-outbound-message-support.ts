@@ -372,9 +372,9 @@ export interface Listener extends Exchange {
 
 /**
  * A plain HTTP listener on host and a free port. Each request waits for
- * release, so a test can turn the message off before the first answer: the
- * worker's own next attempt then never comes in between, however slow the
- * machine is.
+ * release, so a test can turn the message off before the first answer, and the
+ * worker's own next attempt doesn't come in between. The worker gives up on a
+ * request after a minute, so only a stall that long changes that.
  */
 export async function startListener(host: string): Promise<Listener> {
   const seen: Received[] = [];

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:ent="urn:enterprise.soap.sforce.com" xmlns:ens="urn:sobject.enterprise.soap.sforce.com" xmlns:tns="http://soap.sforce.com/2005/09/outbound"
+  targetNamespace="http://soap.sforce.com/2005/09/outbound">
+  <types>
+    <xsd:schema elementFormDefault="qualified" targetNamespace="urn:enterprise.soap.sforce.com">
+      <xsd:simpleType name="ID">
+        <xsd:restriction base="xsd:string">
+          <xsd:pattern value="[a-zA-Z0-9]{18}"/>
+        </xsd:restriction>
+      </xsd:simpleType>
+    </xsd:schema>
+    <xsd:schema elementFormDefault="qualified" targetNamespace="urn:sobject.enterprise.soap.sforce.com">
+      <xsd:import namespace="urn:enterprise.soap.sforce.com"/>
+      <xsd:complexType name="sObject">
+        <xsd:sequence>
+          <xsd:element name="Id" type="ent:ID"/>
+        </xsd:sequence>
+      </xsd:complexType>
+      <xsd:complexType name="Opportunity">
+        <xsd:complexContent>
+          <xsd:extension base="ens:sObject">
+            <xsd:sequence>
+              <xsd:element name="Name" type="xsd:string" minOccurs="0"/>
+              <xsd:element name="CloseDate" type="xsd:date" minOccurs="0"/>
+              <xsd:element name="Amount" type="xsd:double" minOccurs="0"/>
+              <xsd:element name="NextStep" type="xsd:string" minOccurs="0"/>
+            </xsd:sequence>
+          </xsd:extension>
+        </xsd:complexContent>
+      </xsd:complexType>
+    </xsd:schema>
+    <xsd:schema elementFormDefault="qualified" targetNamespace="http://soap.sforce.com/2005/09/outbound">
+      <xsd:import namespace="urn:enterprise.soap.sforce.com"/>
+      <xsd:import namespace="urn:sobject.enterprise.soap.sforce.com"/>
+      <xsd:element name="notifications">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element name="OrganizationId" type="ent:ID"/>
+            <xsd:element name="ActionId" type="ent:ID"/>
+            <xsd:element name="SessionId" type="xsd:string" nillable="true"/>
+            <xsd:element name="EnterpriseUrl" type="xsd:string"/>
+            <xsd:element name="PartnerUrl" type="xsd:string"/>
+            <xsd:element name="Notification" type="tns:OpportunityNotification" maxOccurs="100"/>
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+      <xsd:complexType name="OpportunityNotification">
+        <xsd:sequence>
+          <xsd:element name="Id" type="ent:ID"/>
+          <xsd:element name="sObject" type="ens:Opportunity"/>
+        </xsd:sequence>
+      </xsd:complexType>
+      <xsd:element name="notificationsResponse">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element name="Ack" type="xsd:boolean"/>
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+    </xsd:schema>
+  </types>
+  <message name="notificationsRequest">
+    <part name="request" element="tns:notifications"/>
+  </message>
+  <message name="notificationsResponse">
+    <part name="response" element="tns:notificationsResponse"/>
+  </message>
+  <portType name="NotificationPort">
+    <operation name="notifications">
+      <input message="tns:notificationsRequest"/>
+      <output message="tns:notificationsResponse"/>
+    </operation>
+  </portType>
+  <binding name="NotificationBinding" type="tns:NotificationPort">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="notifications">
+      <soap:operation soapAction=""/>
+      <input><soap:body use="literal"/></input>
+      <output><soap:body use="literal"/></output>
+    </operation>
+  </binding>
+  <service name="NotificationService">
+    <port name="Notification" binding="tns:NotificationBinding">
+      <soap:address location="http://127.0.0.1:40198/p98/abc123"/>
+    </port>
+  </service>
+</definitions>

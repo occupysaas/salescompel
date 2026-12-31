@@ -4,10 +4,10 @@
 // delivery, the first answer acknowledges nothing, and the retry does. The
 // candidate's SALESCOMPEL_CALLOUT_ALLOW opens the listener's address
 // (candidate-acceptance-service.ts). Registered as outbound-messages/<name> in
-// the oauth group, after the external service steps. No step waits for the
-// clock: the message is off between the two attempts, so the worker can't
-// repeat the first one by itself. Everything runs against the candidate, never
-// Salesforce.
+// the oauth group, after the external service steps. The message is off between
+// the two attempts, so the worker can't repeat the first one by itself; only a
+// switch that takes longer than the minute a call may last would let it.
+// Everything runs against the candidate, never Salesforce.
 import assert from "node:assert/strict";
 import type { Connection } from "jsforce";
 import { outboundMessageSteps } from "./candidate-acceptance-contract-plan98.ts";
@@ -111,10 +111,15 @@ export async function messageJourney(client: MessageClient, o: Journey) {
     await client.destroy(WORKFLOW);
     removed = true;
   };
-  const cleanup = async () => {
-    await client.removeRecords(run.prefix);
-    if (!removed) await remove();
-  };
+  // The file goes also when the records can't be deleted: a rule that stays
+  // active refuses every later delete of a Workflow file.
+  const cleanup = () =>
+    withReportCleanup(
+      () => client.removeRecords(run.prefix),
+      async () => {
+        if (!removed) await remove();
+      },
+    );
   await withReportCleanup(async () => {
     // outbound-messages/deploy: the message is new, so the deploy turns it on
     // (D98-04), and only the plain http endpoint gets a Warning (D98-01).
@@ -160,10 +165,12 @@ export async function messageJourney(client: MessageClient, o: Journey) {
     passed("delivered");
 
     // outbound-messages/retry: due at once, and sent again as soon as the
-    // message is on, with the same Id (D98-06).
+    // message is on, with the same Id (D98-06). That the worker sends nothing
+    // while it is off is tested in internal/outbound: seen from here, a
+    // request could still come later.
     const retry = `${DELIVERIES}/${delivery}/retry`;
     checkRetried(await client.http("POST", retry), delivery);
-    assert.equal(calls.seen().length, 1, "nothing is sent while it is off");
+    assert.equal(calls.seen().length, 1, "Retry itself sends nothing");
     await turn(client, id, true);
     const second = checkEnvelope(await request(2), shape, want);
     assert.equal(second === delivery, true, "the same notification Id");

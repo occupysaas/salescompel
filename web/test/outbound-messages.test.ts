@@ -225,32 +225,38 @@ test('Cancel while the question loads leaves a late answer without effect on the
   assert.deepEqual(m.writes(), []);
 });
 
-test('the question about a message that is gone says so, offers nothing to try and reloads the messages', async ctx => {
+test('the question about a message that is gone says so, offers nothing to try and reloads the messages and the deliveries', async ctx => {
   let gone = false;
-  const m = await mountAt(ctx, 'OutboundMessages', [page], { refuse: (call, ApiError) => gone && call.startsWith('PATCH') ? new ApiError(404, 'NOT_FOUND') : undefined });
+  const m = await mountAt(ctx, 'OutboundMessages', [page], { deliveries: [delivery('a')], refuse: (call, ApiError) => gone && call.startsWith('PATCH') ? new ApiError(404, 'NOT_FOUND') : undefined });
   const text = 'This outbound message no longer exists. It was deleted in the meantime.';
   await flip(switches(m.root)[0]!, true);
   const dialog = openDialog(m.root, 'Turn on outbound message')!;
   // Deleted after the question had loaded.
-  gone = true; m.messages.length = 0; m.seen();
+  gone = true; m.messages.length = 0; m.deliveries.length = 0; m.seen();
   await click(button(dialog, 'Turn on'));
   assert.deepEqual([dialog.open, alerts(dialog), marked(dialog, 'data-fact').length], [true, [text], 0]);
   assert.deepEqual([button(dialog, 'Try again'), button(dialog, 'Turn on').props.disabled], [undefined, true]);
-  assert.deepEqual([m.seen(), marked(m.root, 'data-message').length], [[`PATCH candidate/outboundMessages/${id}`, list], 0]);
+  assert.deepEqual(m.seen(), [`PATCH candidate/outboundMessages/${id}`, list, waiting]);
+  assert.deepEqual([marked(m.root, 'data-message').length, marked(m.root, 'data-delivery').length], [0, 0]);
 });
 
-test('a message that is gone before the question loads, or when it is turned off, is taken out of the list', async ctx => {
-  const m = await mountAt(ctx, 'OutboundMessages', [page], { messages: [message(), message({ id: '04k000000000002AAA', name: 'Sync', sending: true })] });
+test('a message that is gone before the question loads, or when it is turned off, is taken out of the list with its deliveries', async ctx => {
+  const other = '04k000000000002AAA';
+  const m = await mountAt(ctx, 'OutboundMessages', [page], { messages: [message(), message({ id: other, name: 'Sync', sending: true })],
+    deliveries: [delivery('a'), delivery('b', { messageId: other, message: 'Sync' })] });
+  const rows = () => marked(m.root, 'data-delivery').map(r => r.props['data-delivery']);
   const [first, second] = switches(m.root);
-  m.messages.shift();
+  m.messages.shift(); m.deliveries.shift();
   await flip(first!, true);
   const dialog = openDialog(m.root, 'Turn on outbound message')!;
   assert.deepEqual([alerts(dialog).length, button(dialog, 'Try again')], [1, undefined]);
   await click(button(dialog, 'Cancel'));
   assert.deepEqual(marked(m.root, 'data-message').map(r => cells(r)[0]), ['Sync']);
-  m.messages.length = 0;
+  assert.deepEqual(rows(), ['b']);
+  m.messages.length = 0; m.deliveries.length = 0;
   await flip(second!, false);
   assert.deepEqual([alerts(m.root.find('section')[0]!), marked(m.root, 'data-message').length], [['This outbound message no longer exists. It was deleted in the meantime.'], 0]);
+  assert.deepEqual(rows(), []);
 });
 
 test('a message that can’t be sent can be turned on, and the question says what happens to the deliveries that wait', async ctx => {

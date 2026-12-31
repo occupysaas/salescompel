@@ -12,7 +12,8 @@ import { OutboundListState, isolate, messageName, switchChoice } from './outboun
 import { outboundMessagesApi, type OutboundMessage, type OutboundMessagesApi } from './outbound-messages-api.ts';
 const props = defineProps<{ api?: OutboundMessagesApi }>();
 const api = props.api ?? outboundMessagesApi();
-const state = reactive(new OutboundListState(t, api)) as OutboundListState;
+const deliveries = ref<InstanceType<typeof OutboundDeliveries>>();
+const state = reactive(new OutboundListState(t, api, () => deliveries.value?.refresh())) as OutboundListState;
 const id = useId();
 void state.load();
 onModalClosed(() => { void state.load(true); });
@@ -64,8 +65,8 @@ function toggle(message: OutboundMessage, event: Event) {
     <p v-else-if="!state.error" role="status">{{ t('setup.outbound.empty') }}</p>
     <LoadingSpinner v-if="state.loading && state.rows.length" inline />
   </section>
-  <OutboundDeliveries :api="api" :off="off" @changed="state.load(true)" />
-  <OutboundSwitchModal ref="turnOn" :api="api" @changed="state.changed($event)" @gone="state.load(true)" />
+  <OutboundDeliveries ref="deliveries" :api="api" :off="off" @changed="state.load(true)" />
+  <OutboundSwitchModal ref="turnOn" :api="api" @changed="state.changed($event)" @gone="state.gone()" />
 </template>
 <style scoped>
 th, td { text-align: start; }

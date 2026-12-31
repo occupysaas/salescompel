@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import { requiredCoverage } from "../src/candidate-acceptance-contract.ts";
 import type { Row } from "../src/candidate-bulk-support.ts";
 import {
+  DELIVERIES,
+  MESSAGES,
   messageJourney,
   outboundMessageSteps,
 } from "../src/candidate-outbound-message-steps.ts";
@@ -22,6 +26,7 @@ import {
   type Answer,
   type Received,
 } from "../src/candidate-outbound-message-support.ts";
+import { ROOT } from "../src/versions.ts";
 import {
   RUN,
   USER,
@@ -104,18 +109,19 @@ test("the list has the message on, able to run and idle", () => {
   const check = (change: Row) =>
     checkListed([{ ...LISTED, ...change }], RUN, ENDPOINT, USER);
   assert.equal(check({}), MESSAGE);
-  for (const change of [
-    { name: "Other" },
-    { object: "Account" },
-    { endpoint: ENDPOINT + "/x" },
-    { user: "other@example.invalid" },
-    { sending: false },
-    { runs: false },
-    { waiting: 1 },
-    { failed: 1 },
-    { id: DELIVERY },
-  ])
-    assert.throws(() => check(change), Object.keys(change)[0]);
+  const cases: [Row, RegExp][] = [
+    [{ name: "Other" }, /one message with the run's name/],
+    [{ object: "Account" }, /'Account'/],
+    [{ endpoint: ENDPOINT + "/x" }, /^the endpoint/],
+    [{ user: "other@example.invalid" }, /^the user to send as/],
+    [{ sending: false }, /^on, because/],
+    [{ runs: false }, /can be sent/],
+    [{ waiting: 1 }, /nothing waits/],
+    [{ failed: 1 }, /nothing has failed/],
+    [{ id: DELIVERY }, /a message ID/],
+  ];
+  for (const [change, message] of cases)
+    assert.throws(() => check(change), { name: "AssertionError", message });
   const twice = [LISTED, LISTED];
   assert.throws(() => checkListed(twice, RUN, ENDPOINT, USER), /one message/);
 });
@@ -302,4 +308,136 @@ test("a second request, a kept delivery or message fails its step", async () => 
   const listed = await runJourney(left);
   assert.match(listed.error!.message, /no longer listed/);
   assert.equal(listed.steps.includes("delete"), false);
+});
+
+/** The fake with other answers to the requests that change picks. */
+function answering(
+  change: (method: string, path: string, was: Answer) => Answer | undefined,
+) {
+  const fake = fakeCandidate();
+  const http = fake.client.http;
+  fake.client.http = async (method, path, body) => {
+    const was = await http(method, path, body);
+    return change(method, path, was) ?? was;
+  };
+  return fake;
+}
+
+test("a request with another Id, or one too many, fails its step", async () => {
+  const other = { ...REQUEST, body: BODY.replace(DELIVERY, id("04x")) };
+  const cases: [number, RegExp, string[]][] = [
+    [0, /its Id is the delivery's/, ["deploy", "wsdl"]],
+    [1, /the same notification Id/, ["deploy", "wsdl", "delivered"]],
+  ];
+  for (const [changed, message, steps] of cases) {
+    const fake = fakeCandidate();
+    const seen = fake.calls.seen;
+    fake.calls.seen = () => seen().map((r, i) => (i === changed ? other : r));
+    const result = await runJourney(fake);
+    assert.match(result.error!.message, message);
+    assert.deepEqual(result.steps, steps);
+  }
+
+  const after = fakeCandidate();
+  const { seen, release } = after.calls;
+  const extra: Received[] = [];
+  after.calls.seen = () => [...seen(), ...extra];
+  after.calls.release = (reply) => {
+    release(reply);
+    if (reply.body === ackReply(true).body) extra.push(REQUEST);
+  };
+  const result = await runJourney(after);
+  assert.match(result.error!.message, /one request per attempt/);
+  assert.deepEqual(result.steps, ["deploy", "wsdl", "delivered"]);
+});
+
+test("a Retry that sends, though the message is off, fails", async () => {
+  const fake = fakeCandidate();
+  const { seen } = fake.calls;
+  const http = fake.client.http;
+  const extra: Received[] = [];
+  fake.calls.seen = () => [...seen(), ...extra];
+  fake.client.http = async (method, path, body) => {
+    if (method === "POST") extra.push(REQUEST);
+    return http(method, path, body);
+  };
+  const { steps, error } = await runJourney(fake);
+  assert.match(error!.message, /Retry itself sends nothing/);
+  assert.deepEqual(steps, ["deploy", "wsdl", "delivered"]);
+});
+
+test("a failed delivery, a message left or a refused switch fails", async () => {
+  const failed = answering((_, path) =>
+    path === `${DELIVERIES}?state=failed`
+      ? answer(200, { items: [{ ...WAITING, state: "failed" }] })
+      : undefined,
+  );
+  const first = await runJourney(failed);
+  assert.match(first.error!.message, /the delivery hasn't failed/);
+  assert.deepEqual(first.steps, ["deploy", "wsdl", "delivered"]);
+
+  const found = answering((_, path, was) =>
+    path === `${MESSAGES}/${MESSAGE}` && was.status === 404
+      ? answer(200, DETAIL)
+      : undefined,
+  );
+  const second = await runJourney(found);
+  assert.match(second.error!.message, /the message's ID is unknown/);
+  assert.deepEqual(second.steps.slice(-1), ["retrieve"]);
+
+  const cases: [Answer, RegExp][] = [
+    [answer(403), /the switch is accepted/],
+    [answer(200, { ...DETAIL, sending: true }), /the switch is stored/],
+  ];
+  for (const [refused, message] of cases) {
+    const fake = answering((method) =>
+      method === "PATCH" ? refused : undefined,
+    );
+    const { steps, error } = await runJourney(fake);
+    assert.match(error!.message, message);
+    assert.deepEqual(steps, ["deploy", "wsdl"]);
+  }
+});
+
+test("records that stay don't keep the rule, and no error is lost", async () => {
+  const stuck = fakeCandidate({
+    async retrieve() {
+      throw new Error("no retrieve");
+    },
+    async removeRecords() {
+      throw new Error("no delete");
+    },
+  });
+  const both = await runJourney(stuck);
+  assert.deepEqual(stuck.log.slice(-2), ["deploy inactive", DESTROY]);
+  const errors = (both.error as AggregateError).errors as Error[];
+  const messages = errors.map((e) => e.message);
+  assert.deepEqual(messages, ["no retrieve", "no delete"]);
+
+  const late = fakeCandidate({
+    async removeRecords() {
+      throw new Error("no delete");
+    },
+  });
+  const { steps, error } = await runJourney(late);
+  assert.equal(error?.message, "no delete");
+  assert.equal(steps.length, outboundMessageSteps.length);
+  assert.equal(late.log.filter((entry) => entry === DESTROY).length, 1);
+});
+
+// internal/outbound/sample_test.go keeps the two files equal to what the Go
+// code writes, for the names and values of the fake.
+const sample = (name: string) =>
+  readFileSync(join(ROOT, "compat/fixtures/plan-98", name), "utf8");
+
+test("the checks accept what the Go code writes", () => {
+  const wsdl = wsdlAnswer(sample("notification.wsdl"));
+  const shape = checkWsdl(wsdl, RUN, ENDPOINT);
+  assert.deepEqual(shape, SHAPE);
+  const body = sample("notification.xml");
+  assert.equal(checkEnvelope({ ...REQUEST, body }, shape, WANT), DELIVERY);
+  const changed = body.replace("1250.5<", "1250.6<");
+  assert.notEqual(changed, body);
+  const other = { ...REQUEST, body: changed };
+  assert.throws(() => checkEnvelope(other, shape, WANT), /value of Amount/);
 });

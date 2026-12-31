@@ -12,9 +12,11 @@ import { deployZip, destructiveZip } from '../../compat/clients/node/src/metadat
 // which refuses it. The admin sees the waiting delivery, turns the message off, retries the delivery, turns the message
 // on again after the question, reads the detail with its WSDL and deletes the delivery. A delivery counts as failed
 // only 24 hours after it was queued, so the Failed view is only seen empty here; the unit tests cover the rest.
-// The listener holds every request until the message is off again. The worker's own next attempt therefore never comes
-// in between, however slow the machine is, and nothing here waits for a due time.
-// The endpoint and the username are compared as booleans and left out of the attached axe results.
+// The listener holds every request until the message is off again, so the worker's own next attempt doesn't come in
+// between and nothing here waits for a due time. Only a stall would show: the worker gives up on a request after a
+// minute, and an expect on the page after Playwright's five seconds.
+// The endpoint and the username are compared as booleans and left out of the attached axe results; of the requests a
+// failure shows only the number.
 test.describe.configure({ mode: 'serial' });
 
 // The address that SALESCOMPEL_CALLOUT_ALLOW opens (CALLOUT_LISTENER_HOST in candidate-acceptance-service.ts).
@@ -118,7 +120,7 @@ for (const locale of ['en_US', 'iw']) test(`outbound messages journey ${locale}`
     await delivery.getByText(text['setup.outbound.retry']!, { exact: true }).click();
     await waitFor('the retried delivery', async () => (await waiting()).find(d => d.dueAt === d.updatedAt));
     await expect(shown.nth(2)).toHaveText('1');
-    expect(listener.seen()).toHaveLength(1);
+    expect(listener.seen().length).toBe(1);
 
     // On asks first and says what starts. Cancel leaves the message off.
     const question = page.getByRole('dialog', { name: `${text['setup.outbound.turnOnTitle']} ${name}`, exact: true });
@@ -132,7 +134,7 @@ for (const locale of ['en_US', 'iw']) test(`outbound messages journey ${locale}`
     await expect(question).toBeHidden();
     await expect(onOff).not.toBeChecked();
     expect((await api(request, `candidate/outboundMessages/${id}`)).sending).toBe(false);
-    expect(listener.seen()).toHaveLength(1);
+    expect(listener.seen().length).toBe(1);
 
     // Confirmed, the message is on and the delivery is sent again: the same notification, one attempt more.
     await onOff.click();
@@ -189,9 +191,13 @@ for (const locale of ['en_US', 'iw']) test(`outbound messages journey ${locale}`
     await expect(page.getByText(text['setup.outbound.emptyFailed']!, { exact: true })).toBeVisible();
   }, async () => {
     await listener.close();
-    if (record) await api(request, `sobjects/Opportunity/${record}`, 'DELETE');
-    // An active rule can't be deleted: the file goes inactive first.
-    await deploy(request, workflowZip(messageFile(run, endpoint, user, false)));
-    await deploy(request, destructiveZip({ Workflow: ['Opportunity'] }));
+    // The file goes also when the record can't be deleted: a rule that stays active refuses every later delete of it.
+    await withReportCleanup(async () => {
+      if (record) await api(request, `sobjects/Opportunity/${record}`, 'DELETE');
+    }, async () => {
+      // An active rule can't be deleted: the file goes inactive first.
+      await deploy(request, workflowZip(messageFile(run, endpoint, user, false)));
+      await deploy(request, destructiveZip({ Workflow: ['Opportunity'] }));
+    });
   });
 });

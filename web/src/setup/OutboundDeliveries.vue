@@ -2,7 +2,8 @@
 // The deliveries under Setup → Outbound messages: the waiting ones, the oldest first, or the failed ones, the latest
 // first, a page at a time. Retry makes one due now, Delete asks first; one that is being sent has neither. off holds
 // the ids of the messages that are turned off: their deliveries wait until that changes, whatever their next attempt
-// says. changed tells the page that the messages' counts may be other ones now.
+// says. changed tells the page that the messages' counts may be other ones now; refresh loads the rows again when the
+// page has found that a message is gone, because its deliveries went with it.
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue';
 import { t } from '../i18n';
 import { loadMore } from '../app/load-more-focus.ts';
@@ -53,6 +54,7 @@ async function confirmDelete() {
   await nextTick();
   closeConfirm();
 }
+defineExpose({ refresh: () => { void state.load(undefined, true); } });
 </script>
 <template>
   <section ref="root" :aria-busy="state.loading">
