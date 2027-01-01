@@ -93,10 +93,15 @@ type OutboundProblem struct{ Code, Message string }
 
 var apiVersionPattern = regexp.MustCompile(`^[0-9]+(\.0)?$`)
 
+// standardName is the lower-case form of a field name without a suffix such as
+// __c.
+var standardName = regexp.MustCompile(`^[a-z]([a-z0-9]|_[a-z0-9])*$`)
+
 // CheckOutbound reports every problem of a message, in the order of its
 // settings and then of its fields. The message runs only without one. A field
 // that the snapshot only stores (an encrypted one, for example) exists on the
-// object but has no value to send.
+// object but has no value to send. A standard field that the object lacks here
+// counts the same: Salesforce may have it, so it must not refuse the file.
 func CheckOutbound(snap *metadata.Snapshot, object metadata.Object, m OutboundMessage) (runs bool, problems []OutboundProblem) {
 	add := func(code, format string, args ...any) {
 		problems = append(problems, OutboundProblem{code, fmt.Sprintf(format, args...)})
@@ -135,7 +140,7 @@ func CheckOutbound(snap *metadata.Snapshot, object metadata.Object, m OutboundMe
 		}
 		f, ok := outboundField(object, name)
 		switch {
-		case !ok && !slices.ContainsFunc(snap.Stored, func(s metadata.StoredField) bool {
+		case !ok && !standardName.MatchString(key) && !slices.ContainsFunc(snap.Stored, func(s metadata.StoredField) bool {
 			return strings.EqualFold(s.Object, object.Name) && strings.EqualFold(s.Name, name)
 		}):
 			add(OutboundIncomplete, "The field %q does not exist on %s", name, object.Name)

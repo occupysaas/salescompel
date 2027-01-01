@@ -11,6 +11,8 @@ CREATE TABLE sc_flow.outbound_messages (
  sending boolean NOT NULL,
  -- The last check's result. NULL until something has checked the message.
  runs boolean,
+ -- No call starts before this, because the endpoint didn't answer (D98-07).
+ rest_until timestamptz,
  created_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY (tenant_id,id)
 );

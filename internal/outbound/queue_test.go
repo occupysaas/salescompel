@@ -121,6 +121,41 @@ func TestOffMessageBlocksNone(t *testing.T) {
 	f.want("off, expired", kept, row{State: "failed", Due: -time.Hour - records.OutboundLifetime})
 }
 
+// A message whose endpoint doesn't answer rests, and its backlog then comes
+// after what other messages have had due meanwhile.
+func TestSilentEndpointLetsOthersGo(t *testing.T) {
+	f := newFixture(t)
+	silent := f.message(f.tenant, "Silent", f.url+"/silent")
+	f.queue(f.tenant, silent, newID(t, "001"), 2*time.Hour, 1)
+	waiting := f.queue(f.tenant, silent, newID(t, "001"), time.Hour, 0) // Another batch.
+	f.respond(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/silent" {
+			panic(http.ErrAbortHandler) // Ends the connection without an answer.
+		}
+		_, _ = w.Write([]byte(acked))
+	})
+	f.run(true)
+	f.run(false) // The second batch is due, but the message rests.
+	f.want("the backlog", waiting, row{State: "pending", Due: -time.Hour})
+	f.got()
+	healthy := f.message(f.tenant, "Healthy", f.url+"/healthy")
+	sent := f.queue(f.tenant, healthy, newID(t, "001"), 0, 0)
+	f.now = f.now.Add(messageRest)
+	f.run(true)
+	f.want("healthy", sent, row{})
+	if r := f.oneRequest(); r.path != "/healthy" {
+		t.Errorf("called %s first", r.path)
+	}
+	f.respond(nil)
+	f.run(true)
+	f.want("the backlog after the rest", waiting, row{})
+	var rests bool
+	must(t, f.admin.QueryRow(t.Context(), "SELECT rest_until IS NOT NULL FROM sc_flow.outbound_messages WHERE id=$1", silent).Scan(&rests))
+	if rests {
+		t.Error("the message still rests after an acknowledgment")
+	}
+}
+
 // claimed leases the tenant's next batch for token.
 func (f *fixture) claimed(token string) *batch {
 	f.t.Helper()

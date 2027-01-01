@@ -27,6 +27,7 @@ const (
 const (
 	failedKeep  = 7 * 24 * time.Hour // How long Setup lists a failed delivery (D98-10).
 	backoffStep = 8                  // From this attempt on Backoff stays at MaxBackoff.
+	messageRest = time.Minute        // How long a message waits after a call without an answer (D98-07).
 )
 
 // delivery is one claimed row.
@@ -93,14 +94,16 @@ func claim(ctx context.Context, tx pgx.Tx, tenant, token string, now time.Time, 
 }
 
 // lockMessage picks the message and locks it, so that one call per message is
-// under way (D98-07). The lock lets saves queue meanwhile.
+// under way (D98-07). The lock lets saves queue meanwhile. A message whose
+// endpoint didn't answer rests, and then queues behind what came due during the
+// rest, so that its backlog can't keep the workers from the other messages.
 func lockMessage(ctx context.Context, tx pgx.Tx, tenant string, now time.Time) (*batch, error) {
 	var b batch
 	err := tx.QueryRow(ctx, `SELECT m.id,m.sobject_type,m.name FROM sc_flow.outbound_messages m
  JOIN LATERAL (SELECT d.due_at FROM sc_flow.outbound_deliveries d WHERE d.tenant_id=m.tenant_id AND d.message_id=m.id
   AND d.state='pending' AND d.due_at<=$2 AND d.expires_at>$2 ORDER BY d.due_at,d.id LIMIT 1) o ON true
- WHERE m.tenant_id=$1 AND m.sending AND NOT EXISTS(SELECT FROM sc_flow.outbound_deliveries s WHERE s.tenant_id=m.tenant_id AND s.message_id=m.id AND s.state='sending')
- ORDER BY o.due_at,m.id LIMIT 1 FOR NO KEY UPDATE OF m SKIP LOCKED`, tenant, now).Scan(&b.message, &b.object, &b.name)
+ WHERE m.tenant_id=$1 AND m.sending AND (m.rest_until IS NULL OR m.rest_until<=$2) AND NOT EXISTS(SELECT FROM sc_flow.outbound_deliveries s WHERE s.tenant_id=m.tenant_id AND s.message_id=m.id AND s.state='sending')
+ ORDER BY greatest(o.due_at,m.rest_until),m.id LIMIT 1 FOR NO KEY UPDATE OF m SKIP LOCKED`, tenant, now).Scan(&b.message, &b.object, &b.name)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -185,8 +188,25 @@ type outcome struct {
 	wait      time.Duration
 }
 
+// rest lets the message wait after a call that got no answer, and ends that
+// after an acknowledgment. It takes the message's lock, so it comes before any
+// change of the deliveries, as in holdMessage.
+func rest(ctx context.Context, tx pgx.Tx, tenant, message string, o outcome, now time.Time) error {
+	var err error
+	switch {
+	case o.delivered:
+		_, err = tx.Exec(ctx, "UPDATE sc_flow.outbound_messages SET rest_until=NULL WHERE tenant_id=$1 AND id=$2 AND rest_until IS NOT NULL", tenant, message)
+	case o.failure == ErrorTimeout || o.failure == ErrorTransport || o.failure == ErrorAddress:
+		_, err = tx.Exec(ctx, "UPDATE sc_flow.outbound_messages SET rest_until=$3 WHERE tenant_id=$1 AND id=$2", tenant, message, now.Add(messageRest))
+	}
+	return err
+}
+
 // record stores the outcome of the rows that token still leases.
 func record(ctx context.Context, tx pgx.Tx, tenant, token string, b *batch, rows []string, o outcome, now time.Time) error {
+	if err := rest(ctx, tx, tenant, b.message, o, now); err != nil {
+		return err
+	}
 	if err := holdMessage(ctx, tx, tenant, b.message); err != nil {
 		return err
 	}

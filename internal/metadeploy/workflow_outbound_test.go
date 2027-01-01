@@ -140,6 +140,11 @@ func TestOutboundUnsupportedField(t *testing.T) {
 	if r = f.workflowDeploy(unsendable); !r.Success {
 		t.Fatal(outboundTexts(r))
 	}
+	// A standard field that isn't modeled here doesn't refuse the file either.
+	r = f.workflowDeploy(outboundXML("Sent", "<fields>LastActivityDate</fields>"))
+	if text := outboundTexts(r); !r.Success || !strings.Contains(text, "(outbound-field-unsupported)") {
+		t.Fatal(r.Success, text)
+	}
 	// Once it can be sent, the active rule holds it.
 	if r = f.workflowDeploy(outboundXML("Sent", "")); !r.Success {
 		t.Fatal(outboundTexts(r))

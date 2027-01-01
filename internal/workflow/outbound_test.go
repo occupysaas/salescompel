@@ -254,6 +254,7 @@ func TestCheckOutbound(t *testing.T) {
 		"three endpoint ones": {endpoint("https://me@example.com:80/hook#part"), []string{incomplete, incomplete, incomplete}},
 
 		"unknown field":         {fields("Name", "Gone__c"), []string{incomplete}},
+		"unmodeled field":       {fields("Name", "LastActivityDate"), []string{unsupported}},
 		"empty field":           {fields(""), []string{incomplete}},
 		"repeated field":        {fields("Name", "NAME"), []string{incomplete}},
 		"field three times":     {fields("Name", "NAME", "name"), []string{incomplete}},
