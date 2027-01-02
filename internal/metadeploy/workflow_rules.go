@@ -63,6 +63,7 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 		return failure(c, err.Error())
 	}
 	var legacy *workflow.Set
+	hold := s.holdOutbound
 	var msgs []mdapi.DeployMessage
 	key := strings.ToLower(obj.Name)
 	if p, ok := s.workflows[key]; ok {
@@ -80,6 +81,7 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 			}
 			if err != nil {
 				msgs = append(msgs, warning(c, "The earlier Workflow file could not be read and is replaced."))
+				hold = true // It may have held the same messages (D98-04).
 			} else {
 				legacy = &prior
 				old = prior
@@ -129,6 +131,25 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 			return failure(c, msg)
 		}
 	}
+	switches, err := messageSwitches(ctx, s.Tx, s.Tenant, obj.Name)
+	if err != nil {
+		return failure(c, err.Error())
+	}
+	refusal, warnings, held, unsent := checkMessages(&s.Snapshot, obj, file, func(name string) (on bool, stopped string) {
+		if hasMessage(old, name) {
+			on = legacy == nil && switches[strings.ToLower(name)]
+			if on && hold {
+				stopped = workflow.MessageChange(old, file, name)
+			}
+			return on && stopped == "", stopped
+		}
+		return !hold, ""
+	})
+	if refusal != "" {
+		return failure(c, refusal)
+	}
+	msgs = append(msgs, outboundWarnings(c, warnings)...)
+	s.addMessages(obj, set)
 	if storedInactive {
 		msgs = append(info(c), msgs...)
 	} else if len(msgs) > 0 {
@@ -142,13 +163,14 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 	// Later destructive changes edit set's maps, so the checked set has its own.
 	deployed := set
 	deployed.Updates, deployed.Tasks, deployed.Others = maps.Clone(set.Updates), maps.Clone(set.Tasks), maps.Clone(set.Others)
+	deployed.Messages = maps.Clone(set.Messages)
 	deployed.Rules = nil
 	for _, r := range set.Rules {
 		if included[r.Name] {
 			deployed.Rules = append(deployed.Rules, r)
 		}
 	}
-	s.workflows[key] = workflowPreview{set: set, parent: true, deployed: &deployed}
+	s.workflows[key] = workflowPreview{set: set, parent: true, deployed: &deployed, held: held, unsent: unsent, carried: slices.Sorted(maps.Keys(file.Messages))}
 	return msgs, &Step{func(ctx context.Context, tx pgx.Tx) (bool, bool, error) {
 		before, err := workflow.Load(ctx, tx, obj.Name)
 		if err != nil {
@@ -165,7 +187,10 @@ func workflowRules(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi
 				return false, false, err
 			}
 		}
-		if err = workflow.Merge(ctx, tx, file, s.User); err != nil {
+		if err = workflow.MergeSending(ctx, tx, file, s.User, !hold); err != nil {
+			return false, false, err
+		}
+		if err = checkObjectMessages(ctx, tx, s.Tenant, obj.Name); err != nil {
 			return false, false, err
 		}
 		after, err := workflow.Load(ctx, tx, obj.Name)
@@ -206,17 +231,29 @@ func workflowReasons(rs []WorkflowReason) string {
 	return strings.Join(texts, "; ")
 }
 
-func recheckWorkflow(ctx context.Context, tx pgx.Tx, tenant string) error {
+// recheckWorkflow runs at the end of every deploy. before is what the deploy
+// found when it began, and carried the outbound messages in its files.
+func recheckWorkflow(ctx context.Context, tx pgx.Tx, tenant string, before messagesBefore, carried map[string]bool) error {
+	if err := workflow.RemoveOrphanMessages(ctx, tx); err != nil {
+		return err
+	}
+	messages, err := messageRows(ctx, tx, tenant, "", false)
+	if err != nil {
+		return err
+	}
 	rows, err := tx.Query(ctx, "select distinct sobject_type from sc_setup.workflow_rules where tenant_id=$1 and active order by sobject_type", tenant)
 	if err != nil {
 		return err
 	}
 	objects, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil || len(objects) == 0 {
+	if err != nil || len(objects) == 0 && len(messages) == 0 {
 		return err
 	}
 	snap, err := metadata.LoadSnapshot(ctx, tx, tenant)
 	if err != nil {
+		return err
+	}
+	if err := writeMessageRuns(ctx, tx, tenant, &snap, messages, before.runs, carried); err != nil {
 		return err
 	}
 	for _, obj := range objects {
@@ -227,7 +264,9 @@ func recheckWorkflow(ctx context.Context, tx pgx.Tx, tenant string) error {
 		for _, r := range set.Rules {
 			if r.Active {
 				report := CheckWorkflowRule(&snap, set, r)
-				if !report.Runs {
+				// A rule that already had nothing to run doesn't refuse a
+				// deploy that isn't to blame (D98-13).
+				if !report.Runs && !(before.idle[r.ID] && lostToMessage(report)) {
 					return fmt.Errorf("the active workflow rule %s.%s would no longer run after this deploy: %s", obj, r.Name, workflowReasons(report.Reasons))
 				}
 			}

@@ -7,9 +7,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// TestExternalServicePrivileges: the migrated External Service tables pass the
-// runtime privilege check for both logins, and the check refuses an identity
-// grant on either table or row-level security not forced or off (Plan 105).
+// TestExternalServicePrivileges: the migrated External Service (Plan 105) and
+// outbound message tables (Plan 98) pass the runtime privilege check for both
+// logins, and the check refuses an identity grant on any of them or row-level
+// security not forced or off.
 func TestExternalServicePrivileges(t *testing.T) {
 	owner := testStore(t)
 	urls := limitedURLs(t)
@@ -34,7 +35,8 @@ func TestExternalServicePrivileges(t *testing.T) {
 		refused  [2]bool // the records login, the identity login
 	}
 	var changes []change
-	for _, table := range []string{"sc_setup.external_service_registrations", "sc_setup.external_service_operations"} {
+	for _, table := range []string{"sc_setup.external_service_registrations", "sc_setup.external_service_operations",
+		"sc_flow.outbound_messages", "sc_flow.outbound_deliveries"} {
 		changes = append(changes,
 			change{"GRANT SELECT ON " + table + " TO salescompel_identity", "REVOKE SELECT ON " + table + " FROM salescompel_identity", [2]bool{false, true}},
 			change{"ALTER TABLE " + table + " NO FORCE ROW LEVEL SECURITY", "ALTER TABLE " + table + " FORCE ROW LEVEL SECURITY", [2]bool{true, true}},

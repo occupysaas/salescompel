@@ -113,6 +113,9 @@ func LoadSnapshot(ctx context.Context, tx pgx.Tx, tenant string) (Snapshot, erro
 	if e = loadExternalServices(ctx, tx, &out, models); e != nil {
 		return out, e
 	}
+	if e = loadOutboundMessages(ctx, tx, &out); e != nil {
+		return out, e
+	}
 	return out, nil
 }
 

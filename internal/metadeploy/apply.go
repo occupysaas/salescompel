@@ -18,8 +18,14 @@ func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.Dep
 		if err := lockCredentials(ctx, tx, j.tenant, ops); err != nil {
 			return err
 		}
+		before, err := runningMessages(ctx, tx, j.tenant)
+		if err != nil {
+			return err
+		}
+		notes := map[int]string{}
 		for _, op := range ops {
-			changed, created, err := op.step.Apply(ctx, tx)
+			note := ""
+			changed, created, err := op.step.Apply(withNote(ctx, &note), tx)
 			if err != nil {
 				var api *contract.APIError
 				// A flow's write gives one only when a save queued an action after validation;
@@ -45,6 +51,9 @@ func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.Dep
 			m.Changed = changed
 			m.Created = created
 			m.Deleted = op.deletion
+			if note != "" {
+				notes[op.index] = note
+			}
 			if op.deletion {
 				_, err = tx.Exec(ctx, "delete from sc_setup.metadata_remainders where tenant_id=$1 and type=$2 and full_name=$3", j.tenant, op.c.Type, op.c.FullName)
 				if err == nil && op.c.Type == "CustomObject" {
@@ -67,12 +76,42 @@ func (e *Engine) apply(ctx context.Context, j job, ops []operation, r *mdapi.Dep
 		if err := applyTerritories(ctx, tx, j.tenant, ops); err != nil {
 			return err
 		}
-		if err := recheckWorkflow(ctx, tx, j.tenant); err != nil {
+		if err := recheckWorkflow(ctx, tx, j.tenant, before, carriedMessages(ops)); err != nil {
 			return err
 		}
 		if err := metadata.BumpRevisionTx(ctx, tx, j.tenant); err != nil {
 			return err
 		}
-		return e.finish(ctx, tx, j, *r)
+		return e.finish(ctx, tx, j, withNotes(*r, notes))
 	})
+}
+
+// withNotes copies the result with what the steps did. Only the result that
+// commits with the deploy has the notes: a deploy that fails did nothing.
+func withNotes(r mdapi.DeployResult, notes map[int]string) mdapi.DeployResult {
+	if len(notes) == 0 {
+		return r
+	}
+	d := *r.Details
+	d.ComponentSuccesses = slices.Clone(d.ComponentSuccesses)
+	for i, note := range notes {
+		m := &d.ComponentSuccesses[i]
+		m.ProblemType, m.Problem = "Info", note
+	}
+	r.Details = &d
+	return r
+}
+
+type noteKey struct{}
+
+// withNote lets a step say in its component's message what it did, when only
+// the write itself can tell.
+func withNote(ctx context.Context, note *string) context.Context {
+	return context.WithValue(ctx, noteKey{}, note)
+}
+
+func setNote(ctx context.Context, text string) {
+	if note, ok := ctx.Value(noteKey{}).(*string); ok {
+		*note = text
+	}
 }

@@ -226,11 +226,27 @@ The metadata holds an active Lead assignment rule that SalesCompel can run, but 
 
 ## workflow-action-not-run
 
-The metadata holds an active workflow rule that SalesCompel can run, but not with all of its actions, for example because one is an email alert or an outbound message. The message names those actions. It also names an action that runs but whose assignee notification isn't sent.
+The metadata holds an active workflow rule that SalesCompel can run, but not with all of its actions, for example because one is an email alert or an outbound message that sends a field SalesCompel can't send. The message names those actions. It also names an action that runs but whose assignee notification isn't sent.
 
 **After a load:** The rule is active and its other actions run. The named ones don't. This is a warning.
 
 **To remove it:** Replace the named actions another way, or remove them from the rule. SalesCompel doesn't run email alerts yet. Setup → Workflow rules shows why each action doesn't run.
+
+## outbound-field-unsupported
+
+The metadata holds an outbound message with a field that SalesCompel can't send: an address, a location, file content, an encrypted field, or a field that is only stored.
+
+**After a load:** The message is stored and comes back on retrieve, but it is never sent. This is a warning.
+
+**To remove it:** Take the field out of the message, or send its parts in fields of their own.
+
+## outbound-held
+
+The metadata holds an outbound message that SalesCompel can send.
+
+**After a load:** The message is there with its switch off, so nothing is queued and its endpoint is never called. A rule that uses it is active and its other actions run. This is a warning.
+
+**To remove it:** Check the message's endpoint, fields and user to send as, then turn the message on in Setup when the outside system may be called.
 
 ## assignment-email-not-sent
 

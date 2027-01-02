@@ -368,6 +368,43 @@ mail worker runs.
 With a bounce mailbox, `serve` opens 2 more connections to `DATABASE_URL`
 for the poll.
 
+### Outbound message workers
+
+Workflow rules and after-save flows queue outbound messages, and workers inside
+`salescompel serve` send them to the messages' endpoints:
+`--outbound-workers=N` sets how many (default 2, `0` turns them off). They use
+their own records database pool of at least one connection per worker. A
+message goes out only after its save commits. An attempt takes at most a
+minute. Until the endpoint acknowledges the message, the attempts repeat after
+1, 2, 4, 8, 16, 32 and 64 minutes and then every 2 hours, for 24 hours. A failed
+delivery stays in Setup → Outbound messages for 7 days. Leases last 3 minutes on
+the app clock, so keep host clocks in sync, or a message can go out twice.
+
+With `--outbound-workers=0` messages still queue and wait for a `serve` process
+with a worker; until one runs, none expires or is removed either. The messages
+of time triggers and scheduled or asynchronous paths are queued by a scheduler
+worker when they are due.
+
+- **Addresses.** An endpoint has to be a public address with `https`. For an
+  internal one, or one with plain `http`, set `SALESCOMPEL_CALLOUT_ALLOW`
+  ([Callout addresses](#callout-addresses)). A refused address shows as the
+  error of the delivery.
+- **After an upgrade or an import.** Messages that were stored before the
+  upgrade to this version are off. So are those that `import load`, or a deploy
+  that was still queued at the upgrade, creates or gives another endpoint, other
+  fields or another user. A message that was on and comes again unchanged stays
+  on. Rules and flows queue nothing for a message that is off, so a copy of an
+  org doesn't call the systems of the original. Check the endpoint and the user
+  of each message in Setup → Outbound messages, then turn it on. A message that a
+  later deploy creates is on at once.
+- **Shared limits.** A `serve` process has at most 64 callouts in flight, and 20
+  for one organization. Outbound messages and the callouts of flows share both.
+  Over the organization's limit, a message tries again a few seconds later, but
+  a flow's callout fails at once. Over the limit of the process, both wait for a
+  place within the time of their call, and a flow's callout fails when it gets
+  none. A worker can hold a place for a minute when an endpoint is slow, so keep
+  `--outbound-workers` well below 20.
+
 ## Credential keys and callouts
 
 Named and External Credentials keep their secrets (a legacy password, a
@@ -449,7 +486,8 @@ start, but no secret can be used:
 
 ### Callout addresses
 
-A callout through a credential reaches only public addresses: after an
+A callout through a credential, or to the endpoint of an outbound message,
+reaches only public addresses: after an
 IPv4-mapped address is unmapped, it must be global unicast and outside every
 IANA special-purpose block. Azure's virtual host address 168.63.129.16 is
 refused as well. The address is checked on every connection the callout
@@ -474,8 +512,8 @@ ranges. The port rule applies to every entry. Other metadata services may
 lie in the private ranges as well and stay open to a host name, and the
 ranges also hold the server's own private addresses, so list a name only if
 you control its DNS. A bad entry stops `serve`, and the error names the
-entry's position, not its text. Open only the hosts your credentials must
-reach.
+entry's position, not its text. Open only the hosts your credentials and
+outbound messages must reach.
 
 Flows send callouts through External Service actions and the flow HTTP
 Callout action (Plan 105, [record](compat/plan-105-external-services.md)).

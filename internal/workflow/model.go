@@ -69,8 +69,10 @@ type Set struct {
 	Updates map[string]FieldUpdate
 	Tasks   map[string]Task
 	Others  map[string]Other
+	// Messages holds the content of the outbound messages listed in Others.
+	Messages map[string]OutboundMessage
 }
 
 func empty(object string) Set {
-	return Set{Object: object, Updates: map[string]FieldUpdate{}, Tasks: map[string]Task{}, Others: map[string]Other{}}
+	return Set{Object: object, Updates: map[string]FieldUpdate{}, Tasks: map[string]Task{}, Others: map[string]Other{}, Messages: map[string]OutboundMessage{}}
 }

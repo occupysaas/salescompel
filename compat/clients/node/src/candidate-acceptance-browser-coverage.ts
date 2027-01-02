@@ -32,6 +32,8 @@ export const connectedBrowserCoverage = [
   "failed flow interviews journey en_US",
   "assignment rules journey en_US",
   "workflow rules journey en_US",
+  "outbound messages journey en_US",
+  "outbound messages journey iw",
   "processes journey en_US",
   "screen flow keyboard journey en_US",
   "screen flow reload journey en_US",

@@ -398,6 +398,9 @@ test("OAuth acceptance requires every client and policy proof before restart", a
     "external-services/retrieve",
     "external-services/flow-callout",
     "external-services/dry-run",
+    ...["deploy", "wsdl", "delivered", "retry", "retrieve", "delete"].map(
+      (id) => "outbound-messages/" + id,
+    ),
     "import/dry-run-fixtures",
     "import/dry-run-read-only",
     "import/extract-salescompel",

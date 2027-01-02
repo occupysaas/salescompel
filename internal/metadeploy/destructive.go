@@ -65,8 +65,9 @@ func destructive(ctx context.Context, s *Snapshot, c mdapi.Component) ([]mdapi.D
 			}
 			s.Objects = slices.DeleteFunc(s.Objects, func(o metadata.Object) bool { return o.Name == obj })
 			// Its workflow rules go with it: an object this deploy recreates
-			// starts without them.
+			// starts without them, and without its outbound messages.
 			s.workflows[strings.ToLower(obj)] = workflowPreview{set: workflow.Set{Object: obj}}
+			s.setMessages(obj, nil)
 			for key := range s.RecordTypes {
 				if strings.HasPrefix(key, obj+".") {
 					delete(s.RecordTypes, key)

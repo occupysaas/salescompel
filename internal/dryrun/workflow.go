@@ -56,6 +56,22 @@ func (v *MetadataView) workflowRules(c metadeploy.Checked, content []byte, catal
 	return active
 }
 
+// outboundMessages adds one item per outbound message that sends nothing after
+// the load, used by a rule or not: its switch is off (D98-04), or it has a
+// field that can't be sent (D98-13).
+func (v *MetadataView) outboundMessages(c metadeploy.Checked) {
+	item := func(name, code string, class Class) {
+		v.add(Item{Area: "metadata", Type: "WorkflowOutboundMessage", Name: c.Component.FullName + "." + name, Path: c.Component.FileName,
+			Classification: class, Severity: Warning, Code: code})
+	}
+	for _, name := range c.HeldMessages {
+		item(name, "outbound-held", Supported)
+	}
+	for _, name := range c.UnsentMessages {
+		item(name, "outbound-field-unsupported", StoredNotEnforced)
+	}
+}
+
 // workflowReasons joins the first reasons and counts the rest.
 func workflowReasons(reasons []metadeploy.WorkflowReason) string {
 	var texts []string

@@ -27,7 +27,16 @@ func lock(ctx context.Context, tx pgx.Tx) error {
 }
 
 // Merge applies a parsed file in the caller's tenant-scoped owner transaction.
+// An outbound message that is new starts with its switch off, and a stored one
+// whose endpoint, fields or user to send as change is turned off.
 func Merge(ctx context.Context, tx pgx.Tx, s Set, by string) error {
+	return MergeSending(ctx, tx, s, by, false)
+}
+
+// MergeSending is Merge with the switch that a new outbound message starts
+// with (D98-04). A stored message keeps its own, but for one case: without
+// send, another endpoint, other fields or another user to send as turn it off.
+func MergeSending(ctx context.Context, tx pgx.Tx, s Set, by string, send bool) error {
 	if err := lock(ctx, tx); err != nil {
 		return err
 	}
@@ -62,6 +71,9 @@ func Merge(ctx context.Context, tx pgx.Tx, s Set, by string) error {
 		if err = put(a.Type, a.Name, a); err != nil {
 			return err
 		}
+	}
+	if err = syncMessages(ctx, tx, old, s, send); err != nil {
+		return err
 	}
 	previous := map[string]Rule{}
 	for _, r := range old.Rules {
@@ -208,6 +220,11 @@ func Remove(ctx context.Context, tx pgx.Tx, object, kind, name string) error {
 		if _, err = tx.Exec(ctx, `DELETE FROM sc_setup.workflow_actions WHERE tenant_id=`+tenant+` AND lower(sobject_type)=lower($1) AND kind=$2 AND lower(name)=lower($3)`, object, kind, name); err != nil {
 			return err
 		}
+		if kind == outboundKind {
+			if _, err = RemoveMessage(ctx, tx, object, name); err != nil {
+				return err
+			}
+		}
 	}
 	return bump(ctx, tx)
 }
@@ -234,6 +251,16 @@ func Merged(old, file Set) (Set, error) {
 		for _, a := range src.Others {
 			k := otherKey(a.Type, strings.ToLower(a.Name))
 			delete(s.Others, otherKey(a.Type, names[k]))
+			if a.Type == outboundKind {
+				delete(s.Messages, names[k])
+				m, ok := src.Messages[a.Name]
+				if !ok {
+					// A set built without the content has no source to store
+					// either, so this is what Load will return for it.
+					m = OutboundMessage{Name: a.Name, Invalid: true}
+				}
+				s.Messages[a.Name] = m
+			}
 			names[k] = a.Name
 			s.Others[otherKey(a.Type, a.Name)] = a
 		}

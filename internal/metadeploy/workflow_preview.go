@@ -3,6 +3,7 @@ package metadeploy
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -17,6 +18,13 @@ type workflowPreview struct {
 	// deployed is set with the rules of the file this deploy carries, for
 	// Checked.Workflow.
 	deployed *workflow.Set
+	// held names the file's messages that can be sent but whose switch is off
+	// after the deploy.
+	held []string
+	// unsent names those with a field that can't be sent.
+	unsent []string
+	// carried names all messages of the file.
+	carried []string
 }
 
 func readWorkflowPreview(ctx context.Context, tx pgx.Tx, tenant, obj string) (workflowPreview, error) {
@@ -67,6 +75,9 @@ func (p *workflowPreview) remove(kind, name, fullName string) (bool, error) {
 	for k, a := range s.Others {
 		if kind == a.Type && strings.EqualFold(name, a.Name) {
 			delete(s.Others, k)
+			if kind == "OutboundMessage" {
+				maps.DeleteFunc(s.Messages, func(n string, _ workflow.OutboundMessage) bool { return strings.EqualFold(n, name) })
+			}
 			return true, nil
 		}
 	}

@@ -127,7 +127,7 @@ func TestCheckWorkflowMissingActions(t *testing.T) {
 	snap := setup(t).catalog()
 	for _, tc := range []struct{ kind, xml, code string }{
 		{"Alert", "<alerts><fullName>A</fullName></alerts>", "email-not-sent"},
-		{"OutboundMessage", "<outboundMessages><fullName>A</fullName></outboundMessages>", "outbound-not-sent"},
+		{"OutboundMessage", "<outboundMessages><fullName>A</fullName></outboundMessages>", "outbound-incomplete"},
 		{"FlowAction", "<flowActions><fullName>A</fullName></flowActions>", "action-unsupported"},
 		{"Task", "<tasks><fullName>A</fullName><assignedToType>role</assignedToType><offsetFromField>CloseDate</offsetFromField></tasks>", "assignee-unsupported"},
 		{"Task", "<tasks><fullName>A</fullName><assignedToType>owner</assignedToType><notifyAssignee>true</notifyAssignee><offsetFromField>CloseDate</offsetFromField></tasks>", "notification-not-sent"},

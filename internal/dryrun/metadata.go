@@ -108,6 +108,7 @@ func ClassifyMetadataIn(snap *metadata.Snapshot, r metadeploy.CheckResult, code 
 		if v.flowRuns(snap, c, r.Files, archiveCalls) {
 			continue
 		}
+		v.outboundMessages(c)
 		if cp.Type == "Workflow" && v.workflowRules(c, r.Files[cp.FileName], r.Catalog) {
 			continue
 		}

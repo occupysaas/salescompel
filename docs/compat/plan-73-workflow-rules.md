@@ -145,7 +145,7 @@ running user of a delayed action (the org has one usable user).
 | Gap | What differs |
 |---|---|
 | G73-01 | Email alerts don't run until templates exist ([#141](https://github.com/occupysaas/salescompel/issues/141)). Deploy, Setup and the dry run name them. |
-| G73-02 | Outbound messages, flow actions, Knowledge publishing and `WorkflowSend` don't run. |
+| G73-02 | Flow actions, Knowledge publishing and `WorkflowSend` don't run. Outbound messages run since [Plan 98](plan-98-outbound-messages.md). |
 | G73-03 | A task for a role or a team isn't created. Nor is one that could never exist: for the owner of an object without owners, for the account of an object without an account, or related to an object that tasks can't relate to. Deploy, Setup and the dry run list it as an action that doesn't run, and the save skips it. A task for the account of a record whose account is empty is skipped without a notice; not observed. |
 | G73-04 | `notifyAssignee` sends nothing. |
 | G73-05 | No Default Workflow User: delayed actions run as the user whose save queued them, else the user who deployed the rule. |

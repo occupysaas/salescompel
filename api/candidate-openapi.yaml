@@ -4267,6 +4267,253 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/outboundMessages:
+    get:
+      operationId: candidateOutboundMessagesList
+      x-source: docs/compat/plan-98-outbound-messages.md
+      description: "Lists the outbound messages ordered by object and name, each with its switch (D98-04), whether it can be sent (D98-13) and the count of its waiting and failed deliveries. Requires Modify All Data."
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateOutboundMessages'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/outboundMessages/{id}:
+    get:
+      operationId: candidateOutboundMessagesGet
+      x-source: docs/compat/plan-98-outbound-messages.md
+      description: "Returns one outbound message with its definition, what keeps it from being sent, and the workflow rules and flow versions that use it. An unknown id returns 404. Requires Modify All Data."
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateOutboundMessageDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+    patch:
+      operationId: candidateOutboundMessagesUpdate
+      x-source: docs/compat/plan-98-outbound-messages.md
+      description: "Turns a message on or off and returns it (D98-04). Nothing else can be changed; the definition comes from a deploy. The switch can be set while the message can't be sent. While it is off nothing is queued, and what waits is kept, not sent, until it expires. A call that has already begun isn't stopped. A missing or null sending returns 400 INVALID_INPUT, any other member 400 JSON_PARSER_ERROR, an unknown id 404. Requires Modify All Data."
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CandidateOutboundMessageInput'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateOutboundMessageDetail'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/outboundMessages/{id}/wsdl:
+    get:
+      operationId: candidateOutboundMessagesWsdl
+      x-source: docs/compat/plan-98-outbound-messages.md
+      description: "Downloads the WSDL of the service that the message's endpoint has to offer, as an attachment named <name>.wsdl, or outbound_message.wsdl when the name has other characters than letters, digits and _ (Content-Disposition attachment, X-Content-Type-Options nosniff). A message that can't be sent returns 409 CONFLICT, an unknown id 404. Requires Modify All Data."
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The WSDL document, in UTF-8
+          content:
+            text/xml:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/outboundDeliveries:
+    get:
+      operationId: candidateOutboundDeliveriesList
+      x-source: docs/compat/plan-98-outbound-messages.md
+      description: "Lists the queued deliveries, 100 a page: the waiting ones oldest first, or the failed ones by their last change, newest first. A delivered one is gone, and a failed one is listed for 7 days (D98-10). A delivery whose save commits late can fall behind the cursor and shows after a reload. Requires Modify All Data."
+      parameters:
+      - name: state
+        in: query
+        required: false
+        description: "waiting (the default) lists the deliveries that are pending or being sent, failed those that are given up. Another value returns 400 INVALID_INPUT."
+        schema:
+          type: string
+          enum: [waiting, failed]
+      - name: before
+        in: query
+        required: false
+        description: "The next of the previous page, unchanged; the page holds the deliveries after it. A malformed one returns 400 INVALID_INPUT."
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateOutboundDeliveries'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/outboundDeliveries/{id}:
+    delete:
+      operationId: candidateOutboundDeliveriesDelete
+      x-source: docs/compat/plan-98-outbound-messages.md
+      description: "Deletes a waiting or a failed delivery, which is then never sent. One that is being sent returns 409 CONFLICT (D98-10), an unknown id 404. Requires Modify All Data."
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted; no body
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
+  /services/data/v65.0/candidate/outboundDeliveries/{id}/retry:
+    post:
+      operationId: candidateOutboundDeliveriesRetry
+      x-source: docs/compat/plan-98-outbound-messages.md
+      description: "Makes a delivery due now and returns it. A failed one waits again and gets another 24 hours; attempts, lastError and lastStatus stay (D98-10). While the message is off it waits. One that is being sent returns 409 CONFLICT, an unknown id 404. Takes no body. Requires Modify All Data."
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateOutboundDelivery'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '405':
+          $ref: '#/components/responses/MethodError'
+        '409':
+          $ref: '#/components/responses/Error'
+        '500':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/CountUnavailable'
   /services/data/v65.0/candidate/emailDeliverability:
     get:
       operationId: candidateEmailDeliverabilityGet
@@ -18331,6 +18578,196 @@ components:
           items:
             $ref: '#/components/schemas/CandidateExternalServiceType'
       required: [valid, errors, document, operations, types]
+      additionalProperties: false
+    CandidateOutboundMessages:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateOutboundMessage'
+      required: [items]
+      additionalProperties: false
+    CandidateOutboundMessage:
+      type: object
+      description: 'One outbound message. label, endpoint and user are "" when its stored definition can''t be read.'
+      properties:
+        id:
+          type: string
+          description: The ActionId that the receiver gets.
+        object: {type: string}
+        name: {type: string}
+        label: {type: string}
+        endpoint: {type: string}
+        user:
+          type: string
+          description: The username of the user to send as.
+        sending:
+          type: boolean
+          description: The switch. While it is false nothing is queued and no new call begins; one that has already begun isn't stopped.
+        runs:
+          type: boolean
+          description: Whether the message can be sent, checked for this request.
+        waiting:
+          type: integer
+          minimum: 0
+          description: The number of deliveries that are pending or being sent.
+        failed:
+          type: integer
+          minimum: 0
+          description: The number of failed deliveries.
+      required: [id, object, name, label, endpoint, user, sending, runs, waiting, failed]
+      additionalProperties: false
+    CandidateOutboundMessageDetail:
+      type: object
+      description: 'One outbound message with its definition and its users. The values of a definition that can''t be read are "", false or empty.'
+      properties:
+        id:
+          type: string
+          description: The ActionId that the receiver gets.
+        object: {type: string}
+        name: {type: string}
+        label: {type: string}
+        endpoint: {type: string}
+        user:
+          type: string
+          description: The username of the user to send as.
+        sending:
+          type: boolean
+          description: The switch. While it is false nothing is queued and no new call begins; one that has already begun isn't stopped.
+        runs:
+          type: boolean
+          description: Whether the message can be sent, checked for this request. True only when problems is empty.
+        waiting:
+          type: integer
+          minimum: 0
+          description: The number of deliveries that are pending or being sent.
+        failed:
+          type: integer
+          minimum: 0
+          description: The number of failed deliveries.
+        description: {type: string}
+        apiVersion: {type: string}
+        fields:
+          type: array
+          description: The names of the selected fields, as stored.
+          items: {type: string}
+        includeSessionId:
+          type: boolean
+          description: Stored without effect; no session id is sent (D98-03).
+        useDeadLetterQueue:
+          type: boolean
+          description: Stored without effect (D98-10).
+        protected: {type: boolean}
+        problems:
+          type: array
+          description: What keeps the message from being sent.
+          items:
+            $ref: '#/components/schemas/CandidateOutboundProblem'
+        rules:
+          type: array
+          description: The workflow rules with an immediate or a time-dependent action that sends the message.
+          items:
+            $ref: '#/components/schemas/CandidateOutboundMessageRule'
+        flows:
+          type: array
+          description: The flow versions that send the message and can still run.
+          items:
+            $ref: '#/components/schemas/CandidateOutboundMessageFlow'
+      required: [id, object, name, label, endpoint, user, sending, runs, waiting, failed, description, apiVersion, fields, includeSessionId, useDeadLetterQueue, protected, problems, rules, flows]
+      additionalProperties: false
+    CandidateOutboundMessageInput:
+      type: object
+      properties:
+        sending: {type: boolean}
+      required: [sending]
+      additionalProperties: false
+    CandidateOutboundProblem:
+      type: object
+      properties:
+        code:
+          type: string
+          enum: [outbound-incomplete, outbound-field-unsupported]
+        message:
+          type: string
+          description: Never holds the endpoint URL.
+      required: [code, message]
+      additionalProperties: false
+    CandidateOutboundMessageRule:
+      type: object
+      properties:
+        id: {type: string}
+        name: {type: string}
+        active: {type: boolean}
+      required: [id, name, active]
+      additionalProperties: false
+    CandidateOutboundMessageFlow:
+      type: object
+      properties:
+        name:
+          type: string
+          description: The flow's API name.
+        version: {type: integer}
+        active:
+          type: boolean
+          description: Whether this is the flow's active version.
+        waiting:
+          type: boolean
+          description: Whether this version has scheduled work that hasn't run.
+      required: [name, version, active, waiting]
+      additionalProperties: false
+    CandidateOutboundDeliveries:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateOutboundDelivery'
+        next:
+          type: string
+          description: 'The before of the next page, opaque; "" on the last page.'
+      required: [items, next]
+      additionalProperties: false
+    CandidateOutboundDelivery:
+      type: object
+      description: One queued notification. It names its record and never holds a value of it.
+      properties:
+        id:
+          type: string
+          description: The notification's Id, the same on every attempt.
+        messageId: {type: string}
+        object: {type: string}
+        message:
+          type: string
+          description: The name of the outbound message.
+        recordId: {type: string}
+        state:
+          type: string
+          enum: [pending, sending, failed]
+        attempts:
+          type: integer
+          minimum: 0
+        dueAt:
+          type: string
+          description: RFC 3339 time of the next attempt, in UTC.
+        expiresAt:
+          type: string
+          description: RFC 3339 time, in UTC, at which the delivery is given up.
+        createdAt:
+          type: string
+          description: RFC 3339 time, in UTC.
+        updatedAt:
+          type: string
+          description: RFC 3339 time, in UTC.
+        lastError:
+          type: string
+          enum: ["", address, timeout, transport, size, status, ack, user, message, interrupted]
+          description: 'Why the last attempt failed (D98-11); "" when none did.'
+        lastStatus:
+          type: integer
+          minimum: 0
+          description: The HTTP status of the last answer, 0 when there was none.
+      required: [id, messageId, object, message, recordId, state, attempts, dueAt, expiresAt, createdAt, updatedAt, lastError, lastStatus]
       additionalProperties: false
     CandidateEmailDeliverability:
       type: object

@@ -14,15 +14,16 @@ import (
 )
 
 // Uses is what a compiled graph read from the catalog (D105-08): the
-// External Service registrations its actions call, and the objects it
-// names with the flags the compiler and the run read and each field it
-// uses. Graph.Fingerprint hashes it, so a run that calls out can tell
-// whether the catalog it reloads after the callout still compiles the
-// graph alike. Graph.Callouts is true when the graph has an External
-// Service action.
+// External Service registrations its actions call, the objects it names with
+// the flags the compiler and the run read and each field it uses, and the
+// outbound messages its actions send. Graph.Fingerprint hashes it, so a run
+// that calls out can tell whether the catalog it reloads after the callout
+// still compiles the graph alike. Graph.Callouts is true when the graph has
+// an External Service action.
 type Uses struct {
 	Services map[string]ServiceUse // by extsvc.FoldName of the name
 	Objects  map[string]*ObjectUse // by lower-case object name
+	Messages map[string]string     // <Object>.<Name> by its lower-case form
 }
 
 // ServiceUse is the version of a registration a graph was compiled against.
@@ -135,6 +136,14 @@ func (g *Graph) Fingerprint() [32]byte {
 		put(k, o.Name, string(bits), strconv.Itoa(len(o.Fields)))
 		for _, f := range slices.Sorted(maps.Keys(o.Fields)) {
 			put(f, string(o.Fields[f]))
+		}
+	}
+	// Only a graph that sends a message has this part, so every other graph
+	// keeps the fingerprint it had before there were messages.
+	if len(g.Uses.Messages) > 0 {
+		put("messages", strconv.Itoa(len(g.Uses.Messages)))
+		for _, k := range slices.Sorted(maps.Keys(g.Uses.Messages)) {
+			put(k, g.Uses.Messages[k])
 		}
 	}
 	var out [32]byte

@@ -124,12 +124,15 @@ func (f *fixture) activate(path, step string) {
 	f.activateNamed("Probe", path, step)
 }
 func (f *fixture) activateNamed(name, path, step string) {
+	f.activateOn("Account", name, path, step)
+}
+func (f *fixture) activateOn(object, name, path, step string) {
 	ctx := f.t.Context()
 	op := "Create"
 	if strings.Contains(path, "AsyncAfterCommit") {
 		op = "CreateAndUpdate"
 	}
-	xml := "<Flow><label>Probe</label><processType>AutoLaunchedFlow</processType><start><object>Account</object><triggerType>RecordAfterSave</triggerType><recordTriggerType>" + op + "</recordTriggerType><scheduledPaths>" + path + "<connector><targetReference>Step</targetReference></connector></scheduledPaths></start>" + step + "</Flow>"
+	xml := "<Flow><label>Probe</label><processType>AutoLaunchedFlow</processType><start><object>" + object + "</object><triggerType>RecordAfterSave</triggerType><recordTriggerType>" + op + "</recordTriggerType><scheduledPaths>" + path + "<connector><targetReference>Step</targetReference></connector></scheduledPaths></start>" + step + "</Flow>"
 	f.use(func(tx *records.Tx) error {
 		_, a := tx.Automation(ctx)
 		db := a.FlowTx()

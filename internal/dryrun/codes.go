@@ -30,6 +30,8 @@ var Codes = map[string]string{
 	"automation-stored":              "Automation that is not active is stored and does not run.",
 	"assignment-users-missing":       "An active assignment rule assigns to users the target doesn't have yet, so the load stores it inactive. Activate it in Setup after the users are loaded.",
 	"workflow-action-not-run":        "The workflow rule runs without some of its actions or notifications.",
+	"outbound-field-unsupported":     "The outbound message names a field SalesCompel can't send, so the message is stored and never sent.",
+	"outbound-held":                  "The outbound message is loaded with its switch off, so it calls no endpoint until it is turned on in Setup.",
 	"assignment-email-not-sent":      "An assignment rule names an email template; SalesCompel stores it but sends no assignment email.",
 	"territory-rule-inactive":        "An active territory assignment rule uses a field, value or operation SalesCompel can't evaluate, so the load stores it inactive.",
 	"approval-users-missing":         "An active approval process names users the target doesn't have yet, so the load stores it inactive. Deploy the process again after the users are loaded.",

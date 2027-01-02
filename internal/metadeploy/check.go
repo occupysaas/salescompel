@@ -42,6 +42,12 @@ type Checked struct {
 	// deploy takes from it, with the actions they have after the deploy, the
 	// tenant's stored ones included.
 	Workflow *workflow.Set
+	// HeldMessages is set with Workflow: the file's outbound messages that can
+	// be sent but whose switch will be off (D98-04). Sorted.
+	HeldMessages []string
+	// UnsentMessages is set with Workflow: the file's outbound messages with a
+	// field that can't be sent, so that nothing is (D98-13). Sorted.
+	UnsentMessages []string
 	// Credential is set for a Named or External Credential (Plan 104).
 	Credential *CredentialFacts
 }
@@ -63,7 +69,7 @@ type CheckResult struct {
 }
 
 // Check validates zip against tenant inside tx, which the caller opened
-// (read-only). It writes nothing and creates no job. Package-level failures
+// (read-only), as import load deploys it. It writes nothing and creates no job. Package-level failures
 // go to ErrorMessage; the error is only for database failures.
 func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip []byte) (CheckResult, error) {
 	var r CheckResult
@@ -83,7 +89,7 @@ func (e *Engine) Check(ctx context.Context, tx pgx.Tx, tenant, user string, zip 
 	for _, m := range failures {
 		r.Components = append(r.Components, Checked{Component: mdapi.Component{Type: m.ComponentType, FullName: m.FullName, FileName: m.FileName}, Outcome: OutcomeFailed, Messages: []mdapi.DeployMessage{m}})
 	}
-	_, err = e.validateTx(ctx, tx, job{tenant: tenant, user: user}, a, cs, details(), func(c Checked) {
+	_, err = e.validateTx(ctx, tx, job{tenant: tenant, user: user, hold: true}, a, cs, details(), func(c Checked) {
 		r.Components = append(r.Components, c)
 	})
 	if err != nil {

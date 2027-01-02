@@ -105,12 +105,17 @@ func checkWorkflow(snap *metadata.Snapshot, set workflow.Set, r workflow.Rule) (
 				continue
 			}
 			notify = t.Notify
+		case a.Type == "OutboundMessage" && set.Others[a.Type+":"+a.Name].Name != "":
+			// Never a reason: a stored message that can't be sent must not
+			// refuse every later deploy (D98-13).
+			if runs, p := CheckOutbound(snap, obj, set.Messages[a.Name]); !runs {
+				missing(a, p.Code, p.Message)
+				continue
+			}
 		case set.Others[a.Type+":"+a.Name].Name != "":
 			switch a.Type {
 			case "Alert":
 				missing(a, "email-not-sent", "Email alert is not sent")
-			case "OutboundMessage":
-				missing(a, "outbound-not-sent", "Outbound message is not sent")
 			default:
 				missing(a, "action-unsupported", "Unsupported workflow action: "+a.Type)
 			}

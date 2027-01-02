@@ -30,7 +30,7 @@ type serveFlags struct {
 	addr, publicURL, assets, cert, key string
 	accessTTL                          time.Duration
 	bulkWorkers, schedulerWorkers      int
-	mailWorkers                        int
+	mailWorkers, outboundWorkers       int
 	authRate, authBurst                int
 	authLimiter                        *ratelimit.Limiter // nil when authRate is 0
 	trustedProxies                     []netip.Prefix
@@ -132,6 +132,7 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	fs.IntVar(&f.bulkWorkers, "bulk-workers", 2, bulkWorkersHelp)
 	fs.IntVar(&f.schedulerWorkers, "scheduler-workers", 1, "Scheduled flow workers run inside serve; 0 disables them. They use their own records database pool (DATABASE_URL) and identity database pool (AUTH_DATABASE_URL), each with at least one connection per worker")
 	fs.IntVar(&f.mailWorkers, "mail-workers", 1, "Workers that send the email flows queue run inside serve; 0 disables them, and they don't start when email is off. They use their own records database pool (DATABASE_URL) with at least one connection per worker. A message is sent at once, with up to four retries after 1, 5, 15 and 40 minutes")
+	fs.IntVar(&f.outboundWorkers, "outbound-workers", 2, "Workers that send the queued outbound messages run inside serve; 0 disables them. They use their own records database pool (DATABASE_URL) with at least one connection per worker. A message is sent until its endpoint acknowledges it, for up to 24 hours")
 	fs.IntVar(&f.authRate, "auth-rate", 300, "sign-in and token requests per minute for one client address; 0 turns the throttle off")
 	fs.IntVar(&f.authBurst, "auth-burst", 100, "sign-in and token requests one client address may send at once")
 	fs.IntVar(&f.userRate, "user-rate", 50, "API requests per second for one user; 0 turns the throttle off")
@@ -158,6 +159,9 @@ func parseServeFlags(args []string) (serveFlags, error) {
 	}
 	if f.mailWorkers < 0 {
 		return f, errors.New("mail-workers must not be negative")
+	}
+	if f.outboundWorkers < 0 {
+		return f, errors.New("outbound-workers must not be negative")
 	}
 	if f.bulkWorkers < 0 {
 		return f, errors.New("bulk-workers must not be negative")
@@ -192,7 +196,7 @@ func openSchedulerWorker(ctx context.Context, n int, keys *credkeys.Ring, client
 	return ws, nil
 }
 
-// serve runs HTTP requests, Bulk API workers and scheduled flows on separate pools.
+// serve runs HTTP requests and each kind of worker on separate pools.
 func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 	f, err := parseServeFlags(args)
 	if err != nil {
@@ -234,7 +238,8 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 		return err
 	}
 	// One client for the whole process, so its in-flight limit counts the
-	// requests' callouts and the scheduler workers' together (D105-12).
+	// requests' callouts, the scheduler workers' and the outbound messages
+	// together (D105-12, D98-01).
 	client, err := callout.NewClient(os.LookupEnv)
 	if err != nil {
 		return err
@@ -258,7 +263,7 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 	// Join every started pool, including when opening the next pool fails.
 	workers, stopWorkers := context.WithCancel(done)
 
-	pool := make(chan error, 4)
+	pool := make(chan error, 5)
 	var workerCount int
 	defer func() {
 		stopWorkers()
@@ -301,6 +306,18 @@ func serve(s *platform.Store, args []string, out io.Writer) (serveErr error) {
 		workerCount++
 		go func() {
 			err := ws.RunMailWorkers(workers, f.mailWorkers)
+			ws.Close()
+			pool <- err
+		}()
+	}
+	if f.outboundWorkers > 0 {
+		ws, err := platform.OpenOutboundWorker(done, os.Getenv("DATABASE_URL"), f.outboundWorkers, client)
+		if err != nil {
+			return err
+		}
+		workerCount++
+		go func() {
+			err := ws.RunOutboundWorkers(workers, f.outboundWorkers, resolvedURL)
 			ws.Close()
 			pool <- err
 		}()

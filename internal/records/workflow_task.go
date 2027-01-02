@@ -16,9 +16,9 @@ import (
 	"salescompel/internal/workflow"
 )
 
-// finishWorkflow runs what follows the last field update: the tasks of every
-// rule that fired, in position order whatever round it fired in, and then the
-// record's time-dependent items.
+// finishWorkflow runs what follows the last field update: the tasks and the
+// outbound messages of every rule that fired, in position order whatever round
+// it fired in, and then the record's time-dependent items.
 func (s *saveState) finishWorkflow(ctx context.Context, set *workflow.Set, fired []workflow.Rule) error {
 	rules := slices.Clone(fired)
 	slices.SortStableFunc(rules, func(a, b workflow.Rule) int { return cmp.Compare(a.Position, b.Position) })
@@ -30,6 +30,9 @@ func (s *saveState) finishWorkflow(ctx context.Context, set *workflow.Set, fired
 				named.Message = "Workflow rule " + r.Name + ": " + api.Message
 				return &named
 			}
+			return err
+		}
+		if err := s.workflowMessages(ctx, set, r.Actions); err != nil {
 			return err
 		}
 	}

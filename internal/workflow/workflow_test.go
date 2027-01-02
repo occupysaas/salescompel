@@ -198,7 +198,10 @@ func TestWorkflowCatalogFlag(t *testing.T) {
 	ctx := t.Context()
 	_, e := tx.Exec(ctx, "insert into sc_catalog.settings(tenant_id) values('wf-test'); insert into sc_catalog.objects(id,tenant_id,api_name,label,plural_label,standard,physical_schema,physical_table,prefix) values('wf','wf-test','Opportunity','Opportunity','Opportunities',true,'public','opportunities','006')")
 	check(t, e)
-	s := parsed(t)
+	s, e := workflow.Parse("Opportunity", []byte(strings.Replace(string(fixture(t)), "<outboundMessages><fullName>Mail</fullName>",
+		"<outboundMessages><fullName>Mail</fullName><name>Sent</name><fields>Id</fields><fields>Name</fields>", 1)))
+	check(t, e)
+	sent := workflow.OutboundMessage{Name: "Mail", Label: "Sent", Fields: []string{"Id", "Name"}}
 	rev := int64(1)
 	flag := func(want bool) {
 		snap, e := metadata.Load(ctx, tx, "wf-test")
@@ -213,12 +216,24 @@ func TestWorkflowCatalogFlag(t *testing.T) {
 		if setupRev != snap.Revision {
 			t.Fatal(setupRev, snap.Revision)
 		}
+		loaded, e := workflow.Load(ctx, tx, s.Object)
+		check(t, e)
 		cached, e := workflow.Cached(ctx, tx, &snap, s.Object)
 		check(t, e)
+		for name, got := range map[string]workflow.Set{"loaded": loaded, "cached": *cached} {
+			if len(got.Messages) != 1 || !reflect.DeepEqual(got.Messages["Mail"], sent) {
+				t.Fatalf("%s messages: %+v", name, got.Messages)
+			}
+		}
 		cached.Rules[0].Name = "mutated"
 		cached.Updates["Next"] = workflow.FieldUpdate{}
+		cached.Messages["Mail"].Fields[0] = "mutated"
+		delete(cached.Messages, "Mail")
 		again, e := workflow.Cached(ctx, tx, &snap, s.Object)
 		check(t, e)
+		if !reflect.DeepEqual(again.Messages["Mail"], sent) {
+			t.Fatalf("modified shared message: %+v", again.Messages)
+		}
 		if again.Rules[0].Name != "Follow up" || again.Updates["Next"].Name != "Next" {
 			t.Fatal("modified shared cache entry")
 		}

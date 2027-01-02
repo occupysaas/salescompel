@@ -167,6 +167,11 @@ type Snapshot struct {
 	// whose models build, keyed by extsvc.FoldName of the name; nil when
 	// there are none (D105-03).
 	ExternalServices map[string]ExternalService
+	// OutboundMessages holds the stored names of the outbound messages that
+	// can be sent, by lower-case object name, then by lower-case message name;
+	// nil when there are none. The switch isn't in it (D98-04), because a flow
+	// that uses a message that is off still compiles.
+	OutboundMessages map[string]map[string]string
 	// rollups indexes RollupsOver by lower-cased detail name; LoadSnapshot
 	// builds it and sets rollupsIndexed. A snapshot built by hand scans; a
 	// loaded snapshot changed afterwards keeps the index of the catalog as loaded.

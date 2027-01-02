@@ -109,6 +109,7 @@ type ActionOp struct {
 	Outputs    []CallOutput
 	Auto       bool
 	Service    *ServiceCall // an External Service action (compile_extsvc.go)
+	Message    *MessageCall // an outbound message (compile_outbound.go)
 }
 
 func (n *Node) Boundary() bool { return n.Record != nil || n.Subflow != nil || n.Action != nil }

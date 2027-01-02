@@ -22,11 +22,22 @@ var ErrNotFound = errors.New("metadata job not found")
 // q is the caller's tenant-scoped records transaction. The notification becomes
 // visible on the same commit as the job.
 func StartDeploy(ctx context.Context, q Querier, tenant, user string, zip []byte, opts mdapi.DeployOptions) (string, error) {
+	return startDeploy(ctx, q, tenant, user, zip, opts, false)
+}
+
+// StartHeldDeploy queues a deploy whose new outbound messages start with their
+// switch off, and that turns off those whose endpoint, fields or user to send as
+// it changes, whichever engine runs it: import load's (D98-04).
+func StartHeldDeploy(ctx context.Context, q Querier, tenant, user string, zip []byte, opts mdapi.DeployOptions) (string, error) {
+	return startDeploy(ctx, q, tenant, user, zip, opts, true)
+}
+
+func startDeploy(ctx context.Context, q Querier, tenant, user string, zip []byte, opts mdapi.DeployOptions, hold bool) (string, error) {
 	id, err := recordid.New("0Af")
 	if err != nil {
 		return "", err
 	}
-	_, err = q.Exec(ctx, `WITH inserted AS (INSERT INTO sc_setup.metadata_jobs(id,tenant_id,kind,created_by,status,options,zip) VALUES($1,$2,'deploy',$3,'Pending',$4,$5) RETURNING id) SELECT pg_notify('sc_metadata_jobs','') FROM inserted`, id, tenant, user, opts, zip)
+	_, err = q.Exec(ctx, `WITH inserted AS (INSERT INTO sc_setup.metadata_jobs(id,tenant_id,kind,created_by,status,options,zip,hold_outbound) VALUES($1,$2,'deploy',$3,'Pending',$4,$5,$6) RETURNING id) SELECT pg_notify('sc_metadata_jobs','') FROM inserted`, id, tenant, user, opts, zip, hold)
 	if err != nil {
 		return "", err
 	}

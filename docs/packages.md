@@ -86,6 +86,7 @@ query goes from `platform` through `records` to `soql`.
 | `internal/formula` | Parses, checks and evaluates formulas, by compiling them to SQL |
 | `internal/validation` | Validation rules |
 | `internal/workflow` | Workflow rules and their actions as stored metadata. `records` runs them |
+| `internal/outbound` | Outbound messages: the SOAP notifications, the endpoint's acknowledgment, the WSDL, the queue, its retry schedule and the worker that sends |
 | `internal/assignment` | Lead assignment rules, and the filter logic that other rules share |
 | `internal/duplicates` | Matching rules and duplicate rules |
 | `internal/approval` | Approval process definitions. `records` runs them |
